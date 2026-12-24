@@ -1,0 +1,21 @@
+# The windscreen story
+
+Told by the owner on 2026-12-24, from driving Ladas in Russian winters:
+1. Frozen: wipers struggle to scrape the ice, and the side windows are iced over with frozen splashes.
+2. The car warms up, and there is a perfect moment when everything has melted and the wipers clear the glass.
+3. With the heater still on it starts to fog up. Turning the heater off reverses the process, at a faster pace.
+4. At speed, snow lands faster than it melts and turns to ice where the wipers do not reach. Only stopping with the heater on gets it off. It is gradual.
+
+They also asked for puddles and ditches whose slush traffic sprays over you, oncoming headlights that blind up close, a hanging Elochka air freshener, and spare change that slides around.
+
+After the next build they asked for the heater on **H**, with a low and a high mode.
+
+After driving that, they set the rules (2026-12-24): "The idea is to constantly force player into switching it on and off."
+- Off: freezes up pretty quickly.
+- Low: slowly thaws the windscreen and slowly fogs it. Stops helping when driving fast. Never thaws the side windows.
+- High: thaws the windscreen faster, can thaw the side windows, fogs up quite fast.
+- Splashes from other cars must be random, not a haze that darkens the whole window. The driver controls the wiper speed.
+- After driving it they called the mechanics great, but wanted every direction faster, "so that it's not so subtle". `PACE` in `glass_weather.gd` went from 1.0 to 1.7.
+- They like how the wipers scrape ice off bit by bit. Keep that.
+
+**How to apply:** this is a core part of the feel, so keep it when changing the car or the weather. `game/tests/glass_test.gd` checks the order of events.

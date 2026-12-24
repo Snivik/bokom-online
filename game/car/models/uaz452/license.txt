@@ -1,0 +1,11 @@
+Model Information:
+* title:	UAZ 452 (Classic-Bukhanochka)
+* source:	https://sketchfab.com/3d-models/uaz-452-classic-bukhanochka-7d032b2a497d47e9aa3759520c76b8b9
+* author:	zhe_kan (https://sketchfab.com/zhe_kan)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "UAZ 452 (Classic-Bukhanochka)" (https://sketchfab.com/3d-models/uaz-452-classic-bukhanochka-7d032b2a497d47e9aa3759520c76b8b9) by zhe_kan (https://sketchfab.com/zhe_kan) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)

@@ -1,0 +1,32 @@
+#!/bin/sh
+# Runs every test, side by side. Set GODOT if it is not in the usual place.
+cd "$(dirname "$0")/.." || exit 1
+GODOT="${GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}"
+command -v "$GODOT" >/dev/null || GODOT=godot
+errors=$("$GODOT" --headless --path game --import 2>&1 | grep -E 'SCRIPT ERROR|Parse Error|SHADER ERROR')
+if [ -n "$errors" ]; then echo "$errors"; exit 1; fi
+
+run() { # name, then the command
+	name=$1; shift
+	out=$("$@" 2>&1); code=$?
+	echo "$out" | grep -E 'PASS|FAIL|ERROR|(pass|fail) [0-9]' | sed "s/^/[$name] /"
+	# Godot also ends with code 0 when a test script cannot be loaded.
+	echo "$out" | grep -qE 'SCRIPT ERROR|Failed to load script' && code=1
+	echo "$out" | grep -qE 'PASS|pass [1-9]' || code=1
+	[ "$code" -eq 0 ] || { echo "[$name] FAILED"; return 1; }
+}
+pids=""
+run bokom node --test reference/bokom/car-model.test.mjs & pids="$pids $!"
+run model "$GODOT" --headless --path game -s res://tests/car_model_test.gd & pids="$pids $!"
+run glass "$GODOT" --headless --path game -s res://tests/glass_test.gd & pids="$pids $!"
+for part in shake hiss; do
+	run "$part" "$GODOT" --headless --fixed-fps 60 --path game -s res://tests/comfort_test.gd -- "$part" & pids="$pids $!"
+done
+run controls "$GODOT" --headless --fixed-fps 60 --path game -s res://tests/controls_test.gd & pids="$pids $!"
+for part in road banks traffic long; do
+	run "$part" "$GODOT" --headless --path game -s res://tests/drive_test.gd -- "$part" & pids="$pids $!"
+done
+bad=0
+for pid in $pids; do wait "$pid" || bad=1; done
+[ "$bad" -eq 0 ] && echo "All tests passed" || echo "Some tests failed"
+exit "$bad"

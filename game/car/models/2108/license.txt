@@ -1,0 +1,11 @@
+Model Information:
+* title:	VAZ-2108
+* source:	https://sketchfab.com/3d-models/vaz-2108-c414b5e0588e425f82d3409e3266dd68
+* author:	matthew0451 (https://sketchfab.com/matthew0451)
+
+Model License:
+* license type:	CC-BY-NC-4.0 (http://creativecommons.org/licenses/by-nc/4.0/)
+* requirements:	Author must be credited. No commercial use.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "VAZ-2108" (https://sketchfab.com/3d-models/vaz-2108-c414b5e0588e425f82d3409e3266dd68) by matthew0451 (https://sketchfab.com/matthew0451) licensed under CC-BY-NC-4.0 (http://creativecommons.org/licenses/by-nc/4.0/)

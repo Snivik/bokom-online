@@ -1,0 +1,36 @@
+# Roadmap
+
+Each milestone is playable and answers one risky question. Everything from milestone 1 on works in multiplayer.
+
+| | Milestone | What you can do | The question it answers |
+|---|---|---|---|
+| 0 | **Night drive** | Sit in the car and ride down one snowy street at night | Is the atmosphere good enough to build a game on? |
+| 1 | **Snowy car park** | Two players on two computers drift and bump into each other at night | Does it feel like Bokom, and do collisions work online? |
+| 2 | **One real district** | Free roam about 1 km2 of streets generated from map data | Does it look like Moscow and run well on a Steam Deck? |
+| 3 | **Consequences** | Damage that changes handling, garages for repairs, snow that ruts | Is it still fun when crashing matters? |
+| 4 | **Living city** | Traffic, buses and trams, police chases, street races | Is there always something to do? |
+| 5 | **Suburbs** | Dacha roads and garage rows, up to about 8 x 8 km | Does the world hold up at full size? |
+
+**Now:** milestone 0 is approved. After driving it, the owner asked for real car models, a darker street, no shaking or hiss, readable warning lights, slush, blinding headlights and a windscreen that freezes and fogs. After driving that too, they asked for a heater that needs constant switching, random splashes and wiper speeds. All are built, and the owner called the mechanics great (2026-12-24). Next: milestone 1, starting with a local server that the game always joins.
+
+**For milestone 4:** the owner wants a police car. Its model is not here yet. A VAZ-2105 in white and blue would also be true to life.
+
+## Milestone 0 is done when
+One street, one detailed cabin, a slow and a fast pass, no gameplay. The only milestone exempt from the multiplayer rule.
+- [x] Each lamp sweeps light and moving shadows across the dashboard
+- [x] Lamps visibly glide over the dashboard and flare in the windscreen, which also mirrors the dashboard
+- [x] Snow lights up in lamp cones and headlight beams
+- [ ] Icy asphalt stretches lights into streaks (headlights do, street lamps barely)
+- [ ] No ghost trails, flicker or shimmer at speed (clean in consecutive stills at 110 km/h; the owner watched it live and raised none, but has not been asked)
+- [x] Frame rate measured: 83 fps fullscreen on an M5 Pro, drawn at 57% and upscaled. Slowest 1% is 80 fps (2026-12-24, with the car models)
+- [x] **The owner looks at it and wants to keep driving** (2026-12-24: "Looks great, atmosphere wise I'd love to drive it a bit")
+
+## Milestone 1 is done when
+- [x] Bokom's driving model runs in the engine and matches the reference test
+- [ ] The car handles bumps, ramps and snowbanks, not only flat ground (snowbanks done, the ground is still flat)
+- [ ] Starting the game alone launches a local server and joins it
+- [ ] A second computer can join by address
+- [ ] Other cars look smooth at 100 ms of simulated delay
+- [ ] Hitting another car feels fair on both screens
+- [ ] Falling snow, fog, lamps and headlights set the mood
+- [ ] It runs on macOS and Linux
