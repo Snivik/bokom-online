@@ -1,0 +1,114 @@
+class_name SnowSpray
+extends Node3D
+## Powder thrown up by the driven wheels and by hitting a snowbank.
+
+var material: ShaderMaterial
+var wheels: Array[GPUParticles3D] = []
+var bank: GPUParticles3D
+var bursts: Array[GPUParticles3D] = [] # one-off splashes, used in turn
+var plumes := {} # traffic car -> what its wheels throw up
+var next_burst := 0
+
+
+func _emitter(amount: int, life: float, size: Vector2, spread: float, speed: Vector2, strength: float) -> GPUParticles3D:
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE
+	quad.material = material
+	var how := ParticleProcessMaterial.new()
+	how.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	how.emission_sphere_radius = 0.16
+	how.direction = Vector3(0, 0.45, 1)
+	how.spread = spread
+	how.initial_velocity_min = speed.x
+	how.initial_velocity_max = speed.y
+	how.gravity = Vector3(0.5, -2.6, 0.2)
+	how.damping_min = 1.2
+	how.damping_max = 2.4
+	how.angular_velocity_min = -60.0
+	how.angular_velocity_max = 60.0
+	how.scale_min = size.x
+	how.scale_max = size.y
+	var grow := Curve.new()
+	grow.add_point(Vector2(0, 0.22))
+	grow.add_point(Vector2(1, 1.0))
+	var grow_texture := CurveTexture.new()
+	grow_texture.curve = grow
+	how.scale_curve = grow_texture
+	var fade := Gradient.new()
+	fade.offsets = PackedFloat32Array([0.0, 0.08, 0.4, 1.0])
+	fade.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, strength), Color(1, 1, 1, strength * 0.5), Color(1, 1, 1, 0)])
+	var fade_texture := GradientTexture1D.new()
+	fade_texture.gradient = fade
+	how.color_ramp = fade_texture
+	var node := GPUParticles3D.new()
+	node.amount = amount
+	node.lifetime = life
+	node.process_material = how
+	node.draw_pass_1 = quad
+	node.local_coords = false
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.visibility_aabb = AABB(Vector3(-40, -4, -40), Vector3(80, 16, 80))
+	node.amount_ratio = 0.0
+	add_child(node)
+	return node
+
+
+func build(street: Street) -> void:
+	material = street.shader("powder", {"noise": street.noise})
+	for x: float in [-0.74, 0.74]:
+		var wheel := _emitter(90, 1.3, Vector2(0.7, 1.9), 22.0, Vector2(2.0, 5.5), 0.34)
+		wheel.position = Vector3(x, 0.16, 1.62)
+		wheels.append(wheel)
+	for i in 6:
+		var burst := _emitter(150, 1.0, Vector2(0.35, 1.25), 55.0, Vector2(2.0, 6.5), 0.95)
+		burst.one_shot = true
+		burst.explosiveness = 0.86
+		burst.emitting = false
+		burst.amount_ratio = 1.0
+		burst.top_level = true
+		(burst.process_material as ParticleProcessMaterial).gravity = Vector3(0, -7.5, 0)
+		bursts.append(burst)
+	bank = _emitter(130, 1.1, Vector2(0.6, 1.8), 42.0, Vector2(1.5, 6.0), 0.55)
+
+
+## Slush thrown up at a spot in the world, carried along by whatever hit it.
+func splash(at: Vector3, carried: Vector3, strength: float) -> void:
+	var burst := bursts[next_burst]
+	next_burst = (next_burst + 1) % bursts.size()
+	var how: ParticleProcessMaterial = burst.process_material
+	var throw := Vector3(0, 2.2 + 2.6 * strength, 0) + carried * 0.45
+	how.direction = throw.normalized()
+	how.spread = rad_to_deg(atan2(2.0 + 2.5 * strength, throw.length()))
+	how.initial_velocity_min = throw.length() * 0.6
+	how.initial_velocity_max = throw.length() * 1.25
+	how.scale_max = 0.6 + 0.9 * strength
+	burst.global_position = at
+	burst.restart()
+
+
+## The cloud of powder that follows every moving car.
+func follow_traffic(traffic: Traffic, eye: Vector3) -> void:
+	for car in traffic.cars:
+		var near := car.node.global_position.distance_to(eye) < 75.0
+		if near and not plumes.has(car):
+			var plume := _emitter(64, 1.3, Vector2(0.7, 2.3), 34.0, Vector2(0.8, 3.0), 0.42)
+			plume.top_level = true
+			plumes[car] = plume
+		if plumes.has(car):
+			var plume: GPUParticles3D = plumes[car]
+			plume.global_transform = car.node.global_transform * Transform3D(Basis.IDENTITY, Vector3(0, 0.25, 2.0))
+			(plume.process_material as ParticleProcessMaterial).emission_sphere_radius = 0.6
+			plume.amount_ratio = clampf((car.speed - 3.0) / 12.0, 0.0, 1.0) if near else 0.0
+
+
+## Call every frame. `pose` is the car's placement; amounts run from 0 to 1.
+func update(pose: Transform3D, wheel_amount: float, bank_amount: float, bank_side: float, velocity: Vector3) -> void:
+	global_transform = pose
+	material.set_shader_parameter("cabin_inverse", pose.affine_inverse())
+	for wheel in wheels:
+		wheel.amount_ratio = clampf(wheel_amount, 0.0, 1.0)
+	bank.amount_ratio = clampf(bank_amount, 0.0, 1.0)
+	bank.position = Vector3(0.95 * bank_side, 0.45, -1.7)
+	var how: ParticleProcessMaterial = bank.process_material
+	how.direction = Vector3(-0.35 * bank_side, 0.9, 0.15)
+	how.initial_velocity_max = clampf(2.5 + velocity.length() * 0.22, 2.5, 9.0)

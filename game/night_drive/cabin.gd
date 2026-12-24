@@ -1,0 +1,424 @@
+class_name Cabin
+extends Node3D
+## The VAZ-2105 from the driver's seat: a downloaded model (see CREDITS.md) with
+## our own live dials, radio, mirrors, glass, wipers and loose things put into it.
+## Origin is on the ground at the middle of the car, -Z forward, +X right.
+
+const INSIDE := 2 # render layer for the interior
+const GLASS := 4 # render layer for the glass
+const EYE := Vector3(-0.336, 1.135, -0.02)
+## Wiper hubs and reach, in metres on the glass. The shader gets the same numbers.
+const HUBS := [Vector2(-0.46, -0.015), Vector2(0.04, -0.015)]
+const BLADE := 0.445
+const CARD := Vector3(0.37, 0.9575, -0.850)
+const TRAY := Vector3(0.165, 0.9505, -0.800)
+const DASH_SLOPE := 0.112 # the top of the dashboard rises towards the windscreen
+
+var wheel := Node3D.new()
+var wipers: Array[Node3D] = []
+var charm := Node3D.new()
+var windscreen: ShaderMaterial
+var side_glass: ShaderMaterial
+var right_glass: ShaderMaterial
+var gauges: Control
+var weather := GlassWeather.new()
+var change := LooseChange.new()
+var radio: Control
+var mirror_view := SubViewport.new()
+var mirror_camera := Camera3D.new()
+var reflect_view := SubViewport.new()
+var reflect_camera := Camera3D.new()
+var glass_point := Vector3.ZERO
+var glass_normal := Vector3.UP
+var noise: NoiseTexture2D
+var splash_at := -99.0
+var blades := Wipers.new()
+var slush := [ThrownSlush.new(), ThrownSlush.new(), ThrownSlush.new()] # windscreen, left and right windows
+var wetting := Vector2(-99.0, 0.0)
+var wiper_push := 0.0 # how hard the blades are fighting the ice
+var kit: CarKit
+var sliders: Array[Node3D] = []
+
+var plastic: StandardMaterial3D
+var cloth: StandardMaterial3D
+var chrome: StandardMaterial3D
+var rubber: StandardMaterial3D
+
+
+func part(mesh: Mesh, material: Material, at := Vector3.ZERO, turn := Vector3.ZERO, parent: Node3D = self) -> MeshInstance3D:
+	return MeshKit.add(parent, mesh, material, Transform3D(Basis.from_euler(turn), at), INSIDE)
+
+
+## A point on the windscreen. `u` runs from -1 left to 1 right, `v` from 0 at the
+## base to 1 at the top. Follows the model's glass closely enough for the wipers.
+static func glass_at(u: float, v: float) -> Vector3:
+	var low := Vector3(0.625 * u, 0.997 - 0.012 * u * u, -0.974 + 0.070 * u * u)
+	var high := Vector3(0.560 * u, 1.340 - 0.020 * u * u, -0.655 + 0.028 * u * u)
+	return low.lerp(high, v) + Vector3(0, 0.005, -0.012) * sin(v * PI)
+
+
+func build(shared_noise: NoiseTexture2D, plates: Texture2D) -> void:
+	noise = shared_noise
+	plastic = Street.paint(Color(0.024, 0.024, 0.026), 0.35)
+	cloth = Street.paint(Color(0.075, 0.066, 0.060), 0.95)
+	chrome = Street.paint(Color(0.75, 0.75, 0.78), 0.14, 1.0)
+	rubber = Street.paint(Color(0.012, 0.012, 0.013), 0.55)
+	kit = CarKit.of("2105", noise, plates)
+	_car()
+	_things()
+	_instruments()
+	_glass()
+	_mirror()
+	_lights()
+
+
+## The model itself. The outside is lit by the street like any other car; the
+## inside only by the lights that shine in through the windows.
+func _car() -> void:
+	for name: String in ["body", "bonnet"]:
+		kit.put(name, self)
+	kit.put("doors", self).layers = 1 | INSIDE # their window frames are seen from both sides
+	kit.put("inside", self).layers = INSIDE
+	var column := Node3D.new()
+	column.transform = kit.places.steering
+	add_child(column)
+	column.add_child(wheel)
+	kit.put("steering", wheel).layers = INSIDE
+	# The model has both heater knobs in one piece: warmth above, fan below.
+	var pair := kit.parts["knobs"] as Mesh
+	var from := pair.surface_get_arrays(0)
+	var points: PackedVector3Array = from[Mesh.ARRAY_VERTEX]
+	var order: PackedInt32Array = from[Mesh.ARRAY_INDEX]
+	for above: bool in [true, false]:
+		var mine := PackedInt32Array()
+		for i in range(0, order.size(), 3):
+			if (points[order[i]].y > 0.0) == above:
+				mine.append_array(order.slice(i, i + 3))
+		var arrays := from.duplicate()
+		arrays[Mesh.ARRAY_INDEX] = mine
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		sliders.append(MeshKit.add(self, mesh, kit.dressed["knobs"][0], kit.places["knobs"], INSIDE))
+
+
+## What the owner left lying about.
+func _things() -> void:
+	# A "back soon" card, as left in many a parked car. White paper is what
+	# really shows up in a windscreen at night.
+	var card := Street.paint(Color(0.62, 0.60, 0.55), 0.8)
+	part(MeshKit.rounded_box(Vector3(0.200, 0.003, 0.090), 0.001), card, CARD, Vector3(DASH_SLOPE, 0.16, 0))
+	var note := Label3D.new()
+	note.text = "Скоро вернусь,\n+79175576498"
+	var pen := SystemFont.new()
+	pen.font_names = PackedStringArray(["Helvetica Neue", "Arial", "Noto Sans", "DejaVu Sans"])
+	pen.font_weight = 700
+	note.font = pen
+	note.font_size = 96
+	note.line_spacing = -8.0
+	note.pixel_size = 0.00025
+	note.outline_size = 0
+	note.shaded = true
+	note.modulate = Color(0.03, 0.04, 0.12)
+	note.layers = INSIDE
+	note.transform = Transform3D(Basis.from_euler(Vector3(DASH_SLOPE, 0.16, 0)) * Basis.from_euler(Vector3(-PI / 2, PI, 0)), CARD + Vector3(0, 0.0032, 0)) # reads from outside
+	add_child(note)
+	change.position = TRAY
+	change.rotation.x = DASH_SLOPE
+	add_child(change)
+	change.build(rubber, INSIDE)
+
+
+func _screen(control: Control, pixels: Vector2i) -> ViewportTexture:
+	var view := SubViewport.new()
+	view.size = pixels
+	view.disable_3d = true
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	control.size = pixels
+	view.add_child(control)
+	add_child(view)
+	return view.get_texture()
+
+
+func _display(texture: Texture2D, size: Vector2, energy: float, at: Vector3, tilt: float) -> void:
+	var quad := QuadMesh.new()
+	quad.size = size
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color.BLACK
+	m.emission_enabled = true
+	m.emission_texture = texture
+	m.emission = Color.BLACK
+	m.emission_operator = BaseMaterial3D.EMISSION_OP_ADD
+	m.emission_energy_multiplier = energy
+	m.albedo_texture = texture # so passing lamps light up the print as well
+	m.albedo_color = Color(0.5, 0.5, 0.5)
+	m.roughness = 0.9
+	m.metallic_specular = 0.0
+	part(quad, m, at, Vector3(tilt, 0, 0))
+	# Clear cover: only its highlights are visible.
+	var cover := StandardMaterial3D.new()
+	cover.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	cover.albedo_color = Color(0, 0, 0, 0.10)
+	cover.roughness = 0.07
+	cover.metallic_specular = 0.7
+	var lid := part(quad, cover, at + Vector3(0, 0.002, 0.012), Vector3(tilt + 0.05, 0, 0))
+	lid.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func _instruments() -> void:
+	gauges = preload("res://night_drive/gauges.gd").new()
+	_display(_screen(gauges, gauges.SIZE), Vector2(0.322, 0.103), 1.5, Vector3(-0.334, 0.914, -0.7145), -0.112)
+	radio = preload("res://night_drive/radio.gd").new()
+	_display(_screen(radio, Vector2i(512, 200)), Vector2(0.0765, 0.030), 1.6, Vector3(0.042, 0.658, -0.756), -0.10)
+
+
+## Glass from the model, with coordinates in metres for the frost and the drops.
+## `side` keeps only the left (-1) or right (1) half. `apart` tells panes in one mesh apart.
+func _pane(name: String, material: ShaderMaterial, place: Callable, side := 0.0, apart := Callable()) -> void:
+	var from: Array = (kit.parts[name] as Mesh).surface_get_arrays(0)
+	var points: PackedVector3Array = from[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = from[Mesh.ARRAY_NORMAL]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var order: PackedInt32Array = from[Mesh.ARRAY_INDEX]
+	for i in range(0, order.size(), 3):
+		var middle := (points[order[i]] + points[order[i + 1]] + points[order[i + 2]]) / 3.0
+		if middle.x * side < 0.0:
+			continue
+		for k in 3:
+			var at := points[order[i + k]]
+			st.set_normal(normals[order[i + k]])
+			st.set_uv(place.call(at, middle))
+			st.set_uv2(apart.call(middle) if apart else Vector2.ZERO)
+			st.add_vertex(at)
+	st.generate_tangents()
+	MeshKit.add(self, st.commit(), material, Transform3D.IDENTITY, GLASS, false)
+
+
+func _glass() -> void:
+	windscreen = ShaderMaterial.new()
+	windscreen.shader = load("res://shaders/windscreen.gdshader")
+	windscreen.set_shader_parameter("noise", noise)
+	windscreen.set_shader_parameter("reflect_strength", 1.0)
+	windscreen.set_shader_parameter("pivot_a", HUBS[0])
+	windscreen.set_shader_parameter("pivot_b", HUBS[1])
+	windscreen.set_shader_parameter("blade", BLADE)
+	var foot := glass_at(0, 0)
+	var slope := glass_at(0, 1) - foot
+	windscreen.set_shader_parameter("glass_half", Vector2(0.625, slope.length()))
+	windscreen.set_shader_parameter("glass_taper", 0.065)
+	_pane("glass_front", windscreen, func(at: Vector3, _middle: Vector3) -> Vector2: return Vector2(at.x, (at - foot).dot(slope.normalized())))
+	glass_point = glass_at(-0.3, 0.45)
+	var right := (glass_at(0.0, 0.45) - glass_at(-0.6, 0.45)).normalized()
+	var up := (glass_at(-0.3, 0.6) - glass_at(-0.3, 0.3)).normalized()
+	glass_normal = right.cross(up).normalized() # points back towards the driver
+	side_glass = windscreen.duplicate()
+	side_glass.set_shader_parameter("wipers", 0.0)
+	side_glass.set_shader_parameter("reflect_strength", 0.0)
+	side_glass.set_shader_parameter("wetness", 0.6)
+	side_glass.set_shader_parameter("glass_half", Vector2(0.365, 0.385))
+	side_glass.set_shader_parameter("glass_taper", 0.0)
+	right_glass = side_glass.duplicate()
+	for side: float in [-1.0, 1.0]:
+		_pane("glass_side", side_glass if side < 0.0 else right_glass,
+			func(at: Vector3, middle: Vector3) -> Vector2: return Vector2(at.z - (-0.364 if middle.z < 0.04 else 0.40), at.y - 0.945),
+			side, func(middle: Vector3) -> Vector2: return Vector2(0.0 if middle.z < 0.04 else 0.764, 0.0))
+	var back: ShaderMaterial = side_glass.duplicate()
+	back.set_shader_parameter("glass_half", Vector2(0.62, 0.46))
+	back.set_shader_parameter("ice_edge", 0.45)
+	_pane("glass_back", back, func(at: Vector3, _middle: Vector3) -> Vector2: return Vector2(at.x, (at.y - 0.964) * 1.33))
+	# Wiper arms sit just outside the glass.
+	for pivot: Vector2 in HUBS:
+		var u := pivot.x / 0.625
+		var origin := glass_at(u, 0.0)
+		var x_axis := (glass_at(u + 0.35, 0.05) - glass_at(u, 0.05)).normalized()
+		var y_axis := (glass_at(u, 0.6) - glass_at(u, 0.0)).normalized()
+		var z_axis := x_axis.cross(y_axis).normalized()
+		y_axis = z_axis.cross(x_axis).normalized()
+		var mount := Node3D.new()
+		mount.transform = Transform3D(Basis(x_axis, y_axis, z_axis), origin - z_axis * 0.016 - y_axis * 0.02)
+		add_child(mount)
+		var arm := Node3D.new()
+		mount.add_child(arm)
+		part(MeshKit.rounded_box(Vector3(0.27, 0.009, 0.006), 0.0028), rubber, Vector3(0.135, 0, -0.012), Vector3.ZERO, arm)
+		part(MeshKit.rounded_box(Vector3(BLADE - 0.10, 0.007, 0.012), 0.003), rubber, Vector3(0.05 + BLADE * 0.5, 0.004, 0.002), Vector3.ZERO, arm)
+		wipers.append(arm)
+
+
+static func _rounded_outline(size: Vector2, radius: float, z: float) -> PackedVector3Array:
+	var ring := PackedVector3Array()
+	for k in 33:
+		var a := TAU * k / 32.0 + 0.0001
+		var corner := Vector2(signf(cos(a)), signf(sin(a))) * (size * 0.5 - Vector2.ONE * radius)
+		ring.append(Vector3(corner.x + cos(a) * radius, corner.y + sin(a) * radius, z))
+	return ring
+
+
+## Flat rounded panel facing +Z, with UVs running 0 to 1 across it.
+static func _mirror_face(size: Vector2, radius: float) -> ArrayMesh:
+	var ring := _rounded_outline(size, radius, 0.0)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in ring.size() - 1:
+		for p: Vector3 in [Vector3.ZERO, ring[k + 1], ring[k]]:
+			st.set_normal(Vector3.BACK)
+			st.set_uv(Vector2(p.x / size.x + 0.5, 0.5 - p.y / size.y))
+			st.add_vertex(p)
+	return st.commit()
+
+
+func _mirror() -> void:
+	mirror_view.size = Vector2i(640, 208)
+	mirror_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	mirror_view.use_hdr_2d = true
+	mirror_view.positional_shadow_atlas_size = 1024
+	add_child(mirror_view)
+	mirror_camera.fov = 17.0
+	mirror_camera.cull_mask = 1
+	mirror_camera.near = 0.3
+	mirror_camera.far = 260.0
+	mirror_view.add_child(mirror_camera)
+	var holder := Node3D.new()
+	holder.transform = Transform3D(Basis.from_euler(Vector3(0.06, -0.27, 0)), kit.places.mirror.origin)
+	add_child(holder)
+	kit.put("mirror", holder).layers = INSIDE
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.166, 0.054)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_texture = mirror_view.get_texture()
+	m.albedo_color = Color(0.82, 0.86, 0.92)
+	m.uv1_scale = Vector3(-1, 1, 1)
+	m.uv1_offset = Vector3(1, 0, 0)
+	part(quad, m, Vector3(0, 0, 0.014), Vector3.ZERO, holder)
+	for side: float in [-1.0, 1.0]:
+		# The rear view is already drawn for the inside mirror; each door mirror shows its own side of it.
+		var view := m.duplicate()
+		view.uv1_scale = Vector3(-0.42, 0.86, 1)
+		view.uv1_offset = Vector3(0.98 if side < 0 else 0.44, 0.10, 0)
+		part(_mirror_face(Vector2(0.126, 0.078), 0.012), view, Vector3(0.811 * side, 0.988, -0.7325))
+	# Air freshener on a thread
+	charm.position = Vector3(0.0, 1.228, -0.572)
+	add_child(charm)
+	part(MeshKit.tube(PackedVector3Array([Vector3.ZERO, Vector3(0, -0.05, 0)]), PackedFloat32Array([0.0008]), 4), cloth, Vector3.ZERO, Vector3.ZERO, charm)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for t: Array in [[-0.05, 0.016, 0.028], [-0.066, 0.022, 0.034], [-0.086, 0.028, 0.040], [-0.122, 0.005, -0.012]]:
+		for p: Vector3 in [Vector3(0, t[0], 0), Vector3(t[1], t[0] - absf(t[2]), 0), Vector3(-t[1], t[0] - absf(t[2]), 0)]:
+			st.set_normal(Vector3.BACK)
+			st.add_vertex(p)
+	part(st.commit(), Street.paint(Color(0.02, 0.22, 0.07), 0.7), Vector3.ZERO, Vector3(0, 0.3, 0), charm)
+	# The dashboard as the windscreen sees it
+	reflect_view.size = Vector2i(1200, 675)
+	reflect_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	reflect_view.use_hdr_2d = true
+	reflect_view.positional_shadow_atlas_size = 2048
+	add_child(reflect_view)
+	reflect_camera.cull_mask = INSIDE
+	reflect_camera.near = 0.05
+	reflect_camera.far = 6.0
+	var dark := Environment.new()
+	dark.background_mode = Environment.BG_COLOR
+	dark.background_color = Color.BLACK
+	dark.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	dark.ambient_light_color = Color(0.5, 0.35, 0.28)
+	dark.ambient_light_energy = 0.05
+	reflect_camera.environment = dark
+	reflect_view.add_child(reflect_camera)
+	windscreen.set_shader_parameter("reflection", reflect_view.get_texture())
+
+
+func _lights() -> void:
+	# Faint cool light from the snow outside, so shapes never drop to pure black.
+	var fill := OmniLight3D.new()
+	fill.position = Vector3(0.1, 1.24, -0.50)
+	fill.light_color = Color(0.52, 0.62, 1.0)
+	fill.light_energy = 0.034
+	fill.omni_range = 2.6
+	fill.omni_attenuation = 0.8
+	fill.light_cull_mask = INSIDE
+	fill.layers = INSIDE # cameras skip lights outside their cull mask
+	fill.light_specular = 0.0
+	fill.light_volumetric_fog_energy = 0.0
+	add_child(fill)
+	for spec: Array in [[Vector3(-0.334, 0.93, -0.66), Color(1.0, 0.45, 0.16), 0.010, 0.8], [Vector3(0.05, 0.67, -0.68), Color(0.25, 1.0, 0.7), 0.0035, 0.6]]:
+		var glow := OmniLight3D.new()
+		glow.position = spec[0]
+		glow.light_color = spec[1]
+		glow.light_energy = spec[2]
+		glow.omni_range = spec[3]
+		glow.omni_attenuation = 1.6
+		glow.light_cull_mask = INSIDE
+		glow.layers = INSIDE
+		glow.light_volumetric_fog_energy = 0.0
+		glow.light_specular = 0.0
+		add_child(glow)
+
+
+## Slush over the windows. `size` runs from 0 to 1, `side` is -1 left, 1 right.
+## Luck decides which window it hits. Returns how hard, for the sound.
+func throw_slush(time: float, size: float, side: float) -> float:
+	splash_at = time
+	var front := 1.0
+	var beside := 0.0
+	if side != 0.0:
+		var luck := randf()
+		front = randf_range(0.0, 0.35) if luck < 0.30 else 1.0
+		beside = randf_range(0.0, 0.40) if luck > 0.30 and luck < 0.75 else 1.0
+	var hit: float = slush[0].throw(time, size * front, side, Vector2(0.60, 0.46))
+	if beside > 0.1:
+		hit = maxf(hit, slush[1 if side < 0.0 else 2].throw(time, size * beside, 0.0, Vector2(0.34, 0.37)))
+	wetting = Vector2(time, clampf(hit * 1.6, 0.0, 1.2))
+	weather.splash(hit, side)
+	return clampf(hit, 0.0, 1.0)
+
+
+## Wipers and thrown slush, every step of the game.
+func tick(dt: float, time: float) -> void:
+	blades.tick(dt, time, weather.ice_wiped)
+	for i in 3:
+		slush[i].tick(dt, weather.glass_heat * (1.0 if i == 0 else 0.6))
+
+
+## Call every frame, after the main camera has moved.
+func update(eye: Camera3D, time: float, sway: Vector2) -> void:
+	# Blades chatter over ice.
+	wiper_push = blades.moving * weather.ice_wiped
+	for arm in wipers:
+		arm.rotation.z = blades.angle + sin(time * 71.0) * 0.012 * wiper_push
+	charm.rotation = Vector3(sway.y, 0, sway.x)
+	gauges.clock = time
+	radio.clock = time
+	windscreen.set_shader_parameter("crossed", blades.crossed)
+	windscreen.set_shader_parameter("warmth", weather.glass_heat)
+	for i in 3:
+		var glass: ShaderMaterial = [windscreen, side_glass, right_glass][i]
+		glass.set_shader_parameter("clock", time)
+		glass.set_shader_parameter("fog", weather.fog)
+		glass.set_shader_parameter("wetting", wetting)
+		glass.set_shader_parameter("slush_count", slush[i].at.size())
+		if not slush[i].at.is_empty():
+			glass.set_shader_parameter("slush_at", slush[i].at)
+			glass.set_shader_parameter("slush_how", slush[i].how)
+	windscreen.set_shader_parameter("ice_wiped", weather.ice_wiped)
+	windscreen.set_shader_parameter("ice_edge", weather.ice_edge)
+	side_glass.set_shader_parameter("ice_edge", weather.ice_side)
+	right_glass.set_shader_parameter("ice_edge", weather.ice_side)
+	gauges.heat = weather.engine_heat
+	gauges.lit["fan"] = weather.heater > 0
+	gauges.fan = weather.heater
+	gauges.lit["wiper"] = blades.mode > 0
+	gauges.wipers = blades.mode
+	var push := weather.heater / 2.0
+	# The driver pushes the knobs towards the plus on the left.
+	sliders[0].position.x = lerpf(sliders[0].position.x, lerpf(0.049, -0.044, push), 0.12)
+	sliders[1].position.x = lerpf(sliders[1].position.x, lerpf(0.026, -0.074, push), 0.10)
+	mirror_camera.global_transform = global_transform * Transform3D(Basis.from_euler(Vector3(-0.02, PI, 0)), Vector3(0, 1.15, 2.3))
+	# Reflect the eye in the glass. Mirroring flips left and right, which the
+	# shader undoes when it samples the picture.
+	var n := (global_basis * glass_normal).normalized()
+	var p := global_transform * glass_point
+	var o := eye.global_position
+	var b := eye.global_basis
+	var flip := func(v: Vector3) -> Vector3: return v - 2.0 * v.dot(n) * n
+	reflect_camera.global_transform = Transform3D(Basis(-flip.call(b.x), flip.call(b.y), flip.call(b.z)), o - 2.0 * (o - p).dot(n) * n)
+	reflect_camera.fov = eye.fov
