@@ -15,7 +15,6 @@ var page := ""
 var results := {} # title, line, rows of [place, name, result, mine]
 
 var _root := Control.new()
-var _shade := ColorRect.new()
 var _list := VBoxContainer.new()
 var _picture := Control.new()
 var _about := ""

@@ -174,7 +174,8 @@ func _instruments() -> void:
 ## A phone in a holder on the dashboard, showing `screen`.
 func mount_phone(screen: Control) -> void:
 	var holder := Node3D.new()
-	holder.transform = Transform3D(Basis.from_euler(Vector3(-0.16, 0.46, 0.0)).scaled(Vector3.ONE * 1.22), Vector3(0.075, 1.000, -0.700))
+	# Turned to the left, where the driver sits, and tilted up a little.
+	holder.transform = Transform3D(Basis.from_euler(Vector3(-0.16, -0.46, 0.0)).scaled(Vector3.ONE * 1.22), Vector3(0.075, 1.000, -0.700))
 	add_child(holder)
 	part(MeshKit.rounded_box(Vector3(0.072, 0.136, 0.009), 0.0044), plastic, Vector3(0, 0, -0.006), Vector3.ZERO, holder)
 	part(MeshKit.tube(PackedVector3Array([Vector3(0, -0.02, -0.012), Vector3(0, -0.055, -0.03), Vector3(0, -0.085, -0.032)]), PackedFloat32Array([0.007, 0.006, 0.016]), 8), rubber, Vector3.ZERO, Vector3.ZERO, holder)
