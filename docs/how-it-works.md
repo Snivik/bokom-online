@@ -39,6 +39,8 @@
 - All warning lights are on for the first 2.2 seconds, like a real bulb check. Pictures start at 5 seconds for that reason.
 - `game/car/wipers.gd` moves the blades and remembers when they last crossed each of 128 angles. The shader compares that with when things landed, so every stroke cleans exactly what it passes. Slush takes two strokes.
 - `game/car/thrown_slush.gd` keeps up to 32 pieces of slush per window. Each splash is a random handful of lumps and specks. Pieces melt on warm glass and slide down.
+- `game/night_drive/wake.gd` keeps a trail of powder behind every car near you, along the path it took, and says how much of it reaches your windscreen. `Wake.thrown` is the one number behind both the plume you see (`snow_spray.gd`) and the snow you get. `ROLLING`, `TRAFFIC` and `REACH` set how much and how far.
+- `game/car/glass_powder.gd` keeps how thick that powder lies at each wiper angle, at the edges and on the side windows. One stroke clears it, unlike slush, and the wind blows it off. `LANDS` sets how fast it builds up. It never touches the ice under the blades. `tests/wake_test.gd` guards that the driver always gets a view back.
 - Bars beside the wiper and fan lights show their settings. The knobs on the heater panel move too: warmth above, fan below.
 - Door mirrors reuse the picture drawn for the inside mirror. Each shows its own side of it.
 - The head turns towards where the car is really going, so slides stay readable.

@@ -36,6 +36,7 @@ var splash_at := -99.0
 var blades := Wipers.new()
 var slush := [ThrownSlush.new(), ThrownSlush.new(), ThrownSlush.new()] # windscreen, left and right windows
 var wetting := Vector2(-99.0, 0.0)
+var powder := GlassPowder.new()
 var wiper_push := 0.0 # how hard the blades are fighting the ice
 var kit: CarKit
 var sliders: Array[Node3D] = []
@@ -411,6 +412,13 @@ func tick(dt: float, time: float) -> void:
 		slush[i].tick(dt, weather.glass_heat * (1.0 if i == 0 else 0.6))
 
 
+## Powder from the wheels of the car in front. It is too dry to freeze on where
+## the blades reach, but a little stays at the edges.
+func dust(dt: float, time: float, wake: Wake, speed: float) -> void:
+	powder.tick(dt, time, blades, wake.arriving, wake.side, speed, weather.glass_heat)
+	weather.splash(wake.arriving * dt * 0.03, 0.0)
+
+
 ## Call every frame, after the main camera has moved.
 func update(eye: Camera3D, time: float, sway: Vector2) -> void:
 	# Blades chatter over ice.
@@ -433,6 +441,10 @@ func update(eye: Camera3D, time: float, sway: Vector2) -> void:
 			glass.set_shader_parameter("slush_how", slush[i].how)
 	windscreen.set_shader_parameter("ice_wiped", weather.ice_wiped)
 	windscreen.set_shader_parameter("ice_edge", weather.ice_edge)
+	windscreen.set_shader_parameter("powder", powder.wiped)
+	windscreen.set_shader_parameter("powder_edge", powder.edge)
+	side_glass.set_shader_parameter("powder_edge", powder.sides[0])
+	right_glass.set_shader_parameter("powder_edge", powder.sides[1])
 	side_glass.set_shader_parameter("ice_edge", weather.ice_side)
 	right_glass.set_shader_parameter("ice_edge", weather.ice_side)
 	gauges.heat = weather.engine_heat

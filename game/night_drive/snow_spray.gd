@@ -97,15 +97,17 @@ func follow_traffic(others: Array, eye: Vector3) -> void:
 		var look: CarLook = pair[0]
 		var near := look.node.global_position.distance_to(eye) < 75.0
 		if near and not plumes.has(look):
-			var plume := _emitter(64, 1.3, Vector2(0.7, 2.3), 34.0, Vector2(0.8, 3.0), 0.42)
+			var plume := _emitter(140, Wake.LASTS, Vector2(0.7, 2.3), 34.0, Vector2(0.8, 3.0), 0.42)
 			plume.top_level = true
 			plumes[look] = plume
 		if plumes.has(look):
 			var plume: GPUParticles3D = plumes[look]
 			plume.global_transform = look.node.global_transform * Transform3D(Basis.IDENTITY, Vector3(0, 0.25, 2.0))
-			(plume.process_material as ParticleProcessMaterial).emission_sphere_radius = 0.6
-			var pace: float = pair[1].model.speed if pair[1] is FreeCar else pair[1].speed
-			plume.amount_ratio = clampf((pace - 3.0) / 12.0, 0.0, 1.0) if near else 0.0
+			var sliding := Wake.sliding(pair[1])
+			var how: ParticleProcessMaterial = plume.process_material
+			how.emission_sphere_radius = 0.6 + 0.3 * sliding
+			how.initial_velocity_max = 3.0 + 3.5 * sliding
+			plume.amount_ratio = Wake.thrown(pair[1]) if near else 0.0 # what lands on your glass comes from the same number
 
 
 ## Call every frame. `pose` is the car's placement; amounts run from 0 to 1.
