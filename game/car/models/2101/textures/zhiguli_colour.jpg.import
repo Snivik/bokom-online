@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://c6baf5727rts0"
 path.s3tc="res://.godot/imported/zhiguli_colour.jpg-caa723519adfd58b4c6e345c939bbb6b.s3tc.ctex"
+path.etc2="res://.godot/imported/zhiguli_colour.jpg-caa723519adfd58b4c6e345c939bbb6b.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://car/models/2101/textures/zhiguli_colour.jpg"
-dest_files=["res://.godot/imported/zhiguli_colour.jpg-caa723519adfd58b4c6e345c939bbb6b.s3tc.ctex"]
+dest_files=["res://.godot/imported/zhiguli_colour.jpg-caa723519adfd58b4c6e345c939bbb6b.s3tc.ctex", "res://.godot/imported/zhiguli_colour.jpg-caa723519adfd58b4c6e345c939bbb6b.etc2.ctex"]
 
 [params]
 

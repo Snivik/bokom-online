@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://yjp3tmspa4l7"
 path.s3tc="res://.godot/imported/tire_colour.jpg-191accfbc96f2a40819cec7d8bb136eb.s3tc.ctex"
+path.etc2="res://.godot/imported/tire_colour.jpg-191accfbc96f2a40819cec7d8bb136eb.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://car/models/uaz452/textures/tire_colour.jpg"
-dest_files=["res://.godot/imported/tire_colour.jpg-191accfbc96f2a40819cec7d8bb136eb.s3tc.ctex"]
+dest_files=["res://.godot/imported/tire_colour.jpg-191accfbc96f2a40819cec7d8bb136eb.s3tc.ctex", "res://.godot/imported/tire_colour.jpg-191accfbc96f2a40819cec7d8bb136eb.etc2.ctex"]
 
 [params]
 

@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://qq2f3t3s6n32"
 path.s3tc="res://.godot/imported/chrom_colour.jpg-ec2a8a4b93949b320b9d242dc6ce59fb.s3tc.ctex"
+path.etc2="res://.godot/imported/chrom_colour.jpg-ec2a8a4b93949b320b9d242dc6ce59fb.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://car/models/2101/textures/chrom_colour.jpg"
-dest_files=["res://.godot/imported/chrom_colour.jpg-ec2a8a4b93949b320b9d242dc6ce59fb.s3tc.ctex"]
+dest_files=["res://.godot/imported/chrom_colour.jpg-ec2a8a4b93949b320b9d242dc6ce59fb.s3tc.ctex", "res://.godot/imported/chrom_colour.jpg-ec2a8a4b93949b320b9d242dc6ce59fb.etc2.ctex"]
 
 [params]
 

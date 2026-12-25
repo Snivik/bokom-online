@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://coaworrkvf50u"
 path.s3tc="res://.godot/imported/doorcards_bumps.jpg-380db4d70380e71d94ff15e1717d14c6.s3tc.ctex"
+path.etc2="res://.godot/imported/doorcards_bumps.jpg-380db4d70380e71d94ff15e1717d14c6.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://car/models/2105/textures/doorcards_bumps.jpg"
-dest_files=["res://.godot/imported/doorcards_bumps.jpg-380db4d70380e71d94ff15e1717d14c6.s3tc.ctex"]
+dest_files=["res://.godot/imported/doorcards_bumps.jpg-380db4d70380e71d94ff15e1717d14c6.s3tc.ctex", "res://.godot/imported/doorcards_bumps.jpg-380db4d70380e71d94ff15e1717d14c6.etc2.ctex"]
 
 [params]
 

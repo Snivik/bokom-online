@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://d2pqhjrfb11gj"
 path.s3tc="res://.godot/imported/interior_4_colour.jpg-e51320c0e8c18bdeae55efc39a14c2ff.s3tc.ctex"
+path.etc2="res://.godot/imported/interior_4_colour.jpg-e51320c0e8c18bdeae55efc39a14c2ff.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://car/models/uaz469/textures/interior_4_colour.jpg"
-dest_files=["res://.godot/imported/interior_4_colour.jpg-e51320c0e8c18bdeae55efc39a14c2ff.s3tc.ctex"]
+dest_files=["res://.godot/imported/interior_4_colour.jpg-e51320c0e8c18bdeae55efc39a14c2ff.s3tc.ctex", "res://.godot/imported/interior_4_colour.jpg-e51320c0e8c18bdeae55efc39a14c2ff.etc2.ctex"]
 
 [params]
 

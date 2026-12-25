@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://bj72ibvp7ktqp"
 path.s3tc="res://.godot/imported/signs_colour.jpg-de822e012c91b788c0d2afaaf6c7a973.s3tc.ctex"
+path.etc2="res://.godot/imported/signs_colour.jpg-de822e012c91b788c0d2afaaf6c7a973.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://car/models/2105/textures/signs_colour.jpg"
-dest_files=["res://.godot/imported/signs_colour.jpg-de822e012c91b788c0d2afaaf6c7a973.s3tc.ctex"]
+dest_files=["res://.godot/imported/signs_colour.jpg-de822e012c91b788c0d2afaaf6c7a973.s3tc.ctex", "res://.godot/imported/signs_colour.jpg-de822e012c91b788c0d2afaaf6c7a973.etc2.ctex"]
 
 [params]
 

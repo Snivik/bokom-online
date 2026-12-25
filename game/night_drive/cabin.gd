@@ -10,6 +10,7 @@ const EYE := Vector3(-0.336, 1.135, -0.02)
 ## Wiper hubs and reach, in metres on the glass. The shader gets the same numbers.
 const HUBS := [Vector2(-0.46, -0.015), Vector2(0.04, -0.015)]
 const BLADE := 0.445
+const CARD_WORDS := "res://night_drive/card.txt" # builds only get it because export_presets.cfg includes it
 const CARD := Vector3(0.37, 0.9575, -0.850)
 const TRAY := Vector3(0.165, 0.9505, -0.800)
 const DASH_SLOPE := 0.112 # the top of the dashboard rises towards the windscreen
@@ -108,7 +109,7 @@ func _things() -> void:
 	var card := Town.paint(Color(0.62, 0.60, 0.55), 0.8)
 	part(MeshKit.rounded_box(Vector3(0.200, 0.003, 0.090), 0.001), card, CARD, Vector3(DASH_SLOPE, 0.16, 0))
 	var note := Label3D.new()
-	note.text = "Скоро вернусь,\n+79175576498"
+	note.text = FileAccess.get_file_as_string(CARD_WORDS).strip_edges() if FileAccess.file_exists(CARD_WORDS) else "Скоро вернусь"
 	var pen := SystemFont.new()
 	pen.font_names = PackedStringArray(["Helvetica Neue", "Arial", "Noto Sans", "DejaVu Sans"])
 	pen.font_weight = 700

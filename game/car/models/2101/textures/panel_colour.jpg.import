@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://bl7y2mk48dp3q"
 path.s3tc="res://.godot/imported/panel_colour.jpg-707d9a26e9baefd55f250ed1d499fafe.s3tc.ctex"
+path.etc2="res://.godot/imported/panel_colour.jpg-707d9a26e9baefd55f250ed1d499fafe.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://car/models/2101/textures/panel_colour.jpg"
-dest_files=["res://.godot/imported/panel_colour.jpg-707d9a26e9baefd55f250ed1d499fafe.s3tc.ctex"]
+dest_files=["res://.godot/imported/panel_colour.jpg-707d9a26e9baefd55f250ed1d499fafe.s3tc.ctex", "res://.godot/imported/panel_colour.jpg-707d9a26e9baefd55f250ed1d499fafe.etc2.ctex"]
 
 [params]
 

@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://bl8qhe8xb5m0x"
 path.s3tc="res://.godot/imported/bump_colour.jpg-af11f02dd38a07ec34a236626c3f7f49.s3tc.ctex"
+path.etc2="res://.godot/imported/bump_colour.jpg-af11f02dd38a07ec34a236626c3f7f49.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://car/models/2101/textures/bump_colour.jpg"
-dest_files=["res://.godot/imported/bump_colour.jpg-af11f02dd38a07ec34a236626c3f7f49.s3tc.ctex"]
+dest_files=["res://.godot/imported/bump_colour.jpg-af11f02dd38a07ec34a236626c3f7f49.s3tc.ctex", "res://.godot/imported/bump_colour.jpg-af11f02dd38a07ec34a236626c3f7f49.etc2.ctex"]
 
 [params]
 

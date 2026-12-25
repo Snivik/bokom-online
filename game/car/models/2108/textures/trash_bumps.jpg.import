@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://boe0ctxu8f0ui"
 path.s3tc="res://.godot/imported/trash_bumps.jpg-e733cc3dd523de502f9fab74d7f27097.s3tc.ctex"
+path.etc2="res://.godot/imported/trash_bumps.jpg-e733cc3dd523de502f9fab74d7f27097.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://car/models/2108/textures/trash_bumps.jpg"
-dest_files=["res://.godot/imported/trash_bumps.jpg-e733cc3dd523de502f9fab74d7f27097.s3tc.ctex"]
+dest_files=["res://.godot/imported/trash_bumps.jpg-e733cc3dd523de502f9fab74d7f27097.s3tc.ctex", "res://.godot/imported/trash_bumps.jpg-e733cc3dd523de502f9fab74d7f27097.etc2.ctex"]
 
 [params]
 

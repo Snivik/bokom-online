@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://dj6f3lab7u7iu"
 path.s3tc="res://.godot/imported/carcass_colour.jpg-577c6362d2e8b808c45aa67b6e8a4916.s3tc.ctex"
+path.etc2="res://.godot/imported/carcass_colour.jpg-577c6362d2e8b808c45aa67b6e8a4916.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://car/models/2105/textures/carcass_colour.jpg"
-dest_files=["res://.godot/imported/carcass_colour.jpg-577c6362d2e8b808c45aa67b6e8a4916.s3tc.ctex"]
+dest_files=["res://.godot/imported/carcass_colour.jpg-577c6362d2e8b808c45aa67b6e8a4916.s3tc.ctex", "res://.godot/imported/carcass_colour.jpg-577c6362d2e8b808c45aa67b6e8a4916.etc2.ctex"]
 
 [params]
 

@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://bq8hf5r2gbdec"
 path.s3tc="res://.godot/imported/chairs_colour.jpg-ee4cb82641d7044d2d40c00a3cccf9ef.s3tc.ctex"
+path.etc2="res://.godot/imported/chairs_colour.jpg-ee4cb82641d7044d2d40c00a3cccf9ef.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://car/models/2105/textures/chairs_colour.jpg"
-dest_files=["res://.godot/imported/chairs_colour.jpg-ee4cb82641d7044d2d40c00a3cccf9ef.s3tc.ctex"]
+dest_files=["res://.godot/imported/chairs_colour.jpg-ee4cb82641d7044d2d40c00a3cccf9ef.s3tc.ctex", "res://.godot/imported/chairs_colour.jpg-ee4cb82641d7044d2d40c00a3cccf9ef.etc2.ctex"]
 
 [params]
 

@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://cortt4cdemy4m"
 path.s3tc="res://.godot/imported/wheels_finish.jpg-256c8d98f5e686737c0bb16ca01b4ba1.s3tc.ctex"
+path.etc2="res://.godot/imported/wheels_finish.jpg-256c8d98f5e686737c0bb16ca01b4ba1.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://car/models/2105/textures/wheels_finish.jpg"
-dest_files=["res://.godot/imported/wheels_finish.jpg-256c8d98f5e686737c0bb16ca01b4ba1.s3tc.ctex"]
+dest_files=["res://.godot/imported/wheels_finish.jpg-256c8d98f5e686737c0bb16ca01b4ba1.s3tc.ctex", "res://.godot/imported/wheels_finish.jpg-256c8d98f5e686737c0bb16ca01b4ba1.etc2.ctex"]
 
 [params]
 

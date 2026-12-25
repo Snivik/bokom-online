@@ -15,8 +15,9 @@ static var _faces := {}
 static func face(heavy := false) -> Font:
 	if not _faces.has(heavy):
 		var font := SystemFont.new()
-		font.font_names = PackedStringArray(["DIN Condensed", "Avenir Next Condensed", "Oswald", "Roboto Condensed", "DejaVu Sans Condensed", "Arial Narrow"] if heavy else ["DIN Alternate", "Avenir Next", "Noto Sans", "DejaVu Sans", "Arial"])
+		font.font_names = PackedStringArray(["DIN Condensed", "Avenir Next Condensed", "Bahnschrift", "Oswald", "Roboto Condensed", "DejaVu Sans Condensed", "Arial Narrow"] if heavy else ["DIN Alternate", "Avenir Next", "Bahnschrift", "Noto Sans", "DejaVu Sans", "Arial"])
 		font.font_weight = 700 if heavy else 500
+		font.font_stretch = 75 if heavy else 100
 		_faces[heavy] = font
 	return _faces[heavy]
 

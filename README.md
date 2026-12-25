@@ -64,6 +64,22 @@ At speed, ice grows where the wipers do not reach, even on high. Stand still wit
 
 ![Parked cars under snow and traffic, seen from the pavement](docs/images/cars-outside.jpg)
 
+## Share a build
+
+```bash
+tools/build.sh windows
+```
+
+```bash
+tools/build.sh mac
+```
+
+Each makes a zip in `builds/` with the game, a readme for players, the credits and all licences. They need Godot's export templates of the same version (in Godot: Editor > Manage Export Templates). Share them for free only, and always with the credits inside. The phone number on the dashboard card is part of the builds.
+
+The Mac build is for Apple silicon only.
+
+Neither build is signed with a paid certificate, so Windows and macOS both warn on the first start. The readme in the zip tells players what to do.
+
 ## Checks
 
 Runs every test side by side in a few seconds (needs Node and Godot):

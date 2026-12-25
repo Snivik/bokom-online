@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://doe7pkd7h2x3k"
 path.s3tc="res://.godot/imported/rearlight1_colour.jpg-e29b59b654178e709a7c3ffd5fbd6aef.s3tc.ctex"
+path.etc2="res://.godot/imported/rearlight1_colour.jpg-e29b59b654178e709a7c3ffd5fbd6aef.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://car/models/2105/textures/rearlight1_colour.jpg"
-dest_files=["res://.godot/imported/rearlight1_colour.jpg-e29b59b654178e709a7c3ffd5fbd6aef.s3tc.ctex"]
+dest_files=["res://.godot/imported/rearlight1_colour.jpg-e29b59b654178e709a7c3ffd5fbd6aef.s3tc.ctex", "res://.godot/imported/rearlight1_colour.jpg-e29b59b654178e709a7c3ffd5fbd6aef.etc2.ctex"]
 
 [params]
 

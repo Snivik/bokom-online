@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://ckc55fr6380qi"
 path.s3tc="res://.godot/imported/pain_bump_bumps.jpg-871c23c3821befbe32a824b69cca0ffc.s3tc.ctex"
+path.etc2="res://.godot/imported/pain_bump_bumps.jpg-871c23c3821befbe32a824b69cca0ffc.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://car/models/uaz469/textures/pain_bump_bumps.jpg"
-dest_files=["res://.godot/imported/pain_bump_bumps.jpg-871c23c3821befbe32a824b69cca0ffc.s3tc.ctex"]
+dest_files=["res://.godot/imported/pain_bump_bumps.jpg-871c23c3821befbe32a824b69cca0ffc.s3tc.ctex", "res://.godot/imported/pain_bump_bumps.jpg-871c23c3821befbe32a824b69cca0ffc.etc2.ctex"]
 
 [params]
 

@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://cvsmcpf5wy0gf"
 path.s3tc="res://.godot/imported/salon6_finish.jpg-1ec0fa03244c2267549b669ba05b7b04.s3tc.ctex"
+path.etc2="res://.godot/imported/salon6_finish.jpg-1ec0fa03244c2267549b669ba05b7b04.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://car/models/2105/textures/salon6_finish.jpg"
-dest_files=["res://.godot/imported/salon6_finish.jpg-1ec0fa03244c2267549b669ba05b7b04.s3tc.ctex"]
+dest_files=["res://.godot/imported/salon6_finish.jpg-1ec0fa03244c2267549b669ba05b7b04.s3tc.ctex", "res://.godot/imported/salon6_finish.jpg-1ec0fa03244c2267549b669ba05b7b04.etc2.ctex"]
 
 [params]
 

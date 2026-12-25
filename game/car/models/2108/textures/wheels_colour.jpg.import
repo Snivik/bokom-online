@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://b6kpnn8ci35ti"
 path.s3tc="res://.godot/imported/wheels_colour.jpg-4bc0cdbeaf83806e18861d8b9a093a94.s3tc.ctex"
+path.etc2="res://.godot/imported/wheels_colour.jpg-4bc0cdbeaf83806e18861d8b9a093a94.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://car/models/2108/textures/wheels_colour.jpg"
-dest_files=["res://.godot/imported/wheels_colour.jpg-4bc0cdbeaf83806e18861d8b9a093a94.s3tc.ctex"]
+dest_files=["res://.godot/imported/wheels_colour.jpg-4bc0cdbeaf83806e18861d8b9a093a94.s3tc.ctex", "res://.godot/imported/wheels_colour.jpg-4bc0cdbeaf83806e18861d8b9a093a94.etc2.ctex"]
 
 [params]
 

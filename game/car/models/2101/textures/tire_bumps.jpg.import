@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://cd0vvvricoc7h"
 path.s3tc="res://.godot/imported/tire_bumps.jpg-6fb22544c46d31d8227774e74e44575d.s3tc.ctex"
+path.etc2="res://.godot/imported/tire_bumps.jpg-6fb22544c46d31d8227774e74e44575d.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://car/models/2101/textures/tire_bumps.jpg"
-dest_files=["res://.godot/imported/tire_bumps.jpg-6fb22544c46d31d8227774e74e44575d.s3tc.ctex"]
+dest_files=["res://.godot/imported/tire_bumps.jpg-6fb22544c46d31d8227774e74e44575d.s3tc.ctex", "res://.godot/imported/tire_bumps.jpg-6fb22544c46d31d8227774e74e44575d.etc2.ctex"]
 
 [params]
 

@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://b5af5gc7p5kqi"
 path.s3tc="res://.godot/imported/material_finish.jpg-ec0165df854ed0f4d8d51453706ef7d0.s3tc.ctex"
+path.etc2="res://.godot/imported/material_finish.jpg-ec0165df854ed0f4d8d51453706ef7d0.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://car/models/2101/textures/material_finish.jpg"
-dest_files=["res://.godot/imported/material_finish.jpg-ec0165df854ed0f4d8d51453706ef7d0.s3tc.ctex"]
+dest_files=["res://.godot/imported/material_finish.jpg-ec0165df854ed0f4d8d51453706ef7d0.s3tc.ctex", "res://.godot/imported/material_finish.jpg-ec0165df854ed0f4d8d51453706ef7d0.etc2.ctex"]
 
 [params]
 

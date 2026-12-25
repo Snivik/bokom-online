@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://cogj58w7edxl"
 path.s3tc="res://.godot/imported/headlight1_finish.jpg-4eeab6dd4f04ea11e04a27c59458575c.s3tc.ctex"
+path.etc2="res://.godot/imported/headlight1_finish.jpg-4eeab6dd4f04ea11e04a27c59458575c.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://car/models/2105/textures/headlight1_finish.jpg"
-dest_files=["res://.godot/imported/headlight1_finish.jpg-4eeab6dd4f04ea11e04a27c59458575c.s3tc.ctex"]
+dest_files=["res://.godot/imported/headlight1_finish.jpg-4eeab6dd4f04ea11e04a27c59458575c.s3tc.ctex", "res://.godot/imported/headlight1_finish.jpg-4eeab6dd4f04ea11e04a27c59458575c.etc2.ctex"]
 
 [params]
 

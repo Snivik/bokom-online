@@ -21,6 +21,13 @@
 - The race stays close on purpose. Rivals far ahead ease off and rivals behind push a little (`pace` in `night_race.gd`).
 - The rally times to beat come from `PAR`, the time of a computer driver at the limit. If the route changes, `tests/drive_test.gd` fails and prints the new time.
 
+## Builds
+- `tools/build.sh windows|mac` makes the zips; `game/export_presets.cfg` describes both builds. Tests are left out. `night_drive/card.txt` is included on purpose (see `memory/dashboard-note.md`).
+- The Mac build is for Apple silicon only and carries every texture in two formats. Godot refuses to export it unless `import_etc2_astc` is on in the project settings, even though the game does not need it.
+- The Mac app is signed "ad hoc", without a paid Apple account, so players must allow it once in System Settings.
+- A Mac cannot run the Windows build, but it can come close: `--rendering-driver vulkan` uses the graphics path Windows uses, and `--export-pack` makes the same game contents, which `--main-pack` then runs.
+- Fonts come from the computer, so each list of names needs one that Windows has (Bahnschrift, Arial, Consolas) and one for Linux (DejaVu).
+
 ## Frame rate
 - The game draws about 1080 lines and upscales. If it cannot hold about 56 fps it draws fewer, in small steps, and undoes a step that did not help (`_keep_up` in `night_drive.gd`).
 
