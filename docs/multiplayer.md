@@ -60,6 +60,8 @@ Where to rent: [research/hosting-2026-12.md](research/hosting-2026-12.md).
 
 The rented server in Frankfurt with 8 players, driven from the owner's Mac about 100 ms away: 8% of its one core, 400 MB at most, others at most 0.11 m uneven, by UDP and by web socket alike.
 
+The server takes logins by SSH key only (the owner's "DevBox" key in 1Password, set in `/etc/ssh/sshd_config.d/00-key-only.conf`). If the key is ever lost, use the console in the hoster's panel.
+
 To see how it is doing (who joined, players, load):
 ```bash
 ssh root@45.151.74.128 journalctl -u bokom-game -n 40 --no-pager -o cat
