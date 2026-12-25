@@ -16,9 +16,10 @@ func done() -> void:
 
 
 ## The real game without a window, built and waiting at the menu.
-func open_game() -> Node3D:
+func open_game(on := GameMap.DEFAULT) -> Node3D:
 	var game: Node3D = (load("res://night_drive/night_drive.tscn") as PackedScene).instantiate()
 	game.records = Records.new("user://records_test.cfg") # never touch the player's own
+	game.map_id = on
 	root.add_child(game)
 	for i in 2000:
 		if game.ready_to_play:

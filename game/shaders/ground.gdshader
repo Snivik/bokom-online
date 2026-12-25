@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode world_vertex_coords;
-// The whole town's ground. TownPlan bakes `map`: metres to any road edge, to the
+// The whole map's ground. TownPlan bakes `map`: metres to any road edge, to the
 // nearest road, to the second nearest, and which kinds those two are. Vertices
 // are lifted into snowbanks from it, so no mesh has to know where the roads run.
 
@@ -9,25 +9,26 @@ uniform sampler2D map : repeat_disable, filter_linear;
 uniform sampler2D puddle_where : repeat_disable, filter_nearest; // one pixel per 16 m: x, z, direction
 uniform sampler2D puddle_how : repeat_disable, filter_nearest; // half length, half width, depth
 
-const float SIDE = 2048.0;
-const float HALF[5] = {8.6, 4.85, 3.4, 4.4, 3.7}; // the same as TownPlan.HALF
-const float LANE_IN[5] = {2.1, 2.05, 1.5, 1.95, 1.7}; // and TownPlan.LANES
-const float LANE_OUT[5] = {5.8, 99.0, 99.0, 99.0, 99.0};
-const float WEAR[5] = {1.15, 1.0, 0.72, 0.62, 0.70}; // salt and traffic
-const float BANKS[5] = {1.0, 1.0, 0.75, 1.15, 0.45};
+uniform vec2 size = vec2(2048.0); // of the map in metres
+// Kinds of road, from RoadKind.
+const int KINDS = 16;
+uniform float half_wide[KINDS];
+uniform vec3 lane_at[KINDS]; // lanes, metres from the middle
+uniform float wear_of[KINDS]; // salt and traffic
+uniform float bank_of[KINDS]; // height of the snowbanks
 
 varying vec3 world;
 
 vec2 on_map(vec2 at) {
-	return at / SIDE + 0.5;
+	return at / size + 0.5;
 }
 
 float rise(vec2 at) {
 	float e = textureLod(map, on_map(at), 0.0).r;
-	int kind = int(texelFetch(map, ivec2(at + SIDE * 0.5), 0).a + 0.5) % 8;
+	int kind = int(texelFetch(map, ivec2(at + size * 0.5), 0).a + 0.5) % KINDS;
 	float n = textureLod(noise, at * 0.038, 0.0).r * 2.0 - 1.0;
 	float bank = smoothstep(0.05, 1.25, e) * (1.0 - smoothstep(1.65, 3.05, e));
-	float h = bank * (0.62 + 0.55 * n + 0.22 * sin((at.x + at.y) * 0.13)) * BANKS[kind];
+	float h = bank * (0.62 + 0.55 * n + 0.22 * sin((at.x + at.y) * 0.13)) * bank_of[kind];
 	h += smoothstep(2.55, 3.05, e) * 0.10;
 	h += smoothstep(5.45, 7.65, e) * (0.32 + 0.35 * n);
 	return max(h, 0.0) + (e < 0.1 ? 0.012 * n : 0.0);
@@ -50,15 +51,16 @@ float hash(vec2 p) {
 
 // Tyre tracks in each lane of a road, `e` metres from its edge.
 float tracks(float e, int kind, float wander) {
-	float d = e + HALF[kind] + wander;
-	float lane = min(abs(d - LANE_IN[kind]), abs(d - LANE_OUT[kind]));
+	float d = e + half_wide[kind] + wander;
+	vec3 away = abs(d - lane_at[kind]);
+	float lane = min(away.x, min(away.y, away.z));
 	return exp(-pow((lane - 0.76) * 2.7, 2.0)) * smoothstep(0.5, -0.5, e);
 }
 
 void fragment() {
 	vec4 here = texture(map, on_map(world.xz));
-	int kinds = int(texelFetch(map, ivec2(world.xz + SIDE * 0.5), 0).a + 0.5);
-	int kind = kinds % 8;
+	int kinds = int(texelFetch(map, ivec2(world.xz + size * 0.5), 0).a + 0.5);
+	int kind = kinds % KINDS;
 	float e = here.r;
 	float large = texture(noise, world.xz * 0.018).r;
 	float mid = texture(noise, world.xz * 0.11).r;
@@ -69,17 +71,17 @@ void fragment() {
 
 	float wander = (texture(noise, vec2(slow * 0.33, 0.3)).r - 0.5) * 0.45;
 	float open = smoothstep(0.0, 1.5, here.g) * smoothstep(0.3, -0.5, e); // a square or a car park
-	float track = max(tracks(here.g, kind, wander), tracks(here.b, kinds / 8, wander));
+	float track = max(tracks(here.g, kind, wander), tracks(here.b, kinds / KINDS, wander));
 	float ring = texture(noise, world.xz * 0.031 + 0.4).r; // where people have been turning circles
 	track = mix(track, smoothstep(0.045, 0.0, abs(fract(ring * 7.0) - 0.5)) * 0.8, open);
 	float road = smoothstep(0.55, -0.15, e + (mid - 0.5) * 1.2);
-	float worn = road * clamp(track * 1.25 + (along - 0.52) * 2.4 * (1.0 - open) + (large - 0.5) * 1.7 - 0.12, 0.0, 1.0) * mix(WEAR[kind], 0.85, open);
+	float worn = road * clamp(track * 1.25 + (along - 0.52) * 2.4 * (1.0 - open) + (large - 0.5) * 1.7 - 0.12, 0.0, 1.0) * mix(wear_of[kind], 0.85, open);
 	worn = smoothstep(0.22, 0.72, worn + (fine - 0.5) * 0.35);
 	float ice = worn * smoothstep(0.36, 0.62, mid * 0.6 + large * 0.5);
 
 	vec3 snow = mix(vec3(0.60, 0.61, 0.65), vec3(0.80, 0.82, 0.86), fine);
 	// Slush and grit near the traffic.
-	snow = mix(snow, vec3(0.33, 0.31, 0.30), road * (0.35 + 0.45 * mid) * 0.75 * WEAR[kind]);
+	snow = mix(snow, vec3(0.33, 0.31, 0.30), road * (0.35 + 0.45 * mid) * 0.75 * wear_of[kind]);
 	vec3 asphalt = mix(vec3(0.020), vec3(0.055), fine);
 	ALBEDO = mix(snow, asphalt, worn * 0.93);
 	ROUGHNESS = mix(0.78, mix(0.42, 0.13, ice), worn);
@@ -88,7 +90,7 @@ void fragment() {
 	// Standing slush: dark, mirror-smooth water with a grey, soaked rim.
 	float pool = 0.0;
 	if (e < 0.5) {
-		ivec2 cell = ivec2(floor(world.xz / 16.0)) + int(SIDE / 32.0);
+		ivec2 cell = ivec2(floor(world.xz / 16.0)) + ivec2(size / 32.0);
 		vec4 how = texelFetch(puddle_how, cell, 0);
 		if (how.a > 0.5) {
 			vec4 where = texelFetch(puddle_where, cell, 0);

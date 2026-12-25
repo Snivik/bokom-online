@@ -3,13 +3,6 @@ extends CanvasLayer
 ## Main menu, pause and results, over the live picture. Arrow keys, mouse and
 ## gamepad all work, because these are ordinary buttons.
 
-const EVENTS := [
-	["Free roam", "roam", "The whole town is yours: 20 km of avenue, side streets, dacha lanes, garages and a dark forest road."],
-	["Night race", "race", "Two laps of the estate against five locals. Traffic does not stop for you."],
-	["Rally stage", "rally", "From the forest road through the garages to the dachas, alone against the clock."],
-	["Drift contest", "drift", "90 seconds in the supermarket car park. Long, fast slides score; snowbanks take it back."],
-]
-
 var game: Node3D
 var page := ""
 var results := {} # title, line, rows of [place, name, result, mine]
@@ -40,7 +33,7 @@ func _fit() -> void:
 	_root.scale = Vector2.ONE * by
 	_root.size = view / by
 	_picture.size = _root.size
-	_list.position = Vector2(110, 420 if page != "results" else 730)
+	_list.position = Vector2(110, 730 if page == "results" else 410)
 
 
 func loading(share: float) -> void:
@@ -62,11 +55,20 @@ func open(which: String) -> void:
 	_about = ""
 	match which:
 		"main":
-			for item: Array in EVENTS:
-				var best: float = game.records.best(item[1])
-				var known := "" if is_nan(best) else ("     Best: %s" % (("%d points" % best) if item[1] == "drift" else Look.time(best)))
-				_button(item[0], func() -> void: _start(item[1]), item[2] + known)
+			var map: GameMap = game.plan.map
+			_button("Free roam", func() -> void: _start("roam"), map.data.get("about", ""))
+			for event in map.events:
+				var best: float = game.records.best(Records.key(map.id, event.id))
+				var known := "" if is_nan(best) else ("     Best: %s" % (("%d points" % best) if event.type == "drift" else Look.time(best)))
+				_button(event.name, func() -> void: _start(event.id), event.get("about", "") + known)
+			_button("Map: " + map.data.name, func() -> void: open("maps"), "Drive somewhere else.")
 			_button("Quit", func() -> void: get_tree().quit(), "")
+		"maps":
+			for id in GameMap.ids():
+				var other := GameMap.open(id)
+				if other:
+					_button(other.data.name, func() -> void: _go_to(id), other.data.get("about", ""))
+			_button("Back", func() -> void: open("main"), "")
 		"pause":
 			_button("Carry on", func() -> void: game.pause(false), "")
 			if game.event:
@@ -90,6 +92,13 @@ func close() -> void:
 func _start(what: String) -> void:
 	_dark = 1.6
 	game.play(what)
+
+
+func _go_to(id: String) -> void:
+	if id == game.plan.map.id:
+		open("main")
+	else:
+		game.change_map(id)
 
 
 func _button(text: String, action: Callable, about: String) -> void:
@@ -134,7 +143,7 @@ func _paint() -> void:
 	if page == "loading":
 		_picture.draw_rect(Rect2(Vector2.ZERO, size), Color.BLACK)
 		Look.write(_picture, Vector2(110, 860), "BOKOM ONLINE", 104, Look.PALE, 0.0, true)
-		Look.write(_picture, Vector2(112, 912), "Snow is falling on the town", 28, Look.DIM)
+		Look.write(_picture, Vector2(112, 912), "Snow is falling", 28, Look.DIM)
 		_picture.draw_rect(Rect2(112, 950, 520, 3), Color(1, 1, 1, 0.15))
 		_picture.draw_rect(Rect2(112, 950, 520 * _share, 3), Look.LAMP)
 		return
@@ -144,11 +153,11 @@ func _paint() -> void:
 		_picture.draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(size.x * 0.75, 0), Vector2(size.x * 0.75, size.y), Vector2(0, size.y)]),
 			PackedColorArray([dark, Color(dark, 0.0), Color(dark, 0.0), dark]))
 	match page:
-		"main":
+		"main", "maps":
 			Look.write(_picture, Vector2(110, 290), "BOKOM ONLINE", 150, Look.PALE, 0.0, true)
 			Look.write(_picture, Vector2(114, 340), "Sideways through a Moscow night", 30, Look.DIM)
 			for pass_by in 2: # dark edge first, then the words
-				var where := Vector2(136, 850)
+				var where := Vector2(136, _list.position.y + _list.get_child_count() * 70.0 + 38.0)
 				if pass_by == 0:
 					_picture.draw_multiline_string_outline(Look.face(), where, _about, HORIZONTAL_ALIGNMENT_LEFT, 500, 26, -1, 5, Color(0, 0, 0, 0.6))
 				else:

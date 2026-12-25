@@ -1,11 +1,12 @@
 extends Check
 ## Does anything between 0.4 and 2.6 m high stand on a road? Needs a window,
 ## because without one the engine forgets where scattered objects are:
-##   godot --path game -s res://tests/clear_road.gd
+##   godot --path game -s res://tests/clear_road.gd -- estate
 func _init() -> void:
-	var plan := TownPlan.get_plan()
+	var args := OS.get_cmdline_user_args()
+	var plan := TownPlan.of(args[0] if args else GameMap.DEFAULT)
 	await process_frame
-	var town := Town.new(); root.add_child(town)
+	var town := Town.new(plan); root.add_child(town)
 	await town.build(func(_s): pass)
 	var bad := {}
 	for node in town.find_children("*", "GeometryInstance3D", true, false):

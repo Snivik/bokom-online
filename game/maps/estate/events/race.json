@@ -1,0 +1,18 @@
+{
+	"order": 1,
+	"type": "race",
+	"name": "Night race",
+	"about": "Two laps of the estate against five locals. Traffic does not stop for you.",
+	"stops": [[0, -10], [400, 25], [410, -260], [-20, -260], [-420, -280], [-400, -15]],
+	"closed": true,
+	"laps": 2,
+	"start": 150,
+	"traffic": 5,
+	"rivals": [
+		{"name": "Михалыч", "car": "uaz469", "skill": 0.74},
+		{"name": "Лёха", "car": "2101", "paint": [0.62, 0.36, 0.045], "skill": 0.79},
+		{"name": "Толян", "car": "2105", "paint": [0.34, 0.022, 0.012], "skill": 0.84},
+		{"name": "Витёк", "car": "2105", "paint": [0.018, 0.032, 0.095], "skill": 0.88},
+		{"name": "Серёга", "car": "2108", "skill": 0.93}
+	]
+}

@@ -1,0 +1,82 @@
+class_name GameMap
+extends RefCounted
+## A map as it is stored: maps/<id>/map.json, and one file per event beside it.
+## docs/map-format.md explains the files. Maps in the player's own folder work
+## too (user://maps), so friends can swap them. They are only data, never code.
+
+const PLACES := ["res://maps", "user://maps"]
+const DEFAULT := "estate"
+const FORMAT := 1
+
+var id: String
+var folder: String
+var data: Dictionary
+var events: Array[Dictionary] = [] # in the order of the menu; `id` is the file's name
+
+
+## The ids of all maps there are.
+static func ids() -> PackedStringArray:
+	var found := PackedStringArray()
+	for place: String in PLACES:
+		for folder in DirAccess.get_directories_at(place) if DirAccess.dir_exists_absolute(place) else PackedStringArray():
+			if not folder in found and FileAccess.file_exists("%s/%s/map.json" % [place, folder]):
+				found.append(folder)
+	return found
+
+
+## Null if there is no such map, or it is broken.
+static func open(which: String) -> GameMap:
+	if which != which.get_file():
+		return null
+	for place: String in PLACES:
+		var at := "%s/%s" % [place, which]
+		var made := GameMap.new()
+		made.data = read(at + "/map.json")
+		if made.data and made.data.get("format", 0) == FORMAT and made.data.get("roads") is Array:
+			made.id = which
+			made.folder = at
+			made.read_events()
+			return made
+	return null
+
+
+## Events that come with the map, then those the player has made for it.
+func read_events() -> void:
+	events.clear()
+	for place: String in ([folder + "/events", "user://events/" + id]):
+		if not DirAccess.dir_exists_absolute(place):
+			continue
+		for file in DirAccess.get_files_at(place):
+			if file.get_extension() == "json":
+				var event := read(place.path_join(file))
+				if event.get("type") is String:
+					event.id = file.get_basename()
+					event.own = place.begins_with("user://")
+					events.append(event)
+	events.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.get("order", 99) < b.get("order", 99))
+
+
+func event(which: String) -> Dictionary:
+	for one in events:
+		if one.id == which:
+			return one
+	return {}
+
+
+static func read(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {}
+	var found: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return found if found is Dictionary else {}
+
+
+static func spot(pair: Array) -> Vector2:
+	return Vector2(pair[0], pair[1])
+
+
+## [x, z, x, z, ...] as points.
+static func line(flat: Array) -> PackedVector2Array:
+	var points := PackedVector2Array()
+	for i in range(0, flat.size() - 1, 2):
+		points.append(Vector2(flat[i], flat[i + 1]))
+	return points
