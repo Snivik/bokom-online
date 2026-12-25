@@ -47,7 +47,7 @@ func _init(town: Town, parent: Node3D, kind: String, paint: Color, plate: float,
 	beam.distance_fade_enabled = true
 	beam.distance_fade_begin = 150.0
 	beam.distance_fade_length = 40.0
-	beam.distance_fade_shadow = 70.0
+	beam.distance_fade_shadow = 38.0
 	node.add_child(beam)
 
 

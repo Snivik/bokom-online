@@ -783,7 +783,7 @@ func _markers() -> void:
 							# The arrows point into the bend: left for a driver who sees a left bend.
 							var points_left := (bend > 0.0) == (way > 0.0)
 							var face := _flat(at, road.track.heading(u + 7.0 * way) * way, 1.45)
-							boards.append(face * Transform3D(Basis.from_scale(Vector3(1.0 if points_left else -1.0, 1, 1)), Vector3.ZERO))
+							boards.append(face * Transform3D(Basis.from_scale(Vector3(-1.0 if points_left else 1.0, 1, 1)), Vector3.ZERO))
 					next_board = u + 22.0
 			u += 24.0 if road.kind == TownPlan.FOREST else 40.0
 	town.scatter(MeshKit.flat(Vector3(-0.05, 0.75, 0), Vector3(0.05, 0.75, 0), Vector3(0.05, -0.75, 0), Vector3(-0.05, -0.75, 0)), post, posts, false, 190.0)

@@ -184,7 +184,7 @@ func _mark_turns() -> void:
 				spot = from + out * (push * 0.8)
 				if game.plan.edge(spot) > 1.7:
 					break
-			var place := Transform3D(Basis.looking_at(Vector3(incoming.x, 0, incoming.y)) * Basis.from_scale(Vector3(-note.way, 1, 1)), Vector3(spot.x, 1.75, spot.y))
+			var place := Transform3D(Basis.looking_at(Vector3(incoming.x, 0, incoming.y)) * Basis.from_scale(Vector3(note.way, 1, 1)), Vector3(spot.x, 1.75, spot.y))
 			MeshKit.add(props, board, material, place, 1, false)
 			if k == 1:
 				flares.append(Transform3D(Basis.IDENTITY, Vector3(spot.x, 2.6, spot.y)))

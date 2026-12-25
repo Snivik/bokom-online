@@ -1,16 +1,28 @@
 # How the game works
 
+## The town
+- `game/town/town_plan.gd` is the whole town as data: 22 roads as lists of points, open ground, junctions, lanes and puddles. To change the map, edit `ROADS`, then run the tests. Nothing in it is random between runs, so every computer builds the same town.
+- The plan bakes a picture of 2048 x 2048 m, one pixel per metre, holding the distance to the nearest road edge: negative on the road, positive in the snow. Physics, traffic, rivals and the ground shader all read it. A snowbank is simply a place where that distance passes zero.
+- `HALF`, `LANES` and the wear of each kind of road are repeated at the top of `ground.gdshader`. Change both.
+- `town.gd` draws the ground as tiles that are finer near the car. `scenery.gd` puts up everything else and keeps things from overlapping. It all builds in about a second.
+- `plan.route(stops, closed, shut)` makes one line through junctions by the shortest way. `shut` names roads it must not use. Without that, making a road longer can quietly send a route another way.
+
 ## Driving
 - `game/car/car_model.gd` is Bokom's model and knows nothing about the game. Its yaw is positive to the right, the opposite of Godot's.
-- `game/night_drive/player_car.gd` adds key smoothing, snowbanks and contact with other cars. It runs 120 times a second whatever the frame rate, and the picture is drawn between two ticks. It needs no window, so a server can run it.
-- `game/night_drive/traffic.gd` moves the other cars. They keep their lane and brake for whatever is ahead. A knocked car slides, flashes its lights, then drives on, or restarts out of sight if it faces the wrong way.
-- Puddles sit in the wheel tracks (`street.gd`). Any car that hits one throws slush. Slush that reaches your car covers the glass, and some of it freezes on.
-- Snowbanks are the walls. They start 4.85 m from the middle and hold the car before lamp posts and parked cars, so those have no collision of their own yet.
+- `town/sim.gd` moves everything 120 times a second whatever the frame rate, and the picture is drawn between two ticks. It needs no window, so a server can run it.
+- `town/free_car.gd` is a car with real handling: yours, a rival's, later a friend's. It adds key smoothing, snowbanks and slush. `town/traffic.gd` holds simpler cars that follow lanes, give way at junctions and restart out of sight. `town/bump.gd` handles contact between any two of them.
+- `town/rival.gd` drives a FreeCar with the same controls as you. It pulls a line tight through the route, works out how fast each bend can be taken, goes round slower cars, and reverses out of snowbanks. It never cheats with extra grip.
+- Any car that hits a puddle throws slush. Slush that reaches your car covers the glass, and some of it freezes on.
+- Snowbanks hold cars before lamp posts and parked cars, so those have no collision of their own yet.
 
-## The street
-- It repeats every 1,000 m. It is built once in five segments, and whole segments hop to stay around the driver. The car never teleports, so fog and falling snow show no seam.
-- Shaders use world position, so every pattern scale must have at most three decimals. Otherwise the seam shows.
-- World coordinates keep growing. After very long drives (roughly 100 km) precision will suffer, and the world will need to be moved back to zero.
+## Events
+- An event is a script in `game/events/` that extends `TownEvent`. It gets a countdown, called bends, arrow boards, flares and a results table. Give it a line in `events` in `night_drive.gd` and in `EVENTS` in `menu/game_menu.gd`.
+- Progress counts only near the route, so cutting across town gains nothing.
+- The race stays close on purpose. Rivals far ahead ease off and rivals behind push a little (`pace` in `night_race.gd`).
+- The rally times to beat come from `PAR`, the time of a computer driver at the limit. If the route changes, `tests/drive_test.gd` fails and prints the new time.
+
+## Frame rate
+- The game draws about 1080 lines and upscales. If it cannot hold about 56 fps it draws fewer, in small steps, and undoes a step that did not help (`_keep_up` in `night_drive.gd`).
 
 ## The cabin
 - `game/night_drive/cabin.gd` is the VAZ-2105 model with live parts put into it: dials, radio, mirrors, glass, wipers, coins, the card and the tree. The model's own dials, mirror faces and wipers are left out.
@@ -40,4 +52,7 @@
 - A font used in `_draw` must be kept in a member, or the text disappears.
 - Shake at speed came from sampling road bumps too fast for the frame rate, so their pace is capped. Hiss came from white noise in the road sound. `tests/comfort_test.gd` guards both.
 - Snow patterns must mix in height as well as ground position, or they run down car sides as stripes.
+- Without a window, the engine forgets the places of scattered (MultiMesh) objects and returns zeros. Checks that need them must open a window.
+- Headlights graze the ground, so they exaggerate every bump in the snow. A little too much relief looks like cobblestones.
+- A mesh joined from parts with and without an index loses the parts without one. Call `index()` on the surface first.
 - Godot ends with code 0 when a test script fails to load. `tools/test.sh` checks for that itself.

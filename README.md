@@ -4,7 +4,7 @@ A multiplayer, free-roam winter driving game set at night in a snowbound Moscow 
 
 It grows out of [Bokom](docs/reference-bokom.md), a single-player browser drift game.
 
-**Status:** milestone 0 is approved by the owner. Its street can be driven in a VAZ-2105, among real car models. Next is milestone 1. The engine is Godot 4.8, and the game is in `game/`.
+**Status:** a whole town to drive in, with a night race, a rally stage and a drift contest. It is single player so far. Playing together (milestone 1) is next. The engine is Godot 4.8, and the game is in `game/`.
 
 | Read | For |
 |---|---|
@@ -15,15 +15,30 @@ It grows out of [Bokom](docs/reference-bokom.md), a single-player browser drift 
 | [memory/MEMORY.md](memory/MEMORY.md) | Project memory for AI sessions |
 | [CREDITS.md](CREDITS.md) | Who made the car models, and their licences |
 
-## Night drive
+## Play
 
-![Behind a Lada on the night street, from the driver's seat](docs/images/behind-a-lada.jpg)
+![Six Ladas on the start line of the night race](docs/images/race-start.jpg)
 
 Needs [Godot 4.8](https://godotengine.org/download). On a Mac with Godot in Applications, from this folder:
 
 ```bash
 /Applications/Godot.app/Contents/MacOS/Godot --path game
 ```
+
+The game opens with a menu:
+
+| | |
+|---|---|
+| **Free roam** | About 20 km of road: an avenue, side streets, dacha lanes, garage rows and a dark forest ring road |
+| **Night race** | Two laps of the estate, 2.2 km each, against five locals and ordinary traffic |
+| **Rally stage** | 4.7 km through the forest, the garages and the dachas against the clock, with every bend called out |
+| **Drift contest** | 90 seconds in the supermarket car park. Long, fast slides score, lamp posts count double, snowbanks take the points back |
+
+In an event, the phone on the dashboard shows the way. Best results are kept on your computer.
+
+![A bend on the rally stage, lit by a flare](docs/images/rally-stage.jpg)
+
+![The town map with the race route](docs/images/town-map.jpg)
 
 | Do | Keyboard | Gamepad |
 |---|---|---|
@@ -32,11 +47,12 @@ Needs [Godot 4.8](https://godotengine.org/download). On a Mac with Godot in Appl
 | Heater: off, low, high | H | X |
 | Wipers slower, faster | Q, E | D-pad down, up |
 | Look around | Mouse | Right stick |
-| Back on the road | R | Y |
-| Let the car drive itself | 1, 2, 3 | |
-| Pause, hide text, quit | P, T, Esc | |
+| Map | M | View / Select |
+| Back on the road (costs 5 seconds in the rally) | R | Y |
+| Let the car drive itself, in free roam | 1, 2, 3 | |
+| Menu and pause, list of keys | Esc or P, T | Menu / Start |
 
-The car starts frozen over, and no heater setting is right for long:
+In free roam the car starts frozen over, and no heater setting is right for long:
 
 | Heater | Windscreen | Side windows | Fog |
 |---|---|---|---|
@@ -56,4 +72,4 @@ Runs every test side by side in a few seconds (needs Node and Godot):
 tools/test.sh
 ```
 
-`tools/pictures.sh` photographs a scripted drive, for judging the look.
+`tools/pictures.sh` photographs the game, for judging the look. `game/tests/clear_road.gd` checks that nothing stands on a road, and needs a window.

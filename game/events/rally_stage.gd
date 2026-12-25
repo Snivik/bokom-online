@@ -15,6 +15,7 @@ const SPLITS := [0.25, 0.5, 0.75]
 
 var mine: Progress
 var passed := 0
+var _lamps := {} # headlight -> [energy, range, angle] as they were
 
 
 static func make_route(plan: TownPlan) -> Track:
@@ -28,6 +29,12 @@ func prepare() -> void:
 	game.player.place(route.at(START), route.heading(START))
 	mine = Progress.new(route, game.player.at())
 	game.traffic.awake = 0 # the stage is closed
+	# A row of extra lamps on the bumper: the forest is dark and the bends come fast.
+	for beam: SpotLight3D in game.headlights:
+		_lamps[beam] = [beam.light_energy, beam.spot_range, beam.rotation]
+		beam.light_energy *= 3.2
+		beam.spot_range *= 1.7
+		beam.rotation.x += deg_to_rad(2.2)
 	game.hud.say("Rally stage", "%.1f km · forest, garages, dachas · Серёга: %s" % [route.length / 1000.0, Look.time(PAR * LOCALS[0][1])], COUNTDOWN - 1.0)
 
 
@@ -67,6 +74,13 @@ func _results() -> void:
 			place = i + 1
 	var new_best: bool = game.records.beat("rally", clock, true)
 	finish(["Победа!", "Second", "Third", "Fourth", "Fifth", "Last"][place - 1], "Stage time %s%s" % [Look.time(clock), " · your best so far" if new_best else ""], rows)
+
+
+func leave() -> void:
+	for beam: SpotLight3D in _lamps:
+		beam.light_energy = _lamps[beam][0]
+		beam.spot_range = _lamps[beam][1]
+		beam.rotation = _lamps[beam][2]
 
 
 func rescue() -> void:
