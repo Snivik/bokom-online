@@ -63,6 +63,8 @@ func step() -> void:
 				for x in range(-1, 2):
 					for parked: Standing in here.standing.get(cell + Vector2i(x, y), []):
 						Bump.touch(cars[i], parked)
+	for friend in friends:
+		friend.tally()
 	if traffic:
 		traffic.tick(TICK, cars, eye)
 

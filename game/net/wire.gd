@@ -4,11 +4,11 @@ class_name Wire
 ## a second, are packed tightly. Whatever arrives may be broken or made up, so
 ## everything read here is checked, and nothing read can carry code.
 
-const PROTOCOL := 1 # raise it whenever old and new games would misunderstand each other
+const PROTOCOL := 2 # raise it whenever old and new games would misunderstand each other
 const PORT := 24640 # UDP, and TCP for those whose provider cuts UDP
 const LOBBY_PORT := 24650
 
-enum {HELLO = 1, STATE, PING, PICK_MAP, # from a game
+enum {HELLO = 1, STATE, PING, PICK_MAP, HIT, # from a game; HIT also from a server
 	WELCOME = 10, REFUSED, JOINED, LEFT, WORLD, PONG, MOVING, CHOOSER} # from a server
 
 const CAR := 22 # bytes of a player's car
@@ -219,6 +219,27 @@ static func ping(mine: int) -> PackedByteArray:
 	var out := PackedByteArray([PING, 0, 0, 0, 0])
 	out.encode_u32(1, mine)
 	return out
+
+
+## A hit: to the server with the id of who was hit, from the server with the id of who did it.
+static func hit(id: int, impulse: Vector2, spin: float) -> PackedByteArray:
+	var out := PackedByteArray([HIT, id])
+	out.resize(14)
+	out.encode_float(2, impulse.x)
+	out.encode_float(6, impulse.y)
+	out.encode_float(10, spin)
+	return out
+
+
+## [id, impulse, spin], or nothing if it makes no sense.
+static func read_hit(packet: PackedByteArray) -> Array:
+	if packet.size() != 14:
+		return []
+	var impulse := Vector2(packet.decode_float(2), packet.decode_float(6))
+	var spin := packet.decode_float(10)
+	if not impulse.is_finite() or not is_finite(spin) or impulse.length() > 1e6 or absf(spin) > 1e7:
+		return []
+	return [packet[1], impulse, spin]
 
 
 static func pong(theirs: int, time: float) -> PackedByteArray:

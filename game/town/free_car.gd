@@ -30,6 +30,8 @@ var slush_side := 0.0 # -1 left wheels, 1 right
 var drop := 0.0 # how hard a wheel fell into a hole since last read, 0 to 1
 var held := false # on the start line: engine runs, wheels do not
 var towed := false # something else moves it, see `tow`
+var given := Vector2.ZERO # impulse a mirrored car got here from others, for its own computer to know
+var given_spin := 0.0
 var mirrored := false # somebody drives it on another computer, see `mirror`
 var rolled := 0.0 # metres driven, for the wheels
 var level := 0 # which of the roads above each other it is on, see TownPlan.level_at
@@ -235,6 +237,9 @@ func velocity_at(arm: Vector2) -> Vector2:
 
 
 func shove(impulse: Vector2, arm: Vector2) -> void:
+	if mirrored:
+		given += impulse
+		given_spin += arm.cross(impulse)
 	model.push(impulse, arm.dot(model.forward()), arm.dot(model.right()))
 
 

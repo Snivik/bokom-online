@@ -37,7 +37,7 @@ done
 run places "$GODOT" --headless --path game -s res://tests/places_test.gd & pids="$pids $!"
 run cats-start "$GODOT" --headless --path game -s res://tests/cats_test.gd -- start & pids="$pids $!"
 run lobby node --test lobby/lobby.test.mjs & pids="$pids $!"
-for part in wire guess; do
+for part in wire guess hits; do
 	run "net-$part" "$GODOT" --headless --path game -s res://tests/net_test.gd -- "$part" & pids="$pids $!"
 done
 bad=0

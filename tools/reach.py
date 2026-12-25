@@ -9,6 +9,7 @@ import json
 import statistics
 import sys
 import time
+import urllib.error
 import urllib.request
 
 API = 'https://api.globalping.io/v1/measurements'
@@ -19,8 +20,13 @@ WHERE = [('Russian homes', {'country': 'RU', 'tags': ['eyeball-network'], 'limit
 def call(url, body=None):
     asked = urllib.request.Request(url, data=json.dumps(body).encode() if body else None,
                                    headers={'content-type': 'application/json', 'user-agent': 'reach-check'})
-    with urllib.request.urlopen(asked, timeout=20) as answer:
-        return json.load(answer)
+    try:
+        with urllib.request.urlopen(asked, timeout=20) as answer:
+            return json.load(answer)
+    except urllib.error.HTTPError as problem:
+        if problem.code == 429:
+            sys.exit(f"The free tests are used up. More in {int(problem.headers.get('x-ratelimit-reset', 3600)) // 60 + 1} minutes")
+        raise
 
 
 if len(sys.argv) < 2:
