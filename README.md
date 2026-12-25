@@ -74,7 +74,7 @@ tools/build.sh windows
 tools/build.sh mac
 ```
 
-Each makes a zip in `builds/` with the game, a readme for players, the credits and all licences. They need Godot's export templates of the same version (in Godot: Editor > Manage Export Templates). Share them for free only, and always with the credits inside. The phone number on the dashboard card is part of the builds.
+Each makes a zip in `builds/` with the game, a readme for players, the credits and all licences. The game in it opens straight in free roam on the cats map; Esc leads to the menu with the races and the other map. They need Godot's export templates of the same version (in Godot: Editor > Manage Export Templates). Share them for free only, and always with the credits inside. The phone number on the dashboard card is part of the builds.
 
 The Mac build is for Apple silicon only.
 

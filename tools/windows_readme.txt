@@ -1,5 +1,7 @@
 BOKOM ONLINE
 Sideways through a Moscow night. An early version, single player so far.
+It opens straight in free roam. The first start can take a minute or more and may
+look stuck, because the graphics are being prepared. Later starts are quicker.
 
 START
 1. Unpack the whole folder. Keep BokomOnline.exe and BokomOnline.pck together.
@@ -13,13 +15,19 @@ NEEDS
 KEYS (press T in the game to see them)
 W A S D or arrows    Drive             Space   Handbrake
 H    Heater: off, low, high            Q  E    Wipers slower, faster
-R    Back on the road                  M       Map
-Mouse  Look around                     Esc     Menu
+F    Washer fluid                      R       Back on the road
+M    Map                               Mouse   Look around
+Esc  Menu: races and the other map     Tab     Sliders for the windows
 A gamepad works too.
 
 THE GLASS
-Free roam starts with a frozen car. High heat clears it, but soon fogs it up.
-Switch the heater off and the fog goes, but the ice comes back. Keep switching.
+You start with clear windows. Without heat they freeze over from the edges, and
+low may not be enough at high speed. High heat melts everything, but hot glass
+fogs up. If you only want to look around, press Tab and choose "Always clear".
+
+THIS IS A TEST
+Please tell the person who sent it: which graphics card you have, whether it
+runs smoothly, and what looks wrong. A screenshot helps a lot.
 
 SOMETHING WRONG?
 If it does not start, open a command prompt in this folder and try:
