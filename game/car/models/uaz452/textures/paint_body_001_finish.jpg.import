@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://ba7uu7pt6lijt"
 path.s3tc="res://.godot/imported/paint_body_001_finish.jpg-8b6fb56a7734463a93f9aac5434b4fad.s3tc.ctex"
+path.etc2="res://.godot/imported/paint_body_001_finish.jpg-8b6fb56a7734463a93f9aac5434b4fad.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://car/models/uaz452/textures/paint_body_001_finish.jpg"
-dest_files=["res://.godot/imported/paint_body_001_finish.jpg-8b6fb56a7734463a93f9aac5434b4fad.s3tc.ctex"]
+dest_files=["res://.godot/imported/paint_body_001_finish.jpg-8b6fb56a7734463a93f9aac5434b4fad.s3tc.ctex", "res://.godot/imported/paint_body_001_finish.jpg-8b6fb56a7734463a93f9aac5434b4fad.etc2.ctex"]
 
 [params]
 

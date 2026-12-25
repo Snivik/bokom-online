@@ -29,7 +29,7 @@ var face := SystemFont.new()
 
 
 func _init() -> void:
-	face.font_names = PackedStringArray(["DIN Alternate", "Helvetica Neue", "Arial"])
+	face.font_names = PackedStringArray(["DIN Alternate", "Bahnschrift", "Helvetica Neue", "Arial", "DejaVu Sans"])
 	face.font_weight = 600
 
 

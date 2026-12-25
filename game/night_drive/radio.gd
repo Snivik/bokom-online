@@ -8,7 +8,7 @@ var title := "НОЧНОЕ РАДИО  104.2 FM   ·   ЗА ОКНОМ −14°  
 
 
 func _init() -> void:
-	face.font_names = PackedStringArray(["Menlo", "Courier New"])
+	face.font_names = PackedStringArray(["Menlo", "Consolas", "DejaVu Sans Mono", "Courier New"])
 	face.font_weight = 700
 
 

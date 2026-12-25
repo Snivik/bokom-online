@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://c5xn12an7rk7d"
 path.s3tc="res://.godot/imported/light_colour.jpg-0f66e40384143c8e4366a7599e62d991.s3tc.ctex"
+path.etc2="res://.godot/imported/light_colour.jpg-0f66e40384143c8e4366a7599e62d991.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://car/models/uaz469/textures/light_colour.jpg"
-dest_files=["res://.godot/imported/light_colour.jpg-0f66e40384143c8e4366a7599e62d991.s3tc.ctex"]
+dest_files=["res://.godot/imported/light_colour.jpg-0f66e40384143c8e4366a7599e62d991.s3tc.ctex", "res://.godot/imported/light_colour.jpg-0f66e40384143c8e4366a7599e62d991.etc2.ctex"]
 
 [params]
 

@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://bkn67bk5ggnn8"
 path.s3tc="res://.godot/imported/paint_body_bumps.jpg-d4db94c99a5f9a0f80e0ab3cb7373d18.s3tc.ctex"
+path.etc2="res://.godot/imported/paint_body_bumps.jpg-d4db94c99a5f9a0f80e0ab3cb7373d18.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://car/models/uaz469/textures/paint_body_bumps.jpg"
-dest_files=["res://.godot/imported/paint_body_bumps.jpg-d4db94c99a5f9a0f80e0ab3cb7373d18.s3tc.ctex"]
+dest_files=["res://.godot/imported/paint_body_bumps.jpg-d4db94c99a5f9a0f80e0ab3cb7373d18.s3tc.ctex", "res://.godot/imported/paint_body_bumps.jpg-d4db94c99a5f9a0f80e0ab3cb7373d18.etc2.ctex"]
 
 [params]
 

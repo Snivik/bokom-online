@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://buwyff0y4v0sy"
 path.s3tc="res://.godot/imported/salon4_bumps.jpg-2b78e5dffd94ee609e63bcf945a6a153.s3tc.ctex"
+path.etc2="res://.godot/imported/salon4_bumps.jpg-2b78e5dffd94ee609e63bcf945a6a153.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://car/models/2108/textures/salon4_bumps.jpg"
-dest_files=["res://.godot/imported/salon4_bumps.jpg-2b78e5dffd94ee609e63bcf945a6a153.s3tc.ctex"]
+dest_files=["res://.godot/imported/salon4_bumps.jpg-2b78e5dffd94ee609e63bcf945a6a153.s3tc.ctex", "res://.godot/imported/salon4_bumps.jpg-2b78e5dffd94ee609e63bcf945a6a153.etc2.ctex"]
 
 [params]
 

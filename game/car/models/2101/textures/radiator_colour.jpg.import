@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://cfldonfwdv7sl"
 path.s3tc="res://.godot/imported/radiator_colour.jpg-7042f9102195b50d9cadc98901eec6c7.s3tc.ctex"
+path.etc2="res://.godot/imported/radiator_colour.jpg-7042f9102195b50d9cadc98901eec6c7.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://car/models/2101/textures/radiator_colour.jpg"
-dest_files=["res://.godot/imported/radiator_colour.jpg-7042f9102195b50d9cadc98901eec6c7.s3tc.ctex"]
+dest_files=["res://.godot/imported/radiator_colour.jpg-7042f9102195b50d9cadc98901eec6c7.s3tc.ctex", "res://.godot/imported/radiator_colour.jpg-7042f9102195b50d9cadc98901eec6c7.etc2.ctex"]
 
 [params]
 

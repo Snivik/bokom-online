@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://dksfe2r74rf3x"
 path.s3tc="res://.godot/imported/turnsignals_finish.jpg-55edb5300e860f63dabdb0cb0640698a.s3tc.ctex"
+path.etc2="res://.godot/imported/turnsignals_finish.jpg-55edb5300e860f63dabdb0cb0640698a.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://car/models/2105/textures/turnsignals_finish.jpg"
-dest_files=["res://.godot/imported/turnsignals_finish.jpg-55edb5300e860f63dabdb0cb0640698a.s3tc.ctex"]
+dest_files=["res://.godot/imported/turnsignals_finish.jpg-55edb5300e860f63dabdb0cb0640698a.s3tc.ctex", "res://.godot/imported/turnsignals_finish.jpg-55edb5300e860f63dabdb0cb0640698a.etc2.ctex"]
 
 [params]
 

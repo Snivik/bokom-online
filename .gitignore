@@ -5,3 +5,4 @@
 .godot/
 *.tmp
 /captures/
+/builds/
