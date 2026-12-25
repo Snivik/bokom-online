@@ -8,7 +8,7 @@ const MASS := CarModel.MASS
 const INERTIA := CarModel.YAW_INERTIA
 const HALF_LONG := 2.15
 const HALF_WIDE := 0.85
-const BANK_DEEP := 1.5 # how far a car can dig into a snowbank
+const BANK_DEEP := 1.5 # how far a car can dig into a snowbank of the usual width
 
 var plan: TownPlan
 var model := CarModel.new()
@@ -31,6 +31,8 @@ var drop := 0.0 # how hard a wheel fell into a hole since last read, 0 to 1
 var held := false # on the start line: engine runs, wheels do not
 var towed := false # something else moves it, see `tow`
 var rolled := 0.0 # metres driven, for the wheels
+var level := 0 # which of the roads above each other it is on, see TownPlan.level_at
+var high := 0.0 # height of the ground under it
 
 var _was := Vector3.ZERO # x, z, yaw one tick ago
 var _in_puddle := [0.0, 0.0]
@@ -40,7 +42,7 @@ func _init(on: TownPlan) -> void:
 	plan = on
 
 
-func place(at: Vector2, forward: Vector2, speed := 0.0) -> void:
+func place(at: Vector2, forward: Vector2, speed := 0.0, on_level := 0) -> void:
 	model = CarModel.new()
 	model.x = at.x
 	model.z = at.y
@@ -51,6 +53,8 @@ func place(at: Vector2, forward: Vector2, speed := 0.0) -> void:
 	while model.gear < 4 and speed > CarModel.SHIFT_UP_SPEED[model.gear + 1]:
 		model.gear += 1
 	_was = Vector3(model.x, model.z, model.yaw)
+	level = on_level
+	high = plan.height(at, level)
 	steering = 0.0
 	reversing = false
 	bank_force = 0.0
@@ -73,9 +77,17 @@ func tick(dt: float) -> void:
 		model.rpm = lerpf(model.rpm, 900.0 + 4200.0 * gas, dt * 5.0)
 		return
 	rolled += model.vx * dt
-	model.step(steering, gas, brakes, handbrake, reversing, plan.grip(at()), dt)
+	model.step(steering, gas, brakes, handbrake, reversing, plan.grip(at(), level), dt)
+	_climb()
+	if plan.relief:
+		model.push(-plan.climb(at(), level) * CarModel.MASS * 9.81 * dt, 0.0, 0.0) # rolls downhill
 	_banks(dt)
 	_puddles(dt)
+
+
+func _climb() -> void:
+	level = plan.level_at(at(), high)
+	high = plan.height(at(), level)
 
 
 ## Put the car where the autopilot says, and make up what its engine and springs would do.
@@ -102,12 +114,13 @@ func tow(to: Vector2, forward_to: Vector2, speed: float, dt: float) -> void:
 	model.throttle = 0.35
 	bank_force = 0.0
 	bank_side = 0.0
+	_climb()
 	_puddles(dt)
 
 
 ## Where to draw the car, `t` of the way from the last tick to this one.
 func pose(t: float) -> Transform3D:
-	return Transform3D(Basis(Vector3.UP, -lerpf(_was.z, model.yaw, t)), Vector3(lerpf(_was.x, model.x, t), 0.0, lerpf(_was.y, model.z, t)))
+	return plan.settle(Transform3D(Basis(Vector3.UP, -lerpf(_was.z, model.yaw, t)), Vector3(lerpf(_was.x, model.x, t), 0.0, lerpf(_was.y, model.z, t))), level)
 
 
 ## Slush drags on the wheels that run through it and sprays out to that side.
@@ -115,7 +128,7 @@ func _puddles(dt: float) -> void:
 	var pace := model.speed
 	for i in 2:
 		var across := -0.70 if i == 0 else 0.70
-		var deep := plan.puddle_at(at() + forward() * 1.3 + right() * across) if pace > 0.5 else 0.0
+		var deep := plan.puddle_at(at() + forward() * 1.3 + right() * across, level) if pace > 0.5 else 0.0
 		if deep > 0.0:
 			var pull := 850.0 * deep * clampf(pace / 12.0, 0.0, 1.2)
 			model.push(-model.velocity().normalized() * pull * dt, 1.3, across)
@@ -131,20 +144,21 @@ func _puddles(dt: float) -> void:
 
 ## Soft at first, then packed solid: a glancing slide bounces off, a hard one digs in.
 func _banks(dt: float) -> void:
-	edge = plan.edge(at())
+	edge = plan.edge(at(), level)
 	bank_force = move_toward(bank_force, 0.0, dt * 4.0)
 	if edge < -2.45:
 		bank_side = 0.0
 		return
+	var most := BANK_DEEP * plan.kind_at(at(), level).spread
 	var deepest := 0.0
 	var way_back := Vector2.ZERO
 	for ahead: float in [HALF_LONG, -HALF_LONG]:
 		for across: float in [HALF_WIDE, -HALF_WIDE]:
 			var corner := at() + forward() * ahead + right() * across
-			var depth := plan.edge(corner)
+			var depth := plan.edge(corner, level)
 			if depth <= 0.0:
 				continue
-			var out := plan.outward(corner)
+			var out := plan.outward(corner, level)
 			var along := Vector2(-out.y, out.x)
 			if depth > deepest:
 				deepest = depth
@@ -157,7 +171,7 @@ func _banks(dt: float) -> void:
 				hit = maxf(hit, outward * minf(depth * 2.0, 1.0) * 0.55)
 			else:
 				press *= 0.45 # crushed snow does not spring back
-			if depth > BANK_DEEP and outward > 0.0:
+			if depth > most and outward > 0.0:
 				press = maxf(press, model.mass_at(ahead, across, out) * outward)
 			model.push(-out * press, ahead, across)
 			# Snow drags on whatever is ploughing through it.
@@ -167,8 +181,8 @@ func _banks(dt: float) -> void:
 			bank_force = maxf(bank_force, clampf(press / 160.0, 0.0, 1.0))
 	if deepest <= 0.0:
 		bank_side = 0.0
-	elif deepest > BANK_DEEP:
-		shift(way_back * (deepest - BANK_DEEP))
+	elif deepest > most:
+		shift(way_back * (deepest - most))
 
 
 # What Bump needs from anything that can be hit.

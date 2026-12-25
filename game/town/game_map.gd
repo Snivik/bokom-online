@@ -32,9 +32,12 @@ static func open(which: String) -> GameMap:
 		var at := "%s/%s" % [place, which]
 		var made := GameMap.new()
 		made.data = read(at + "/map.json")
-		if made.data and made.data.get("format", 0) == FORMAT and made.data.get("roads") is Array:
+		if made.data and made.data.get("format", 0) == FORMAT and (made.data.get("roads") is Array or made.data.get("streets") is String):
 			made.id = which
 			made.folder = at
+			for part: String in ["streets", "scenery", "dressing", "paint", "places"]: # big ones have files of their own
+				if made.data.get(part) is String:
+					made.data.merge(read(at.path_join(str(made.data[part]).get_file())))
 			made.read_events()
 			return made
 	return null
@@ -61,6 +64,11 @@ func event(which: String) -> Dictionary:
 		if one.id == which:
 			return one
 	return {}
+
+
+## How far one sees, in metres: there the haze has swallowed everything.
+func view() -> float:
+	return data.get("view", 380.0)
 
 
 static func read(path: String) -> Dictionary:

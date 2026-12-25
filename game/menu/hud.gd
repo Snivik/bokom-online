@@ -57,8 +57,8 @@ func _process(delta: float) -> void:
 	_panel.queue_redraw()
 
 
-const KEYS := [["W A S D, arrows", "Drive", "Triggers, left stick"], ["Space", "Handbrake", "A"], ["H", "Heater: off, low, high", "X"], ["Q  E", "Wipers slower, faster", "D-pad"],
-	["R", "Back on the road", "Y"], ["M", "Map", "View / Select"], ["Mouse", "Look around", "Right stick"], ["1  2  3", "Let the car drive itself", ""], ["T", "Hide this", ""], ["Esc", "Menu", "Menu / Start"]]
+const KEYS := [["W A S D, arrows", "Drive", "Triggers, left stick"], ["Space", "Handbrake", "A"], ["H", "Heater: off, low, high", "X"], ["Q  E", "Wipers slower, faster", "D-pad"], ["F", "Washer fluid", "L1"],
+	["R", "Back on the road", "Y"], ["M", "Map", "View / Select"], ["Mouse", "Look around", "Right stick"], ["1  2  3", "Let the car drive itself", ""], ["Tab", "Sliders for the windows", ""], ["T", "Hide this", ""], ["Esc", "Menu", "Menu / Start"]]
 
 
 func _paint() -> void:
@@ -80,9 +80,9 @@ func _paint() -> void:
 			Look.write(_panel, Vector2(wide * 0.5, 300), _title, 82, Color(Look.PALE, fade), 0.5, true)
 		Look.write(_panel, Vector2(wide * 0.5, 346), _words, 27, Color(Look.PALE, fade * 0.85), 0.5)
 	if controls_shown:
-		_panel.draw_rect(Rect2(40, 1080 - 480, 690, 440), Color(Look.NIGHT, 0.82))
+		_panel.draw_rect(Rect2(40, 1080 - 562, 690, 522), Color(Look.NIGHT, 0.82))
 		for i in KEYS.size():
-			var at := Vector2(68, 1080 - 436 + i * 41)
+			var at := Vector2(68, 1080 - 518 + i * 41)
 			Look.write(_panel, at, KEYS[i][0], 25, Look.LAMP)
 			Look.write(_panel, at + Vector2(210, 0), KEYS[i][1], 25, Look.PALE)
 			Look.write(_panel, at + Vector2(640, 0), KEYS[i][2], 21, Look.DIM, 1.0)

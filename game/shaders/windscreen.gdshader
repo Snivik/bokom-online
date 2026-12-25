@@ -26,10 +26,19 @@ uniform vec2 pivot_b = vec2(0.08, -0.02);
 uniform float blade = 0.60;
 uniform vec2 glass_half = vec2(0.72, 0.86); // half width at the base, height
 uniform float glass_taper = 0.135;
-uniform float ice_wiped = 0.0; // ice the blades are scraping at
-uniform float ice_edge = 0.1; // ice where no blade reaches
-uniform float fog = 0.0; // breath on the inside
-uniform float warmth = 0.0; // of the glass; it thaws first where the warm air comes up
+// The tiles of this window, row by row from the bottom left; see glass_pane.gd.
+uniform sampler2D tile_air : filter_nearest, repeat_disable; // temperature, fog inside, alcohol, warm air
+uniform sampler2D tile_still : filter_nearest, repeat_disable; // ice, snow, water where no blade reaches
+uniform sampler2D tile_swept : filter_nearest, repeat_disable; // under the blades, and when the last stroke began
+uniform sampler2D tile_before : filter_nearest, repeat_disable; // the same before that stroke
+uniform vec2 tile_half = vec2(0.625, 0.469); // half the width and the height they cover
+uniform vec4 states[2]; // where the states meet, in degrees
+uniform float missing[24]; // share each part of the blades leaves in this stroke
+uniform float missed[24]; // and in the one before
+uniform float began = -999.0; // when this stroke began
+uniform float run = 0.0; // how far hot water has run up the glass, in metres
+uniform float side_pane = 0.0; // 1 on the side windows
+uniform float show_tiles = 0.0; // paint the temperatures on the glass
 // Lamps to flare: position in the world, and colour times brightness.
 uniform vec3 lamp_at[16];
 uniform vec3 lamp_colour[16];
@@ -53,6 +62,47 @@ vec4 wiped_at(vec2 p, vec2 pivot) {
 	if (r < 0.10 || r > blade || a < 0.0 || a > 1.0) return vec4(-999.0, -999.0, 0.0, 0.0);
 	int i = int(a * 127.0);
 	return vec4(mix(crossed[i], crossed[min(i + 1, 127)], fract(a * 127.0)), 1.0, a * 127.0);
+}
+
+// Smooth between the four tiles around a spot.
+vec4 tiles(sampler2D from, vec2 p) {
+	ivec2 size = textureSize(from, 0);
+	vec2 g = vec2(p.x + tile_half.x, p.y) / vec2(2.0 * tile_half.x, tile_half.y) * vec2(size) - 0.5;
+	ivec2 b = ivec2(floor(g));
+	vec2 f = fract(g);
+	vec4 sum = vec4(0.0);
+	for (int i = 0; i < 4; i++) {
+		ivec2 o = ivec2(i & 1, i >> 1);
+		vec2 w = mix(1.0 - f, f, vec2(o));
+		sum += texelFetch(from, clamp(b + o, ivec2(0), size - 1), 0) * w.x * w.y;
+	}
+	return sum;
+}
+
+// Ice, snow and water under the blades. Where the blade has not passed yet in this stroke, what lay there before.
+vec3 swept(vec2 p, float crossed_at) {
+	ivec2 size = textureSize(tile_swept, 0);
+	vec2 g = vec2(p.x + tile_half.x, p.y) / vec2(2.0 * tile_half.x, tile_half.y) * vec2(size) - 0.5;
+	ivec2 b = ivec2(floor(g));
+	vec2 f = fract(g);
+	vec3 sum = vec3(0.0);
+	for (int i = 0; i < 4; i++) {
+		ivec2 o = ivec2(i & 1, i >> 1);
+		vec2 w = mix(1.0 - f, f, vec2(o));
+		ivec2 at = clamp(b + o, ivec2(0), size - 1);
+		vec4 now = texelFetch(tile_swept, at, 0);
+		sum += (crossed_at >= now.a - 0.002 ? now.rgb : texelFetch(tile_before, at, 0).rgb) * w.x * w.y;
+	}
+	return sum;
+}
+
+vec3 state_colour(float t) {
+	if (t < states[0].x) return vec3(0.35, 0.45, 1.0);
+	if (t < states[0].y) return vec3(0.35, 0.80, 1.0);
+	if (t < states[0].z) return vec3(0.45, 1.0, 0.75);
+	if (t < states[0].w) return vec3(0.55, 1.0, 0.25);
+	if (t < states[1].x) return vec3(1.0, 0.80, 0.15);
+	return vec3(1.0, 0.25, 0.12);
 }
 
 // How thick the slush is here. `rest` is what one pass of a blade leaves behind.
@@ -128,50 +178,86 @@ void fragment() {
 	float n2 = texture(noise, p * 11.0).r;
 	float n3 = texture(noise, p * 23.0 + 0.4).r;
 	float reach = wiped.z;
-	float lately = reach * smoothstep(9.0, 5.5, age); // with the wipers off, ice closes over again
+	float still_dry = reach * smoothstep(9.0, 5.5, age); // with the wipers off, drops close over the arcs again
+
+	// What the tiles say. A little wobble hides their edges.
+	vec2 on = p + UV2;
+	vec2 wobble = on + (vec2(n, n2) - 0.5) * 0.030;
+	vec4 air = tiles(tile_air, wobble);
+	vec3 lies = reach > 0.5 ? swept(p, wiped.x) : tiles(tile_still, wobble).rgb;
+	float warm = smoothstep(states[0].y, states[0].z, air.r); // slush gets wet and clear
+	float hot = smoothstep(states[0].z, states[0].w + 4.0, air.r);
 
 	// Distance from the edge of the glass, for frost.
 	float width = glass_half.x - glass_taper * p.y / glass_half.y;
 	float edge = min(min(width - abs(p.x), p.y + 0.01), glass_half.y - p.y);
-	// Ice grows inwards from the edges and in patches.
+	// Breath starts where the glass is hottest, with a soft, uneven rim.
+	float breath = smoothstep(0.02, 0.75, air.g * 1.15 + (n - 0.5) * 0.30 * smoothstep(0.0, 0.3, air.g) + (n2 - 0.5) * 0.10 * air.g);
+	breath *= (0.80 + 0.14 * air.g) * (0.90 + 0.10 * n3);
+
+	// Ice: a crust that grows in patches and from the edges, the same under the blades and beside them.
 	float crystals = n * 0.55 + n2 * 0.30 + n3 * 0.20 + 0.30 * smoothstep(0.13, 0.0, edge);
-	float thawed = 0.30 * warmth * smoothstep(0.24, 0.0, p.y);
-	float bar = mix(1.02, 0.16, mix(ice_edge, ice_wiped, reach)) + thawed;
+	float bar = mix(1.02, 0.16, lies.r);
 	float ice = smoothstep(bar, bar + 0.16, crystals);
-	// Under the blades it comes off in arcs, thinner with every stroke.
+	// The blades leave arcs in whatever lies under them.
 	vec2 hub = p.x < pivot_b.x + 0.06 ? pivot_a : pivot_b;
 	float arc = length(p - hub);
 	float ridges = texture(noise, vec2(arc * 3.1, hub.x)).r * 0.62 + texture(noise, vec2(arc * 11.0, 0.7)).r * 0.30 + n * 0.12 + n3 * 0.16;
-	float first = smoothstep(4.0, 9.0, wiped.x - wiped.y); // the first stroke in a while leaves more
-	float scraped = mix(1.05, 0.42, ice_wiped) - 0.14 * first * ice_wiped + thawed * 0.6;
-	ice = mix(ice, smoothstep(scraped, scraped + 0.13, ridges) * (0.75 + 0.25 * smoothstep(0.0, RHYTHM, age)), lately);
+	ice = mix(ice, ice * (0.80 + 0.45 * smoothstep(0.45, 0.70, ridges)), reach); // they only scratch it
+	float leaves = 0.0; // what the clogged parts of a blade miss
+	if (reach > 0.5) {
+		int which = p.x < pivot_b.x + 0.06 ? 0 : 12;
+		float part = clamp((arc - 0.10) / (blade - 0.10) * 12.0 - 0.5 + (n3 - 0.5) * 0.9, 0.0, 10.99);
+		int k = which + int(part);
+		bool fresh = wiped.x >= began - 0.002;
+		leaves = fresh ? mix(missing[k], missing[k + 1], fract(part)) : mix(missed[k], missed[k + 1], fract(part));
+	}
 	// UV2 tells the panes of the side windows apart.
-	float slush = slush_on(p + UV2, wiped, n2, n3, 0.7 * smoothstep(0.50, 0.66, ridges));
+	float slush = slush_on(on, wiped, n2, n3, 0.7 * smoothstep(0.50, 0.66, ridges));
+	// Slush smeared by the blades: arcs, broader and wetter as it warms up.
+	float pushed = reach * clamp(lies.g * mix(0.75, 2.3, leaves), 0.0, 1.0);
+	float turn = atan(p.y - hub.y, p.x - hub.x);
+	float drag = textureLod(noise, vec2(turn * 0.16 + arc * 0.9, arc * 7.3), 0.0).r * 0.6 + textureLod(noise, vec2(turn * 0.45, arc * 21.0 + 0.3), 0.0).r * 0.4; // streaks along the stroke
+	float arcs = ridges * 0.55 + drag * 0.50 + leaves * 0.30;
+	float smudge = smoothstep(1.02 - 0.95 * pushed, 1.30 - 0.95 * pushed, arcs) * step(0.01, pushed) * (0.30 + 0.62 * pushed) * (1.0 - 0.45 * warm);
 	float solid = smoothstep(0.02, 0.30, slush);
 	float frost = mix(ice * (0.55 + 0.75 * n2), 0.55 + 2.6 * n3 * n3 + 0.9 * (n2 - 0.4), solid);
 	// Powder: single grains at first, then a crust of fine ones between them.
 	int spoke = int(wiped.w);
 	float thick = powder_edge * (1.0 + 0.6 * smoothstep(0.07, 0.0, edge)); // it gathers at the rim
 	if (reach > 0.5) thick = mix(powder[spoke].x, powder[min(spoke + 1, 127)].x, fract(wiped.w));
+	// Snow that lies on the glass looks the same, only thicker.
+	thick = clamp(thick + lies.g * mix(1.15, 0.30, reach), 0.0, 1.0);
 	float seed = reach * powder[spoke].y;
-	vec2 at = p + UV2;
+	vec2 at = on;
 	float grain = max(grains(at, 75.0, 0.65 * thick, seed), max(grains(at, 150.0, 1.4 * thick, seed + 0.3), grains(at, 280.0, 1.6 * thick, seed + 0.6)));
 	float fine = texture(noise, at * 47.0 + seed * 0.13).r * 0.55 + n3 * 0.30 + n * 0.35;
 	float crust = smoothstep(1.00 - 1.05 * thick, 1.36 - 1.05 * thick, fine) * 0.75 + 0.38 * thick;
 	float dusted = min(max(crust, grain * (0.55 + 0.4 * thick)), 0.93) * (1.0 - solid);
-	// Fog clears first where the warm air comes up, and never evenly.
-	float breath = fog * smoothstep(1.05 - fog, 1.45 - fog, n * 0.7 + 0.45 + 0.35 * smoothstep(0.02, 0.22, p.y));
-	breath = clamp(breath, 0.0, 0.93);
 
-	float wet = wetness * (1.0 - 0.75 * max(ice_edge * (1.0 - reach), ice_wiped)); // frozen drops do not run
+	float wet = wetness * (0.30 + 1.5 * lies.b + 0.5 * warm * lies.g) * (1.0 - 0.8 * lies.r); // frozen drops do not run
 	wet = min(wet + wetting.y * step(wiped.x, wetting.x) * exp((wetting.x - clock) * 0.25), 1.9);
 	vec3 bend = drops(p, 210.0, age, 0.40 * wet);
 	vec3 big = drops(p + 0.37, 96.0, age * 0.8, 0.30 * wet);
 	bend = mix(bend, big, big.z);
-	// A thin film of melt just behind the blade.
-	float film = reach * exp(-age * 5.0) * 0.5;
+	// Hot water runs: the wind drives crooked trickles up the windscreen, and back along the side windows.
+	vec2 flowing = side_pane > 0.5 ? vec2(on.y - on.x * 0.32, on.x + on.y * 0.32) : on.xy;
+	float wander = (texture(noise, vec2(flowing.x * 0.35, flowing.y * 0.45)).r - 0.5) * 1.9 + (texture(noise, vec2(flowing.x * 1.3, flowing.y * 1.9 + 0.4)).r - 0.5) * 0.55;
+	float lane_at = flowing.x * 62.0 + wander;
+	float lane = floor(lane_at);
+	float chance = hash(vec2(lane, 7.0));
+	float beside = abs(fract(lane_at) - 0.5);
+	float bead = texture(noise, vec2(lane * 0.317, flowing.y * (0.9 + chance) - run * (0.4 + chance))).r;
+	float thin = mix(0.05, 0.17, chance * chance) * (0.6 + 0.6 * smoothstep(0.45, 0.75, bead));
+	float trickle = hot * smoothstep(0.08, 0.6, lies.b) * step(0.42, chance + lies.b * 0.45) * smoothstep(thin + 0.05, thin, beside) * smoothstep(0.46, 0.60, bead + 0.12 * lies.b) * (1.0 - ice);
+	vec2 across_it = side_pane > 0.5 ? vec2(-0.3, 1.0) : vec2(1.0, 0.0);
+	bend = mix(bend, vec3(across_it * (fract(lane_at) - 0.5) / max(thin, 0.02) * 0.45 + vec2(0.0, (bead - 0.55) * 0.8), 0.75), trickle);
+	// A thin film of melt just behind the blade, and washer fluid until it dries.
+	float film = max(reach * exp(-age * 5.0) * 0.5, 0.0);
+	float fluid = smoothstep(0.03, 0.45, air.b) * (1.0 - bend.z);
+	bend.xy += (vec2(n2, n3) - 0.5) * 1.3 * fluid * (1.0 - bend.z);
 
-	vec3 seen = textureLod(screen, clamp(SCREEN_UV + bend.xy * vec2(-0.09, 0.15), 0.002, 0.998), 2.0).rgb;
+	vec3 seen = textureLod(screen, clamp(SCREEN_UV + bend.xy * vec2(-0.09, 0.15) * mix(1.0, 0.35, fluid), 0.002, 0.998), 2.0).rgb;
 	float rim = bend.z * dot(bend.xy, bend.xy);
 	vec3 drop_light = seen * (1.0 - 0.6 * rim) * bend.z;
 	// Ice and fog let light through but smear it: the street turns into soft blots.
@@ -182,12 +268,14 @@ void fragment() {
 	float feathers = 1.0 - abs(2.0 * fract(n2 * 1.7 + n4 * 0.9) - 1.0);
 	vec3 through_ice = mix(textureLod(screen, clamp(warp, 0.002, 0.998), 5.0).rgb, around * vec3(0.95, 1.0, 1.1), 0.45) * (0.40 + 1.15 * feathers * feathers + 0.35 * n3);
 	vec3 through_fog = textureLod(screen, SCREEN_UV, 5.2).rgb * 0.65 + textureLod(screen, SCREEN_UV, 7.0).rgb * 0.35;
-	float ice_cover = clamp(ice * (0.86 + 0.3 * n2), 0.0, 0.985) * (1.0 - bend.z);
+	float ice_cover = clamp(ice * (0.86 + 0.3 * mix(n2, drag, reach * 0.7)), 0.0, 0.985) * (1.0 - bend.z);
 	float fog_cover = breath * (1.0 - ice_cover) * (1.0 - 0.8 * bend.z);
 	vec3 smeared = through_ice * ice_cover + (through_fog + around * 0.35) * fog_cover;
 	// Powder glows softly with the lamps and tail lights behind it.
 	vec3 through_powder = textureLod(screen, SCREEN_UV, 4.0).rgb * 0.55 + textureLod(screen, SCREEN_UV, 6.0).rgb * 0.45 + around * 0.25;
 	smeared = mix(smeared, through_powder * (0.75 + 0.95 * grain), dusted);
+	// Smudged by the blades: wet streaks, bright where they are thin.
+	smeared = mix(smeared, through_powder * (0.45 + 1.05 * drag), smudge);
 	// Slush is dark and solid from inside; light only gets through where it is thin.
 	smeared = mix(smeared, around * vec3(0.85, 0.92, 1.0) * (0.07 + 1.1 * exp(-slush * 4.5) + 0.35 * n3 * n3), solid);
 
@@ -219,14 +307,24 @@ void fragment() {
 		vec2 image = vec2(dot(h, right), dot(h, rise)) * 0.8;
 		vec2 miss = bend.xy + image;
 		flare += lamp_colour[i] * bend.z * exp(-dot(miss, miss) * 55.0) * 2.2;
-		flare += lamp_colour[i] * (line * 0.16 + veil * (0.35 + 1.1 * (frost + film + bend.z * 0.4) + 1.6 * breath + 1.3 * ice + 1.2 * dusted));
+		flare += lamp_colour[i] * (line * 0.16 + veil * (0.35 + 1.1 * (frost + film + bend.z * 0.4) + 1.6 * breath + 1.3 * ice + 1.2 * max(dusted, smudge)));
 	}
 
-	float cover = clamp(max(max(solid * 0.97, max(ice_cover, dusted)), fog_cover) + bend.z * 0.94, 0.0, 1.0);
+	float cover = clamp(max(max(solid * 0.97, max(ice_cover, max(dusted, smudge))), fog_cover) + bend.z * 0.94, 0.0, 1.0);
 	vec3 tint = mix(vec3(0.75, 0.80, 0.88), vec3(0.56, 0.52, 0.47), solid); // road slush is dirty
-	ALBEDO = tint * (frost * (1.0 - bend.z) + fog_cover * 0.16) + vec3(0.80, 0.86, 0.95) * dusted * (0.55 + 1.0 * grain);
-	EMISSION = drop_light + smeared + mirrored * (1.0 - 0.7 * ice_cover) + flare;
-	ALPHA = cover;
+	ALBEDO = tint * (frost * (1.0 - bend.z) + fog_cover * 0.16) + vec3(0.80, 0.86, 0.95) * (dusted * (0.55 + 1.0 * grain) + smudge * (1.0 - dusted) * (0.25 + 0.75 * drag));
+	vec3 fluid_light = seen * vec3(0.80, 0.93, 1.05);
+	EMISSION = mix(drop_light + smeared, fluid_light, fluid * 0.75 * (1.0 - cover)) + mirrored * (1.0 - 0.7 * ice_cover) + flare;
+	ALPHA = mix(cover, 1.0, fluid * 0.75 * (1.0 - cover));
+	if (show_tiles > 0.01) {
+		vec2 grid = vec2(on.x + tile_half.x, on.y) / vec2(2.0 * tile_half.x, tile_half.y) * vec2(textureSize(tile_air, 0));
+		vec2 line = smoothstep(vec2(0.06), vec2(0.02), min(fract(grid), 1.0 - fract(grid)));
+		vec3 colour = state_colour(texelFetch(tile_air, clamp(ivec2(floor(grid)), ivec2(0), textureSize(tile_air, 0) - 1), 0).r);
+		float much = show_tiles * mix(0.30, 0.75, max(line.x, line.y));
+		EMISSION = mix(EMISSION, colour * 0.22, much);
+		ALBEDO *= 1.0 - much;
+		ALPHA = max(ALPHA, much);
+	}
 	if (debug_reflection > 0.5) { EMISSION = mirrored; ALBEDO = vec3(0.0); ALPHA = 1.0; }
 	ROUGHNESS = 0.6;
 	SPECULAR = 0.0;

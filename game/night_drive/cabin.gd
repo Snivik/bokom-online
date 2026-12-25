@@ -8,8 +8,8 @@ const INSIDE := 2 # render layer for the interior
 const GLASS := 4 # render layer for the glass
 const EYE := Vector3(-0.336, 1.135, -0.02)
 ## Wiper hubs and reach, in metres on the glass. The shader gets the same numbers.
-const HUBS := [Vector2(-0.46, -0.015), Vector2(0.04, -0.015)]
-const BLADE := 0.445
+const HUBS := GlassWeather.HUBS
+const BLADE := GlassWeather.BLADE
 const CARD_WORDS := "res://night_drive/card.txt" # builds only get it because export_presets.cfg includes it
 const CARD := Vector3(0.37, 0.9575, -0.850)
 const TRAY := Vector3(0.165, 0.9505, -0.800)
@@ -37,8 +37,12 @@ var blades := Wipers.new()
 var slush := [ThrownSlush.new(), ThrownSlush.new(), ThrownSlush.new()] # windscreen, left and right windows
 var wetting := Vector2(-99.0, 0.0)
 var powder := GlassPowder.new()
+var drag := 0.0 # ice and slush under the blades
 var wiper_push := 0.0 # how hard the blades are fighting the ice
+var show_tiles := 0.0 # paint the temperatures on the glass, for tuning
+var ran := 0.0 # how far hot water has run up the windscreen
 var kit: CarKit
+var _tile_pictures := []
 var sliders: Array[Node3D] = []
 
 var plastic: StandardMaterial3D
@@ -245,6 +249,7 @@ func _glass() -> void:
 	var up := (glass_at(-0.3, 0.6) - glass_at(-0.3, 0.3)).normalized()
 	glass_normal = right.cross(up).normalized() # points back towards the driver
 	side_glass = windscreen.duplicate()
+	side_glass.set_shader_parameter("side_pane", 1.0)
 	side_glass.set_shader_parameter("wipers", 0.0)
 	side_glass.set_shader_parameter("reflect_strength", 0.0)
 	side_glass.set_shader_parameter("wetness", 0.6)
@@ -257,8 +262,13 @@ func _glass() -> void:
 			side, func(middle: Vector3) -> Vector2: return Vector2(0.0 if middle.z < 0.04 else 0.764, 0.0))
 	var back: ShaderMaterial = side_glass.duplicate()
 	back.set_shader_parameter("glass_half", Vector2(0.62, 0.46))
-	back.set_shader_parameter("ice_edge", 0.45)
+	var frosted := GlassPane.new(Vector2i(1, 1), Vector2(0.62, 0.46), [], 1.0, true)
+	frosted.fill(-8.0, 0.45, 0.1)
+	_show_tiles(back, frosted, [])
 	_pane("glass_back", back, func(at: Vector3, _middle: Vector3) -> Vector2: return Vector2(at.x, (at.y - 0.964) * 1.33))
+	for i in 3:
+		_tile_pictures.append([])
+	_give_tiles()
 	# Wiper arms sit just outside the glass.
 	for pivot: Vector2 in HUBS:
 		var u := pivot.x / 0.625
@@ -391,6 +401,8 @@ func _lights() -> void:
 ## Luck decides which window it hits. Returns how hard, for the sound.
 func throw_slush(time: float, size: float, side: float) -> float:
 	splash_at = time
+	if weather.settings.always_clear: # heard, but it leaves nothing behind
+		return clampf(size, 0.0, 1.0)
 	var front := 1.0
 	var beside := 0.0
 	if side != 0.0:
@@ -402,51 +414,96 @@ func throw_slush(time: float, size: float, side: float) -> float:
 		hit = maxf(hit, slush[1 if side < 0.0 else 2].throw(time, size * beside, 0.0, Vector2(0.34, 0.37)))
 	wetting = Vector2(time, clampf(hit * 1.6, 0.0, 1.2))
 	weather.splash(hit, side)
+	blades.soil(hit * 0.03)
 	return clampf(hit, 0.0, 1.0)
 
 
 ## Wipers and thrown slush, every step of the game.
 func tick(dt: float, time: float) -> void:
-	blades.tick(dt, time, weather.ice_wiped)
+	drag = weather.ice_wiped
+	blades.tick(dt, time, drag)
+	weather.wipe(blades)
 	for i in 3:
-		slush[i].tick(dt, weather.glass_heat * (1.0 if i == 0 else 0.6))
+		slush[i].tick(dt, weather.heat_of(weather.pane(i)))
 
 
 ## Powder from the wheels of the car in front. It is too dry to freeze on where
 ## the blades reach, but a little stays at the edges.
 func dust(dt: float, time: float, wake: Wake, speed: float) -> void:
+	if weather.settings.always_clear:
+		return
 	powder.tick(dt, time, blades, wake.arriving, wake.side, speed, weather.glass_heat)
 	weather.splash(wake.arriving * dt * 0.03, 0.0)
+
+
+## The washer: fluid on the glass while `on`, and a few sweeps to go with it.
+func wash(on: bool, dt: float) -> void:
+	weather.squirting = move_toward(weather.squirting, float(on), dt * 8.0)
+	if on:
+		blades.washing = 3
+
+
+## No ice, snow or fog on any window until it is switched off again.
+func keep_clear(on: bool) -> void:
+	weather.settings.always_clear = on
+	if on:
+		powder = GlassPowder.new()
+		wetting = Vector2(-999.0, 0.0)
+		for i in 3:
+			slush[i] = ThrownSlush.new()
+
+
+## Hand the tiles to the shader, as small pictures with four numbers a dot.
+func _show_tiles(glass: ShaderMaterial, pane: GlassPane, pictures: Array) -> void:
+	var names := ["tile_air", "tile_still"] if pane.side else ["tile_air", "tile_still", "tile_swept", "tile_before"]
+	for k in names.size():
+		var list: PackedFloat32Array = [pane.air, pane.still, pane.swept, pane.before][k]
+		var image := Image.create_from_data(pane.across, pane.up, false, Image.FORMAT_RGBAF, list.to_byte_array())
+		if pictures.size() <= k:
+			pictures.append(ImageTexture.create_from_image(image))
+			glass.set_shader_parameter(names[k], pictures[k])
+			glass.set_shader_parameter("tile_half", pane.half)
+		else:
+			(pictures[k] as ImageTexture).update(image)
+
+
+func _give_tiles() -> void:
+	var s := weather.settings.value
+	for i in 3:
+		var glass: ShaderMaterial = [windscreen, side_glass, right_glass][i]
+		_show_tiles(glass, weather.pane(i), _tile_pictures[i])
+		glass.set_shader_parameter("states", [Vector4(s.ice_below, s.slush_from, s.warm_from, s.very_warm_from), Vector4(s.hot_from, 0, 0, 0)])
+		glass.set_shader_parameter("show_tiles", show_tiles)
+		glass.set_shader_parameter("wetness", 0.0 if weather.settings.always_clear else [1.0, 0.6, 0.6][i])
+		glass.set_shader_parameter("run", ran if i == 0 else ran * 0.25)
+	windscreen.set_shader_parameter("missing", blades.missing)
+	windscreen.set_shader_parameter("missed", blades.missed)
+	windscreen.set_shader_parameter("began", blades.began)
 
 
 ## Call every frame, after the main camera has moved.
 func update(eye: Camera3D, time: float, sway: Vector2) -> void:
 	# Blades chatter over ice.
-	wiper_push = blades.moving * weather.ice_wiped
+	wiper_push = blades.moving * drag
 	for arm in wipers:
 		arm.rotation.z = blades.angle + sin(time * 71.0) * 0.012 * wiper_push
 	charm.rotation = Vector3(sway.y, 0, sway.x)
 	gauges.clock = time
 	radio.clock = time
 	windscreen.set_shader_parameter("crossed", blades.crossed)
-	windscreen.set_shader_parameter("warmth", weather.glass_heat)
 	for i in 3:
 		var glass: ShaderMaterial = [windscreen, side_glass, right_glass][i]
 		glass.set_shader_parameter("clock", time)
-		glass.set_shader_parameter("fog", weather.fog)
 		glass.set_shader_parameter("wetting", wetting)
 		glass.set_shader_parameter("slush_count", slush[i].at.size())
 		if not slush[i].at.is_empty():
 			glass.set_shader_parameter("slush_at", slush[i].at)
 			glass.set_shader_parameter("slush_how", slush[i].how)
-	windscreen.set_shader_parameter("ice_wiped", weather.ice_wiped)
-	windscreen.set_shader_parameter("ice_edge", weather.ice_edge)
+	_give_tiles()
 	windscreen.set_shader_parameter("powder", powder.wiped)
 	windscreen.set_shader_parameter("powder_edge", powder.edge)
 	side_glass.set_shader_parameter("powder_edge", powder.sides[0])
 	right_glass.set_shader_parameter("powder_edge", powder.sides[1])
-	side_glass.set_shader_parameter("ice_edge", weather.ice_side)
-	right_glass.set_shader_parameter("ice_edge", weather.ice_side)
 	gauges.heat = weather.engine_heat
 	gauges.lit["fan"] = weather.heater > 0
 	gauges.fan = weather.heater

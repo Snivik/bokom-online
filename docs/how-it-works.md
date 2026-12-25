@@ -10,7 +10,7 @@
 ## Driving
 - `game/car/car_model.gd` is Bokom's model and knows nothing about the game. Its yaw is positive to the right, the opposite of Godot's.
 - `town/sim.gd` moves everything 120 times a second whatever the frame rate, and the picture is drawn between two ticks. It needs no window, so a server can run it.
-- `town/free_car.gd` is a car with real handling: yours, a rival's, later a friend's. It adds key smoothing, snowbanks and slush. `town/traffic.gd` holds simpler cars that follow lanes, give way at junctions and restart out of sight. `town/bump.gd` handles contact between any two of them.
+- `town/free_car.gd` is a car with real handling: yours, a rival's, later a friend's. It adds key smoothing, snowbanks and slush. `town/traffic.gd` holds simpler cars that follow lanes and give way at junctions. Their front axle keeps to the lane and the rear one trails behind, so they turn like cars. They appear and leave only where nobody sees it: behind houses (`town/cover.gd`), far behind you, or beyond the haze. Turns between lanes come from `TownPlan.onward()`, which leaves out hairpins and dead ends. `town/bump.gd` handles contact between any two of them.
 - `town/rival.gd` drives a FreeCar with the same controls as you. It pulls a line tight through the route, works out how fast each bend can be taken, goes round slower cars, and reverses out of snowbanks. It never cheats with extra grip.
 - Any car that hits a puddle throws slush. Slush that reaches your car covers the glass, and some of it freezes on.
 - Snowbanks hold cars before lamp posts and parked cars, so those have no collision of their own yet.
@@ -35,9 +35,14 @@
 - `game/night_drive/cabin.gd` is the VAZ-2105 model with live parts put into it: dials, radio, mirrors, glass, wipers, coins, the card and the tree. The model's own dials, mirror faces and wipers are left out.
 - The eye is 1.135 m up, 34 cm left of the middle.
 - Live dials must sit in front of the model's panel (z -0.7145). Further back, its switch frames show through them.
-- `game/car/glass_weather.gd` decides ice and fog from heater, engine warmth and speed. No heater setting is right for long; the constants at the top of the file set the balance, `PACE` speeds all of it up or down together, and `tests/glass_test.gd` holds the owner's rules. It is only numbers, so it can be tested. `windscreen.gdshader` draws the result.
+- Every window is cut into tiles (`game/car/glass_pane.gd`: 26 × 10 in front, 10 × 6 at each side), and each tile has its own temperature. That alone decides what happens there: ice below −3°, slush, soft slush, warm, water that runs off, and from 30° fog. Heat comes from the vents, the cabin air and the rubbing blades; it goes to the wind, to landing and melting snow and to colder neighbours, and at the rim it is lost.
+- `game/car/glass_weather.gd` holds the three windows, the cabin temperature, the vents (`fans` in `_init`) and the washer. It is only numbers, about 80 µs a frame, so it can be tested. One of four parts is stepped each frame. `tests/glass_test.gd` holds the owner's rules, and `tests/glass_look.gd` prints how the windows develop.
+- `windscreen.gdshader` gets the tiles as small pictures, four numbers a dot. Under the blades there are two of them, the state now and before the last stroke, so every pixel changes exactly when the blade passes it.
+- All the numbers are in `game/car/glass_settings.gd`. **Tab** in the game opens a slider for each. Changes are kept in `user://glass_settings.cfg`, only those that differ. To make somebody's values the standard, copy them from that file into `LIST`. Tests and pictures always use the standard values.
+- "Always clear" in that panel, or `--clear-glass`, keeps every window clean, for looking at the town.
+- For pictures, `glass/ready/1/25/60/2` as a shot means: a ready car, heater on 1, 25 m/s for 60 s, the last 2 s with the washer.
 - All warning lights are on for the first 2.2 seconds, like a real bulb check. Pictures start at 5 seconds for that reason.
-- `game/car/wipers.gd` moves the blades and remembers when they last crossed each of 128 angles. The shader compares that with when things landed, so every stroke cleans exactly what it passes. Slush takes two strokes.
+- `game/car/wipers.gd` moves the blades and remembers when they last crossed each of 128 angles. The shader compares that with when things landed, so every stroke cleans exactly what it passes. Slush takes two strokes. Each blade has 12 parts that pack with snow in the cold and get dirty; a dirty part misses a random share, new for every stroke. Washer fluid (**F**) cleans them. On cold glass it freezes to a crust once the alcohol is gone.
 - `game/car/thrown_slush.gd` keeps up to 32 pieces of slush per window. Each splash is a random handful of lumps and specks. Pieces melt on warm glass and slide down.
 - `game/night_drive/wake.gd` keeps a trail of powder behind every car near you, along the path it took, and says how much of it reaches your windscreen. `Wake.thrown` is the one number behind both the plume you see (`snow_spray.gd`) and the snow you get. `ROLLING`, `TRAFFIC` and `REACH` set how much and how far.
 - `game/car/glass_powder.gd` keeps how thick that powder lies at each wiper angle, at the edges and on the side windows. One stroke clears it, unlike slush, and the wind blows it off. `LANDS` sets how fast it builds up. It never touches the ice under the blades. `tests/wake_test.gd` guards that the driver always gets a view back.
@@ -65,3 +70,18 @@
 - Headlights graze the ground, so they exaggerate every bump in the snow. A little too much relief looks like cobblestones.
 - A mesh joined from parts with and without an index loses the parts without one. Call `index()` on the surface first.
 - Godot ends with code 0 when a test script fails to load. `tools/test.sh` checks for that itself.
+
+## View distance
+
+- A map's `view` is the distance in metres at which the haze has closed (380 if it says nothing). `mist` bends the curve: lower is thicker close by.
+- Large things are drawn from beyond that distance, so they come out of the haze and never pop up. Small ones that would cost too much out there fade in over a quarter of their own distance. `Town._veil()` sets both for everything that stands in the town. A thing that sets its own `visibility_range_end_margin` is left alone.
+- Fading things are drawn like glass, layer over layer, so never let thin or dense ones fade: bare trees alone cost 5 ms on the avenue. They stand as a very simple copy from 130 m out into the haze instead (`Scenery.bare_trees()`).
+- Within 90 m banks of mist drift low over the street (`shaders/mist.gdshader`), and lamps and headlights light them up. A map's `banks` sets how thick they are (0.11 per metre if it says nothing). The air within a few metres of the car stays clear, so none drifts through the cabin.
+- Beyond the haze stands the painted skyline (`town/skyline.gd`), in exactly the haze's colour at its foot.
+- `--shots=pops/300/16` measures it: the camera stands still, the drawing distances shrink, and whatever changes in the picture would have popped up.
+
+## What shadows cost
+
+- A lamp's shadow is drawn again whenever something moves in its light, and headlights move all the time. So shadows can be several times more work than the picture. `--shots` pictures do not show this; count it with `RenderingServer.viewport_get_render_info(..., SHADOW, PRIMITIVES_IN_FRAME)`.
+- The ground and the bare trees therefore cast from simpler copies nobody sees: `Town._shade` and `Town.cast()`.
+- A material that uses `TIME` together with `discard`, or in `vertex()`, counts as moving for the engine, so lamps near it may have to redraw their shadows in every frame. Use the global `now` instead. (A precaution: on its own it did not lower the count.)

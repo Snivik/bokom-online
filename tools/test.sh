@@ -19,6 +19,7 @@ pids=""
 run bokom node --test reference/bokom/car-model.test.mjs & pids="$pids $!"
 run model "$GODOT" --headless --path game -s res://tests/car_model_test.gd & pids="$pids $!"
 run glass "$GODOT" --headless --path game -s res://tests/glass_test.gd & pids="$pids $!"
+run marks "$GODOT" --headless --path game -s res://tests/road_marks_test.gd & pids="$pids $!"
 run wake "$GODOT" --headless --path game -s res://tests/wake_test.gd & pids="$pids $!"
 for part in shake hiss; do
 	run "$part" "$GODOT" --headless --fixed-fps 60 --path game -s res://tests/comfort_test.gd -- "$part" & pids="$pids $!"
@@ -27,9 +28,14 @@ run controls "$GODOT" --headless --fixed-fps 60 --path game -s res://tests/contr
 for part in roads banks traffic crashes rivals long; do
 	run "$part" "$GODOT" --headless --path game -s res://tests/drive_test.gd -- "$part" & pids="$pids $!"
 done
+for part in estate cats; do
+	run "traffic-$part" "$GODOT" --headless --path game -s res://tests/traffic_test.gd -- "$part" & pids="$pids $!"
+done
 for part in race rally drift menu; do
 	run "$part" "$GODOT" --headless --path game -s res://tests/events_test.gd -- "$part" & pids="$pids $!"
 done
+run places "$GODOT" --headless --path game -s res://tests/places_test.gd & pids="$pids $!"
+run cats-start "$GODOT" --headless --path game -s res://tests/cats_test.gd -- start & pids="$pids $!"
 bad=0
 for pid in $pids; do wait "$pid" || bad=1; done
 [ "$bad" -eq 0 ] && echo "All tests passed" || echo "Some tests failed"

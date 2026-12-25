@@ -9,6 +9,8 @@ const LAMP_ENERGY := 150.0
 const CELL := 64.0 # scattered things are grouped by this, so far ones can be skipped
 const FINEST := 16.0 # size of the smallest ground tiles, metres
 const LARGEST := 256.0
+const ASPHALT := preload("res://textures/asphalt.png")
+const ROAD_SIGNS := preload("res://textures/road_signs.png")
 
 var plan: TownPlan
 var noise: NoiseTexture2D
@@ -16,14 +18,24 @@ var plates: Texture2D
 var lamps: Array[Vector3] = []
 var lamp_colours: Array[Color] = []
 var rng := RandomNumberGenerator.new()
+var taken := Taken.new() # where solid things stand
 
 var _lamps_in := {} # CELL cell -> lamp numbers
 var _cells := {} # CELL cell -> Node3D
+var _marks: RoadMarks # what is painted on the roads
 var _ground: ShaderMaterial
+var _ground_open: ShaderMaterial # for the tiles where a road comes out from under others
 var _tile: ArrayMesh
+var _shade: ArrayMesh # a coarse tile that is never seen and only casts the shadow: every lamp near draws it again
 var _tiles := {} # (x, z, size) -> MeshInstance3D
 var _spare: Array[MeshInstance3D] = []
 var _tiled_at := Vector2.INF
+var reach := 380.0 # the view distance: metres at which the haze has closed
+var vehicles: KitVehicles: # parked ones and those that drive share their meshes
+	get:
+		if not vehicles:
+			vehicles = KitVehicles.new(self)
+		return vehicles
 
 
 func _init(on: TownPlan) -> void:
@@ -43,6 +55,7 @@ func _init(on: TownPlan) -> void:
 
 ## Build everything. `progress` is called between steps with a share from 0 to 1 and may wait for a frame.
 func build(progress := Callable()) -> void:
+	reach = plan.map.view()
 	plates = preload("res://car/plates.gd").new().texture(self, preload("res://car/plates.gd").SIZE)
 	_make_ground()
 	var scenery := Scenery.new(self)
@@ -51,45 +64,119 @@ func build(progress := Callable()) -> void:
 		if progress:
 			await progress.call(float(i) / steps.size())
 		steps[i].call()
+	scenery.city = null
+	_marks = null
+	_veil()
 
 
 # --- Ground -----------------------------------------------------------------
 
 func _make_ground() -> void:
+	_marks = RoadMarks.new(plan)
 	var pictures := plan.puddle_pictures()
-	_ground = shader("ground", {"noise": noise, "map": ImageTexture.create_from_image(plan.picture),
-		"puddle_where": ImageTexture.create_from_image(pictures[0]), "puddle_how": ImageTexture.create_from_image(pictures[1]), "size": Vector2(plan.size)})
-	var half := PackedFloat32Array()
-	var lanes := PackedVector3Array()
-	var wear := PackedFloat32Array()
-	var bank := PackedFloat32Array()
-	for i in RoadKind.MOST:
-		var kind := plan.kinds[mini(i, plan.kinds.size() - 1)]
-		half.append(kind.half)
-		lanes.append(kind.track_places())
-		wear.append(kind.wear)
-		bank.append(kind.bank)
-	for pair: Array in [["half_wide", half], ["lane_at", lanes], ["wear_of", wear], ["bank_of", bank]]:
-		_ground.set_shader_parameter(pair[0], pair[1])
-	# One flat tile for all sizes; the shader lifts it. A skirt hangs from its rim.
-	const N := 48
+	var puddles := [ImageTexture.create_from_image(pictures[0]), ImageTexture.create_from_image(pictures[1])]
+	_ground = _ground_of(plan, puddles, "ground")
+	if plan.lower:
+		_ground_open = _ground_of(plan, puddles, "ground_mouths")
+		var all := []
+		for under in plan.lower:
+			all.append_array(under.mouths)
+		_open(_ground_open, all)
+		for under in plan.lower:
+			_lay_lower(under)
+	_tile = _flat(48)
+	_shade = _flat(12)
+
+
+## One flat tile for all sizes; the shader lifts it. A skirt hangs from its rim.
+func _flat(n: int) -> ArrayMesh:
 	var points := PackedVector3Array()
 	var order := PackedInt32Array()
-	for z in range(-1, N + 2):
-		for x in range(-1, N + 2):
-			var rim := x < 0 or z < 0 or x > N or z > N
-			points.append(Vector3(clampi(x, 0, N) / float(N), -0.5 if rim else 0.0, clampi(z, 0, N) / float(N)))
-	for z in N + 2:
-		for x in N + 2:
-			var i := z * (N + 3) + x
-			order.append_array([i, i + 1, i + N + 3, i + 1, i + N + 4, i + N + 3])
+	for z in range(-1, n + 2):
+		for x in range(-1, n + 2):
+			var rim := x < 0 or z < 0 or x > n or z > n
+			points.append(Vector3(clampi(x, 0, n) / float(n), -0.5 if rim else 0.0, clampi(z, 0, n) / float(n)))
+	for z in n + 2:
+		for x in n + 2:
+			var i := z * (n + 3) + x
+			order.append_array([i, i + 1, i + n + 3, i + 1, i + n + 4, i + n + 3])
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = points
 	arrays[Mesh.ARRAY_INDEX] = order
-	_tile = ArrayMesh.new()
-	_tile.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	_tile.custom_aabb = AABB(Vector3(0, -0.6, 0), Vector3(1, 2.8, 1))
+	var made := ArrayMesh.new()
+	made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	made.custom_aabb = AABB(Vector3(0, -0.6, 0), Vector3(1, 2.8, 1)) if not plan.relief else AABB(Vector3(0, -14.0, 0), Vector3(1, 28.0, 1))
+	return made
+
+
+## A material that draws the ground of a plan.
+func _ground_of(on: TownPlan, puddles: Array, by: String) -> ShaderMaterial:
+	var made := shader(by, {"noise": noise, "map": ImageTexture.create_from_image(on.picture), "puddle_where": puddles[0], "puddle_how": puddles[1], "size": Vector2(on.size), "middle": on.centre})
+	var marks := _marks.pictures(plan.lower.find(on) + 1)
+	for pair: Array in [["asphalt", ASPHALT], ["road_signs", ROAD_SIGNS], ["mark_cells", ImageTexture.create_from_image(marks[0])], ["mark_things", ImageTexture.create_from_image(marks[1])], ["mark_corner", on.centre - Vector2(on.size) * 0.5]]:
+		made.set_shader_parameter(pair[0], pair[1])
+	if on.relief:
+		made.set_shader_parameter("relief", ImageTexture.create_from_image(on.relief))
+		made.set_shader_parameter("hilly", 1.0)
+	var half := PackedFloat32Array()
+	var lanes := PackedVector3Array()
+	var wear := PackedFloat32Array()
+	var bank := PackedFloat32Array()
+	var spread := PackedFloat32Array()
+	for i in RoadKind.MOST:
+		var kind := on.kinds[mini(i, on.kinds.size() - 1)]
+		half.append(kind.half)
+		lanes.append(kind.track_places())
+		wear.append(kind.wear)
+		bank.append(kind.bank)
+		spread.append(kind.spread)
+	for pair: Array in [["half_wide", half], ["lane_at", lanes], ["wear_of", wear], ["bank_of", bank], ["spread_of", spread]]:
+		made.set_shader_parameter(pair[0], pair[1])
+	return made
+
+
+static func _open(material: ShaderMaterial, mouths: Array) -> void:
+	material.set_shader_parameter("mouths", mouths.size())
+	material.set_shader_parameter("mouth_at", mouths.map(func(mouth: Array) -> Vector4: return Vector4(mouth[0].x, mouth[0].y, mouth[1].x, mouth[1].y)))
+	material.set_shader_parameter("mouth_size", mouths.map(func(mouth: Array) -> Vector2: return Vector2(mouth[2] + 0.55, mouth[3]))) # to the middle of the walls beside it
+
+
+## The ground of a road that runs under others, between the walls that hold those up.
+func _lay_lower(under: TownPlan) -> void:
+	var nothing := Image.create(under.size.x / 16, under.size.y / 16, false, Image.FORMAT_RGBAF)
+	var material := _ground_of(under, [ImageTexture.create_from_image(nothing), ImageTexture.create_from_image(nothing)], "ground_mouths")
+	_open(material, under.mouths)
+	material.set_shader_parameter("below", true)
+	var corner := under.centre - Vector2(under.size) * 0.5
+	var wanted := {} # cells of one metre
+	for z in under.size.y:
+		for x in under.size.x:
+			var p := corner + Vector2(x, z) + Vector2.ONE * 0.5
+			if under.mouths.all(func(mouth: Array) -> bool: return (p - mouth[0]).dot(mouth[1]) < mouth[3] + 1.0) and under.mouths.any(func(mouth: Array) -> bool: return (p - mouth[0]).dot(mouth[1]) > -200.0 and absf((p - mouth[0]).cross(mouth[1])) < mouth[2] + 1.5):
+				wanted[Vector2i(x, z)] = true
+	var numbers := {}
+	var points := PackedVector3Array()
+	var order := PackedInt32Array()
+	for cell: Vector2i in wanted:
+		var at := PackedInt32Array()
+		for step: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:
+			if not numbers.has(cell + step):
+				numbers[cell + step] = points.size()
+				points.append(Vector3(corner.x + cell.x + step.x, 0, corner.y + cell.y + step.y))
+			at.append(numbers[cell + step])
+		order.append_array([at[0], at[1], at[2], at[1], at[3], at[2]])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_INDEX] = order
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh.custom_aabb = mesh.get_aabb().expand(Vector3(under.centre.x, -14, under.centre.y)).expand(Vector3(under.centre.x, 4, under.centre.y))
+	var node := MeshInstance3D.new()
+	node.mesh = mesh
+	node.material_override = material
+	add_child(node)
 
 
 ## Lay fine tiles near the driver and coarse ones far away.
@@ -98,9 +185,10 @@ func follow(eye: Vector3) -> void:
 	if here.distance_to(_tiled_at) < 3.0:
 		return
 	_tiled_at = here
+	var far := reach + 30.0
 	var wanted := {}
-	var from := Vector2i(((here - Vector2.ONE * 450.0) / LARGEST).floor())
-	var to := Vector2i(((here + Vector2.ONE * 450.0) / LARGEST).floor())
+	var from := Vector2i(((here - Vector2.ONE * far) / LARGEST).floor())
+	var to := Vector2i(((here + Vector2.ONE * far) / LARGEST).floor())
 	for z in range(from.y, to.y + 1):
 		for x in range(from.x, to.x + 1):
 			_divide(Vector2(x, z) * LARGEST, LARGEST, here, wanted)
@@ -116,25 +204,66 @@ func follow(eye: Vector3) -> void:
 		if _spare.is_empty():
 			node = MeshInstance3D.new()
 			node.mesh = _tile
-			node.material_override = _ground
+			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var shade := MeshInstance3D.new()
+			shade.mesh = _shade
+			shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			# 15 cm lower, or its flatter faces would shade the real ground. The shader
+			# takes the height of a point for its skirt, which it stretches on hills.
+			shade.position.y = -0.15 if not plan.relief else -0.025
+			node.add_child(shade)
 			add_child(node)
 		else:
 			node = _spare.pop_back()
 			node.visible = true
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if key.z <= FINEST * 2.0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.material_override = _ground_open if _is_open(key) else _ground
+		var shade: MeshInstance3D = node.get_child(0)
+		shade.material_override = node.material_override
+		shade.visible = key.z <= FINEST * 2.0
 		node.transform = Transform3D(Basis.from_scale(Vector3(key.z, 1.0, key.z)), Vector3(key.x, 0.0, key.y))
 		_tiles[key] = node
 
 
+func _is_open(tile: Vector3) -> bool:
+	for under in plan.lower:
+		var mouth: Array = under.mouths[0]
+		if Rect2(mouth[0], Vector2.ZERO).expand(under.mouths[1][0]).grow(mouth[2] + mouth[3]).intersects(Rect2(tile.x, tile.y, tile.z, tile.z)):
+			return true
+	return false
+
+
 func _divide(corner: Vector2, size: float, here: Vector2, wanted: Dictionary) -> void:
 	var away := (here - corner - Vector2.ONE * size * 0.5).abs() - Vector2.ONE * size * 0.5
-	if maxf(away.x, away.y) > 450.0:
+	if maxf(away.x, away.y) > reach + 30.0:
 		return
 	if size > FINEST and maxf(away.x, away.y) < size * 0.9:
 		for quarter: Vector2 in [Vector2.ZERO, Vector2(0.5, 0), Vector2(0, 0.5), Vector2(0.5, 0.5)]:
 			_divide(corner + quarter * size, size * 0.5, here, wanted)
 	else:
 		wanted[Vector3(corner.x, corner.y, size)] = true
+
+
+# --- The view distance --------------------------------------------------------
+
+## Nothing may pop up in front of the driver. Large things are drawn from beyond the
+## haze; small ones, which would cost too much out there, fade in over a quarter of
+## the way. Things that set a margin of their own are left alone.
+func _veil() -> void:
+	for cell: Node3D in _cells.values():
+		for node: GeometryInstance3D in cell.find_children("*", "GeometryInstance3D", true, false):
+			if node.visibility_range_end_margin > 0.0:
+				continue
+			var size := node.get_aabb().size * node.basis.get_scale()
+			var half := Vector2(size.x, size.z).length() * 0.5
+			var end := node.visibility_range_end
+			if end <= 0.0 or end > reach:
+				node.visibility_range_end = reach + half
+				if size.y < 25.0: # taller ones stand out against the sky, even when the haze has them
+					continue
+				end = reach + half + 40.0
+			node.visibility_range_end = end
+			node.visibility_range_end_margin = minf(end * 0.25, 45.0)
+			node.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 
 
 # --- Lamps --------------------------------------------------------------------
@@ -166,13 +295,31 @@ func home(at: Vector3) -> Node3D:
 	return _cells[cell]
 
 
-## Many copies of a mesh, grouped so that far ones can be skipped.
-func scatter(mesh: Mesh, material: Material, places: Array, shadows := true, seen_from := 0.0) -> void:
+## Many copies of a mesh, grouped so that far ones can be skipped: they are drawn up to
+## `seen_from` metres away, and only from `beyond` on if a finer copy stands there nearer by.
+func scatter(mesh: Mesh, material: Material, places: Array, shadows := true, seen_from := 0.0, beyond := 0.0, fades := true) -> void:
 	var groups := {}
 	for place: Transform3D in places:
 		groups.get_or_add(home(place.origin), []).append(place)
 	for parent: Node3D in groups:
-		MeshKit.scatter(parent, mesh, material, groups[parent], shadows).visibility_range_end = seen_from
+		var node := MeshKit.scatter(parent, mesh, material, groups[parent], shadows)
+		node.visibility_range_end = seen_from
+		node.visibility_range_begin = beyond
+		if not fades:
+			node.visibility_range_end_margin = 0.01 # the veil leaves it alone
+
+
+## The same for a simpler copy that nobody sees and that only casts the shadow.
+## Lamps throw shadows up to 55 m away, so nothing beyond `seen_from` is needed.
+func cast(mesh: Mesh, material: Material, places: Array, seen_from: float) -> void:
+	var groups := {}
+	for place: Transform3D in places:
+		groups.get_or_add(home(place.origin), []).append(place)
+	for parent: Node3D in groups:
+		var node := MeshKit.scatter(parent, mesh, material, groups[parent])
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		node.visibility_range_end = seen_from + CELL
+		node.visibility_range_end_margin = 0.01 # not one for the veil
 
 
 func shader(path: String, values := {}) -> ShaderMaterial:
@@ -225,7 +372,7 @@ func sign_text(text: String, place: Transform3D, colour: Color, size: float, glo
 	label.outline_size = 0
 	label.shaded = not glow
 	label.transform = place
-	label.visibility_range_end = 220.0 if glow else 70.0
+	label.visibility_range_end = maxf(220.0, size * 110.0) if glow else 70.0
 	home(place.origin).add_child(label)
 	return label
 

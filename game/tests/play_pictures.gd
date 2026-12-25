@@ -15,7 +15,7 @@ func _init() -> void:
 			now = p[0]; me = null
 			if now in ["race", "rally", "drift", "roam"]:
 				game.play(now)
-				if game.event and game.event.route: me = Rival.new(game.player, Rival.plan_line(game.plan, game.event.route), 0.86)
+				if game.event and game.event.route: me = Rival.new(game.player, Rival.plan_line(game.plan, game.event.route), 0.86, NightRace.lead_line_for(game.plan, game.event.lead, game.event.data) if game.event is NightRace else null)
 			elif now == "pause": game.play("roam"); game.pause(true)
 			elif now == "map": game.play("race"); game.hud.show_map(true); 
 			elif now == "menu": game.to_main_menu()

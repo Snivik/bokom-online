@@ -14,6 +14,8 @@ var snow: StandardMaterial3D
 var steel: StandardMaterial3D
 var walls := {} # size -> mesh
 var facade: ShaderMaterial
+var city: RealCity # only on maps of real places; it is let go when all is built
+var streets: Array[TownPlan.Road] = [] # all roads but bare paving
 
 
 func _init(on: Town) -> void:
@@ -23,9 +25,13 @@ func _init(on: Town) -> void:
 	snow = Town.paint(Color(0.72, 0.74, 0.79), 0.9)
 	steel = Town.paint(Color(0.20, 0.21, 0.22), 0.55, 0.6)
 	facade = town.shader("facade", {"noise": town.noise})
+	streets = plan.roads.filter(func(road: TownPlan.Road) -> bool: return not road.paving)
 
 
 func steps() -> Array[Callable]:
+	if plan.map.data.has("buildings"):
+		city = RealCity.new(self)
+		return city.steps()
 	return [_landmarks, _garages, _dachas, _lamps, _blocks, _town_trees, _forest, _parked_cars, _garlands, _kiosks, _bus_stops, _wires, _crossings, _markers]
 
 
@@ -38,8 +44,20 @@ func _built(p: Vector2) -> bool:
 	return plan.zone(p) in ["blocks", "city"]
 
 
+## `y` is metres above the ground there.
 func _flat(at: Vector2, forward: Vector2, y := 0.0) -> Transform3D:
-	return Transform3D(Basis.looking_at(Vector3(forward.x, 0, forward.y)), Vector3(at.x, y, at.y))
+	return Transform3D(Basis.looking_at(Vector3(forward.x, 0, forward.y)), _spot(at, y))
+
+
+func _spot(at: Vector2, y := 0.0) -> Vector3:
+	return Vector3(at.x, y + plan.height(at), at.y)
+
+
+## A place beside a road, `d` metres to the right of its middle.
+func _beside(track: Track, u: float, d: float, y := 0.0, turn := 0.0) -> Transform3D:
+	var place := track.frame(u, d, y, turn)
+	place.origin.y += plan.height(Vector2(place.origin.x, place.origin.z))
+	return place
 
 
 ## Claim ground for a building: a box of half sizes `half`, turned like `place`.
@@ -80,12 +98,13 @@ func _is_free(p: Vector2) -> bool:
 
 ## Calls `put(road, u, side)` along both sides of every street, and of village lanes if asked.
 func _along(with_lanes: bool, step: Vector2, put: Callable) -> void:
-	for road in plan.roads:
+	for road in streets:
 		if road.kind.town or (with_lanes and road.kind.name == "lane"):
 			for side: float in [-1.0, 1.0]:
 				var u := rng.randf_range(0.0, step.y)
 				while u < road.track.length:
-					put.call(road, u, side)
+					if not road.is_low(u):
+						put.call(road, u, side)
 					u += rng.randf_range(step.x, step.y)
 
 
@@ -101,6 +120,9 @@ func _lamps() -> void:
 	var heads := []
 	var lenses := [[], []]
 	var stand := func(foot: Transform3D, kind: int, wooden: bool, dead: bool, twin := false) -> void:
+		if city:
+			city.dresser.rule_lamp("lamp_fat" if kind else "lamp_led", foot, kind == 1, dead)
+			return
 		(posts if wooden else poles).append(foot)
 		for way in (2 if twin else 1):
 			var arm := foot * Transform3D(Basis(Vector3.UP, PI * way), Vector3.ZERO)
@@ -115,7 +137,7 @@ func _lamps() -> void:
 			lenses[kind].append(bulb)
 			town.add_lamp(bulb.origin, colour)
 			_lamp_light(bulb.origin - Vector3(0, 0.08, 0), -foot.basis.z, colour, 0.55 if wooden else 1.0)
-	for road in plan.roads:
+	for road in streets:
 		var step := road.kind.lamps
 		var alley := road.kind.name == "alley"
 		if step == 0.0:
@@ -126,7 +148,7 @@ func _lamps() -> void:
 		while u < road.track.length:
 			for s: float in ([side, -side] if road.kind.both_sides else [side]):
 				var at := road.track.beside(u + (19.0 if s != side else 0.0), (road.half + (2.4 if alley else 3.05)) * s)
-				if plan.edge(at) > (1.6 if alley else 2.3) and zone(at) != "forest" and _is_free(at):
+				if plan.edge(at) > (1.6 if alley else 2.3) and zone(at) != "forest" and _is_free(at) and not road.is_low(u):
 					# Moscow is swapping sodium for white LED, a few lamps at a time.
 					var led := rng.randf() < 0.7 if road.kind.both_sides else count % 25 in [8, 9, 18]
 					var f := road.track.heading(u) * s
@@ -208,6 +230,11 @@ func _wall_mesh(length: float, height: float, depth: float) -> ArrayMesh:
 func _house(place: Transform3D, bays: int, floors: int, depth: float, tint: Color, lit: float) -> void:
 	var length := bays * 3.2
 	var height := floors * 2.8 + 0.5
+	var corners := PackedVector2Array()
+	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		var at := place * Vector3(corner.x * length * 0.5, 0.0, corner.y * depth * 0.5)
+		corners.append(Vector2(at.x, at.z))
+	plan.cover.add(corners)
 	var parent := town.home(place.origin)
 	var node := MeshKit.add(parent, _wall_mesh(length, height, depth), facade, place)
 	node.set_instance_shader_parameter("seed", rng.randf() * 90.0)
@@ -225,7 +252,7 @@ func _blocks() -> void:
 	var tints := [Color(0.50, 0.49, 0.46), Color(0.47, 0.40, 0.33), Color(0.42, 0.46, 0.50), Color(0.55, 0.50, 0.40), Color(0.44, 0.30, 0.24)]
 	var doors := []
 	# Along the streets first, then whatever fits in the yards behind.
-	for road in plan.roads:
+	for road in streets:
 		if not road.kind.town:
 			continue
 		for side: float in [-1.0, 1.0]:
@@ -236,7 +263,7 @@ func _blocks() -> void:
 				var length := bays * 3.2
 				var setback := rng.randf_range(12.0, 19.0) + (4.0 if floors > 9 else 0.0)
 				var middle := u + length * 0.5
-				var place := road.track.frame(middle, side * (road.half + setback + 6.4), 0.35, PI * 0.5 * -side)
+				var place := _beside(road.track, middle, side * (road.half + setback + 6.4), 0.35, PI * 0.5 * -side)
 				if middle < road.track.length and zone(Vector2(place.origin.x, place.origin.z)) == "blocks" and _claim(place, Vector2(length * 0.5, 6.4), 7.5, 9.0):
 					_house(place, bays, floors, 12.8, tints[rng.randi() % tints.size()], rng.randf_range(0.06, 0.17))
 					for i in range(3, bays, 9):
@@ -286,14 +313,42 @@ func _branch(st: Array, from: Vector3, dir: Vector3, length: float, radius: floa
 		_branch(st, origin, out, length * rng.randf_range(0.45, 0.68), radius * 0.5, depth - 1)
 
 
-func _bare_tree(height: float) -> ArrayMesh:
+## Bare trees of one shape. Their shadow comes from a simpler copy: every lamp near
+## draws it again whenever something moves in its light. An even simpler one stands
+## from 130 m out into the haze; letting thin branches fade in costs far more.
+func bare_trees(height: float, bark: Material, places: Array) -> void:
 	var parts := []
 	_branch(parts, Vector3.ZERO, Vector3.UP, height, 0.15, 3)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var tree := SurfaceTool.new()
+	var shade := SurfaceTool.new()
+	var far := SurfaceTool.new()
+	tree.begin(Mesh.PRIMITIVE_TRIANGLES)
+	shade.begin(Mesh.PRIMITIVE_TRIANGLES)
+	far.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var twigs := SurfaceTool.new() # on their own: loose triangles and indexed ones do not mix
+	twigs.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for part: Array in parts:
-		st.append_from(MeshKit.tube(part[0], part[1], part[2]), 0, Transform3D.IDENTITY)
-	return st.commit()
+		var path: PackedVector3Array = part[0]
+		var thick: PackedFloat32Array = part[1]
+		tree.append_from(MeshKit.tube(path, thick, part[2]), 0, Transform3D.IDENTITY)
+		if thick[0] > 0.03:
+			shade.append_from(MeshKit.tube(path, thick, 3), 0, Transform3D.IDENTITY)
+			far.append_from(MeshKit.tube(PackedVector3Array([path[0], path[-1]]), PackedFloat32Array([thick[0], thick[-1]]), 3), 0, Transform3D.IDENTITY)
+			continue
+		# A twig: one flat, straight ribbon, turned so that a lamp above sees its broad side.
+		var from := path[0]
+		var to := path[-1]
+		var side := (to - from).cross(Vector3.UP).normalized() * thick[0]
+		for corner: Vector3 in [from - side, from + side, to, to, from + side, from - side]:
+			twigs.set_normal(Vector3.UP)
+			twigs.add_vertex(corner)
+	twigs.index()
+	var thin := twigs.commit()
+	shade.append_from(thin, 0, Transform3D.IDENTITY)
+	far.append_from(thin, 0, Transform3D.IDENTITY)
+	town.scatter(tree.commit(), bark, places, false, 130.0, 0.0, false)
+	town.scatter(far.commit(), bark, places, false, 0.0, 128.0)
+	town.cast(shade.commit(), bark, places, 100.0)
 
 
 ## A spruce one metre tall, to be scaled: drooping, ragged skirts of branches.
@@ -332,9 +387,9 @@ func _town_trees() -> void:
 		var at := road.track.beside(u, side * (road.half + rng.randf_range(6.2, 10.7)))
 		var size := rng.randf_range(0.8, 1.45)
 		if _built(at) and plan.edge(at) > 5.8 and _is_free(at):
-			places[rng.randi() % 4].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size), Vector3(at.x, FLOOR_SNOW, at.y))))
+			places[rng.randi() % 4].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size), _spot(at, FLOOR_SNOW))))
 	for kind in 4:
-		town.scatter(_bare_tree(rng.randf_range(4.2, 6.0)), bark, places[kind], true, 170.0)
+		bare_trees(rng.randf_range(4.2, 6.0), bark, places[kind])
 
 
 func _forest() -> void:
@@ -343,7 +398,7 @@ func _forest() -> void:
 	var spruces := [[], [], []]
 	var thin := [[], [], []] # simpler ones, for behind the front rows
 	var birches := [[], []]
-	for road in plan.roads:
+	for road in streets:
 		var u := 0.0
 		while u < road.track.length:
 			for side: float in [-1.0, 1.0]:
@@ -355,7 +410,7 @@ func _forest() -> void:
 					if rng.randf() > chance or plan.edge(at) < 4.0 or not _is_free(at):
 						continue
 					var turned := Basis(Vector3.UP, rng.randf() * TAU)
-					var spot := Vector3(at.x, 0.25, at.y)
+					var spot := _spot(at, 0.25)
 					if rng.randf() < 0.16:
 						birches[rng.randi() % 2].append(Transform3D(turned.scaled(Vector3.ONE * rng.randf_range(1.2, 1.9)), spot))
 					else:
@@ -366,7 +421,7 @@ func _forest() -> void:
 		town.scatter(_spruce(8, 9, 40 + kind), needles, spruces[kind], true, 190.0)
 		town.scatter(_spruce(5, 6, 50 + kind), needles, thin[kind], false, 170.0)
 	for kind in 2:
-		town.scatter(_bare_tree(rng.randf_range(5.0, 6.5)), birch, birches[kind], true, 150.0)
+		bare_trees(rng.randf_range(5.0, 6.5), birch, birches[kind])
 
 
 # --- Dachas ------------------------------------------------------------------------
@@ -395,13 +450,13 @@ func _dachas() -> void:
 	var gables := town.shader("snowy", {"base": Color(0.10, 0.08, 0.07), "cover": 0.80, "noise": town.noise})
 	var panels := [[], [], [], []]
 	var porches := []
-	for road in plan.roads:
+	for road in streets:
 		if road.kind.name != "lane":
 			continue
 		for side: float in [-1.0, 1.0]:
 			var u := rng.randf_range(4.0, 14.0)
 			while u < road.track.length:
-				var place := road.track.frame(u, side * (road.half + rng.randf_range(10.0, 15.0)), 0.2, PI * 0.5 * -side + rng.randf_range(-0.12, 0.12))
+				var place := _beside(road.track, u, side * (road.half + rng.randf_range(10.0, 15.0)), 0.2, PI * 0.5 * -side + rng.randf_range(-0.12, 0.12))
 				if zone(Vector2(place.origin.x, place.origin.z)) == "dacha" and _claim(place, Vector2(4.0, 4.4), 6.0, 6.0):
 					_house(place, 2, 1, 7.2, wood[rng.randi() % wood.size()], 0.42)
 					MeshKit.add(town.home(place.origin), roof, gables, place * Transform3D(Basis.IDENTITY, Vector3(0, 3.35, 0))).visibility_range_end = 260.0
@@ -445,13 +500,13 @@ func _garages() -> void:
 	var boxes := []
 	var roofs := []
 	var doors := [[], [], [], [], []]
-	for road in plan.roads:
+	for road in streets:
 		if road.kind.name != "alley":
 			continue
 		for side: float in [-1.0, 1.0]:
 			var u := 1.6
 			while u < road.track.length:
-				var place := road.track.frame(u, side * (road.half + 4.3), 0.0, PI * 0.5 * -side)
+				var place := _beside(road.track, u, side * (road.half + 4.3), 0.0, PI * 0.5 * -side)
 				u += 3.2
 				if zone(Vector2(place.origin.x, place.origin.z)) != "garages" or not _claim(place, Vector2(1.55, 3.0), 1.0, 0.0):
 					continue
@@ -482,9 +537,9 @@ func _supermarket(place: Transform3D, _mark: Dictionary) -> void:
 	var parent := town.home(place.origin)
 	MeshKit.add(parent, MeshKit.rounded_box(Vector3(90, 8, 30), 0.1), shell, place * Transform3D(Basis.IDENTITY, Vector3(0, 4, 0)))
 	MeshKit.add(parent, MeshKit.rounded_box(Vector3(91, 0.6, 31), 0.25), snow, place * Transform3D(Basis.IDENTITY, Vector3(0, 8.1, 0)))
-	var window := town.shader("shop_window", {"noise": town.noise})
+	var window := town.shader("shop_window", {"noise": town.noise, "pane": Vector2(5.2, 3.2)})
 	for i in 14:
-		MeshKit.add(parent, MeshKit.rounded_box(Vector3(5.2, 3.2, 0.05), 0.02), window, place * Transform3D(Basis.IDENTITY, Vector3(-39 + i * 6.0, 1.9, 15.04)), 1, false)
+		MeshKit.add(parent, MeshKit.rounded_box(Vector3(5.2, 3.2, 0.05), 0.02), window, place * Transform3D(Basis.IDENTITY, Vector3(-39 + i * 6.0, 1.9, 15.04)), 1, false).set_instance_shader_parameter("shop", Vector3(3, 0, i * 6.0))
 		if i % 2 == 0:
 			town.omni(place * Vector3(-36 + i * 6.0, 2.6, 18.5), Color(1.0, 0.82, 0.6), 26.0, 20.0, 170.0)
 	town.sign_text("УНИВЕРСАМ", place * Transform3D(Basis.IDENTITY, Vector3(0, 6.1, 15.3)), Color(1.0, 0.16, 0.08), 3.2)
@@ -518,11 +573,11 @@ func _metro(place: Transform3D, mark: Dictionary) -> void:
 	_claim(place, Vector2(4.5, 3.5), 2.0)
 	var parent := town.home(place.origin)
 	var shell := Town.paint(Color(0.17, 0.18, 0.20), 0.6, 0.2)
-	var window := town.shader("shop_window", {"noise": town.noise})
+	var window := town.shader("shop_window", {"noise": town.noise, "pane": Vector2(1.6, 2.1)})
 	MeshKit.add(parent, MeshKit.rounded_box(Vector3(8, 3.2, 5), 0.08), shell, place * Transform3D(Basis.IDENTITY, Vector3(0, 1.6, 0)))
 	MeshKit.add(parent, MeshKit.rounded_box(Vector3(8.6, 0.4, 5.6), 0.18), snow, place * Transform3D(Basis.IDENTITY, Vector3(0, 3.35, 0)))
 	for i in 4:
-		MeshKit.add(parent, MeshKit.rounded_box(Vector3(1.6, 2.1, 0.05), 0.02), window, place * Transform3D(Basis.IDENTITY, Vector3(-2.7 + i * 1.8, 1.25, 2.54)), 1, false)
+		MeshKit.add(parent, MeshKit.rounded_box(Vector3(1.6, 2.1, 0.05), 0.02), window, place * Transform3D(Basis.IDENTITY, Vector3(-2.7 + i * 1.8, 1.25, 2.54)), 1, false).set_instance_shader_parameter("shop", Vector3(7, 2, i * 1.8))
 	town.sign_text(mark.text, place * Transform3D(Basis.IDENTITY, Vector3(0, 2.72, 2.6)), Color(0.8, 0.85, 1.0), 0.42)
 	town.sign_text("М", place * Transform3D(Basis.IDENTITY, Vector3(0, 5.0, 2.0)), Color(1.0, 0.05, 0.03), 2.4)
 	town.omni(place * Vector3(0, 4.4, 4.0), Color(1.0, 0.08, 0.05), 22.0, 18.0, 150.0)
@@ -616,10 +671,12 @@ func _parked_cars() -> void:
 		var at := road.track.beside(u, side * (road.half + rng.randf_range(4.2, 4.5)))
 		if plan.edge(at) < 4.0 or not zone(at) in ["blocks", "works", "city"] or not _is_free(at):
 			return
+		if plan.network and (road.kind.name != "street" or absf(plan.climb(at).length()) > 0.03): # nobody parks on a big road
+			return
 		var buried := rng.randf() < 0.8 # the others were cleared today
 		var kit := CarKit.of(kinds[rng.randi() % kinds.size()], town.noise, town.plates, buried)
 		var node := Node3D.new()
-		node.transform = road.track.frame(u, side * (road.half + 4.35), 0.05, rng.randf_range(-0.05, 0.05) + (PI if side < 0 else 0.0))
+		node.transform = _beside(road.track, u, side * (road.half + 4.35), 0.05, rng.randf_range(-0.05, 0.05) + (PI if side < 0 else 0.0))
 		town.home(node.position).add_child(node)
 		kit.assemble(node, CarKit.PAINTS[rng.randi() % CarKit.PAINTS.size()], rng.randf(), not buried, 120.0))
 
@@ -629,23 +686,23 @@ func _garlands() -> void:
 	var colours := [Color(1.0, 0.62, 0.22), Color(0.25, 0.55, 1.0), Color(1.0, 0.12, 0.10), Color(0.25, 1.0, 0.42)]
 	var bulbs := [[], [], [], []]
 	var cable := Town.paint(Color(0.02, 0.02, 0.02), 0.8)
-	for road in plan.roads:
+	for road in streets:
 		if not road.kind.town:
 			continue
 		var wide := road.half + 3.05
 		var u := 95.0
 		while u < road.track.length - 40.0:
-			if _built(road.track.at(u)) and plan.edge(road.track.beside(u, wide)) > 2.0 and plan.edge(road.track.beside(u, -wide)) > 2.0:
+			if _built(road.track.at(u)) and not road.is_low(u) and plan.edge(road.track.beside(u, wide)) > 2.0 and plan.edge(road.track.beside(u, -wide)) > 2.0:
 				for strand in 3:
 					var path := PackedVector3Array()
 					for i in 41:
 						var t := i / 40.0
 						var at := road.track.beside(u + strand * 4.5, lerpf(-wide, wide, t))
-						path.append(Vector3(at.x, 7.0 - 1.1 * sin(t * PI), at.y))
+						path.append(_spot(at, 7.0 - 1.1 * sin(t * PI)))
 						bulbs[i % 4 if strand != 1 else 0].append(Transform3D(Basis.IDENTITY, path[i] - Vector3(0, 0.07, 0)))
 					MeshKit.add(town.home(path[20]), MeshKit.tube(path, PackedFloat32Array([0.008]), 4), cable, Transform3D.IDENTITY, 1, false).visibility_range_end = 60.0
 				var middle := road.track.at(u + 4.5)
-				town.omni(Vector3(middle.x, 5.4, middle.y), Color(1.0, 0.66, 0.40), 9.0, 16.0)
+				town.omni(_spot(middle, 5.4), Color(1.0, 0.66, 0.40), 9.0, 16.0)
 			u += rng.randf_range(210.0, 330.0)
 	var bulb := SphereMesh.new()
 	bulb.radius = 0.035
@@ -667,7 +724,7 @@ func _kiosks() -> void:
 	var pane := MeshKit.rounded_box(Vector3(1.42, 1.35, 0.05), 0.02, 1)
 	var pick := [0]
 	_along(false, Vector2(110, 250), func(road: TownPlan.Road, u: float, side: float) -> void:
-		var place := road.track.frame(u, side * (road.half + 7.75), 0.1, -PI * 0.5 * side)
+		var place := _beside(road.track, u, side * (road.half + 7.75), 0.1, -PI * 0.5 * side)
 		if not _built(Vector2(place.origin.x, place.origin.z)) or not _claim(place, Vector2(2.8, 1.5), 5.4, 1.0):
 			return
 		var what: Array = signs[pick[0] % signs.size()]
@@ -676,7 +733,7 @@ func _kiosks() -> void:
 		MeshKit.add(parent, hut, shell, place * Transform3D(Basis.IDENTITY, Vector3(0, 1.35, 0)))
 		MeshKit.add(parent, cap, snow, place * Transform3D(Basis.IDENTITY, Vector3(0, 2.84, 0)))
 		for i in 3:
-			MeshKit.add(parent, pane, window, place * Transform3D(Basis.IDENTITY, Vector3(-1.6 + i * 1.6, 1.42, 1.31)), 1, false)
+			MeshKit.add(parent, pane, window, place * Transform3D(Basis.IDENTITY, Vector3(-1.6 + i * 1.6, 1.42, 1.31)), 1, false).set_instance_shader_parameter("shop", Vector3(pick[0], pick[0] + 2, i * 1.6))
 		town.sign_text(what[0], place * Transform3D(Basis.IDENTITY, Vector3(0, 2.42, 1.38)), what[1], 0.52)
 		town.omni(place * Vector3(0, 1.2, 2.6), Color(1.0, 0.82, 0.6), 15.0, 15.0)
 		town.omni(place * Vector3(0, 2.5, 2.2), what[1], 9.0, 15.0))
@@ -684,16 +741,17 @@ func _kiosks() -> void:
 
 func _bus_stops() -> void:
 	var glass := Town.paint(Color(0.10, 0.12, 0.13), 0.1, 0.3)
-	for road in plan.roads:
+	for road in streets:
 		if not road.kind.town:
 			continue
 		var u := 60.0
 		var side := 1.0
 		while u < road.track.length:
-			var place := road.track.frame(u, side * (road.half + 4.6), 0.1, -PI * 0.5 * side)
+			var place := _beside(road.track, u, side * (road.half + 4.6), 0.1, -PI * 0.5 * side)
+			var place_u := u
 			u += rng.randf_range(190.0, 300.0)
 			side = -side
-			if not _built(Vector2(place.origin.x, place.origin.z)) or not _claim(place, Vector2(2.4, 0.9), 3.4, 1.0):
+			if road.is_low(place_u) or not _built(Vector2(place.origin.x, place.origin.z)) or not _claim(place, Vector2(2.4, 0.9), 3.4, 1.0):
 				continue
 			var parent := town.home(place.origin)
 			MeshKit.add(parent, MeshKit.rounded_box(Vector3(4.6, 2.2, 0.06), 0.02, 1), glass, place * Transform3D(Basis.IDENTITY, Vector3(0, 1.3, -0.8)))
@@ -706,7 +764,7 @@ func _bus_stops() -> void:
 
 func _wires() -> void:
 	var cable := Town.paint(Color(0.015, 0.015, 0.015), 0.8)
-	for road in plan.roads:
+	for road in streets:
 		var across: Array = [2.4, 1.7, -1.7, -2.4] if road.wires else ([road.half + 3.0] if road.kind.name in ["street", "lane"] else [])
 		for d: float in across:
 			var u := 0.0
@@ -714,8 +772,8 @@ func _wires() -> void:
 				var path := PackedVector3Array()
 				for k in 11:
 					var at := road.track.beside(minf(u + k * 4.0, road.track.length), d)
-					path.append(Vector3(at.x, (6.1 if absf(d) < 3.0 else 7.6) - 0.5 * sin(k / 10.0 * PI) * float(absf(d) > 3.0), at.y))
-				if zone(road.track.at(u)) != "forest":
+					path.append(_spot(at, (6.1 if absf(d) < 3.0 else 7.6) - 0.5 * sin(k / 10.0 * PI) * float(absf(d) > 3.0)))
+				if zone(road.track.at(u)) != "forest" and not road.is_low(u):
 					MeshKit.add(town.home(path[5]), MeshKit.tube(path, PackedFloat32Array([0.012]), 3), cable, Transform3D.IDENTITY, 1, false).visibility_range_end = 90.0
 				u += 40.0
 
@@ -735,7 +793,10 @@ func _crossings() -> void:
 			if not road.kind.town:
 				continue
 			# To the right of whoever drives up to the junction.
-			var u: float = plan.edges[arm[0]].from + junction.gap - 1.0 if arm[1] == 0 else plan.edges[arm[0]].to - junction.gap + 1.0
+			var edge := plan.edges[arm[0]]
+			if plan.network and (not _has_lights(junction.at) or edge.lanes[1 - arm[1]].is_empty()):
+				continue
+			var u: float = edge.from + edge.gaps.x - 1.0 if arm[1] == 0 else edge.to - edge.gaps.y + 1.0
 			var side := -1.0 if arm[1] == 0 else 1.0
 			var at := road.track.beside(u, side * (road.half + 1.0))
 			for push in 10:
@@ -743,6 +804,9 @@ func _crossings() -> void:
 					break
 				at += plan.outward(at) * 0.6
 			var foot := _flat(at, road.track.heading(u) * side)
+			if city:
+				city.traffic_light(road, u, side)
+				continue
 			poles.append(foot)
 			boxes.append(foot * Transform3D(Basis.IDENTITY, Vector3(0, 3.5, 0.1)))
 			ambers.append(foot * Transform3D(Basis.IDENTITY, Vector3(0, 3.5, 0.24)))
@@ -756,6 +820,14 @@ func _crossings() -> void:
 	town.scatter(MeshKit.tube(PackedVector3Array([Vector3.ZERO, Vector3(0, 4.8, 0)]), PackedFloat32Array([0.06]), 8), steel, poles, true, 160.0)
 	town.scatter(MeshKit.rounded_box(Vector3(0.34, 0.95, 0.22), 0.05, 2), Town.paint(Color(0.02, 0.02, 0.02), 0.5), boxes, false, 160.0)
 	town.halo(ambers, Color(1.0, 0.50, 0.05), 2.4, 1.5, null, 0.8)
+
+
+## Real maps list where the traffic lights are.
+func _has_lights(at: Vector2) -> bool:
+	for pair: Array in plan.map.data.get("lights", []):
+		if GameMap.spot(pair).distance_to(at) < 45.0:
+			return true
+	return false
 
 
 func at_3d(p: Vector2, y := 0.0) -> Vector3:
@@ -777,7 +849,7 @@ func _markers() -> void:
 	var chevron := town.shader("reflective", {"face": ImageTexture.create_from_image(arrows), "beam": 7.0})
 	var posts := []
 	var boards := []
-	for road in plan.roads:
+	for road in streets:
 		var u := 12.0
 		var next_board := 0.0
 		while u < road.track.length:

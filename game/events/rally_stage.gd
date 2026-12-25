@@ -23,7 +23,7 @@ func prepare() -> void:
 	locals = data.get("times", [])
 	gate(start + 6.0, "СТАРТ", Color(0.15, 0.8, 0.25))
 	gate(route.length - end, "ФИНИШ", Color(1.0, 0.35, 0.08))
-	game.player.place(route.at(start), route.heading(start))
+	game.player.place(route.at(start), route.heading(start), 0.0, route.level(start))
 	mine = Progress.new(route, game.player.at())
 	game.traffic.awake = 0 # the stage is closed
 	# A row of extra lamps on the bumper: the forest is dark and the bends come fast.
@@ -81,7 +81,7 @@ func leave() -> void:
 
 
 func rescue() -> void:
-	game.player.place(route.at(mine.u), route.heading(mine.u))
+	game.player.place(route.at(mine.u), route.heading(mine.u), 0.0, route.level(mine.u))
 	game.player.held = clock < 0.0
 	if clock > 0.0:
 		clock += 5.0

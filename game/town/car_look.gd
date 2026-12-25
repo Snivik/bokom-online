@@ -12,19 +12,31 @@ var _wheel_size := 0.3
 
 
 func _init(town: Town, parent: Node3D, kind: String, paint: Color, plate: float, beam_pattern: Texture2D) -> void:
-	var kit := CarKit.of(kind, town.noise, town.plates)
 	parent.add_child(node)
-	var made := kit.assemble(node, paint, plate)
-	_glasses = made.lamps
-	_wheels = made.wheels
-	_wheel_size = kit.radius
-	lamp = kit.about.head
+	var about: Dictionary
+	if KitVehicles.SIZES.has(kind):
+		about = KitVehicles.SIZES[kind]
+		var made := town.vehicles.moving(kind, {"seed": int(plate * 9000.0), "snow": 0.3})
+		node.add_child(made)
+		_glasses = [made.get_node("body"), made.get_node("far")]
+		for part in made.get_children():
+			if part.name.begins_with("wheel"):
+				_wheels.append(part)
+		_wheel_size = about.wheel
+	else:
+		var kit := CarKit.of(kind, town.noise, town.plates)
+		var made := kit.assemble(node, paint, plate)
+		_glasses = made.lamps
+		_wheels = made.wheels
+		_wheel_size = kit.radius
+		about = kit.about
+	lamp = about.head
 	var front := []
 	var back := []
 	for side: float in [-1.0, 1.0]:
-		front.append(Transform3D(Basis.IDENTITY, (kit.about.head as Vector3) * Vector3(side, 1, 1) + Vector3(0, 0, -0.06)))
-		back.append(Transform3D(Basis.IDENTITY, (kit.about.tail as Vector3) * Vector3(side, 1, 1) + Vector3(0, 0, 0.06)))
-	_tail.position = Vector3(0, kit.about.tail.y, kit.about.tail.z + 0.65)
+		front.append(Transform3D(Basis.IDENTITY, (about.head as Vector3) * Vector3(side, 1, 1) + Vector3(0, 0, -0.06)))
+		back.append(Transform3D(Basis.IDENTITY, (about.tail as Vector3) * Vector3(side, 1, 1) + Vector3(0, 0, 0.06)))
+	_tail.position = Vector3(0, about.tail.y, about.tail.z + 0.65)
 	_tail.light_color = Color(1.0, 0.05, 0.02)
 	_tail.omni_range = 9.0
 	_tail.omni_attenuation = 2.0

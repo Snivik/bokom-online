@@ -2,11 +2,18 @@ class_name Capture
 extends RefCounted
 ## Pictures and measurements for automatic checks, instead of playing.
 ##   --shots=60:0:-4:14,...      place:yaw:pitch:speed (degrees, metres per second), --out=folder.
-##                               The place is metres along TOUR, or x/z/heading in degrees.
+##                               The place is metres along TOUR (or the map's own tour), or x/z/heading in degrees
+##                               (and /1 for the first road that runs under others, and so on).
 ##                               A fifth number adds that many extra frames.
-##   --glass=frozen, melting, clear, highway, foggy or refreezing
+##                               behind/2/9/1 follows car number 2 of the traffic, 9 m behind and 1 m to the right of it.
+##                               eye/x/y/z/x/y/z looks from one point to another, without the car.
+##                               glass/ready/1/25/60/2 changes the windows for the pictures after it: see age_glass().
+##                               desk shows or hides the sliders for the windows.
+##                               pops/300/90 tells what would appear suddenly on 90 m of road, seen from there.
+##   --glass=frozen, slush, melting, clear, running, foggy, highway or refreezing, or as after glass/; --fog=0.4 puts that much breath on them
+##   --show-tiles                paints the temperature of every tile on the glass
 ##   --bench=10                  frame rate, driving itself for so many seconds
-##   --profile                   what each effect costs
+##   --profile=130               what each effect costs, so many metres along the tour
 
 ## A round trip past everything there is to see.
 const TOUR := [Vector2(0, -10), Vector2(400, 25), Vector2(410, -260), Vector2(440, -520), Vector2(760, -450), Vector2(860, -60), Vector2(800, 330), Vector2(430, 260), Vector2(418, 362), Vector2(157, 365), Vector2(160, 470),
@@ -17,7 +24,10 @@ var shots: Array = []
 var out_dir := "user://"
 var bench := 0.0
 var no_glass := false
+var show_tiles := 0.0
+var fog := -1.0 # so much breath on the windows
 var profile := false
+var profile_at := 130.0
 var show_reflection := false
 var tour: Track
 
@@ -35,8 +45,14 @@ static func from_arguments(on: Node3D) -> Capture:
 			made.bench = arg.trim_prefix("--bench=").to_float()
 		elif arg.begins_with("--glass="):
 			on.glass_state = arg.trim_prefix("--glass=")
-		elif arg == "--profile":
+		elif arg.begins_with("--fog="):
+			made.fog = arg.trim_prefix("--fog=").to_float()
+		elif arg == "--show-tiles":
+			made.show_tiles = 1.0
+		elif arg.begins_with("--profile"):
 			made.profile = true
+			if "=" in arg:
+				made.profile_at = arg.get_slice("=", 1).to_float()
 		elif arg == "--no-glass":
 			made.no_glass = true
 		elif arg == "--show-reflection":
@@ -51,8 +67,12 @@ static func from_arguments(on: Node3D) -> Capture:
 
 
 func run() -> void:
-	tour = game.plan.route(TOUR, true, ["Северная улица"])
+	var own: Array = game.plan.map.data.get("tour", [])
+	tour = game.plan.route(own.map(GameMap.spot), true) if own else game.plan.route(TOUR, true, ["Северная улица"])
 	game.player.towed = true
+	if fog >= 0.0:
+		game.cabin.weather.fill_fog(fog)
+	game.cabin.show_tiles = show_tiles
 	if bench > 0.0:
 		await _bench()
 	elif profile:
@@ -63,7 +83,8 @@ func run() -> void:
 
 
 ## One frame with the car pulled along at a steady speed.
-func ride(at: Vector2, forward: Vector2, speed: float, delta := 1.0 / 60.0) -> void:
+func ride(at: Vector2, forward: Vector2, speed: float, delta := 1.0 / 60.0, level := 0) -> void:
+	game.player.high = game.plan.height(at, level)
 	game.player.tow(at, forward, speed, delta)
 	game.player._was = Vector3(game.player.model.x, game.player.model.z, game.player.model.yaw)
 	game._step(delta, game.NOTHING)
@@ -74,6 +95,32 @@ func _shots() -> void:
 	await game.get_tree().create_timer(1.0).timeout # let generated textures finish
 	for i in shots.size():
 		var shot: PackedStringArray = shots[i]
+		if shot[0].begins_with("behind/"): # so many metres behind, or before, a car of the traffic
+			var item := shot[0].split("/")
+			var car: Traffic.Car = game.traffic.cars[item[1].to_int()]
+			var back := item[2].to_float()
+			for k in 40:
+				var from := car.where - car.forward() * back + car.right() * item[3].to_float()
+				ride(from, car.forward() * (1.0 if back > 0.0 else -1.0), car.speed if back > 0.0 else 4.0, 1.0 / 60.0, car.level)
+				await RenderingServer.frame_post_draw
+			var seen := game.get_viewport().get_texture().get_image()
+			seen.save_png("%s/shot_%02d.png" % [out_dir, i])
+			seen.resize(960, 540, Image.INTERPOLATE_LANCZOS)
+			seen.convert(Image.FORMAT_RGB8)
+			pictures.append(seen)
+			continue
+		if shot[0].begins_with("glass/"): # other windows from here on
+			game.age_glass(shot[0].trim_prefix("glass/").split("/"))
+			continue
+		if shot[0] == "desk": # the sliders on or off for the pictures after it
+			game.desk.toggle()
+			continue
+		if shot[0].begins_with("pops/"):
+			await _pops(shot[0].trim_prefix("pops/").split_floats("/"), pictures)
+			continue
+		if shot[0].begins_with("eye/"):
+			pictures.append(await _from_outside(shot[0].trim_prefix("eye/").split_floats("/"), i))
+			continue
 		var speed := shot[3].to_float()
 		game.look_target = Vector2(deg_to_rad(shot[1].to_float()), deg_to_rad(shot[2].to_float()))
 		game.look = game.look_target
@@ -83,10 +130,10 @@ func _shots() -> void:
 			var back := speed * (steps - k) / 60.0
 			if spot.size() > 1:
 				var f := Vector2.UP.rotated(deg_to_rad(spot[2]))
-				ride(Vector2(spot[0], spot[1]) - f * back, f, speed)
+				ride(Vector2(spot[0], spot[1]) - f * back, f, speed, 1.0 / 60.0, int(spot[3]) if spot.size() > 3 else 0)
 			else:
 				var u := spot[0] - back
-				ride(tour.beside(u, 2.05), tour.heading(u), speed)
+				ride(tour.beside(u, 2.05), tour.heading(u), speed, 1.0 / 60.0, tour.level(u))
 			await RenderingServer.frame_post_draw
 			if k >= steps:
 				var image := game.get_viewport().get_texture().get_image()
@@ -95,6 +142,85 @@ func _shots() -> void:
 				image.convert(Image.FORMAT_RGB8)
 				pictures.append(image)
 	sheet(pictures, out_dir + "/sheet.png")
+
+
+## Does anything pop up? The camera stands still and all drawing distances shrink metre
+## by metre, as if one drove away: whatever changes in the picture has just vanished.
+func _pops(where: PackedFloat64Array, pictures: Array[Image]) -> void:
+	const STEP := 2.0
+	var eye := Camera3D.new()
+	eye.fov = 54.0
+	eye.far = game.camera.far
+	game.add_child(eye)
+	var u := where[0]
+	game.traffic.awake = 0
+	for again in 60:
+		ride(tour.beside(u, 2.05), tour.heading(u), 0.0, 1.0 / 60.0, tour.level(u))
+		await RenderingServer.frame_post_draw
+	game.cabin.hide()
+	game.snow.hide()
+	game.set_process(false)
+	var at: Vector3 = game.camera.global_position
+	var ahead := tour.heading(u)
+	eye.look_at_from_position(at, at + Vector3(ahead.x, 0.05, ahead.y))
+	eye.make_current()
+	var ends := {}
+	for node: GeometryInstance3D in game.town.find_children("*", "GeometryInstance3D", true, false):
+		var own: Variant = node.get_instance_shader_parameter("own_range")
+		if own and own.x == 0.0: # parked cars swap for simpler ones by themselves
+			continue
+		if node.visibility_range_end > 0.0 and node.visibility_range_begin == 0.0:
+			ends[node] = node.visibility_range_end
+	var last: Image
+	var worst := []
+	var all := 0
+	for k in int(where[1] / STEP) + 1:
+		for node: GeometryInstance3D in ends:
+			node.visibility_range_end = maxf(ends[node] - k * STEP, 1.0)
+		for again in (90 if k == 0 else 10): # the light in the air follows slowly
+			await RenderingServer.frame_post_draw
+		var image := game.get_viewport().get_texture().get_image()
+		image.convert(Image.FORMAT_RGB8)
+		image.resize(960, 540, Image.INTERPOLATE_LANCZOS)
+		if last:
+			var one := last.get_data()
+			var two := image.get_data()
+			var changed := 0
+			var most := 0
+			for i in range(1, one.size(), 3):
+				var jump := absi(one[i] - two[i])
+				changed += int(jump > 8)
+				most = maxi(most, jump)
+			all += changed
+			worst.append([changed, most, last, image])
+		last = image
+	worst.sort_custom(func(x: Array, y: Array) -> bool: return x[0] > y[0])
+	print("pops at %d m: %d dots changed over %d m; the worst steps (dots, brightness of 255): %s" % [where[0], all, where[1], worst.slice(0, 6).map(func(one: Array) -> Array: return one.slice(0, 2))])
+	pictures.append(worst[0][2])
+	pictures.append(worst[0][3])
+
+
+## For looking at the town itself.
+func _from_outside(spot: PackedFloat64Array, number: int) -> Image:
+	var eye := Camera3D.new()
+	eye.fov = 60.0
+	eye.far = 3000.0
+	game.add_child(eye)
+	eye.look_at_from_position(Vector3(spot[0], spot[1], spot[2]), Vector3(spot[3], spot[4], spot[5]))
+	eye.make_current()
+	game.cabin.hide()
+	var flat := Vector2(spot[0], spot[2])
+	for k in 20:
+		ride(flat, Vector2(spot[3], spot[5]).direction_to(flat) * -1.0, 0.0)
+		eye.make_current()
+		await RenderingServer.frame_post_draw
+	var image := game.get_viewport().get_texture().get_image()
+	image.save_png("%s/shot_%02d.png" % [out_dir, number])
+	image.resize(960, 540, Image.INTERPOLATE_LANCZOS)
+	image.convert(Image.FORMAT_RGB8)
+	eye.queue_free()
+	game.cabin.show()
+	return image
 
 
 ## One contact sheet, two pictures wide.
@@ -108,7 +234,7 @@ static func sheet(pictures: Array[Image], path: String) -> void:
 ## Drives through different places, and reports each on its own.
 func _bench() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
-	var places := {"avenue": 40.0, "estate": 760.0, "forest": 1500.0, "garages": tour.locate(Vector2(290, 364)).x - 60.0, "dachas": tour.locate(Vector2(-560, 480)).x - 60.0, "supermarket": tour.locate(Vector2(-150, 268)).x - 80.0}
+	var places: Dictionary = game.plan.map.data.get("bench", {}) if game.plan.map.data.has("tour") else {"avenue": 40.0, "estate": 760.0, "forest": 1500.0, "garages": tour.locate(Vector2(290, 364)).x - 60.0, "dachas": tour.locate(Vector2(-560, 480)).x - 60.0, "supermarket": tour.locate(Vector2(-150, 268)).x - 80.0}
 	for place: String in places:
 		var u: float = places[place]
 		var frames: PackedFloat32Array = []
@@ -120,7 +246,7 @@ func _bench() -> void:
 			from = now
 			total += delta
 			u += 16.0 * delta
-			ride(tour.beside(u, 2.05), tour.heading(u), 16.0, delta)
+			ride(tour.beside(u, 2.05), tour.heading(u), 16.0, delta, tour.level(u))
 			if total > 0.8:
 				frames.append(delta)
 			await game.get_tree().process_frame
@@ -140,15 +266,23 @@ func _profile() -> void:
 	var shadows := func(on: bool) -> void:
 		for lamp: SpotLight3D in lamp_nodes:
 			lamp.shadow_enabled = on
+	var plain_sky := Sky.new()
+	plain_sky.sky_material = ProceduralSkyMaterial.new()
+	var fading: Array = game.town.find_children("*", "GeometryInstance3D", true, false).filter(func(node: GeometryInstance3D) -> bool: return node.visibility_range_fade_mode == GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF)
 	var tests := {
 		"everything on": func(_on: bool) -> void: pass,
 		"mirror": func(on: bool) -> void: game.cabin.mirror_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED,
 		"dashboard reflection": func(on: bool) -> void: game.cabin.reflect_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED,
 		"volumetric fog": func(on: bool) -> void: game.env.volumetric_fog_enabled = on,
+		"mist banks": func(on: bool) -> void: game.mist.visible = on,
+		"things that fade in": func(on: bool) -> void:
+			for node: GeometryInstance3D in fading:
+				node.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF if on else GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED,
 		"screen reflections": func(on: bool) -> void: game.env.ssr_enabled = on,
 		"ambient occlusion": func(on: bool) -> void: game.env.ssao_enabled = on,
 		"glow": func(on: bool) -> void: game.env.glow_enabled = on,
 		"street lamp shadows": shadows,
+		"far skyline": func(on: bool) -> void: game.env.sky = game.skyline.sky if on else plain_sky,
 		"falling snow": func(on: bool) -> void: game.snow.visible = on,
 		"glass": func(on: bool) -> void: game.camera.cull_mask = 0xFFFFF if on else 0xFFFFF & ~Cabin.GLASS,
 		"door and kiosk lights": func(on: bool) -> void:
@@ -168,20 +302,21 @@ func _profile() -> void:
 	await game.get_tree().create_timer(1.5).timeout
 	# Freeze the drive so every measurement sees the same picture.
 	for i in 60:
-		ride(tour.beside(130.0 + i * 0.3, 2.05), tour.heading(130.0 + i * 0.3), 16.0)
+		var u := profile_at + i * 0.3
+		ride(tour.beside(u, 2.05), tour.heading(u), 16.0, 1.0 / 60.0, tour.level(u))
 		await game.get_tree().process_frame
 	var views := {"main": game.get_viewport().get_viewport_rid(), "mirror": game.cabin.mirror_view.get_viewport_rid(), "reflection": game.cabin.reflect_view.get_viewport_rid()}
 	for view: String in views:
 		RenderingServer.viewport_set_measure_render_time(views[view], true)
 	var measure := func() -> float:
-		for i in 12:
+		for i in 8:
 			await game.get_tree().process_frame
 		var total := 0.0
-		for i in 30:
+		for i in 16:
 			await game.get_tree().process_frame
 			for view: String in views:
 				total += RenderingServer.viewport_get_measured_render_time_gpu(views[view])
-		return total / 30.0
+		return total / 16.0
 	var plain: float = await measure.call()
 	print("profile: GPU time %.2f ms per frame, %d draw calls" % [plain, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
 	for view: String in views:

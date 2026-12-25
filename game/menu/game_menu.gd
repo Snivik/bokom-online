@@ -18,6 +18,7 @@ var _dark := 1.0
 func _ready() -> void:
 	layer = 5
 	add_child(_root)
+	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE # it covers the window even when closed, and would eat the mouse look
 	_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_picture.draw.connect(_paint)
 	_root.add_child(_picture)

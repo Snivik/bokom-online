@@ -15,6 +15,17 @@ window/size/viewport_height=900
 window/size/mode=3
 window/stretch/mode="disabled"
 
+[shader_globals]
+
+now={
+"type": "float",
+"value": 0.0
+}
+haze_end={
+"type": "float",
+"value": 380.0
+}
+
 [rendering]
 
 limits/global_shader_variables/buffer_size=262144

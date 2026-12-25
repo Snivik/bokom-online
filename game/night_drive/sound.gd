@@ -19,6 +19,7 @@ var last_stroke := 0
 var slap := AudioStreamPlayer.new()
 var clink := AudioStreamPlayer.new()
 var fan := AudioStreamPlayer.new()
+var pump := AudioStreamPlayer.new()
 var task := -1
 
 
@@ -153,6 +154,19 @@ static func _fan() -> AudioStreamWAV:
 
 
 ## A dull knock with a rattle of trim after it.
+## The washer pump: a small electric whine with fluid hissing onto the glass.
+static func _pump() -> AudioStreamWAV:
+	var rate := 22050
+	var out := PackedFloat32Array()
+	out.resize(rate / 2)
+	var hiss := 0.0
+	for i in out.size():
+		var t := float(i) / rate
+		hiss = lerpf(hiss, randf_range(-1.0, 1.0), 0.55)
+		out[i] = 0.30 * sin(TAU * 216.0 * t) + 0.16 * sin(TAU * 432.0 * t) + 0.10 * sin(TAU * 1296.0 * t) + 0.22 * hiss
+	return _wav(out, rate)
+
+
 static func _thud() -> AudioStreamWAV:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4
@@ -222,7 +236,7 @@ func _ready() -> void:
 		var limiter := AudioEffectHardLimiter.new()
 		limiter.ceiling_db = -1.0
 		AudioServer.add_bus_effect(0, limiter)
-	for player: AudioStreamPlayer in [engine, engine_high, road, wiper, radio, scrub, thud, slap, clink, fan]:
+	for player: AudioStreamPlayer in [engine, engine_high, road, wiper, radio, scrub, thud, slap, clink, fan, pump]:
 		add_child(player)
 	engine.stream = _engine(20.0)
 	engine_high.stream = _engine(56.0)
@@ -236,6 +250,7 @@ func _ready() -> void:
 	slap.stream = _slap()
 	clink.stream = _clink()
 	fan.stream = _fan()
+	pump.stream = _pump()
 	fan.volume_db = -80.0
 	fan.play()
 	scrub.play()
@@ -275,7 +290,12 @@ func coins(strength: float) -> void:
 
 
 ## The heater fan, and blades scraping over ice; both 0 to 1.
-func windows(heater: float, scraping: float, blades: Wipers) -> void:
+func windows(heater: float, scraping: float, blades: Wipers, washer := 0.0) -> void:
+	if washer > 0.0 and not pump.playing:
+		pump.play()
+	elif washer <= 0.0 and pump.playing:
+		pump.stop()
+	pump.volume_db = linear_to_db(maxf(washer * 0.13, 0.0001))
 	fan_level = move_toward(fan_level, heater, 0.02)
 	fan.volume_db = linear_to_db(maxf(fan_level * 0.11, 0.0001))
 	fan.pitch_scale = 0.6 + 0.4 * fan_level

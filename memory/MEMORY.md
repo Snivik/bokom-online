@@ -12,3 +12,4 @@ One line per memory. Details are in the linked file.
 - [The windscreen story](windscreen-story.md): freeze, perfect moment, fog, refreeze, as real Lada drivers know it
 - [First drive feedback](first-drive-feedback.md): what bothered the owner in the first build
 - [Town and events](town-and-events.md): asked for on 2026-12-25, built while the owner slept, not judged yet
+- [The cats map](cats-map.md): real streets the owner knows by heart; their memory outranks the data

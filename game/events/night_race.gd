@@ -2,9 +2,12 @@ class_name NightRace
 extends TownEvent
 ## Laps of a closed route against the computer's drivers, with ordinary traffic about.
 
+const APART := 9.0 # metres from car to car where they stand one behind another
+
 static var _lines := {} # working one out takes a moment, so they are kept
 
 var laps := 1
+var lead: Track # out of the yard, if it starts in one
 var mine: Progress
 var theirs := [] # [Rival, Progress, finish time]
 var my_lap := 0.0
@@ -20,31 +23,54 @@ static func line_for(plan: TownPlan, way: Track, from: Dictionary) -> Rival.Line
 	return _lines[key]
 
 
+## The same for the way out of a yard, or null.
+static func lead_line_for(plan: TownPlan, way: Track, from: Dictionary) -> Rival.Line:
+	if not way:
+		return null
+	var key := hash([plan.map.id, from.out, from.get("shut", [])])
+	if not _lines.has(key):
+		_lines[key] = Rival.plan_line(plan, way)
+	return _lines[key]
+
+
 func prepare() -> void:
 	route = route_of(game.plan, data)
+	lead = lead_of(game.plan, data, route)
 	laps = int(data.get("laps", 1))
 	var line := line_for(game.plan, route, data)
+	var out := lead_line_for(game.plan, lead, data)
+	var file: bool = lead != null or data.get("grid", "") == "file" # one behind another, where the road is narrow
 	var locals: Array = data.get("rivals", [])
 	gate(0.0, "СТАРТ · ФИНИШ", Color(1.0, 0.35, 0.08))
 	for i in locals.size() + 1:
-		var u := route.length - 9.0 - 5.0 * i # staggered, you at the back
-		var at := route.beside(u, -2.4 if i % 2 == 0 else 2.4)
+		var on := lead if lead else route
+		var u := route.length - 9.0 - (APART if file else 5.0) * i # staggered, you at the back
+		if lead:
+			u = APART * (locals.size() - i) + 0.5
+		var at := on.beside(u, 0.0 if file else -2.4 if i % 2 == 0 else 2.4)
 		if i == locals.size():
-			game.player.place(at, route.heading(u))
+			game.player.place(at, on.heading(u), 0.0, on.level(u))
 			break
 		var who: Dictionary = locals[locals.size() - 1 - i]
 		var car := FreeCar.new(game.plan)
-		car.place(at, route.heading(u))
-		var driver := Rival.new(car, line, who.skill)
+		car.place(at, on.heading(u), 0.0, on.level(u))
+		var driver := Rival.new(car, line, who.skill, out)
 		driver.laps = -1
 		driver.name = who.name
 		game.add_rival(car, driver, who.car, paint_of(who))
-		theirs.append([driver, Progress.new(route, at, true), INF])
-	mine = Progress.new(route, game.player.at(), true)
+		theirs.append([driver, Progress.new(route, at, true, -1.0, lead), INF])
+	mine = Progress.new(route, game.player.at(), true, -1.0, lead)
 	game.traffic.awake = mini(int(data.get("traffic", 5)), game.traffic.cars.size())
 	for i in game.traffic.awake: # nobody parked on the grid
 		game.traffic._start_afresh(game.traffic.cars[i], game.player.at(), 160.0)
 	game.hud.say(data.name, "%s · %d rivals" % ["%d laps of %.1f km" % [laps, route.length / 1000.0] if laps > 1 else "%.1f km" % (route.length / 1000.0), locals.size()], COUNTDOWN - 1.0)
+
+
+func on_map() -> Track:
+	if not lead:
+		return route
+	var joins := route.locate(lead.at(lead.length)).x
+	return Track.even(lead.points + route.cut(joins, joins + route.length - 2.0).points)
 
 
 func place_now() -> int:
@@ -76,7 +102,8 @@ func update(delta: float) -> void:
 	game.hud.rows = [["PLACE", "%d / %d" % [place_now(), theirs.size() + 1]], ["LAP", "%d / %d" % [clampi(mine.laps + 1, 1, laps), laps]], ["TIME", Look.time(maxf(clock, 0.0))]]
 	if mine.off:
 		game.hud.say("", "Off the course. Get back to it, or press R", 0.6)
-	call_bend(mine)
+	if not mine.lead:
+		call_bend(mine)
 	if mine.laps >= laps:
 		finished_at = clock
 		_results()
@@ -99,6 +126,7 @@ func _results() -> void:
 
 
 func rescue() -> void:
-	var u := mine.u
-	game.player.place(route.at(u), route.heading(u))
+	var on := mine.lead if mine.lead else route
+	var u := mine.lead_u if mine.lead else mine.u
+	game.player.place(on.at(u), on.heading(u), 0.0, on.level(u))
 	game.player.held = clock < 0.0

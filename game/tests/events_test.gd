@@ -8,6 +8,14 @@ const FRAME := 1.0 / 60.0
 var best_place := 6 # the furthest forward during a race
 
 
+## Counts the mouse movements that nothing on the screen has taken.
+class Unhandled extends Node:
+	var moves := 0
+
+	func _unhandled_input(event: InputEvent) -> void:
+		moves += int(event is InputEventMouseMotion)
+
+
 func _init() -> void:
 	var wanted := OS.get_cmdline_user_args()
 	for part: String in ["race", "rally", "drift", "menu"]:
@@ -109,6 +117,20 @@ func _menu(game: Node3D) -> void:
 	check(game.player.at().distance_to(at) < 0.1, "the car stays parked behind the menu")
 	(game.menu._list.get_child(0) as Button).pressed.emit()
 	check(not game.in_menu and game.menu.page == "" and game.event == null, "Free roam starts from its button")
+	# Without a window the mouse is never captured, so see whether its movement gets past the menu and the words.
+	var seen := Unhandled.new()
+	root.add_child(seen)
+	for on: bool in [false, true]:
+		game.hud.show_map(on)
+		game.hud.show_controls(on)
+		var move := InputEventMouseMotion.new()
+		move.relative = Vector2(-30, 0)
+		move.position = root.get_visible_rect().size / 2.0
+		root.push_input(move)
+	game.hud.show_map(false)
+	game.hud.show_controls(false)
+	check(seen.moves == 2, "moving the mouse reaches the driver's head, also with the map and the keys shown")
+	seen.queue_free()
 	game.pause(true)
 	check(game.paused and game.menu.page == "pause", "the game pauses with a menu")
 	(game.menu._list.get_child(0) as Button).pressed.emit()
