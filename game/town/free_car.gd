@@ -30,6 +30,7 @@ var slush_side := 0.0 # -1 left wheels, 1 right
 var drop := 0.0 # how hard a wheel fell into a hole since last read, 0 to 1
 var held := false # on the start line: engine runs, wheels do not
 var towed := false # something else moves it, see `tow`
+var mirrored := false # somebody drives it on another computer, see `mirror`
 var rolled := 0.0 # metres driven, for the wheels
 var level := 0 # which of the roads above each other it is on, see TownPlan.level_at
 var high := 0.0 # height of the ground under it
@@ -62,7 +63,7 @@ func place(at: Vector2, forward: Vector2, speed := 0.0, on_level := 0) -> void:
 
 
 func tick(dt: float) -> void:
-	if towed:
+	if towed or mirrored:
 		return
 	_was = Vector3(model.x, model.z, model.yaw)
 	# Same key smoothing as Bokom: quicker when changing direction.
@@ -116,6 +117,31 @@ func tow(to: Vector2, forward_to: Vector2, speed: float, dt: float) -> void:
 	bank_side = 0.0
 	_climb()
 	_puddles(dt)
+
+
+## Put the car where its own computer says it is, and make up the rest: engine, wheels, slip.
+func mirror(to: Vector2, yaw: float, velocity: Vector2, turning: float, news: Wire.State, dt: float) -> void:
+	_was = Vector3(model.x, model.z, model.yaw)
+	model.x = to.x
+	model.z = to.y
+	model.yaw += wrapf(yaw - model.yaw, -PI, PI)
+	var f := model.forward()
+	var ahead := velocity.dot(f)
+	var side := velocity.dot(model.right())
+	model.ax = lerpf(model.ax, clampf((ahead - model.vx) / dt, -10.0, 8.0), dt * 6.0)
+	model.vx = ahead
+	model.vy = side
+	model.speed = velocity.length()
+	model.yaw_rate = turning
+	model.wheel_speed = news.wheels
+	model.drift_angle = atan2(side, maxf(absf(ahead), 0.5)) if model.speed > 2.0 else 0.0
+	model.rear_slip = clampf(absf(model.drift_angle) * 1.6 + absf(news.wheels - ahead) / 8.0, 0.0, 2.0)
+	steering = news.steer
+	steer = news.steer
+	brakes = float(news.braking)
+	handbrake = news.handbrake
+	rolled += ahead * dt
+	_climb()
 
 
 ## Where to draw the car, `t` of the way from the last tick to this one.

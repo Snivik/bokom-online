@@ -10,7 +10,7 @@
 ## Driving
 - `game/car/car_model.gd` is Bokom's model and knows nothing about the game. Its yaw is positive to the right, the opposite of Godot's.
 - `town/sim.gd` moves everything 120 times a second whatever the frame rate, and the picture is drawn between two ticks. It needs no window, so a server can run it.
-- `town/free_car.gd` is a car with real handling: yours, a rival's, later a friend's. It adds key smoothing, snowbanks and slush. `town/traffic.gd` holds simpler cars that follow lanes and give way at junctions. Their front axle keeps to the lane and the rear one trails behind, so they turn like cars. They appear and leave only where nobody sees it: behind houses (`town/cover.gd`), far behind you, or beyond the haze. Turns between lanes come from `TownPlan.onward()`, which leaves out hairpins and dead ends. `town/bump.gd` handles contact between any two of them.
+- `town/free_car.gd` is a car with real handling: yours, a rival's or a friend's. It adds key smoothing, snowbanks and slush. `town/traffic.gd` holds simpler cars that follow lanes and give way at junctions. Their front axle keeps to the lane and the rear one trails behind, so they turn like cars. They appear and leave only where nobody sees it: behind houses (`town/cover.gd`), far behind you, or beyond the haze. Turns between lanes come from `TownPlan.onward()`, which leaves out hairpins and dead ends. `town/bump.gd` handles contact between any two of them.
 - `town/rival.gd` drives a FreeCar with the same controls as you. It pulls a line tight through the route, works out how fast each bend can be taken, goes round slower cars, and reverses out of snowbanks. It never cheats with extra grip.
 - Any car that hits a puddle throws slush. Slush that reaches your car covers the glass, and some of it freezes on.
 - Snowbanks hold cars before lamp posts and parked cars, so those have no collision of their own yet.
@@ -20,6 +20,9 @@
 - Progress counts only near the route, so cutting across town gains nothing.
 - The race stays close on purpose. Rivals far ahead ease off and rivals behind push a little (`pace` in `night_race.gd`).
 - The rally times to beat come from `PAR`, the time of a computer driver at the limit. If the route changes, `tests/drive_test.gd` fails and prints the new time.
+
+## Playing together
+See [multiplayer.md](multiplayer.md).
 
 ## Builds
 - Packages open straight in free roam on `SHARED_MAP` (`night_drive.gd`), because both presets have the custom feature `free_roam`. Take it out of `custom_features` to start in the menu.

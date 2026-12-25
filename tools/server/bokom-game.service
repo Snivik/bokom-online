@@ -1,0 +1,28 @@
+[Unit]
+Description=Bokom Online game server
+Wants=network-online.target
+After=network-online.target bokom-lobby.service
+StartLimitIntervalSec=0
+
+[Service]
+EnvironmentFile=/etc/bokom.env
+Environment=HOME=/var/lib/bokom
+ExecStart=/opt/bokom/bokom-server.x86_64 --headless -- --serve --port=24640 --lobby=http://127.0.0.1:24650 --map=${BOKOM_MAP} --name=${BOKOM_NAME} --players=${BOKOM_PLAYERS} $BOKOM_EXTRA
+Restart=always
+RestartSec=5
+MemoryMax=1500M
+# A user of its own that can write nowhere but in /var/lib/bokom.
+DynamicUser=yes
+StateDirectory=bokom
+WorkingDirectory=/var/lib/bokom
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

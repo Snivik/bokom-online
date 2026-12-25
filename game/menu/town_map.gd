@@ -10,6 +10,7 @@ var plan: TownPlan
 var at := Vector2.ZERO
 var facing := Vector2.UP
 var others: Array = []
+var named: Array = [] # [place, name] of other players
 var route: Track
 var _lines := []
 var _bounds := Rect2()
@@ -78,6 +79,8 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO)
 	for label: Dictionary in plan.map.data.get("labels", []):
 		Look.write(self, middle + GameMap.spot(label.at) * fit, label.text, int(clampf(24.0 * fit * 1.7, 11.0, 24.0)), Look.DIM, 0.5)
+	for one: Array in named:
+		Look.write(self, middle + (one[0] as Vector2) * fit + Vector2(0, -12), one[1], 20, Look.LAMP, 0.5)
 	if plan.map.data.get("credit", ""):
 		Look.write(self, Vector2(size.x - 14.0, size.y - 12.0), plan.map.data.credit, 13, Look.DIM, 1.0)
 

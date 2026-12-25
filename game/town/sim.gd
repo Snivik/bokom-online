@@ -11,6 +11,8 @@ var cars: Array[FreeCar] = [] # everything with a driver
 var drivers: Array[Rival] = [] # the computer's drivers among them
 var traffic: Traffic
 var autopilot: Traffic.Car # drives the first car, when you let it
+var friends: Array[Friend] = [] # those whose cars are driven on other computers
+var shared := 0.0 # the time all computers in one game agree on
 var eye := Vector2.ZERO # traffic keeps around this spot
 var clock := 0.0
 var _left := 0.0
@@ -31,6 +33,9 @@ func advance(delta: float) -> void:
 
 func step() -> void:
 	clock += TICK
+	shared += TICK
+	for friend in friends:
+		friend.step(TICK, shared)
 	if autopilot:
 		_steps += 1
 		if _steps % 12 == 0:
@@ -46,7 +51,11 @@ func step() -> void:
 		car.tick(TICK)
 	for i in cars.size():
 		for j in range(i + 1, cars.size()):
-			Bump.touch(cars[i], cars[j])
+			# Two friends hitting each other is between the two of them, and bridges have an under.
+			if not (cars[i].mirrored and cars[j].mirrored) and absf(cars[i].high - cars[j].high) < 2.5:
+				Bump.touch(cars[i], cars[j])
+		if cars[i].mirrored:
+			continue
 		var here := plan if cars[i].level == 0 else plan.lower[cars[i].level - 1]
 		if here.standing:
 			var cell := Vector2i((cars[i].at() / Standing.CELL).floor())

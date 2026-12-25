@@ -15,7 +15,7 @@ Each milestone is playable and answers one risky question. Everything from miles
 
 On 2026-12-25 the owner asked for a larger free-roam map and events to start from a menu, including a race against computer drivers. Parts of milestones 2, 4 and 5 therefore came early: an invented town with about 20 km of road, traffic that turns at junctions, a night race, a rally stage and a drift contest. See [decision 0003](decisions/0003-town-from-code.md). The cars, traffic and events run without a window, ready for a server.
 
-**Next:** milestone 1, starting with a local server that the game always joins.
+**Next:** friends try a server on the internet (`docs/multiplayer.md`), then races together.
 
 **For milestone 4:** the owner wants a police car. Its model is not here yet. A VAZ-2105 in white and blue would also be true to life.
 
@@ -33,8 +33,8 @@ One street, one detailed cabin, a slow and a fast pass, no gameplay. The only mi
 - [x] Bokom's driving model runs in the engine and matches the reference test
 - [ ] The car handles bumps, ramps and snowbanks, not only flat ground (snowbanks done, the ground is still flat)
 - [ ] Starting the game alone launches a local server and joins it
-- [ ] A second computer can join by address
-- [ ] Other cars look smooth at 100 ms of simulated delay
-- [ ] Hitting another car feels fair on both screens
+- [ ] A second computer can join by address (works between programs on one Mac, not tried between two computers)
+- [x] Other cars look smooth at 100 ms of simulated delay (2026-12-25, 8 pretend players at 128 ms: at most 8 cm uneven)
+- [ ] Hitting another car feels fair on both screens (both feel it and agree on the result; people have not judged it)
 - [ ] Falling snow, fog, lamps and headlights set the mood
 - [ ] It runs on macOS and Linux

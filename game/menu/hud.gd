@@ -7,6 +7,7 @@ var map := TownMap.new()
 var rows: Array = [] # [label, value, colour], top left
 var note := {} # the next turn: way (-1 left, 1 right), grade (1 tight to 6 fast), far
 var big := ""
+var tags: Array = [] # names over the cars of others: [place on the window, name, strength, paint]
 var controls_shown := false
 var map_shown := false
 
@@ -65,6 +66,9 @@ func _paint() -> void:
 	var scale_by := _panel.size.y / 1080.0
 	_panel.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * scale_by)
 	var wide := _panel.size.x / scale_by
+	for tag: Array in tags:
+		var over: Vector2 = tag[0] / scale_by
+		Look.write(_panel, over, tag[1], 22, Color(Look.PALE, tag[2]), 0.5)
 	var y := 92.0
 	for row: Array in rows:
 		Look.write(_panel, Vector2(56, y - 34), row[0], 21, Look.DIM)
