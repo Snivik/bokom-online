@@ -14,6 +14,10 @@ const CABIN_LAMPS := 5
 const EXPOSURE := 1.15
 var types := {"errand": Errand, "race": NightRace, "rally": RallyStage, "drift": DriftContest} # kinds of event
 
+## Packages to share open straight in free roam here. "free_roam" is a feature of
+## their presets in export_presets.cfg, so the project itself still starts in the menu.
+const SHARED_MAP := "cats"
+
 static var _next := {} # what to open after the scene starts afresh: map, play
 
 var map_id := "" # empty: the last one played
@@ -93,11 +97,18 @@ func _pick_map() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--map=") and map_id.is_empty():
 			map_id = arg.trim_prefix("--map=")
+	if map_id.is_empty() and _straight_in():
+		map_id = SHARED_MAP
 	if map_id.is_empty():
 		map_id = records.remembered("map", GameMap.DEFAULT)
 	if not GameMap.open(map_id):
 		push_warning("There is no map called %s" % map_id)
 		map_id = GameMap.DEFAULT
+
+
+## Only right after the program starts: once somebody has picked a map in the menu, that counts.
+func _straight_in() -> bool:
+	return _next.is_empty() and OS.has_feature("free_roam")
 
 
 ## Load another map, and start something there if asked.
@@ -161,11 +172,12 @@ func _build() -> void:
 		capture.run.call_deferred()
 		return
 	_main_menu()
+	var first: String = _next.get("play", "roam" if _straight_in() else "")
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--play="):
-			play(arg.trim_prefix("--play="))
-	if _next.get("play", ""):
-		play(_next.play)
+			first = arg.trim_prefix("--play=")
+	if first:
+		play(first)
 	_next = {}
 
 
