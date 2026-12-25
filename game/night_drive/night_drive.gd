@@ -170,6 +170,7 @@ func _build() -> void:
 	if not capture:
 		sound = CabinSound.new()
 		add_child(sound)
+		add_child(Sirens.new(traffic))
 	_step(1.0 / 60.0, NOTHING)
 	ready_to_play = true
 	menu.loaded()
@@ -472,6 +473,7 @@ func _camera() -> void:
 	camera.fov = 54.0
 	camera.near = 0.04
 	camera.far = plan.map.view() * 1.3
+	camera.doppler_tracking = Camera3D.DOPPLER_TRACKING_IDLE_STEP
 	camera.position = Cabin.EYE
 	cabin.add_child(camera)
 	if capture and capture.no_glass:
@@ -719,6 +721,7 @@ func _step(delta: float, use := {}) -> void:
 	RenderingServer.global_shader_parameter_set("now", clock)
 	mist.position = cabin.global_position
 	mist.material.set_shader_parameter("ground", cabin.global_position.y)
+	KitEscort.clock = sim.shared # all who play together see the same blue flash
 	traffic.draw()
 	for car: FreeCar in looks:
 		looks[car].show_at(car.pose(sim.between()), 2.4 if car.brakes > 0.1 or car.held else 1.0, car.rolled)

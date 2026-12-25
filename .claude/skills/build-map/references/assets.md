@@ -27,7 +27,7 @@ Downloaded models: only with a licence that allows it, noted in `CREDITS.md`, an
 
 1. Copy the new files into a test copy, not into the folder being played.
 2. `Godot --headless --path game --import`, and read the output. Godot ends with code 0 in spite of script errors.
-3. Add the kind to the lists that `stage.gd`, `stock.gd` and the dresser use (`demo()`, `KINDS`), and tell `Town.taken` what ground it covers. A kind that does not say so will be built over.
+3. Add the kind to the lists that `stage.gd`, `stock.gd` and the dresser use (`demo()`, `KINDS`), and tell `Town.taken` what ground it covers. A kind that does not say so will be built over. For a big house that is its real outline, steps and eaves below 4.5 m included, not the rectangle around it: a lane may run close past a slanting corner.
 4. Run `tools/test.sh`, look at the thing in its place on the map, then bring it over.
 
 ## What a model must keep to

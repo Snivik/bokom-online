@@ -111,6 +111,8 @@ func _along(with_lanes: bool, step: Vector2, put: Callable) -> void:
 # --- Lamps --------------------------------------------------------------------
 
 func _lamps() -> void:
+	if city and not city.rules.get("lamps", true):
+		return
 	var pole_mesh := MeshKit.tube(PackedVector3Array([Vector3(0, 0, 0), Vector3(0, 4, 0), Vector3(0, 7.9, 0), Vector3(-0.25, 8.45, 0), Vector3(-0.9, 8.72, 0), Vector3(-2.0, 8.78, 0)]), PackedFloat32Array([0.13, 0.10, 0.075, 0.055, 0.045, 0.04]), 10)
 	var post_mesh := MeshKit.tube(PackedVector3Array([Vector3(0, 0, 0), Vector3(0, 6.6, 0), Vector3(-0.3, 6.9, 0), Vector3(-1.0, 7.0, 0)]), PackedFloat32Array([0.13, 0.10, 0.03, 0.03]), 8)
 	var head_mesh := MeshKit.rounded_box(Vector3(0.78, 0.17, 0.30), 0.07)
@@ -763,6 +765,8 @@ func _bus_stops() -> void:
 
 
 func _wires() -> void:
+	if city and not city.rules.get("wires", true):
+		return
 	var cable := Town.paint(Color(0.015, 0.015, 0.015), 0.8)
 	for road in streets:
 		var across: Array = [2.4, 1.7, -1.7, -2.4] if road.wires else ([road.half + 3.0] if road.kind.name in ["street", "lane"] else [])

@@ -4,12 +4,12 @@ class_name MapLists
 
 ## The word that says what a row is, and what may stand behind it. An empty list: anything.
 static func words(yard: bool) -> Dictionary:
-	var all := {"edge": KitEdges.KINDS.keys(), "lamp": KitProps.LAMPS, "cars": [], "put": things(), "house": []}
-	return all.merged({"car": KitVehicles.SIZES.keys(), "tree": [], "light": [], "trim": ["round_tower"]} if yard else {"trees": [], "mark": KitLandmarks.KINDS, "mark_on": KitLandmarks.KINDS})
+	var all := {"edge": KitEdges.KINDS.keys() + KitFences.KINDS.keys(), "lamp": KitProps.LAMPS, "cars": [], "put": things(), "house": []}
+	return all.merged({"car": KitVehicles.SIZES.keys() + KitEscort.CARS.keys(), "tree": [], "light": [], "trim": ["round_tower"]} if yard else {"trees": [], "mark": KitLandmarks.KINDS, "mark_on": KitLandmarks.KINDS, "forest": []})
 
 
 static func things() -> Array:
-	return KitProps.new(Town.new(null))._kinds.keys()
+	return KitProps.new(Town.new(null))._kinds.keys() + FenceThings.SIZES.keys() + Dresser.BUILDINGS + Dresser.WORKS + Dresser.HAUNTS
 
 
 static func faults(map: GameMap) -> Array[String]:
@@ -17,6 +17,11 @@ static func faults(map: GameMap) -> Array[String]:
 	var known := _options()
 	var on_street := words(false)
 	var in_yard := words(true)
+	var hills: Dictionary = map.data.get("hills", {})
+	if hills:
+		var land := Vector2i(int(hills.wide), int(hills.tall)) * int(hills.cell)
+		if land != Vector2i(GameMap.spot(map.data.size)):
+			found.append("map.json says the map measures %s m, heights.json %s: the hills would be stretched" % [Vector2i(GameMap.spot(map.data.size)), land])
 	for street: Dictionary in map.data.get("dress", []):
 		if street.has("way") == street.has("line"):
 			found.append("%s: it needs `way` or `line`" % street.get("name", street))
@@ -43,7 +48,7 @@ static func _row(found: Array[String], where: String, row: Dictionary, mains: Di
 		found.append("%s: `face` is road, driver, along or away; the picture on a sign goes into `with`" % where)
 	if main == "cars":
 		for kind: String in row.get("kinds", []):
-			if not KitVehicles.SIZES.has(kind):
+			if Town.about_car(kind).is_empty():
 				found.append("%s: no car is called %s" % [where, kind])
 	if main == "house":
 		if row.house.has("kind") and not row.house.kind in KitHouses.KINDS.keys() + ["frame"]:
@@ -56,13 +61,14 @@ static func _row(found: Array[String], where: String, row: Dictionary, mains: Di
 		for face: String in [told.get("face", "")] + told.get("more", []):
 			if not face in KitSigns.FACES and not (face.begins_with("speed_") and face.trim_prefix("speed_").is_valid_int()):
 				found.append("%s: no sign has the face \"%s\"" % [where, face])
-	if mains.has("trees") and not row.has("at") and not (row.has("from") and row.has("to") and (row.has("every") or main in ["edge", "cars"])):
-		found.append("%s: it needs `at`, or `from` and `to`%s" % [where, "" if main in ["edge", "cars"] else " and `every`"])
+	if mains.has("trees") and not row.has("at") and not (row.has("from") and row.has("to") and (row.has("every") or main in ["edge", "cars", "forest"])):
+		found.append("%s: it needs `at`, or `from` and `to`%s" % [where, "" if main in ["edge", "cars", "forest"] else " and `every`"])
 
 
 ## Every word that the code asks a row for. Read from the code itself, so that a new option is known at once.
 static func _options() -> Dictionary:
 	var known := {"about": true, "note": true}
+	known.merge(KitForest.USUAL) # a belt of forest
 	var asks := RegEx.create_from_string("(?:get|has)\\(\"(\\w+)\"|\\b(?:row|o|told|look|how|options)\\.(\\w+)\\b(?!\\()")
 	var files := ["dresser.gd", "spots.gd", "real_city.gd"].map(func(file: String) -> String: return "res://town/" + file)
 	for file in DirAccess.get_files_at("res://town/kit"):

@@ -13,6 +13,7 @@ var plan: TownPlan
 var scenery: Scenery
 var dresser: Dresser
 var data: Dictionary
+var rules: Dictionary # what is added where nothing is written: "cars" and "shops" as shares, "lamps", "wires"; and in what style: "houses", "stops", "forest"
 var flyovers: KitFlyovers
 var rng: RandomNumberGenerator
 var snow: StandardMaterial3D
@@ -24,6 +25,7 @@ func _init(on: Scenery) -> void:
 	plan = on.plan
 	rng = on.rng
 	data = plan.map.data
+	rules = data.get("rules", {})
 	snow = on.snow
 	dresser = Dresser.new(on)
 	flyovers = KitFlyovers.new(town)
@@ -68,6 +70,9 @@ func _houses() -> void:
 		if rows[i].style == "canopy":
 			_canopy(ring, base)
 			continue
+		if rules.get("houses", "") == "villas" and rows[i].style in ["plaster", "brick"] and rows[i].floors < 5 and absf(_area(ring)) < 900.0 and not hint.get("house", {}).has("kind"):
+			dresser.kit("villas").raise(ring, {"seed": i, "floors": clampi(rows[i].floors, 1, 3)}.merged(hint.get("house", {}), true))
+			continue
 		var look := KitHouses.kind_for(rows[i], i)
 		look.merge(hint.get("house", {}), true)
 		_survey(ring, look)
@@ -111,7 +116,7 @@ func _survey(ring: PackedVector2Array, look: Dictionary) -> void:
 		if away > 26.0 or away < 0.5 or plan.edge(middle + out * 5.0) > away - 2.5:
 			continue
 		var kind := plan.kind_at(middle + out * away)
-		if rng.randf() < look.get("shops", SHOPS.get(kind.name if kind else "", 0.0)):
+		if rng.randf() < look.get("shops", rules.get("shops", SHOPS.get(kind.name if kind else "", 0.0))):
 			fronts[i] = away
 	look.roads = roads
 	look.fronts = fronts
@@ -576,7 +581,13 @@ func _trees() -> void:
 			town.taken.thin.append("%s (%d of %d found no free ground)" % [row, asked[row][1], asked[row][0]])
 	for pair: Array in data.get("trees", []):
 		put.call(GameMap.spot(pair), rng.randf_range(0.9, 1.7))
-	for row: Array in data.get("woods", []):
+	if dresser.groves:
+		dresser.kit("forest").fill(dresser.groves)
+	if rules.has("forest"):
+		var areas: Array[PackedVector2Array] = []
+		areas.assign(data.get("woods", []).map(func(row: Array) -> PackedVector2Array: return GameMap.line(row)))
+		dresser.kit("forest").woods(areas, rules.forest)
+	for row: Array in [] if rules.has("forest") else data.get("woods", []):
 		var ring := GameMap.line(row)
 		var box := Rect2(ring[0], Vector2.ZERO)
 		for p in ring:
@@ -591,6 +602,7 @@ func _trees() -> void:
 
 
 func _bus_stops() -> void:
+	var kind: String = rules.get("stops", "bus_stop") # of glass and light, or timber ones
 	for pair: Array in data.get("stops", []):
 		var at := GameMap.spot(pair)
 		var away := plan.edge(at)
@@ -601,9 +613,9 @@ func _bus_stops() -> void:
 		for along: float in [0.0, 3.0, -3.0, 6.0, -6.0, 9.0, -9.0, 13.0, -13.0]:
 			var place := Transform3D(Basis.looking_at(Vector3(out.x, 0, out.y)), scenery._spot(at + Track.right_of(out) * along, Dresser.GROUND))
 			var p := Vector2(place.origin.x, place.origin.z)
-			if absf(plan.edge(p) - 2.6) < 0.6 and dresser.stands_free("bus_stop", place):
+			if absf(plan.edge(p) - 2.6) < 0.6 and dresser.stands_free(kind, place):
 				if dresser.claim("bus_stop", p, 60.0):
-					dresser.props.put("bus_stop", place)
+					dresser.put(kind, place)
 				break
 
 
@@ -624,8 +636,11 @@ func traffic_light(road: TownPlan.Road, u: float, side: float) -> void:
 
 ## In the side streets that nobody has described.
 func _parked_cars() -> void:
+	var share: float = rules.get("cars", 0.42)
+	if share == 0.0:
+		return
 	for road in scenery.streets:
 		if not road.kind.name in ["street", "narrow", "yard"]:
 			continue
 		for side: float in [-1.0, 1.0]:
-			dresser.park(road.track, side, {"from": 14.0, "to": road.track.length - 14.0, "cars": 0.42, "seed": hash([road.name, road.track.points[0], side])}, true)
+			dresser.park(road.track, side, {"from": 14.0, "to": road.track.length - 14.0, "cars": share, "seed": hash([road.name, road.track.points[0], side])}, true)

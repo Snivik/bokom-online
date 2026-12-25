@@ -139,10 +139,12 @@ static func strip(a: Vector2, b: Vector2, half: float) -> PackedVector2Array:
 	return PackedVector2Array([a + out, b + out, b - out, a - out])
 
 
+## Counted from its first corner: far from the middle of a map the products of the positions
+## themselves are so large that half a square metre gets lost in them.
 static func area(ring: PackedVector2Array) -> float:
 	var sum := 0.0
-	for i in ring.size():
-		sum += ring[i].cross(ring[(i + 1) % ring.size()])
+	for i in range(1, ring.size() - 1):
+		sum += (ring[i] - ring[0]).cross(ring[i + 1] - ring[0])
 	return sum * 0.5
 
 

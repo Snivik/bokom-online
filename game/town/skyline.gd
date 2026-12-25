@@ -8,8 +8,8 @@ extends RefCounted
 ##
 ## The pictures are painted here once, out of rectangles: a dot of light for each
 ## lit window. A few towers a local would look for stand at their real places.
-## The map says what kind of city it is: "skyline": {"kind": "centre" or
-## "suburb", "towers": [{"what": "city", "at": [x, z]}]}.
+## The map says what is around it: "skyline": {"kind": "centre", "suburb" or
+## "woods", "towers": [{"what": "city", "at": [x, z]}]}.
 
 const WIDE := 4096
 const TALL := 256
@@ -48,17 +48,17 @@ func _init(told: Dictionary, noise: Texture2D) -> void:
 	material.shader = preload("res://shaders/skyline.gdshader")
 	sky.sky_material = material
 	sky.process_mode = Sky.PROCESS_MODE_QUALITY # its light is worked out once and stays
-	var centre: bool = told.get("kind", "suburb") == "centre"
+	var around: String = told.get("kind", "suburb")
 	var pictures: Array[Image] = []
 	var walls: Array[Vector4] = []
 	for i in WALLS.size():
 		var wall: Array = WALLS[i]
-		_rng.seed = 77 + i * 31 + int(centre)
+		_rng.seed = 77 + i * 31 + int(around == "centre")
 		_new_picture(WIDE, TALL, TAU * wall[0] / (wall[1] * WIDE), true)
-		if centre:
-			_centre(i)
-		else:
-			_suburb(i)
+		match around:
+			"centre": _centre(i)
+			"woods": _woods(i)
+			_: _suburb(i)
 		_image.premultiply_alpha() # light is added, walls cover
 		_image.generate_mipmaps()
 		pictures.append(_image)
@@ -341,6 +341,44 @@ func _suburb(wall: int) -> void:
 			_fill(long * 0.3 - 40.0, 0.0, 190.0, 42.0)
 	if wall == 2:
 		_crane(long * 0.62, 85.0, 50.0)
+
+
+## Hills with forest, behind each other, a few lights of villages, and far away the towers of the suburbs.
+func _woods(wall: int) -> void:
+	var long := WIDE * _dot
+	var tall: float = [15.0, 27.0, 44.0, 62.0][wall] # farther ones have to stand higher to show
+	if wall == 3:
+		var x := long * 0.08
+		while x < long * 0.42: # only on one side, a town beyond the woods
+			var wide := _rng.randf_range(24.0, 90.0)
+			_panel(x, wide, tall + _rng.randf_range(14.0, 60.0), 0.09)
+			x += wide + _rng.randf_range(15.0, 170.0)
+		_chimney(long * 0.47, 190.0)
+	var waves := [_rng.randf() * TAU, _rng.randf() * TAU, _rng.randf() * TAU]
+	var step := maxf(_dot, 0.9)
+	var x := 0.0
+	var tip := 0.0 # height of the tree that stands here above the wood's edge
+	var half := 2.0
+	var middle := 0.0
+	while x < long:
+		if x > middle + half: # the next tree: a pointed spruce or a round pine
+			half = _rng.randf_range(1.6, 3.6) * (1.0 + wall * 0.5)
+			middle = x + half
+			tip = _rng.randf_range(0.5, 5.5) * (1.0 + wall * 0.4)
+		var turn := x / long * TAU
+		var hill := 1.0 + 0.26 * sin(turn * 3.0 + waves[0]) + 0.16 * sin(turn * 7.0 + waves[1]) + 0.07 * sin(turn * 17.0 + waves[2])
+		_fill(x, 0.0, step, tall * hill + tip * (1.0 - absf(x - middle) / half))
+		x += step
+	for k in [5, 9, 12, 14][wall]: # houses at the wood's edge, and their lamps
+		var at := _rng.randf() * long
+		for n in _rng.randi_range(2, 7):
+			_fill(at + n * _rng.randf_range(9.0, 22.0), _rng.randf_range(3.0, 11.0) + wall * 5.0, 1.3 + wall * 0.4, 1.2 + wall * 0.4, [WARM, HOME, Color(1.0, 0.55, 0.2)][_rng.randi() % 3] * _rng.randf_range(0.4, 1.0))
+	if wall == 2:
+		for k in 2:
+			var mast := long * (0.3 + 0.5 * k)
+			_fill(mast, 0.0, 1.6, 104.0)
+			_lamp(mast, 104.0, 2.4)
+			_lamp(mast, 78.0, 2.0)
 
 
 ## Moscow-City as you see it from the north, sides true, 425 m high at the most.

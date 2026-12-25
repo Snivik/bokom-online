@@ -145,6 +145,9 @@ for extra in recipe.get("roads", []): # drawn by hand
             r = min((r for r in picked.values() if str(r["way"]) == p[1]), key=lambda r: to_line(p[2:], [NODES[n] for n in r["nodes"]])[0])
             line = [NODES[n] for n in r["nodes"]]
             u = to_line(p[2:], line)[1]
+            if min(u, length(line) - u) < 0.5: # at one of its ends
+                ids.append(r["nodes"][0 if u < 0.5 else -1])
+                continue
             key = (extra["name"], i)
             NODES[key] = point_at(line, u)
             r["nodes"].insert(sum(1 for k in range(len(line)) if length(line[:k + 1]) <= u), key)
@@ -628,6 +631,8 @@ for row in recipe.get("under", []):
         i, p = min(enumerate(outer), key=lambda f: sum(to_line(NODES[n], f[1]["line"])[0] for n in way["nodes"]))
         marks = row.get("ends") or [NODES[way["nodes"][0]], NODES[way["nodes"][-1]]]
         u = sorted(to_line(m, p["line"])[1] for m in marks)
+        if any(one[0] == i and abs(one[1] - u[0]) < 1 for one in low): # two ways that were joined into one road
+            continue
         low.append([i, round(u[0], 1), round(u[1], 1)])
         ends.append([(point_at(p["line"], u[0]), direction(p["line"], u[0]) + math.pi, HALF[p["kind"]]), (point_at(p["line"], u[1]), direction(p["line"], u[1]), HALF[p["kind"]])])
     for pair in ends[1:]: # the same mouth first

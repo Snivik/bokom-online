@@ -36,6 +36,29 @@ var vehicles: KitVehicles: # parked ones and those that drive share their meshes
 		if not vehicles:
 			vehicles = KitVehicles.new(self)
 		return vehicles
+var escort: KitEscort: # the cars of a motorcade and what the rich drive
+	get:
+		if not escort:
+			escort = KitEscort.new(self)
+			has_escort = true
+		return escort
+var has_escort := false
+
+
+## Size, lamps and wheels of a car that one of the kits builds; empty for those one can drive.
+static func about_car(kind: String) -> Dictionary:
+	return KitVehicles.SIZES.get(kind, KitEscort.CARS.get(kind, {}))
+
+
+## The kit that builds a car.
+func fleet(kind: String) -> KitVehicles:
+	return escort if KitEscort.CARS.has(kind) else vehicles
+
+
+func look_of(parent: Node3D, kind: String, paint: Color, plate: float, beam_pattern: Texture2D, flash := false) -> CarLook:
+	if KitEscort.CARS.has(kind):
+		return KitEscort.EscortLook.new(escort, parent, kind, plate, beam_pattern, {"flash": flash})
+	return CarLook.new(self, parent, kind, paint, plate, beam_pattern)
 
 
 func _init(on: TownPlan) -> void:
@@ -106,7 +129,7 @@ func _flat(n: int) -> ArrayMesh:
 	arrays[Mesh.ARRAY_INDEX] = order
 	var made := ArrayMesh.new()
 	made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	made.custom_aabb = AABB(Vector3(0, -0.6, 0), Vector3(1, 2.8, 1)) if not plan.relief else AABB(Vector3(0, -14.0, 0), Vector3(1, 28.0, 1))
+	made.custom_aabb = AABB(Vector3(0, -0.6, 0), Vector3(1, 2.8, 1)) if not plan.relief else AABB(Vector3(0, plan.reaches().x, 0), Vector3(1, plan.reaches().y - plan.reaches().x, 1))
 	return made
 
 
@@ -116,6 +139,9 @@ func _ground_of(on: TownPlan, puddles: Array, by: String) -> ShaderMaterial:
 	var marks := _marks.pictures(plan.lower.find(on) + 1)
 	for pair: Array in [["asphalt", ASPHALT], ["road_signs", ROAD_SIGNS], ["mark_cells", ImageTexture.create_from_image(marks[0])], ["mark_things", ImageTexture.create_from_image(marks[1])], ["mark_corner", on.centre - Vector2(on.size) * 0.5]]:
 		made.set_shader_parameter(pair[0], pair[1])
+	if on.pages:
+		made.set_shader_parameter("pages", ImageTexture.create_from_image(on.pages))
+		made.set_shader_parameter("paged", true)
 	if on.relief:
 		made.set_shader_parameter("relief", ImageTexture.create_from_image(on.relief))
 		made.set_shader_parameter("hilly", 1.0)
