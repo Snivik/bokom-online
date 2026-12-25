@@ -17,6 +17,9 @@ uniform vec2 crossed[128]; // per angle: clock when a blade last crossed it, and
 uniform vec4 slush_at[32]; // where (x, y), how big, when it landed
 uniform vec4 slush_how[32]; // which way it was flung, how much is left, shape: above 0 a lump, below 0 specks
 uniform int slush_count = 0;
+// Dry powder from the car in front; see glass_powder.gd.
+uniform vec2 powder[128]; // per angle: how thick, and the stroke that wiped it last
+uniform float powder_edge = 0.0; // how thick where no blade reaches
 uniform vec2 wetting = vec2(-99.0, 0.0); // last splash of water: when, and how much
 uniform vec2 pivot_a = vec2(-0.52, -0.02);
 uniform vec2 pivot_b = vec2(0.08, -0.02);
@@ -42,18 +45,18 @@ float hash(vec2 p) {
 	return fract(p.x * p.y);
 }
 
-// Clock times when a blade last crossed this spot and the time before; z is 1 where one reaches.
-vec3 wiped_at(vec2 p, vec2 pivot) {
+// Clock times when a blade last crossed this spot and the time before; z is 1 where one reaches, w its angle.
+vec4 wiped_at(vec2 p, vec2 pivot) {
 	vec2 q = p - pivot;
 	float r = length(q);
 	float a = (atan(q.y, q.x) - SWEEP_FROM) / (SWEEP_TO - SWEEP_FROM);
-	if (r < 0.10 || r > blade || a < 0.0 || a > 1.0) return vec3(-999.0, -999.0, 0.0);
+	if (r < 0.10 || r > blade || a < 0.0 || a > 1.0) return vec4(-999.0, -999.0, 0.0, 0.0);
 	int i = int(a * 127.0);
-	return vec3(mix(crossed[i], crossed[min(i + 1, 127)], fract(a * 127.0)), 1.0);
+	return vec4(mix(crossed[i], crossed[min(i + 1, 127)], fract(a * 127.0)), 1.0, a * 127.0);
 }
 
 // How thick the slush is here. `rest` is what one pass of a blade leaves behind.
-float slush_on(vec2 p, vec3 wiped, float n2, float n3, float rest) {
+float slush_on(vec2 p, vec4 wiped, float n2, float n3, float rest) {
 	float most = 0.0;
 	for (int i = 0; i < slush_count; i++) {
 		vec4 at = slush_at[i];
@@ -85,6 +88,16 @@ float slush_on(vec2 p, vec3 wiped, float n2, float n3, float rest) {
 	return most;
 }
 
+// Grains of powder. More of them show as `thick` goes from 0 to 1, each in its own place.
+float grains(vec2 p, float cells, float thick, float seed) {
+	vec2 cell = p * cells + seed * vec2(17.31, 9.73);
+	vec2 id = floor(cell);
+	float h = hash(id + 3.1);
+	float size = 0.10 + 0.26 * h * h;
+	vec2 off = (vec2(hash(id + 4.7), hash(id + 8.9)) - 0.5) * (1.0 - 2.0 * size);
+	return smoothstep(size, size * 0.45, length(fract(cell) - 0.5 - off)) * step(hash(id + 1.3), thick);
+}
+
 // Drops: xy is the bend of the glass, z is coverage.
 vec3 drops(vec2 p, float cells, float age, float keep) {
 	vec2 id = floor(p * cells);
@@ -104,9 +117,9 @@ vec3 drops(vec2 p, float cells, float age, float keep) {
 
 void fragment() {
 	vec2 p = UV;
-	vec3 wiped = vec3(-999.0, -999.0, 0.0);
+	vec4 wiped = vec4(-999.0, -999.0, 0.0, 0.0);
 	if (wipers > 0.5) {
-		vec3 other = wiped_at(p, pivot_b);
+		vec4 other = wiped_at(p, pivot_b);
 		wiped = wiped_at(p, pivot_a);
 		if (other.x > wiped.x || wiped.z < 0.5) wiped = other;
 	}
@@ -136,6 +149,16 @@ void fragment() {
 	float slush = slush_on(p + UV2, wiped, n2, n3, 0.7 * smoothstep(0.50, 0.66, ridges));
 	float solid = smoothstep(0.02, 0.30, slush);
 	float frost = mix(ice * (0.55 + 0.75 * n2), 0.55 + 2.6 * n3 * n3 + 0.9 * (n2 - 0.4), solid);
+	// Powder: single grains at first, then a crust of fine ones between them.
+	int spoke = int(wiped.w);
+	float thick = powder_edge * (1.0 + 0.6 * smoothstep(0.07, 0.0, edge)); // it gathers at the rim
+	if (reach > 0.5) thick = mix(powder[spoke].x, powder[min(spoke + 1, 127)].x, fract(wiped.w));
+	float seed = reach * powder[spoke].y;
+	vec2 at = p + UV2;
+	float grain = max(grains(at, 75.0, 0.45 * thick, seed), max(grains(at, 150.0, 1.1 * thick, seed + 0.3), grains(at, 280.0, 1.3 * thick, seed + 0.6)));
+	float fine = texture(noise, at * 47.0 + seed * 0.13).r * 0.55 + n3 * 0.30 + n * 0.35;
+	float crust = smoothstep(1.02 - 0.90 * thick, 1.38 - 0.90 * thick, fine) * 0.8 + 0.25 * thick;
+	float dusted = min(max(crust, grain * (0.55 + 0.4 * thick)), 0.93) * (1.0 - solid);
 	// Fog clears first where the warm air comes up, and never evenly.
 	float breath = fog * smoothstep(1.05 - fog, 1.45 - fog, n * 0.7 + 0.45 + 0.35 * smoothstep(0.02, 0.22, p.y));
 	breath = clamp(breath, 0.0, 0.93);
@@ -162,6 +185,9 @@ void fragment() {
 	float ice_cover = clamp(ice * (0.86 + 0.3 * n2), 0.0, 0.985) * (1.0 - bend.z);
 	float fog_cover = breath * (1.0 - ice_cover) * (1.0 - 0.8 * bend.z);
 	vec3 smeared = through_ice * ice_cover + (through_fog + around * 0.35) * fog_cover;
+	// Powder glows softly with the lamps and tail lights behind it.
+	vec3 through_powder = textureLod(screen, SCREEN_UV, 4.0).rgb * 0.55 + textureLod(screen, SCREEN_UV, 6.0).rgb * 0.45 + around * 0.25;
+	smeared = mix(smeared, through_powder * (0.75 + 0.95 * grain), dusted);
 	// Slush is dark and solid from inside; light only gets through where it is thin.
 	smeared = mix(smeared, around * vec3(0.85, 0.92, 1.0) * (0.07 + 1.1 * exp(-slush * 4.5) + 0.35 * n3 * n3), solid);
 
@@ -193,12 +219,12 @@ void fragment() {
 		vec2 image = vec2(dot(h, right), dot(h, rise)) * 0.8;
 		vec2 miss = bend.xy + image;
 		flare += lamp_colour[i] * bend.z * exp(-dot(miss, miss) * 55.0) * 2.2;
-		flare += lamp_colour[i] * (line * 0.16 + veil * (0.35 + 1.1 * (frost + film + bend.z * 0.4) + 1.6 * breath + 1.3 * ice));
+		flare += lamp_colour[i] * (line * 0.16 + veil * (0.35 + 1.1 * (frost + film + bend.z * 0.4) + 1.6 * breath + 1.3 * ice + 1.2 * dusted));
 	}
 
-	float cover = clamp(max(max(solid * 0.97, ice_cover), fog_cover) + bend.z * 0.94, 0.0, 1.0);
+	float cover = clamp(max(max(solid * 0.97, max(ice_cover, dusted)), fog_cover) + bend.z * 0.94, 0.0, 1.0);
 	vec3 tint = mix(vec3(0.75, 0.80, 0.88), vec3(0.56, 0.52, 0.47), solid); // road slush is dirty
-	ALBEDO = tint * (frost * (1.0 - bend.z) + fog_cover * 0.16);
+	ALBEDO = tint * (frost * (1.0 - bend.z) + fog_cover * 0.16) + vec3(0.80, 0.86, 0.95) * dusted * (0.35 + 0.8 * grain);
 	EMISSION = drop_light + smeared + mirrored * (1.0 - 0.7 * ice_cover) + flare;
 	ALPHA = cover;
 	if (debug_reflection > 0.5) { EMISSION = mirrored; ALBEDO = vec3(0.0); ALPHA = 1.0; }

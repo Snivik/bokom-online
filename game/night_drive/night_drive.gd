@@ -26,6 +26,7 @@ var cabin_lamps: Array[SpotLight3D] = []
 var headlights: Array[SpotLight3D] = []
 var traffic := Traffic.new()
 var spray := SnowSpray.new()
+var wake := Wake.new()
 var player: FreeCar
 var menu := GameMenu.new()
 var hud := Hud.new()
@@ -600,7 +601,10 @@ func _roadside(delta: float) -> void:
 	if following > 0.05 and spray_due <= 0.0:
 		spray_due = randf_range(0.4, 2.6)
 		cabin.throw_slush(clock, (0.10 + 0.35 * following) * randf_range(0.3, 1.0), 0.0)
-	spray.follow_traffic(_others(), here.origin)
+	var others := _others()
+	spray.follow_traffic(others, here.origin)
+	wake.tick(delta, others, here, speed)
+	cabin.dust(delta, clock, wake, speed)
 
 	if player.slush > 0.0 and driving:
 		spray.splash(here * Vector3(0.9 * player.slush_side, 0.15, -1.2), travel, player.slush)
