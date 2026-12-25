@@ -17,5 +17,6 @@ After driving that, they set the rules (2026-12-24): "The idea is to constantly 
 - Splashes from other cars must be random, not a haze that darkens the whole window. The driver controls the wiper speed.
 - After driving it they called the mechanics great, but wanted every direction faster, "so that it's not so subtle". `PACE` in `glass_weather.gd` went from 1.0 to 1.7.
 - They like how the wipers scrape ice off bit by bit. Keep that.
+- On 2026-12-25 they asked: "When following other racers, snow dust from their wheels should spray snow on your windshield." Built as dry powder that builds up in a racer's wake and goes with one stroke; not judged by them yet.
 
 **How to apply:** this is a core part of the feel, so keep it when changing the car or the weather. `game/tests/glass_test.gd` checks the order of events.
