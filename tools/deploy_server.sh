@@ -9,4 +9,5 @@ shift
 said=""
 for one in "$@"; do said="$said '$(printf %s "$one" | sed "s/'/'\\\\''/g")'"; done
 sh tools/build.sh server || exit 1
-ssh "$to" "d=\$(mktemp -d) && tar xzf - -C \"\$d\" && sh \"\$d/BokomOnline-server/install.sh\"$said; code=\$?; rm -rf \"\$d\"; exit \$code" < builds/BokomOnline-server.tar.gz
+# A new server is not known yet: its key is accepted the first time, and must stay the same after that.
+ssh -o StrictHostKeyChecking=accept-new "$to" "d=\$(mktemp -d) && tar xzf - -C \"\$d\" && sh \"\$d/BokomOnline-server/install.sh\"$said; code=\$?; rm -rf \"\$d\"; exit \$code" < builds/BokomOnline-server.tar.gz
