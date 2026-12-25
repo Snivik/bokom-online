@@ -20,20 +20,33 @@ Two kinds of map:
 |---|---|
 | `format` | 1 |
 | `name`, `about` | what the menu shows |
-| `size` | `[wide, tall]` in metres. The ground is baked at one point per metre, so size costs loading time |
-| `credit` | shown on the map screen. `"© OpenStreetMap contributors"` for real streets, always |
+| `size` | `[wide, tall]` in metres. The ground is baked at one point per metre, so size costs loading time; above 12 km² only the ground near roads is kept. It stands in the recipe too, and both must say the same |
+| `credit` | shown on the map screen. `"© OpenStreetMap contributors"` for real streets, always, and where the heights come from |
 | `start` | `{"at": [x, z], "facing": [x, z]}` for free roam and for joining online |
 | `streets`, `scenery`, `dressing`, `paint`, `places` | names of the files `streets.json`, `buildings.json`, `dress.json`, `paint.json`, `yard.json` |
+| `heights` | name of `heights.json`: the real lie of the land, made by `tools/import_heights.py`. Made for one `size` of the map, so **change the size and import the heights again**, or every hill slides |
+| `rules` | what the rules may add, see below |
+| `convoys` | motorcades: `way` (stops, with `closed`), `from` and `to` in metres of it, `every` `[least, most]` seconds, `pace` in m/s, `groups` of car models. They come out of sight and stop for nobody |
 | `roads`, `lots`, `islands`, `zones`, `buildings`, `infill`, `landmarks` | an invented map has these here; see `estate` |
 | `kinds` | changes road kinds for this map: `{"street": {"bank": 0.75}}`. The standard ones are in `game/town/road_kind.gd` |
 | `traffic` | models of the traffic cars; as many as there are names |
 | `zone` | `city`, `blocks`, ... what the rules build where nothing is written |
 | `view`, `mist`, `banks` | metres until the haze has closed, how it thickens, low drifting mist. See [how-it-works.md](how-it-works.md#view-distance) |
-| `skyline` | `{"kind": "centre", "towers": [{"what": "city" or "stalin", "at": [x, z], "size": 1}]}`: painted, beyond the haze |
+| `skyline` | `{"kind": "centre", "towers": [{"what": "city" or "stalin", "at": [x, z], "size": 1}]}`: painted, beyond the haze. `{"kind": "woods"}` for a map in the forest: a dark line of treetops and no lit windows |
 | `crossings`, `lights` | zebras and traffic lights. The data brings lights of its own, and `lights` here takes the place of **all** of them; it brings no zebras, except those at lights |
 | `labels` | words on the map screen |
 | `tour` | stops of a round trip; pictures and measurements count metres along it |
 | `bench` | `{"name": metres along the tour}`: where the frame rate is measured. Put the heaviest places here |
+
+`rules`, for places that are not a city:
+
+| Field | What |
+|---|---|
+| `cars` | share of the parking places taken at the roadside. **0 on a highway**: nobody stops there, and the places check then watches that nobody does. Parked cars go into car parks, with a `line` of their own |
+| `shops`, `wires`, `lamps` | share of fronts with a shop; overhead wires; whether lamps are added where the list has none |
+| `houses` | `"villas"` instead of city blocks |
+| `stops` | what a bus stop looks like, `"wood_stop"` |
+| `forest` | `{"mix": {"spruce": 0.35, "pine": 0.25}, "dense": 0.8, "under": 0.4}`: the woods of the data become forest with undergrowth |
 
 ## events/<id>.json
 
@@ -62,9 +75,10 @@ Ways are named by the last digits of their number in OpenStreetMap. `tools/map/o
 | `middle`, `size`, `area` | where the map is and which part of it is built |
 | `leave_out`, `holes`, `also`, `keep` | ways not wanted, areas where only some are, service roads that are, stubs to keep |
 | `kinds` | road kind by street name, or by the last digits of one way where a street changes. **This is where a street gets its true width** |
-| `roads` | drawn by hand, for yards and driveways: `points` may be `["end", way]`, `["start", way]`, `["on", way, x, z]` |
+| `roads` | drawn by hand, for yards and driveways: `points` may be `["end", way]`, `["start", way]`, `["on", way, x, z]`. `way` may be the `name` of another road drawn by hand. Within half a metre of an end the two are joined there |
 | `loops` | where big roads leave the map, traffic turns round instead of vanishing |
-| `ground` | heights: an `area` with a `height`, a `path` of `[x, z, height]`, or `marks` of the same `on` one road. `snap` takes the roads along, `sheer` makes a wall at that side, `last` marks ramps that leave a cutting |
+| `hills` | what `import_heights.py` does with the tile: `smooth` metres, `times` how much steeper than real, `zero` the place that is height 0. The tile itself is big and stays out of the repository |
+| `ground` | heights by hand, on hills counted from the ground that is there: an `area` with a `height`, a `path` of `[x, z, height]`, or `marks` of the same `on` one road. `snap` takes the roads along, `sheer` makes a wall at that side, `last` marks ramps that leave a cutting, `before` changes the land first, and the roads are then levelled through it |
 | `under` | a road below others: its ways, heights along it, `clear` headroom, `mouths`, `boards` |
 | `decks` | flyovers one only drives under |
 | `paving`, `islands`, `called` | forecourts, raised islands, names for nameless stretches |
@@ -85,13 +99,17 @@ It prints what it doubts: roads that cross without meeting, houses with a corner
 | `put` a road sign | `{"put": "sign", "side": "R", "at": 40, "off": 1.2, "face": "driver", "with": {"face": "speed_40", "more": ["zebra"]}}`. `with` holds options that share a name with something the row says itself |
 | `trees` size | `{"trees": 1.1, "side": "R", "from": 20, "to": 350, "every": 14, "off": 3.4}` |
 | `house` look of the house at that place, the nearest outline within 14 m of the point `off` metres behind the edge | `{"house": {"kind": "stalin", "floors": 7, "paint": [0.66, 0.6, 0.47]}, "side": "R", "at": 105, "off": 9}` |
+| `forest` a belt of it along the road | `{"forest": {"pine": 0.6, "birch": 0.4}, "side": "R", "from": 330, "to": 560, "off": 6, "deep": 20, "dense": 0.7, "under": 0.2}`; `wall: false` without the dark mass behind it, `tall` |
+| `put` things in a row | `{"put": "thuja", "side": "R", "from": 186, "to": 316, "every": 2.3, "off": 13}` |
 | `mark`, `mark_on` landmark, alone or in place of a house | `{"mark": "cemetery_gate", "side": "L", "at": 0, "off": 7}` |
 
 `off` left out means 3.4 for an edge, 1.6 for lamps, trees and things, 1.1 for cars, 2.7 for cars that stand across.
 
 **What the rules add where the lists say nothing:** parked cars on four of ten places of every `street`, `narrow` and `yard`; lamps on alternating sides, except within 21 m of one from the list; shops in a quarter of the fronts on a `street`; fences, trees, bus stops and traffic lights from the data. Against it: `"cars": 0`, lamps `every` 33 m or less, `"shops": 0` in the look of a house.
 
-`far` holds things not beside a way: `mark` or `put` with `at` and `to` (what it faces).
+`far` holds things not beside a way: `mark` or `put` with `at` and `to` (what it faces). `at` is the middle of the front for houses. Nothing moves them if they are in the way; the places check says so, and says when one is not there at all.
+
+`sets` names whole ensembles that a kit brings along with its places, such as `luxury_village`.
 
 What there is to choose from:
 ```bash

@@ -9,6 +9,11 @@ extends RefCounted
 const GROUND := 0.1 # the trodden snow of a pavement
 const USUAL := ["sedan", "sedan", "crossover", "crossover", "hatch", "hatch", "suv", "taxi", "van"]
 const REACH := 2.2 # wider than the road by more than this is a side street, not an edge
+const GROVE := 8.0 # metres between the points of a line that a forest follows
+## Single things that other kits than KitProps build. Those of KitFences are listed by FenceThings.
+const BUILDINGS := ["fairy_gate", "castle_gate", "mall_red", "pale_office", "white_church", "police_post", "dps_cabin", "black_house", "long_restaurant", "white_cafe", "shop_row", "station_small", "portal_row", "guard_cabin"]
+const WORKS := ["bridge_pillars", "substation", "radio_mast", "mast_lamps"]
+const HAUNTS := ["marani", "polyus_arena", "privoz", "marani_sign", "privoz_sign", "rink_mast", "rink_board", "thuja"] # the first three are houses
 
 var town: Town
 var plan: TownPlan
@@ -18,6 +23,8 @@ var props: KitProps
 var vehicles: KitVehicles
 var marks: KitLandmarks
 var trees := [] # [place, size, row it comes from]
+var groves := [] # rows for KitForest.fill, which plants them when everything else stands
+var _kits := {} # name -> a kit that only some maps need
 var _claimed := {} # what -> places, so that rules add nothing where the list has something
 var _bays: Array[Vector2] = [] # where events ask you to stop: nobody may park there
 var _fenced := {} # 4 m cells that have a fence
@@ -40,8 +47,26 @@ func _init(on: Scenery) -> void:
 	marks = KitLandmarks.new(town)
 
 
+## A kit that not every map needs is made when the first of its things is asked for.
+func kit(name: String) -> RefCounted:
+	if not _kits.has(name):
+		_kits[name] = {"fences": KitFences, "villas": KitVillas, "village": KitVillage, "works": KitWorks, "forest": KitForest, "haunts": KitHaunts}[name].new(town)
+	return _kits[name]
+
+
+## The kit that puts a thing, or null where KitProps does.
+func _kit_of(what: String) -> RefCounted:
+	var name := "fences" if FenceThings.SIZES.has(what) else ("villas" if what in BUILDINGS else ("works" if what in WORKS else ("haunts" if what in HAUNTS else "")))
+	return kit(name) if name else null
+
+
 ## The list is gone through once for each of these, so that what cannot move comes first.
 enum {MARKS, WALLS, BIG, POSTS, CARS, SMALL}
+
+## What these cover on the ground: the rest of them is up in the air.
+const FEET := {"crossing_boom": Rect2(-0.35, -0.45, 1.0, 0.9), "mast_lamps": Rect2(-0.6, -0.6, 1.2, 1.2)}
+
+var _blame := "" # what stood in the way of the thing that is looking for its place, at the first try
 
 
 func dress(turn: int) -> void:
@@ -66,15 +91,23 @@ func dress(turn: int) -> void:
 				else:
 					_miss("row %d" % number, row.get("from", row.get("at")), "%s is only %.0f m long" % [_street, way.length])
 	Spots.new(self).dress()
+	if turn == MARKS and "luxury_village" in plan.map.data.get("sets", []):
+		for one: Dictionary in KitVillage.blocks():
+			var place := Transform3D(Basis.looking_at(Vector3(-one.facing.x, 0, -one.facing.y)), Vector3(one.at.x, plan.height(one.at), one.at.y))
+			if one.kind == "setts": # paving lies as the ground does
+				place = plan.settle(Transform3D(place.basis, Vector3(one.at.x, 0, one.at.y)))
+			kit("village").put(one.kind, place, one.options)
+			if one.kind == "round_bed": # each has a pine of its own
+				kit("forest").put("pine", place.translated(Vector3(0, 0.3, 0)), {"size": 0.85})
 	for row: Dictionary in plan.map.data.get("far", []):
-		if (row.has("mark") and turn == MARKS) or (row.has("put") and turn == BIG):
+		if turn == (MARKS if row.has("mark") or row.get("put", "") in HAUNTS else BIG) and (row.has("mark") or row.has("put")):
 			var at := GameMap.spot(row.at)
 			var to := GameMap.spot(row.to) - at
 			var place := Transform3D(Basis.looking_at(Vector3(-to.x, 0, -to.y)), Vector3(at.x, plan.height(at), at.y))
 			if row.has("mark"):
 				marks.put(row.mark, place, row)
 			else:
-				props.put(row.put, place, row)
+				put(row.put, place, row)
 
 
 static func _turn_of(row: Dictionary) -> int:
@@ -83,12 +116,12 @@ static func _turn_of(row: Dictionary) -> int:
 	if row.has("edge"):
 		return WALLS
 	if row.has("put"):
-		return BIG if row.put in ["petrol", "gantry", "zebra_pair", "bus_stop", "kiosk", "bin_shelter", "skip", "playground", "boom_gate"] else (SMALL if row.put == "snow_heap" else POSTS)
-	return POSTS if row.has("lamp") else (CARS if row.has("cars") else (SMALL if row.has("trees") else -1))
+		return MARKS if row.put in BUILDINGS or row.put in WORKS else BIG if row.put in ["petrol", "gantry", "zebra_pair", "bus_stop", "kiosk", "bin_shelter", "skip", "playground", "boom_gate", "crossing_hut", "crossing_plates", "crossing_boom", "wood_stop"] else (SMALL if row.put == "snow_heap" else POSTS)
+	return POSTS if row.has("lamp") else (CARS if row.has("cars") else (SMALL if row.has("trees") or row.has("forest") else -1))
 
 
 func finish() -> void:
-	for made: RefCounted in [edges, props, vehicles, marks]:
+	for made: RefCounted in [edges, props, vehicles, marks] + ([town.escort] if town.has_escort else []) + _kits.values():
 		made.finish()
 
 
@@ -100,7 +133,8 @@ static func way_of(plan: TownPlan, street: Dictionary) -> Track:
 
 ## Tell the checks that something on the list is not there, or that little of a long row is.
 func _miss(what: String, at: float, why: String, row := false) -> void:
-	(town.taken.thin if row else town.taken.left_out).append("%s at %.0f m of %s (%s)" % [what, at, _street, why])
+	(town.taken.thin if row else town.taken.left_out).append("%s at %.0f m of %s (%s)" % [what, at, _street, why + (": " + _blame if _blame else "")])
+	_blame = ""
 
 
 static func _side(row: Dictionary) -> float:
@@ -110,8 +144,9 @@ static func _side(row: Dictionary) -> float:
 func _row(way: Track, row: Dictionary, side: float) -> void:
 	if row.has("edge"):
 		var long := 0.0
+		_blame = ""
 		for path in _paths(way, side, row.from, row.to, row.get("off", 3.4), row.edge != "kerb"):
-			edges.run(row.edge, path, row)
+			(kit("fences") if KitFences.KINDS.has(row.edge) else edges).run(row.edge, path, row)
 			long += path.size() * 2.0
 			for p in path if row.get("off", 3.4) > 1.0 else PackedVector3Array():
 				_fenced[Vector2i((Vector2(p.x, p.z) / 4.0).floor())] = true
@@ -142,6 +177,8 @@ func _row(way: Track, row: Dictionary, side: float) -> void:
 			if place != Transform3D.IDENTITY:
 				var luck := absf(sin(u * 12.9898 + side * 4.1))
 				trees.append([Vector2(place.origin.x, place.origin.z) + Vector2(sin(u), cos(u * 1.7)) * 0.9, float(row.trees) * lerpf(0.75, 1.25, luck), "trees at %.0f m of %s" % [spots_of(row)[0], _street]])
+	elif row.has("forest"):
+		_grove(way, side, row)
 	elif row.has("put"):
 		var told := row
 		if row.has("with"): # options that have the name of something the row says itself: the `face` of a sign
@@ -149,6 +186,7 @@ func _row(way: Track, row: Dictionary, side: float) -> void:
 		if told.has("pick"): # numbers in JSON are never whole
 			told = told.merged({"pick": int(told.pick)}, true)
 		for u in spots_of(row):
+			_blame = ""
 			if row.put in ["zebra_pair", "gantry"]:
 				_span(way, u, row)
 				continue
@@ -157,11 +195,11 @@ func _row(way: Track, row: Dictionary, side: float) -> void:
 			if place == Transform3D.IDENTITY:
 				_miss(row.put, u, "no free ground near %s" % way.at(u).round())
 				continue
-			if row.put == "bus_stop":
+			if row.put in ["bus_stop", "wood_stop"]:
 				claim("bus_stop", Vector2(place.origin.x, place.origin.z), 0.0)
 			if row.put == "gate_leaves":
 				_openings.append([Vector2(place.origin.x, place.origin.z), 3.0])
-			props.put(row.put, _turned(place, side, row), told)
+			put(row.put, _turned(place, side, row), told)
 	elif row.has("mark"):
 		for u in spots_of(row):
 			var fits := func(place: Transform3D) -> bool:
@@ -173,6 +211,23 @@ func _row(way: Track, row: Dictionary, side: float) -> void:
 				_miss(row.mark, u, "no free ground near %s" % way.at(u).round())
 			else:
 				marks.put(row.mark, _turned(place, side, row), row)
+
+
+## A single thing, whichever kit has it.
+func put(what: String, place: Transform3D, options := {}) -> void:
+	var by := _kit_of(what)
+	(by if by else props).put(what, place, options)
+
+
+## A belt of forest along one side: `forest` is what grows in it, `off` where it begins, from the edge of the road.
+func _grove(way: Track, side: float, row: Dictionary) -> void:
+	var line := PackedVector2Array()
+	var u: float = row.from
+	while u < row.to + GROVE:
+		var v := minf(u, row.to)
+		line.append(way.beside(v, plan.kind_at(way.at(v), way.level(v)).half * side))
+		u += GROVE
+	groves.append(row.merged({"line": line, "side": side, "from": row.get("off", 3.5), "mix": row.forest}, true))
 
 
 ## What the list says about the houses: number of the outline -> row.
@@ -293,7 +348,10 @@ func _paths(way: Track, side: float, from: float, to: float, off: float, solid :
 		if not shut and solid:
 			var from_here := last if before < INF else p - way.heading(u) * 0.2
 			var strip := Taken.strip(from_here, p, 0.14)
-			shut = Taken.on_road(plan, strip, way.level(u)) > 0.1 or town.taken.in_the_way("wall", strip, 0.0, 2.0, -1, way.level(u)) != null
+			var other := town.taken.in_the_way("wall", strip, 0.0, 2.0, -1, way.level(u))
+			shut = other or Taken.on_road(plan, strip, way.level(u)) > 0.1
+			if other and not _blame:
+				_blame = "%s (%s)" % [other.what, other.name]
 		if shut:
 			if found[-1].size() > 0:
 				found.append(PackedVector3Array())
@@ -353,10 +411,24 @@ func _find(way: Track, u: float, side: float, row: Dictionary, fits: Callable, m
 ## Is all the ground free that a thing would cover, and does it keep off the roads?
 func stands_free(what: String, place: Transform3D, options := {}) -> bool:
 	var kind := KitProps.kind_of(what)
-	for part: Array in props.outlines(what, KitProps.picked(what, place, options)):
+	var parts: Array
+	var by := _kit_of(what)
+	if by:
+		var size: Vector3 = by.ground(what, options)
+		var house := what in BUILDINGS or what in HAUNTS.slice(0, 3)
+		kind = "house" if house else "prop"
+		parts = [[Rect2(-size.x * 0.5, -size.y if house else -size.y * 0.5, size.x, size.y), 0.0, size.z]]
+		if FEET.has(what):
+			parts = [[FEET[what], 0.0, 1.6]]
+	else:
+		parts = props.outlines(what, KitProps.picked(what, place, options))
+	for part: Array in parts:
 		var ring := Taken.patch(place, part[0])
 		var deep := Taken.on_road(plan, ring) if part[1] < Taken.CLEAR else -INF
-		if deep > (0.5 if kind == "snow" else -0.12) or town.taken.in_the_way(kind, ring, part[1], part[2]):
+		var other := town.taken.in_the_way(kind, ring, part[1], part[2])
+		if deep > (0.5 if kind == "snow" else -0.12) or other:
+			if not _blame:
+				_blame = "%s (%s)" % [other.what, other.name] if other else "%.1f m into a road" % deep
 			return false
 	return true
 
@@ -373,12 +445,12 @@ func _span(way: Track, u: float, row: Dictionary) -> void:
 		if left == INF or right == INF:
 			continue
 		var options := row.duplicate()
-		options.width = snappedf(left + right + (0.0 if row.put == "zebra_pair" else 2.4), 0.2)
+		options.width = snappedf(left + right + (0.0 if row.put == "zebra_pair" else 2.0 * row.get("beyond", 1.2)), 0.2)
 		var p := way.beside(v, (right - left) * 0.5)
 		var f := way.heading(v)
 		var place := Transform3D(Basis.looking_at(Vector3(f.x, 0, f.y)), Vector3(p.x, plan.height(p, way.level(v)), p.y))
 		if stands_free(row.put, place, options):
-			props.put(row.put, place, options)
+			put(row.put, place, options)
 			if row.put == "zebra_pair":
 				_clear.append([p, options.width * 0.5 + 2.8])
 			return
@@ -461,7 +533,7 @@ func park(way: Track, side: float, row: Dictionary, shy := false) -> int:
 				if place == Transform3D.IDENTITY and across: # no room for its nose
 					place = _bay(way, v, side, {"off": 1.1}, kind, false, shy)
 				if place != Transform3D.IDENTITY:
-					vehicles.parked(kind, place * Transform3D(Basis(Vector3.UP, askew + (PI if against and not across else 0.0)), Vector3.ZERO), look)
+					town.fleet(kind).parked(kind, place * Transform3D(Basis(Vector3.UP, askew + (PI if against and not across else 0.0)), Vector3.ZERO), look)
 					u = v
 					count += 1
 					break
@@ -485,7 +557,8 @@ func _bay(way: Track, u: float, side: float, row: Dictionary, kind: String, acro
 	if _bays.any(func(bay: Vector2) -> bool: return bay.distance_to(p) < 13.0) or _clear.any(func(spot: Array) -> bool: return spot[0].distance_to(p) < spot[1]):
 		return Transform3D.IDENTITY
 	var place := Transform3D(Basis.looking_at(Vector3(f.x, 0, f.y)), Vector3(p.x, plan.height(p) + 0.04, p.y))
-	var ring := KitVehicles.outline(kind, place, Vector2(0.12, 0.22))
-	if Taken.on_road(plan, ring) > 0.4 or town.taken.in_the_way("car", ring, 0.0, KitVehicles.SIZES[kind].height):
+	var size := Town.about_car(kind)
+	var ring := Taken.patch(place, Rect2(-size.width * 0.5, -size.length * 0.5, size.width, size.length).grow_individual(0.12, 0.22, 0.12, 0.22))
+	if Taken.on_road(plan, ring) > 0.4 or town.taken.in_the_way("car", ring, 0.0, size.height):
 		return Transform3D.IDENTITY
 	return place

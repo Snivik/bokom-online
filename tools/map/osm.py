@@ -39,7 +39,7 @@ out skel qt;"""
 KEEP = {"highway", "name", "lanes", "lanes:forward", "lanes:backward", "turn:lanes", "psv:lanes", "lanes:psv", "oneway", "junction", "area",
         "layer", "bridge", "tunnel", "width", "maxspeed", "surface", "access", "incline", "crossing", "building", "building:part",
         "building:levels", "building:material", "building:colour", "height", "min_height", "building:min_level", "roof:shape", "roof:colour",
-        "roof:levels", "location", "natural", "landuse", "leisure", "barrier", "fence_type", "railway", "type", "amenity", "shop"}
+        "roof:levels", "location", "natural", "landuse", "leisure", "waterway", "power", "barrier", "fence_type", "railway", "type", "amenity", "shop"}
 
 
 def read(path):

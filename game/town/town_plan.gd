@@ -11,6 +11,8 @@ const FAR := 30.0 # the map does not look further than this from a road
 const CORNER := 9.0 # how generously junction corners are rounded
 const RIDGE := 1.3 # half the width of a ridge of snow between two halves of a road
 const PUDDLE_CELL := 16.0
+const PAGE := 64 # big maps keep the ground in squares of this many metres, and only those near a road
+const BIG := 12000000 # square metres from which on a map does that
 
 
 class Road:
@@ -78,9 +80,13 @@ var mouths := [] # of a small plan, where its road comes out from under the othe
 var words := {} # what the map says about a small plan
 var lost := PackedStringArray() # stops of a map file that no road joins, for whoever makes the map
 var picture: Image # distance to: any edge, nearest road, second road; and what kinds those are
+var pages: Image # of a big map: which square of `picture` shows each page, or -1 where no road is near
 
 var _field: PackedFloat32Array
 var _kinds: PackedByteArray
+var _second: PackedFloat32Array # metres to the second nearest road
+var _page_of: PackedInt32Array # empty when the map is not big
+var _pages_wide := 0
 var _puddle_in := {} # cell -> puddle
 var _segments := [] # [a, b, road index, half]
 var _ridges_in := {} # 16 m cell -> pieces of ridges
@@ -119,11 +125,11 @@ func _init(from: GameMap, part := {}) -> void:
 		islands.append([GameMap.spot(island.at), float(island.radius), GameMap.spot(island.get("to", island.at))])
 	for one: Dictionary in map.data.get("zones", []):
 		zones.append([one.kind, _box(one.box)])
-	_lay_relief(map.data.get("ground", []))
 	_lay_roads()
 	_find_junctions()
 	_make_edges()
 	_bake()
+	_lay_relief(map.data.get("ground", []), map.data.get("hills", {}))
 	for road in roads:
 		if road.low.y > 0.0:
 			trace(road.track)
@@ -400,34 +406,82 @@ func _bake() -> void:
 			for y in range(floori(box.position.y / 16.0), floori(box.end.y / 16.0) + 1):
 				for x in range(floori(box.position.x / 16.0), floori(box.end.x / 16.0) + 1):
 					_ridges_in.get_or_add(Vector2i(x, y), []).append([line[i], line[i + 1]])
-	const BAND := 32
+	var blocks: Array[Rect2i] = []
+	if size.x * size.y > BIG:
+		_find_pages(blocks)
+	else:
+		const BAND := 32
+		for i in size.y / BAND:
+			blocks.append(Rect2i(0, i * BAND, size.x, BAND))
 	var bands := []
-	bands.resize(size.y / BAND)
-	var work := WorkerThreadPool.add_group_task(func(i: int) -> void: bands[i] = _bake_band(i * BAND, BAND), bands.size(), -1, true)
+	bands.resize(blocks.size())
+	var work := WorkerThreadPool.add_group_task(func(i: int) -> void: bands[i] = _bake_block(blocks[i]), bands.size(), -1, true)
 	WorkerThreadPool.wait_for_group_task_completion(work)
 	var all := PackedByteArray()
 	for band: Array in bands:
 		_field.append_array(band[0])
 		_kinds.append_array(band[1])
-		all.append_array(band[2])
-	picture = Image.create_from_data(size.x, size.y, false, Image.FORMAT_RGBAH, all)
+		_second.append_array(band[3])
+		if _page_of.is_empty():
+			all.append_array(band[2])
+	if _page_of.is_empty():
+		picture = Image.create_from_data(size.x, size.y, false, Image.FORMAT_RGBAH, all)
+		return
+	const WIDE := PAGE + 2
+	var across := ceili(sqrt(blocks.size()))
+	picture = Image.create(across * WIDE, ceili(blocks.size() / float(across)) * WIDE, false, Image.FORMAT_RGBAH)
+	for i in blocks.size():
+		picture.blit_rect(Image.create_from_data(WIDE, WIDE, false, Image.FORMAT_RGBAH, bands[i][2]), Rect2i(0, 0, WIDE, WIDE), Vector2i(i % across, i / across) * WIDE)
+	pages = Image.create(_pages_wide, _page_of.size() / _pages_wide, false, Image.FORMAT_RGF)
+	for i in _page_of.size():
+		var n := _page_of[i]
+		pages.set_pixel(i % _pages_wide, i / _pages_wide, Color(n % across, n / across, 0) if n >= 0 else Color(-1, -1, 0))
 
 
-func _bake_band(top: int, rows: int) -> Array:
+## The squares of a big map that come within reach of a road, each with one metre of its neighbours around it.
+func _find_pages(blocks: Array[Rect2i]) -> void:
+	_pages_wide = ceili(size.x / float(PAGE))
+	_page_of.resize(_pages_wide * ceili(size.y / float(PAGE)))
+	_page_of.fill(-1)
+	var corner := centre - Vector2(size) * 0.5
+	for i in _page_of.size():
+		var at := Vector2i(i % _pages_wide, i / _pages_wide) * PAGE
+		var middle := corner + Vector2(at) + Vector2.ONE * PAGE * 0.5
+		var near := lots.any(func(lot: Array) -> bool: return Rect2(lot[0] - lot[1], lot[1] * 2.0).grow(FAR + PAGE * 0.75).has_point(middle))
+		for y in range(floori((middle.y - PAGE * 0.5) / 64.0), floori((middle.y + PAGE * 0.5) / 64.0) + 1):
+			for x in range(floori((middle.x - PAGE * 0.5) / 64.0), floori((middle.x + PAGE * 0.5) / 64.0) + 1):
+				for s: int in _near.get(Vector2i(x, y), []) if not near else []:
+					near = near or Geometry2D.get_closest_point_to_segment(middle, _segments[s][0], _segments[s][1]).distance_to(middle) < _segments[s][3] + FAR + PAGE * 0.75
+		if near:
+			_page_of[i] = blocks.size()
+			blocks.append(Rect2i(at - Vector2i.ONE, Vector2i.ONE * (PAGE + 2)))
+
+
+## Where a metre of the map, counted from its corner, lies in the lists of a big map, or -1.
+func _in_page(x: int, y: int) -> int:
+	var page := _page_of[y / PAGE * _pages_wide + x / PAGE]
+	return -1 if page < 0 else (page * (PAGE + 2) + y % PAGE + 1) * (PAGE + 2) + x % PAGE + 1
+
+
+func _bake_block(block: Rect2i) -> Array:
 	const TILE := 16
+	var wide := block.size.x
 	var edge_of := PackedFloat32Array()
 	var kind_of := PackedByteArray()
 	var full := PackedFloat32Array()
-	edge_of.resize(rows * size.x)
+	var second_of := PackedFloat32Array()
+	edge_of.resize(block.get_area())
 	edge_of.fill(FAR)
-	kind_of.resize(rows * size.x)
-	full.resize(rows * size.x * 4)
+	second_of.resize(block.get_area())
+	second_of.fill(FAR)
+	kind_of.resize(block.get_area())
+	full.resize(block.get_area() * 4)
 	full.fill(FAR)
-	for i in rows * size.x:
+	for i in block.get_area():
 		full[i * 4 + 3] = 0.0
-	for ty in range(0, rows, TILE):
-		for tx in range(0, size.x, TILE):
-			var middle := Vector2(tx + TILE * 0.5, top + ty + TILE * 0.5) - Vector2(size) * 0.5 + centre
+	for ty in range(0, block.size.y, TILE):
+		for tx in range(0, wide, TILE):
+			var middle := Vector2(block.position.x + tx + TILE * 0.5, block.position.y + ty + TILE * 0.5) - Vector2(size) * 0.5 + centre
 			# Which pieces of road can be nearest to anything in this tile?
 			var closest := {}
 			var reach := {}
@@ -445,6 +499,11 @@ func _bake_band(top: int, rows: int) -> Array:
 			if groups.is_empty() and open.is_empty():
 				continue
 			var walls: Array = _ridges_in.get(Vector2i((middle / float(TILE)).floor()), [])
+			if _pages_wide and _ridges_in: # its tiles do not lie on the 16 m cells
+				for step: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+					for wall: Array in _ridges_in.get(Vector2i(((middle + step * TILE * 0.5) / float(TILE)).floor()), []):
+						if not walls.has(wall):
+							walls = walls + [wall]
 			var a := PackedVector2Array()
 			var ab := PackedVector2Array()
 			var inverse := PackedFloat32Array()
@@ -461,9 +520,9 @@ func _bake_band(top: int, rows: int) -> Array:
 				ends.append(a.size())
 				halves.append(roads[r].half)
 				sorts.append(roads[r].kind.index)
-			for y in range(ty, ty + TILE):
-				for x in range(tx, tx + TILE):
-					var p := Vector2(x + 0.5 - size.x * 0.5, top + y + 0.5 - size.y * 0.5) + centre
+			for y in range(ty, mini(ty + TILE, block.size.y)):
+				for x in range(tx, mini(tx + TILE, wide)):
+					var p := Vector2(block.position.x + x + 0.5 - size.x * 0.5, block.position.y + y + 0.5 - size.y * 0.5) + centre
 					var e1 := FAR
 					var e2 := FAR
 					var k1 := 0
@@ -493,16 +552,17 @@ func _bake_band(top: int, rows: int) -> Array:
 							edge = maxf(edge, island[1] - p.distance_to(Geometry2D.get_closest_point_to_segment(p, island[0], island[2])))
 						for wall: Array in walls:
 							edge = maxf(edge, RIDGE - Geometry2D.get_closest_point_to_segment(p, wall[0], wall[1]).distance_to(p))
-					var at := y * size.x + x
+					var at := y * wide + x
 					edge_of[at] = minf(edge, FAR)
+					second_of[at] = e2
 					kind_of[at] = k1
 					full[at * 4] = minf(edge, FAR)
 					full[at * 4 + 1] = e1
 					full[at * 4 + 2] = e2
 					full[at * 4 + 3] = k1 + RoadKind.MOST * k2
-	var bytes := Image.create_from_data(size.x, rows, false, Image.FORMAT_RGBAF, full.to_byte_array())
+	var bytes := Image.create_from_data(wide, block.size.y, false, Image.FORMAT_RGBAF, full.to_byte_array())
 	bytes.convert(Image.FORMAT_RGBAH)
-	return [edge_of, kind_of, bytes.get_data()]
+	return [edge_of, kind_of, bytes.get_data(), second_of]
 
 
 ## The smaller of two distances, with the corner between them rounded off.
@@ -560,8 +620,14 @@ func edge(p: Vector2, level := 0) -> float:
 		return FAR
 	var fx := x - ix
 	var i := iy * size.x + ix
+	var row := size.x
+	if _pages_wide:
+		i = _in_page(ix, iy)
+		row = PAGE + 2
+		if i < 0:
+			return FAR
 	var top := _field[i] + (_field[i + 1] - _field[i]) * fx
-	i += size.x
+	i += row
 	return top + (_field[i] + (_field[i + 1] - _field[i]) * fx - top) * (y - iy)
 
 
@@ -576,7 +642,19 @@ func kind_at(p: Vector2, level := 0) -> RoadKind:
 	if level > 0:
 		return lower[level - 1].kind_at(p)
 	p += Vector2(size) * 0.5 - centre
-	return kinds[_kinds[clampi(int(p.y), 0, size.y - 1) * size.x + clampi(int(p.x), 0, size.x - 1)]]
+	var x := clampi(int(p.x), 0, size.x - 1)
+	var y := clampi(int(p.y), 0, size.y - 1)
+	var i := _in_page(x, y) if _pages_wide else y * size.x + x
+	return kinds[_kinds[i] if i >= 0 else 0]
+
+
+## Metres to the second nearest road, to tell whether one is close. Quick and rough.
+func second(p: Vector2) -> float:
+	p += Vector2(size) * 0.5 - centre
+	var x := clampi(int(p.x), 0, size.x - 1)
+	var y := clampi(int(p.y), 0, size.y - 1)
+	var i := _in_page(x, y) if _pages_wide else y * size.x + x
+	return _second[i] if i >= 0 else FAR
 
 
 func grip(p: Vector2, level := 0) -> float:
@@ -951,16 +1029,151 @@ const RELIEF_EASE := 14.0 # metres in which the end of a height line gives way t
 var relief: Image # height of the ground in metres, one pixel per 2 m; null where all is flat
 var _heights := PackedFloat32Array()
 var _wide := 0
+var _land: Image # the hills before any road was laid; null on a map without
+var _base: PackedFloat32Array # the hills with the roads on them, from which other heights count
+
+## The lowest and the highest ground, metres.
+func reaches() -> Vector2:
+	var found := Vector2(-14.0, 14.0)
+	for i in range(0, _heights.size(), 7):
+		found = Vector2(minf(found.x, _heights[i] - 2.0), maxf(found.y, _heights[i] + 4.0))
+	return found
 
 
 ## The map lists what lies higher or lower than the rest, later ones on top:
 ## {"line": [[x, z, height], ...], "wide": metres, "slope": metres} or
 ## {"area": [[x, z], ...], "height": metres, "slope": metres}.
-func _lay_relief(ground: Array) -> void:
-	if ground.is_empty():
+## On hills such a height counts from the ground that is there. With "before" the roads do not follow it.
+func _lay_relief(ground: Array, hills := {}) -> void:
+	if ground.is_empty() and hills.is_empty():
 		return
 	_wide = int(size.x / RELIEF_CELL)
 	var rows := int(size.y / RELIEF_CELL)
+	if hills:
+		_lay_hills(hills, rows)
+		_raise(ground.filter(func(one: Dictionary) -> bool: return one.get("before", false)), rows)
+		_level_roads(rows)
+		_base = _heights
+		for under in lower: # it knows only its own heights, which count from the same ground
+			under._lay_relief([under.words.merged({"line": under.words.line.map(func(p: Array) -> Array: return [p[0], p[1], p[2] + _soft(_base, Vector2(p[0], p[1]))]), "wide": under.words.wide + 8.0, "leans": true}, true)])
+		ground = ground.filter(func(one: Dictionary) -> bool: return not one.get("before", false))
+	_raise(ground, rows)
+	_base = PackedFloat32Array()
+	if mouths.is_empty() and hills:
+		relief = Image.create_from_data(_wide, rows, false, Image.FORMAT_RF, _heights.to_byte_array())
+		return
+	var pairs := PackedFloat32Array()
+	pairs.resize(_heights.size() * 2)
+	for i in _heights.size():
+		pairs[i * 2] = _heights[i]
+	for z in rows:
+		for x in _wide:
+			if sheltered(Vector2(x + 0.5, z + 0.5) * RELIEF_CELL - Vector2(size) * 0.5 + centre):
+				pairs[(z * _wide + x) * 2 + 1] = 1.0
+	relief = Image.create_from_data(_wide, rows, false, Image.FORMAT_RGF, pairs.to_byte_array())
+
+
+## The lie of the land, from tools/import_heights.py: whole centimetres, each row as differences.
+func _lay_hills(hills: Dictionary, rows: int) -> void:
+	var raw := Marshalls.base64_to_raw(hills.data).decompress(int(hills.bytes), FileAccess.COMPRESSION_DEFLATE)
+	var land := PackedFloat32Array()
+	land.resize(int(hills.wide) * int(hills.tall))
+	var run := 0
+	for i in land.size():
+		run = raw.decode_s16(i * 2) + (run if i % int(hills.wide) else 0)
+		land[i] = run * 0.01
+	_land = Image.create_from_data(int(hills.wide), int(hills.tall), false, Image.FORMAT_RF, land.to_byte_array())
+	_land.resize(_wide, rows, Image.INTERPOLATE_CUBIC)
+	_heights = _land.get_data().to_float32_array()
+
+
+## Roads lie level from side to side, on a shelf in the hillside: across a road the ground has
+## the height of its middle, and beside it that gives way to the land. On a bridge the shelf is narrow.
+func _level_roads(rows: int) -> void:
+	const BLOCK := 32 # cells
+	const SHELF := 13.0 # metres beside a road that lean on it
+	const BRINK := 2.6 # the same on a bridge
+	var before := _land.get_data().to_float32_array()
+	var bridges := []
+	for one: Array in map.data.get("bridges", []):
+		bridges.append([Vector2(one[0], one[1]), float(one[2])])
+	var across := ceili(_wide / float(BLOCK))
+	var made := []
+	made.resize(across * ceili(rows / float(BLOCK)))
+	var corner := centre - Vector2(size) * 0.5
+	var level := func(which: int) -> void:
+		var first := Vector2i(which % across, which / across) * BLOCK
+		var middle := corner + (Vector2(first) + Vector2.ONE * BLOCK * 0.5) * RELIEF_CELL
+		var groups := {}
+		for i: int in _near.get(Vector2i((middle / 64.0).floor()), []):
+			var piece: Array = _segments[i]
+			if Geometry2D.get_closest_point_to_segment(middle, piece[0], piece[1]).distance_to(middle) < piece[3] + SHELF + BLOCK * RELIEF_CELL * 0.75:
+				groups.get_or_add(piece[2], []).append(piece)
+		var out := {}
+		var gaps := bridges.filter(func(one: Array) -> bool: return middle.distance_to(one[0]) < one[1] + 60.0)
+		for y in range(first.y, mini(first.y + BLOCK, rows)) if groups else []:
+			for x in range(first.x, mini(first.x + BLOCK, _wide)):
+				var p := corner + Vector2(x + 0.5, y + 0.5) * RELIEF_CELL
+				var shelf := SHELF
+				for gap: Array in gaps:
+					shelf = minf(shelf, lerpf(BRINK, SHELF, smoothstep(gap[1], gap[1] + 14.0, p.distance_to(gap[0]))))
+				var most := 0.0
+				var sum := 0.0
+				var weights := 0.0
+				for r: int in groups:
+					var least := INF
+					var on := Vector2.ZERO
+					for piece: Array in groups[r]:
+						var q := Geometry2D.get_closest_point_to_segment(p, piece[0], piece[1])
+						var d := q.distance_squared_to(p)
+						if d < least:
+							least = d
+							on = q
+					var beside := sqrt(least) - roads[r].half
+					if beside > shelf:
+						continue
+					var share := 1.0 - smoothstep(minf(3.0, shelf * 0.6), shelf, beside)
+					var weight := share / maxf(least, 0.25) ** 1.5
+					sum += weight * _soft(before, on)
+					weights += weight
+					most = maxf(most, share)
+				if weights > 0.0:
+					out[y * _wide + x] = lerpf(_heights[y * _wide + x], sum / weights, most)
+		made[which] = out
+	var work := WorkerThreadPool.add_group_task(level, made.size(), -1, true)
+	WorkerThreadPool.wait_for_group_task_completion(work)
+	for out: Dictionary in made:
+		for i: int in out:
+			_heights[i] = out[i]
+	# Where roads of different heights come together that leaves kinks; a wheel would feel them.
+	var bell := PackedFloat32Array()
+	for y in range(-3, 4):
+		for x in range(-3, 4):
+			bell.append(exp(-(x * x + y * y) * RELIEF_CELL * RELIEF_CELL / 18.0))
+	var whole := 0.0
+	for share in bell:
+		whole += share
+	var rough := _heights
+	var smooth := func(which: int) -> void:
+		var out: Dictionary = made[which]
+		for i: int in out:
+			if i < _wide * 3 or i >= _wide * (rows - 3):
+				continue
+			var sum := 0.0
+			for y in 7:
+				for x in 7:
+					sum += bell[y * 7 + x] * rough[i + (y - 3) * _wide + x - 3]
+			out[i] = sum / whole
+	work = WorkerThreadPool.add_group_task(smooth, made.size(), -1, true)
+	WorkerThreadPool.wait_for_group_task_completion(work)
+	for out: Dictionary in made:
+		for i: int in out:
+			_heights[i] = out[i]
+
+
+func _raise(ground: Array, rows: int) -> void:
+	if ground.is_empty() and _heights:
+		return
 	var shapes := []
 	for one: Dictionary in ground:
 		var points := PackedVector2Array()
@@ -980,18 +1193,9 @@ func _lay_relief(ground: Array) -> void:
 	_relief_row(0, shapes) # once alone: a crash was seen when all threads were the first to run it
 	var work := WorkerThreadPool.add_group_task(func(row: int) -> void: bands[row] = _relief_row(row, shapes), rows, -1, true)
 	WorkerThreadPool.wait_for_group_task_completion(work)
+	_heights.clear()
 	for band: PackedFloat32Array in bands:
 		_heights.append_array(band)
-	var pairs := PackedFloat32Array()
-	pairs.resize(_heights.size() * 2)
-	for i in _heights.size():
-		pairs[i * 2] = _heights[i]
-	if mouths:
-		for z in rows:
-			for x in _wide:
-				if sheltered(Vector2(x + 0.5, z + 0.5) * RELIEF_CELL - Vector2(size) * 0.5 + centre):
-					pairs[(z * _wide + x) * 2 + 1] = 1.0
-	relief = Image.create_from_data(_wide, rows, false, Image.FORMAT_RGF, pairs.to_byte_array())
 
 
 ## How steep a height line is at each of its points, so that it runs through them all as
@@ -1019,7 +1223,12 @@ static func _rounded(points: PackedVector2Array, tall: PackedFloat32Array, leans
 
 func _relief_row(row: int, shapes: Array) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
-	out.resize(_wide)
+	var base: PackedFloat32Array
+	if _land:
+		out = _heights.slice(row * _wide, (row + 1) * _wide)
+		base = _base if _base else _heights
+	else:
+		out.resize(_wide)
 	var z := (row + 0.5) * RELIEF_CELL - size.y * 0.5 + centre.y
 	var west := size.x * 0.5 - centre.x
 	for shape: Array in shapes:
@@ -1066,7 +1275,7 @@ func _relief_row(row: int, shapes: Array) -> PackedFloat32Array:
 					away = 0.0
 			away -= shape[2]
 			if away < shape[3]:
-				out[x] = lerpf(height, out[x], smoothstep(0.0, shape[3], away))
+				out[x] = lerpf(height + (base[row * _wide + x] if _land else 0.0), out[x], smoothstep(0.0, shape[3], away))
 	return out
 
 
@@ -1100,6 +1309,10 @@ func height(p: Vector2, level := 0) -> float:
 		return lower[level - 1].height(p)
 	if not relief:
 		return 0.0
+	return _soft(_heights, p)
+
+
+func _soft(from: PackedFloat32Array, p: Vector2) -> float:
 	var x := clampf((p.x - centre.x + size.x * 0.5) / RELIEF_CELL, 1.0, _wide - 1.001)
 	var y := clampf((p.y - centre.y + size.y * 0.5) / RELIEF_CELL, 1.0, size.y / RELIEF_CELL - 1.001)
 	var i := (int(y) - 1) * _wide + int(x) - 1
@@ -1108,11 +1321,11 @@ func height(p: Vector2, level := 0) -> float:
 	var a := 0.5 * (1.0 - fx) * (1.0 - fx)
 	var c := 0.5 * fx * fx
 	var b := 1.0 - a - c
-	var top := _heights[i] * a + _heights[i + 1] * b + _heights[i + 2] * c
+	var top := from[i] * a + from[i + 1] * b + from[i + 2] * c
 	i += _wide
-	var middle := _heights[i] * a + _heights[i + 1] * b + _heights[i + 2] * c
+	var middle := from[i] * a + from[i + 1] * b + from[i + 2] * c
 	i += _wide
-	var low := _heights[i] * a + _heights[i + 1] * b + _heights[i + 2] * c
+	var low := from[i] * a + from[i + 1] * b + from[i + 2] * c
 	return top * 0.5 * (1.0 - fy) * (1.0 - fy) + middle * (0.5 + fy - fy * fy) + low * 0.5 * fy * fy
 
 

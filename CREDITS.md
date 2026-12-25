@@ -14,4 +14,9 @@ The cars are models by other people, changed for this game: merged into fewer pa
 
 ## Map data
 
-The streets and houses of the map "Покормить Серёгиных котанов" come from [OpenStreetMap](https://www.openstreetmap.org/copyright): © OpenStreetMap contributors, under the Open Database Licence (ODbL). They were changed for this game.
+The streets and houses of the maps "Покормить Серёгиных котанов" and "Рублёвка" come from [OpenStreetMap](https://www.openstreetmap.org/copyright): © OpenStreetMap contributors, under the Open Database Licence (ODbL). They were changed for this game.
+
+The hills of "Рублёвка" (`game/maps/rublevka/heights.json`) come from FABDEM V1-2: Hawker, L., Uhe, P., Paulo, L., Sosa, J., Savage, J., Sampson, C., Neal, J. (2022), [A 30 m global map of elevation with forests and buildings removed](https://doi.org/10.1088/1748-9326/ac4d4f), Environmental Research Letters. They were smoothed and levelled along the roads for this game.
+
+- Licence: [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), so **not for sale, and whoever passes the heights on does so under the same licence**. That is what the [Earth Engine community catalogue](https://gee-community-catalog.org/projects/fabdem/) says. The [university's own page](https://data.bris.ac.uk/data/dataset/s5hqmjcdj8yo2ibzi9b4ew3sn) did not answer in December 2026: read it before the game is published more widely.
+- FABDEM is produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme accept no liability for the use of it.

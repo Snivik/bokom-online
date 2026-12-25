@@ -1,0 +1,211 @@
+{
+	"format": 1,
+	"name": "Рублёвка",
+	"about": "Real roads west of Moscow: 20 km of hills, forest and hairpins past Barvikha. Make way for the motorcades.",
+	"size": [
+		7936,
+		6400
+	],
+	"credit": "© OpenStreetMap contributors; heights: FABDEM, © DLR e.V., Airbus DS, Copernicus",
+	"kinds": {
+		"street": {
+			"bank": 0.75,
+			"spread": 0.7
+		},
+		"narrow": {
+			"bank": 0.75,
+			"spread": 0.7
+		},
+		"main": {
+			"bank": 0.75,
+			"spread": 0.7
+		},
+		"boulevard": {
+			"bank": 0.75,
+			"spread": 0.7
+		},
+		"one_way_1": {
+			"bank": 0.75,
+			"spread": 0.7
+		},
+		"one_way_2": {
+			"bank": 0.75,
+			"spread": 0.7
+		},
+		"one_way_3": {
+			"bank": 0.75,
+			"spread": 0.7
+		},
+		"one_way_4": {
+			"bank": 0.75,
+			"spread": 0.7
+		},
+		"one_way_5": {
+			"bank": 0.75,
+			"spread": 0.7
+		}
+	},
+	"start": {
+		"at": [
+			2426,
+			-2746
+		],
+		"facing": [
+			39,
+			-10
+		]
+	},
+	"streets": "streets.json",
+	"scenery": "buildings.json",
+	"dressing": "dress.json",
+	"paint": "paint.json",
+	"zone": "city",
+	"view": 420,
+	"mist": 0.8,
+	"traffic": [
+		"2105",
+		"taxi",
+		"crossover",
+		"2108",
+		"sedan",
+		"van",
+		"hatch",
+		"2101",
+		"suv",
+		"uaz452"
+	],
+	"tour": [
+		[
+			2533,
+			-2725
+		],
+		[
+			2446,
+			1564
+		],
+		[
+			2351,
+			2413
+		],
+		[
+			1439,
+			2673
+		],
+		[
+			812,
+			2574
+		],
+		[
+			-3143,
+			-1090
+		],
+		[
+			2533,
+			-2725
+		]
+	],
+	"bench": {"junction": 40, "village": 20180, "gate": 780, "forest": 10440, "bridge": 7100, "station": 16380, "marani": 18960},
+	"landmarks": [],
+	"labels": [
+		{
+			"text": "Рублёво-Успенское шоссе",
+			"at": [
+				-257,
+				-2270
+			]
+		},
+		{
+			"text": "Подушкинское шоссе",
+			"at": [
+				2357,
+				-428
+			]
+		},
+		{
+			"text": "Северный обход Одинцова",
+			"at": [
+				1809,
+				2543
+			]
+		},
+		{
+			"text": "Красногорское шоссе",
+			"at": [
+				-840,
+				488
+			]
+		}
+	],
+	"heights": "heights.json",
+	"convoys": {
+		"about": "Motorcades on the government road, in metres of the ring. They come out of sight and seldom go on into the other roads.",
+		"way": [
+			[
+				2533,
+				-2725
+			],
+			[
+				2446,
+				1564
+			],
+			[
+				2351,
+				2413
+			],
+			[
+				1439,
+				2673
+			],
+			[
+				812,
+				2574
+			],
+			[
+				-3143,
+				-1090
+			]
+		],
+		"closed": true,
+		"from": 14256,
+		"to": 20300,
+		"every": [
+			30,
+			90
+		],
+		"pace": 31,
+		"groups": [
+			[
+				"patrol_saloon",
+				"box_offroader",
+				"long_saloon",
+				"long_saloon",
+				"box_offroader"
+			],
+			[
+				"patrol_suv",
+				"big_saloon"
+			]
+		]
+	},
+	"rules": {
+		"cars": 0,
+		"shops": 0,
+		"lamps": false,
+		"wires": false,
+		"houses": "villas",
+		"stops": "wood_stop",
+		"forest": {
+			"mix": {
+				"spruce": 0.35,
+				"pine": 0.25,
+				"birch": 0.25,
+				"broadleaf": 0.15
+			},
+			"dense": 0.8,
+			"under": 0.4
+		}
+	},
+	"skyline": {
+		"kind": "woods"
+	}
+}

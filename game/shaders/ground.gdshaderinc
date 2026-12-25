@@ -9,6 +9,9 @@
 
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D map : repeat_disable, filter_linear;
+// A big map only has squares of 64 m near its roads: `pages` tells which square of `map` shows a place.
+uniform sampler2D pages : repeat_disable, filter_nearest;
+uniform bool paged = false;
 uniform sampler2D puddle_where : repeat_disable, filter_nearest; // one pixel per 16 m: x, z, direction
 uniform sampler2D puddle_how : repeat_disable, filter_nearest; // half length, half width, depth
 
@@ -57,13 +60,40 @@ vec2 soft_relief(vec2 at, out vec2 steep) {
 	return sum;
 }
 
-vec2 on_map(vec2 at) {
-	return (at - middle) / size + 0.5;
+const float PAGE = 64.0; // and one more metre around it, so that no pixel mixes with a stranger
+const float FAR = 30.0;
+
+// What TownPlan has baked for this place.
+vec4 on_map(vec2 at) {
+	vec2 q = at - middle + size * 0.5;
+	if (!paged) {
+		return textureLod(map, q / size, 0.0);
+	}
+	vec2 page = floor(clamp(q, vec2(0.0), size - 1.0) / PAGE);
+	vec2 square = texelFetch(pages, ivec2(page), 0).rg;
+	if (square.x < 0.0) {
+		return vec4(FAR, FAR, FAR, 0.0);
+	}
+	return textureLod(map, (square * (PAGE + 2.0) + 1.0 + q - page * PAGE) / vec2(textureSize(map, 0)), 0.0);
+}
+
+// The kinds of the two nearest roads, which must not be mixed with a neighbour's.
+int kinds_on_map(vec2 at) {
+	vec2 q = at - middle + size * 0.5;
+	if (paged) {
+		vec2 page = floor(clamp(q, vec2(0.0), size - 1.0) / PAGE);
+		vec2 square = texelFetch(pages, ivec2(page), 0).rg;
+		if (square.x < 0.0) {
+			return 0;
+		}
+		q = square * (PAGE + 2.0) + 1.0 + q - page * PAGE;
+	}
+	return int(texelFetch(map, ivec2(q), 0).a + 0.5);
 }
 
 float rise(vec2 at) {
-	float e = textureLod(map, on_map(at), 0.0).r;
-	int kind = int(texelFetch(map, ivec2(at - middle + size * 0.5), 0).a + 0.5) % KINDS;
+	float e = on_map(at).r;
+	int kind = kinds_on_map(at) % KINDS;
 	float n = textureLod(noise, at * 0.038, 0.0).r * 2.0 - 1.0;
 	float d = e / max(spread_of[kind], 0.1);
 	float bank = smoothstep(0.05, 1.25, d) * (1.0 - smoothstep(1.65, 3.05, d));
@@ -166,8 +196,8 @@ void fragment() {
 	vec2 at = world.xz;
 	vec2 px = dFdx(at);
 	vec2 py = dFdy(at);
-	vec4 here = texture(map, on_map(at));
-	int kinds = int(texelFetch(map, ivec2(at - middle + size * 0.5), 0).a + 0.5);
+	vec4 here = on_map(at);
+	int kinds = kinds_on_map(at);
 	int kind = kinds % KINDS;
 	float e = here.r;
 	float large = texture(noise, at * 0.018).r;

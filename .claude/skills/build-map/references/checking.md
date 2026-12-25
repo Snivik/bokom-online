@@ -20,6 +20,8 @@ runs side by side, without a window, half a minute for a small map and three for
 
 **A green list does not mean that the map is good.** It means that the mistakes of the last map are not in it. An empty map is green too.
 
+Tests drive a world of their own, not the game. What a car needs from the game's loop (its height, its splashes, who is awake) can be right in the test and missing on the road: the first motorcade drove through the player on a slope, with all tests green. So go and stand in the way of anything new that moves, in the real game, on a hill.
+
 ## 2. What only eyes can see
 
 Pictures every 150 m of each route are in `captures/<id>-<event>/`. More, closer, or to the side:
@@ -44,6 +46,8 @@ Hold each against `walk.md` for that metre. Go through this list, which is the f
 - **Moving**: drive two stretches with `speed`, and look for things that pop up, flicker or slide.
 
 Then write down what is wrong before you mend anything, as for the owner's list.
+
+A window that is covered by another stops drawing, and pictures taken then are old ones or never come.
 
 ## 3. What it costs
 

@@ -100,8 +100,8 @@ func put_back(others: Array[FreeCar]) -> void:
 			if other != car and other.at().distance_to(there) < 7.0:
 				return true
 		if traffic:
-			for i in traffic.awake:
-				if traffic.cars[i].where.distance_to(there) < 10.0:
+			for other in traffic.cars:
+				if other.out and other.where.distance_to(there) < 10.0:
 					return true
 		return false
 	for i in 12:
@@ -165,9 +165,8 @@ func think(dt: float, others: Array[FreeCar]) -> void:
 		if other != car and absf(other.high - car.high) < 3.0:
 			want = _round(other.at(), other.model.velocity(), Vector2(Bump.HALF_LONG, Bump.HALF_WIDE), want)
 	if traffic:
-		for i in traffic.awake:
-			var other := traffic.cars[i]
-			if absf(other.high - car.high) < 3.0:
+		for other in traffic.cars:
+			if other.out and absf(other.high - car.high) < 3.0:
 				want = _round(other.where, other.velocity, other.half, want)
 	var behind := INF
 	if then: # in single file: wait for the one in front instead
@@ -220,8 +219,9 @@ func _behind(others: Array[FreeCar]) -> float:
 		if other != car:
 			allowed = minf(allowed, _follow(other.at(), other.model.velocity(), Bump.HALF_LONG))
 	if traffic:
-		for i in traffic.awake:
-			allowed = minf(allowed, _follow(traffic.cars[i].where, traffic.cars[i].velocity, traffic.cars[i].half.x))
+		for other in traffic.cars:
+			if other.out:
+				allowed = minf(allowed, _follow(other.where, other.velocity, other.half.x))
 	return allowed
 
 

@@ -113,8 +113,7 @@ func _open(which: String) -> bool:
 	traffic = Traffic.new()
 	add_child(traffic)
 	var slots := maxi(9, plan.map.data.get("traffic", []).size()) # as many as a player's own game has
-	traffic.setup(plan, slots * mini(most, GROUPS), Vector2(1e6, 1e6), randi())
-	traffic.slots = slots
+	traffic.setup(plan, slots, Vector2(1e6, 1e6), randi(), mini(most, GROUPS), true)
 	traffic.clear()
 	_yaws.resize(traffic.cars.size())
 	sim = Sim.new(plan, traffic)

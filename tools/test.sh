@@ -35,6 +35,11 @@ for map in game/maps/*/; do
 	if [ -f "game/maps/$map/streets.json" ]; then # real streets
 		run "places-$map" "$GODOT" --headless --path game -s res://tests/places_test.gd -- "$map" & pids="$pids $!"
 	fi
+	if grep -q '"convoys"' "game/maps/$map/map.json"; then # motorcades
+		for part in halfway lowest narrowest; do
+			run "convoy-$map-$part" "$GODOT" --headless --path game -s res://tests/convoy_test.gd -- "$map" "$part" & pids="$pids $!"
+		done
+	fi
 	if grep -q '"out"' "game/maps/$map/events/"*.json; then # a race that starts in a yard
 		run "start-$map" "$GODOT" --headless --path game -s res://tests/map_test.gd -- "$map" start & pids="$pids $!"
 	fi

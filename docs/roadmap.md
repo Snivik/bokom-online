@@ -17,7 +17,7 @@ On 2026-12-25 the owner asked for a larger free-roam map and events to start fro
 
 **Next:** friends try the server in Frankfurt (`docs/multiplayer.md`), then races together: the owner wants to race with family (2026-12-25), and online there is only free roam so far.
 
-**New maps** are made with the skill `.claude/skills/build-map`: the user draws a route, the agent walks it in street view, catalogues what is missing, has it built, and checks the result. It was written after the cats map and has not made a map for the owner yet. They have a couple of routes to try it on.
+**New maps** are made with the skill `.claude/skills/build-map`: the user draws a route, the agent walks it in street view, catalogues what is missing, has it built, and checks the result. The first one made for the owner with it is "Рублёвка" (`docs/maps/rublevka/`): 20 km of real hills, forest and villages, built and first driven by them on 2026-12-25. To play it online the server and everybody's copy of the game need the new version.
 
 **For milestone 4:** the owner wants a police car. Its model is not here yet. A VAZ-2105 in white and blue would also be true to life.
 

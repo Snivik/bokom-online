@@ -94,7 +94,7 @@ func _cars(row: Dictionary, number: int) -> void:
 
 
 func _car(kind: String, at: Vector2, f: Vector2, row: Dictionary, number: int) -> void:
-	var size: Dictionary = KitVehicles.SIZES[kind]
+	var size: Dictionary = Town.about_car(kind)
 	# In a row they stand with their noses in line.
 	if row.has("nose"):
 		at = at - f * float(size.length) * 0.5
@@ -103,7 +103,7 @@ func _car(kind: String, at: Vector2, f: Vector2, row: Dictionary, number: int) -
 	var how := {"seed": number, "snow": float(row.get("snow", 0.4))}
 	if row.has("paint"):
 		how.paint = Color(row.paint[0], row.paint[1], row.paint[2])
-	dresser.vehicles.parked(kind, Transform3D(Basis.looking_at(Vector3(f.x, 0, f.y)), Vector3(at.x, plan.height(at) + 0.04, at.y)), how)
+	dresser.town.fleet(kind).parked(kind, Transform3D(Basis.looking_at(Vector3(f.x, 0, f.y)), Vector3(at.x, plan.height(at) + 0.04, at.y)), how)
 
 
 ## `line` is the foot of a fence, [x, z, x, z, ...]; whoever looks at its front has the start on the right.

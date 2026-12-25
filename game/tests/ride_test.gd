@@ -6,7 +6,7 @@ extends Check
 const PACE := 16.7 # m/s, 60 km/h
 const STEEP := 0.14 # up or down along the way
 const LEAN := 0.09 # to the side, across the road
-const JOLT := 11.0 # m/s2 up and down; more is a step in the road, and one feels it as a hit
+const JOLT := 6.0 # m/s2 up and down; more is a step in the road, and one feels it as a hit
 
 
 func _init() -> void:
@@ -67,23 +67,31 @@ func _ride(plan: TownPlan, way: Track, what: String) -> void:
 	var lean := [0.0, 0.0]
 	var jolt := [0.0, 0.0]
 	var bumpy := PackedStringArray()
-	var high := [0.0, 0.0, 0.0]
+	var high := 0.0
+	var was := Vector2.ZERO
+	var climb := [0.0, 0.0]
 	var in_part := [0.0, 0.0]
 	var u := 0.0
 	var n := 0
+	var aside := 1.6
 	while u < way.length:
 		var level := way.level(u)
 		var ahead := way.heading(u)
-		var at := way.beside(u, minf(1.6, plan.kind_at(way.at(u), level).half - 1.7))
+		aside = move_toward(aside, minf(1.6, plan.kind_at(way.at(u), level).half - 1.7), 0.02) # a jump to the side would be one in height, too
+		var at := way.beside(u, aside)
 		if plan.edge(way.at(u), level) > -1.2 and (off.is_empty() or u - off[-1] > 20.0):
 			off.append(u)
 		var pose := plan.settle(Transform3D(Basis(Vector3.UP, -atan2(ahead.x, -ahead.y)), Vector3(at.x, 0, at.y)), level)
-		high = [high[1], high[2], pose.origin.y]
+		if n > 0: # by the way it really makes: beside the middle of a bend that is not the same at every step
+			climb = [climb[1], (pose.origin.y - high) / maxf(at.distance_to(was), 0.01)]
+		high = pose.origin.y
+		was = at
 		if absf(pose.basis.z.y) > steep[0]:
 			steep = [absf(pose.basis.z.y), u]
 		if absf(pose.basis.x.y) > lean[0]:
 			lean = [absf(pose.basis.x.y), u]
-		var g := absf(high[0] - 2.0 * high[1] + high[2]) * 3600.0
+		var bend := absf(ahead.angle_to(way.heading(minf(u + 12.0, way.length)))) / 12.0
+		var g := absf(climb[1] - climb[0]) * PACE * 60.0 * minf(1.0, 6.0 / maxf(bend, 0.001) / PACE / PACE) # nobody takes a hairpin at that pace
 		if n > 3 and way.level(maxf(u - 1.0, 0.0)) == level and g > in_part[0]:
 			in_part = [g, u]
 		u += PACE / 60.0

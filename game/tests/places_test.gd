@@ -48,8 +48,23 @@ func _init() -> void:
 	_tell(out, all)
 	check(count == 0, "nothing stands on a road: %d do" % count)
 
+	if plan.map.data.get("rules", {}).get("cars", 1.0) == 0.0: # a highway: who stops there stands in a car park
+		var beside := []
+		for one in town.taken.things:
+			if one.what == "car" and _to_a_street(plan, one) < 3.0:
+				beside.append(str(one.middle().round()))
+		check(beside.is_empty(), "nobody has parked at the edge of a highway%s" % (": " + ", ".join(beside) if beside else ""))
+
 	var faults := MapLists.faults(plan.map)
 	check(faults.is_empty(), "the lists use words the game knows%s" % "".join(faults.map(func(what: String) -> String: return "\n      " + what)))
+	var missing := []
+	for row: Dictionary in plan.map.data.get("far", []): # asked for, no complaint, and yet nothing is there
+		var what: String = row.get("put", row.get("mark", ""))
+		if (row.has("mark") and not KitLandmarks.FEET.has(what)) or what == "crossing_plates":
+			continue # stands far off or lies flat, and tells nobody what ground it covers
+		if what and not town.taken.things.any(func(one: Taken.Thing) -> bool: return one.name == what and one.middle().distance_to(GameMap.spot(row.at)) < 90.0):
+			missing.append("%s at %s" % [what, GameMap.spot(row.at).round()])
+	check(missing.is_empty(), "everything of the list `far` stands there: %s" % ", ".join(missing))
 	for what in town.taken.thin:
 		print("  little of a row is there: ", what)
 	if town.taken.unbuilt:
@@ -90,6 +105,18 @@ func _tell(what: Dictionary, all: bool) -> void:
 ## How far the land above stays over the roof of a road below, at the worst place: [metres,
 ## where, how far the road strays from the strip between its mouths where tiles have no skirts]
 ## (see the vertex part of ground.gdshaderinc).
+## Metres from the nearest corner of a thing to the edge of the nearest road that is more than a way into a yard.
+func _to_a_street(plan: TownPlan, one: Taken.Thing) -> float:
+	var best := INF
+	for road in plan.roads:
+		if road.paving or road.kind.name in RoadMarks.PLAIN:
+			continue
+		for corner in one.ring:
+			var foot := road.track.locate(corner)
+			best = minf(best, corner.distance_to(road.track.at(foot.x)) - road.half)
+	return best
+
+
 func _headroom(plan: TownPlan, i: int) -> Array:
 	var under := plan.lower[i]
 	var roof: float = under.words.clear + 0.85 # as KitFlyovers.tunnel builds it

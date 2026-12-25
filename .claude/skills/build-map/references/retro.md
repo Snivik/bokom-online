@@ -60,6 +60,21 @@ Somebody who knew nothing of this project built a second map, a ring of 1.6 km, 
 
 Let somebody new follow the skill whenever it has changed much. The writer no longer sees the gaps.
 
+## What the second big map taught
+
+Rublyovka: 20 km through forest and hills, a luxury village, motorcades. Two remarks from the owner before the first drive, the rest from our own checks:
+
+| Found | Why | Now |
+|---|---|---|
+| "I see you're putting cars along the road. Federal highways don't allow that" | the parking rule of a city | `rules.cars`, and a check that nobody stands at the edge |
+| "this track has a lot of elevation change which is what's gonna make it fun" | the first map had heights by hand only | real heights, `tools/import_heights.py` |
+| Three buildings were placed, no complaint, and they were not there | the list was read at one stage and the kind belonged to another | the places check looks for each thing of `far` |
+| An underpass lost its headroom when the map grew elsewhere | size changed in one file of two | the lists check compares size and heights |
+| A motorcade drove through the player, though its test was green | the game did not give it its height on slopes | tried in the real game; see checking.md |
+| Its cars ran into each other after a bump | whoever was hit kept his number in the line though he now drove at the back | they follow whoever is in front |
+| The ride check found steps of 11 m/s² in a smooth bend | it took metres of the middle line for metres driven | it uses the way really made, and its limit went from 11 to 6 |
+| A big house seemed to stand on a drive | it had told the rectangle around it, not its outline | big models tell `Town.taken` their real ring |
+
 ## Things that cost time
 
 - A test that passes once is luck, since traffic decides much. Run events eight times or more.

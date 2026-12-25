@@ -37,6 +37,20 @@ A kind's width is the ground one drives on, **between** the parked rows: parked 
 - After each change: `tools/map/check.sh`. It measures the jolt at 60 km/h. A step of 3 cm is a hit one feels. Causes so far: two slopes that meet at an angle, round caps at the ends of raised ground, and a ramp splitting off with a height of its own.
 - To see one spot from above: `tools/map/spot.gd`.
 
+**Real hills.** For anything outside a flat city take the land from a height model instead of the walk: `tools/import_heights.py`, with a tile of FABDEM (the ground without trees and houses; ask before you download it, 1 degree is some tens of MB; its terms are in `CREDITS.md`). Smooth 20 to 30 m or the roads get steps. Bridges and underpasses still come from the walk and count from the ground that is there. Then look at the profile of the whole route: does it climb where the person said it does?
+
+## Big maps
+
+- Set `area` as a band of 250 to 400 m around the route, not a rectangle round it. 20 km with everything in between is four times the loading time for things nobody sees.
+- Making the map larger later: the size stands in the recipe **and** in `map.json`, and the heights have to be imported anew. When only one of them changed, an underpass lost its headroom, 4 km from the new part.
+- Events begin and turn at junctions, so a stop in the middle of a long road needs a junction there.
+
+## Not a city
+
+- **Nobody parks at the edge of a highway.** `"rules": {"cars": 0}`, and cars only in car parks. The owner saw this at once.
+- Set the other `rules` at the start: a village has no shops in its ground floors, no overhead wires and no city on the horizon.
+- In the forest the light comes from your own headlamps. Put reflectors on posts, chevrons in bends and a lit thing every few hundred metres, or the drive is a black tunnel. Car parks need lamps as well: from the road a lit front looks fine, and standing before it one sees no ground.
+
 ## Key places and streets
 
 Key places go exactly into `yard.json`, streets by metres into `dress.json`. `osm.py start` has made an entry for each street.

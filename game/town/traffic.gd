@@ -42,6 +42,10 @@ class Car:
 	var splashed := 0.0 # strength of a splash since last read, 0 to 1
 	var ahead := 0.0 # metres in front of the player at the last look
 	var level := 0 # as in FreeCar
+	var aside := 0.0 # where it would like to be: like `d`
+	var convoy: Convoy # it belongs to a motorcade, which drives it
+	var flashing := false # has blue lights on
+	var sway := 0.0 # of a motorcade: metres per second to the right
 	var life := 0 # goes up whenever it starts afresh somewhere
 	var high := 0.0
 
@@ -67,6 +71,8 @@ class Car:
 	func struck(speed_of_it: float) -> void:
 		if MASS > 5000.0 and speed_of_it < 7.0 and not loose:
 			return # a bus hardly notices, and drives on
+		if convoy and speed_of_it < 2.5 and not loose:
+			return
 		loose = true
 		if speed_of_it > 1.0:
 			rest = 0.0
@@ -97,11 +103,21 @@ class Car:
 
 var plan: TownPlan
 var cars: Array[Car] = []
-var awake := 9: # how many of them may be out; events can clear the streets
+var convoys: Array[Convoy] = [] # their cars are the last ones of `cars`
+var awake := 9: # how many of the others may be out; events can clear the streets
 	set(many):
+		if slots == 0 and convoys:
+			many = mini(many, cars.size() - _of_convoys())
 		for i in range(awake, mini(many, cars.size())): # they come back like any new car
 			_send_away(cars[i])
 		awake = many
+		escorted = many > 0
+var escorted := true: # may motorcades come?
+	set(yes):
+		if escorted and not yes:
+			for one in convoys:
+				one.rest()
+		escorted = yes
 var facing := Vector2.ZERO # where the player looks; zero if that is not known
 var watchers: Array = [] # on a server, which has many players: [place, facing] of each
 var slots := 0 # on a server: car n and car n + slots look alike, and nobody has both around
@@ -119,7 +135,8 @@ var _others: Array = []
 const KINDS := ["2101", "2108", "uaz452", "2105", "2105", "uaz469", "2108", "2101", "2105"]
 
 
-func setup(on: TownPlan, count := 9, eye := Vector2.ZERO, dice := 5) -> void:
+## `count` cars and the motorcades of the map. A server wants a few `groups` of them.
+func setup(on: TownPlan, count := 9, eye := Vector2.ZERO, dice := 5, groups := 1, on_server := false) -> void:
 	plan = on
 	rng.seed = dice
 	reach = plan.map.view()
@@ -135,22 +152,47 @@ func setup(on: TownPlan, count := 9, eye := Vector2.ZERO, dice := 5) -> void:
 					var at := lane.at(u)
 					_spots.get_or_add(Vector2i((at / 64.0).floor()), []).append([e, way, i, u, at])
 					u += 25.0
-	for i in count:
-		var car := Car.new()
-		car.cruise = 11.0 + (i * 5 % 9) * 0.75
-		var kinds: Array = plan.map.data.get("traffic", KINDS)
-		car.kind = kinds[i % kinds.size()]
-		if KitVehicles.SIZES.has(car.kind):
-			var size: Dictionary = KitVehicles.SIZES[car.kind]
-			car.half = Vector2(size.length, size.width) * 0.5
-			if size.length > 7.0:
-				car.MASS = 11000.0
-				car.INERTIA = 11000.0 * size.length * size.length / 12.0
-				car.cruise = 9.5
-		cars.append(car)
-	awake = count
+	var told: Dictionary = plan.map.data.get("convoys", {})
+	var both := Convoy.ways_of(plan)
+	for group in groups:
+		for i in count:
+			var car := Car.new()
+			car.cruise = 11.0 + (i * 5 % 9) * 0.75
+			var kinds: Array = plan.map.data.get("traffic", KINDS)
+			dress_car(car, kinds[i % kinds.size()])
+			cars.append(car)
+		for i in told.get("groups", []).size():
+			var convoy := Convoy.new(self, both, told.groups[i], told, dice * 31 + group * 7 + i)
+			convoys.append(convoy)
+			cars.append_array(convoy.cars)
+	if groups > 1 or on_server:
+		slots = cars.size() / groups
+	awake = cars.size()
 	_was = eye
-	_fill(eye)
+	if not on_server:
+		_fill(eye)
+
+
+## What the body of this kind means for the way it drives.
+func dress_car(car: Car, kind: String) -> void:
+	car.kind = kind
+	var size := Town.about_car(kind)
+	if size:
+		car.half = Vector2(size.length, size.width) * 0.5
+		if size.length > 7.0:
+			car.MASS = 11000.0
+			car.cruise = 9.5
+		elif Convoy.MASSES.has(kind):
+			car.MASS = Convoy.MASSES[kind]
+		if car.MASS != 1350.0:
+			car.INERTIA = car.MASS * size.length * size.length / 12.0
+
+
+func _of_convoys() -> int:
+	var sum := 0
+	for one in convoys:
+		sum += one.cars.size()
+	return sum
 
 
 func put(car: Car, e: int, way: int, lane: int, u: float) -> void:
@@ -226,6 +268,10 @@ func _nearest(there: Vector2, eye: Vector2) -> float:
 	return found
 
 
+func has_twin_of(car: Car, there: Vector2) -> bool:
+	return slots > 0 and _has_twin(cars.find(car), there)
+
+
 ## Is a car that looks like this one already around there?
 func _has_twin(i: int, there: Vector2) -> bool:
 	for k in range(i % slots, awake, slots):
@@ -255,14 +301,14 @@ func _share_out(i: int) -> void:
 ## On a server: somebody has just come to this place, or was put there.
 func arrive(eye: Vector2) -> void:
 	for i in awake:
-		if not cars[i].out and not _has_twin(i, eye):
+		if not cars[i].out and not cars[i].convoy and not _has_twin(i, eye):
 			_start_afresh(cars[i], eye, 45.0, false)
 
 
 ## The player has just been put here: give the streets around their cars.
 func _fill(eye: Vector2) -> void:
 	for i in awake:
-		if cars[i].where.distance_to(eye) > LEFT:
+		if not cars[i].convoy and cars[i].where.distance_to(eye) > LEFT:
 			_start_afresh(cars[i], eye, 45.0, false)
 
 
@@ -334,8 +380,18 @@ func tick(dt: float, others: Array, eye: Vector2) -> void:
 		if _was.distance_to(eye) > 60.0:
 			_fill(eye)
 		_was = eye
+	if escorted:
+		for one in convoys:
+			one.tick(dt, others, eye)
+			for car in one.cars:
+				if car.out:
+					_climb(car)
+					if watchers.is_empty():
+						splash(car)
 	for i in awake:
 		var car := cars[i]
+		if car.convoy:
+			continue
 		if watchers:
 			if (_thinking + i * 9) % 60 == 0:
 				_share_out(i)
@@ -356,15 +412,18 @@ func tick(dt: float, others: Array, eye: Vector2) -> void:
 		if watchers.is_empty(): # a server has nobody to splash
 			splash(car)
 		_climb(car)
-	for i in awake:
-		if not cars[i].out:
-			continue
-		for j in range(i + 1, awake):
-			if cars[i].where.distance_squared_to(cars[j].where) < 100.0 and absf(cars[i].high - cars[j].high) < 2.5:
-				Bump.touch(cars[i], cars[j])
+	var here: Array[Car] = []
+	for i in cars.size():
+		if cars[i].out and (i < awake or cars[i].convoy):
+			here.append(cars[i])
+	for i in here.size():
+		var car := here[i]
+		for j in range(i + 1, here.size()):
+			if car.where.distance_squared_to(here[j].where) < 100.0 and absf(car.high - here[j].high) < 2.5:
+				Bump.touch(car, here[j])
 		for other: FreeCar in others:
-			if cars[i].where.distance_squared_to(other.at()) < 100.0 and absf(cars[i].high - other.high) < 2.5:
-				Bump.touch(cars[i], other)
+			if car.where.distance_squared_to(other.at()) < 100.0 and absf(car.high - other.high) < 2.5:
+				Bump.touch(car, other)
 
 
 func splash(car: Car) -> void:
@@ -378,6 +437,8 @@ func splash(car: Car) -> void:
 func clear() -> void:
 	for car in cars:
 		_send_away(car)
+	for one in convoys:
+		one.rest(12.0)
 	_was = Vector2.INF
 
 
@@ -421,12 +482,22 @@ func _think(car: Car) -> void:
 						_held[junction] = car
 					else:
 						target = minf(target, sqrt(7.0 * maxf(left - 2.5, 0.0)))
-	for i in awake:
-		if cars[i] != car and absf(cars[i].high - car.high) < 4.0:
-			target = minf(target, _room(car, cars[i].where, cars[i].velocity, cars[i].half.x, cars[i].forward()))
+	for other in cars:
+		if other.out and other != car and absf(other.high - car.high) < 4.0:
+			target = minf(target, _room(car, other.where, other.velocity, other.half.x, other.forward()))
 	for other: FreeCar in _others:
 		if absf(other.high - car.high) < 4.0:
 			target = minf(target, _room(car, other.at(), other.model.velocity(), Bump.HALF_LONG, other.forward()))
+	car.aside = 0.0
+	var pressed := false
+	if escorted and not car.joining: # one that is just crossing had better hurry
+		pressed = convoys.any(func(one: Convoy) -> bool: return one.presses(car))
+	if pressed: # to the edge of the road, and wait there; not into a junction now
+		var lane: Array = road.kind.ways[car.lane[1]]
+		car.aside = clampf(road.kind.half - absf(lane[mini(car.lane[2], lane.size() - 1)]) - car.half.y - 0.2, 0.0, 1.9)
+		var straight := absf(car.forward().cross(car.track.heading(car.u)))
+		target = minf(target, 2.0 if car.d > car.aside * 0.85 and straight < 0.05 else 6.0)
+		target = minf(target, sqrt(8.0 * maxf(car.ends() - car.u - 3.0, 0.0)))
 	car.target = target
 
 
@@ -461,7 +532,7 @@ func move(car: Car, dt: float) -> void:
 	var gone := car.speed * dt
 	car.u += gone
 	car.rolled += gone
-	car.d *= exp(-gone / 9.0)
+	car.d = car.aside + (car.d - car.aside) * exp(-(gone if car.aside == 0.0 else maxf(gone, dt * 3.0)) / 9.0)
 	var last := car.ends()
 	if car.u >= last and not car.next.is_empty():
 		car.u -= last
@@ -477,7 +548,8 @@ func move(car: Car, dt: float) -> void:
 	_follow_lane(car)
 
 
-func _slide(car: Car, dt: float, eye: Vector2) -> void:
+## Knocked out of its lane it slides where it was thrown.
+func glide(car: Car, dt: float) -> void:
 	car.where += car.velocity * dt
 	car.yaw += car.yaw_rate * dt
 	car.velocity = car.velocity.move_toward(Vector2.ZERO, 3.6 * dt)
@@ -494,8 +566,12 @@ func _slide(car: Car, dt: float, eye: Vector2) -> void:
 	car.blink += dt
 	if car.speed > 0.4 or absf(car.yaw_rate) > 0.1:
 		car.rest = 0.0
-		return
-	car.rest += dt
+	else:
+		car.rest += dt
+
+
+func _slide(car: Car, dt: float, eye: Vector2) -> void:
+	glide(car, dt)
 	if car.rest > 5.0 and car.rest - dt <= 5.0:
 		var spot := plan.lane_at(car.where, car.forward(), car.level)
 		if spot and absf(spot[4]) < 6.0 and plan.edges[spot[0]].road.kind.traffic:
@@ -518,7 +594,7 @@ func build(town: Town, beam_pattern: Texture2D) -> void:
 	var paints := [Color.BLACK, Color.BLACK, Color.BLACK, CarKit.PAINTS[2], CarKit.PAINTS[3], Color.BLACK, Color.BLACK, CarKit.PAINTS[8], CarKit.PAINTS[4]] # black: as it came
 	for i in cars.size():
 		var car := cars[i]
-		car.look = CarLook.new(town, self, car.kind, paints[i % paints.size()], i / 9.0 + 0.05, beam_pattern)
+		car.look = town.look_of(self, car.kind, paints[i % paints.size()], i / 9.0 + 0.05, beam_pattern, car.flashing)
 		car.node = car.look.node
 	draw()
 
@@ -526,7 +602,7 @@ func build(town: Town, beam_pattern: Texture2D) -> void:
 func draw() -> void:
 	for i in cars.size():
 		var car := cars[i]
-		car.node.visible = i < awake and car.out
+		car.node.visible = car.out and (i < awake or car.convoy != null)
 		if not car.node.visible:
 			continue
 		var bright := 2.4 if car.braking else 1.0

@@ -18,7 +18,8 @@ The best source for Russia. A route has a "drive video": the windscreen view, fr
 3. A step of 50 to 100 m is right on a plain street. Take every frame at junctions, ramps, key places and the first 200 m.
 4. The small map shows where you are. Note metres from the start of the street.
 5. Some stretches have no video. Open the ordinary panorama there and look forwards, back and to both sides.
-6. The date is printed in the frame. Prefer the newest, and winter ones for snow and light. Houses change, so note the date with anything that looks unfinished.
+6. The drive video may stop somewhere on a long route. Then steer the panorama by its address instead: `panorama[point]=lon,lat`, `panorama[direction]=bearing,tilt`, `panorama[span]=90,60`. Take points and bearings every 60 to 100 m from the traced route with a script; five or six of them go into one batch of browser calls. That is how 20 km were walked in an evening.
+7. The date is printed in the frame. Prefer the newest, and winter ones for snow and light. Houses change, so note the date with anything that looks unfinished.
 
 ## Google Maps and others
 
@@ -40,6 +41,8 @@ A stretch ends where any of these change: width, lanes, edge, level. Write for i
 - ahead: green dome exactly on the axis
 - NOT here: no shops, no garlands, no billboards
 ```
+
+**One ruler.** Write down where your metres begin. The game counts its lap from the first *stop*, which is a junction, and not from where the user's line starts: on Rublyovka the two were 160 m apart, and at the far end 166. Measure the shift at both ends and convert in one place only.
 
 Three habits that the first walk lacked:
 

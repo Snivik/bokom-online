@@ -77,13 +77,11 @@ class Rail:
 var plan: TownPlan
 var sheets: Array[PackedFloat32Array] = [] # things on the map itself, then those of each lower plan
 var _rails := {} # road -> Rail
-var _second: PackedByteArray # the plan's picture, to ask how near the second road is
 
 
 ## For a plan that is not a lower one.
 func _init(on: TownPlan) -> void:
 	plan = on
-	_second = plan.picture.get_data()
 	for i in plan.lower.size() + 1:
 		sheets.append(PackedFloat32Array())
 	var stretches := _stretches()
@@ -706,11 +704,9 @@ class _Sheets:
 				from = i
 
 
-## Is a second road close to this spot? Quick, from the plan's picture.
+## Is a second road close to this spot?
 func _others_near(p: Vector2) -> bool:
-	var x := clampi(int(p.x - plan.centre.x + plan.size.x * 0.5), 0, plan.size.x - 1)
-	var y := clampi(int(p.y - plan.centre.y + plan.size.y * 0.5), 0, plan.size.y - 1)
-	return _second.decode_half((y * plan.size.x + x) * 8 + 4) < 1.5
+	return plan.second(p) < 1.5
 
 
 # --- For the shader ------------------------------------------------------------------------------

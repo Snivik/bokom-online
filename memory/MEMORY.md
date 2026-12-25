@@ -14,3 +14,4 @@ One line per memory. Details are in the linked file.
 - [Town and events](town-and-events.md): asked for on 2026-12-25, built while the owner slept, not judged yet
 - [Playing together](playing-together.md): friends in Russia and the UAE, so hosts must be tested from both
 - [The cats map](cats-map.md): real streets the owner knows by heart; their memory outranks the data
+- [The Rublyovka map](rublevka-map.md): 20 km of hills and motorcades, with three places of the owner's own to visit

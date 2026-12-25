@@ -35,7 +35,7 @@ static func open(which: String) -> GameMap:
 		if made.data and made.data.get("format", 0) == FORMAT and (made.data.get("roads") is Array or made.data.get("streets") is String):
 			made.id = which
 			made.folder = at
-			for part: String in ["streets", "scenery", "dressing", "paint", "places"]: # big ones have files of their own
+			for part: String in ["streets", "scenery", "dressing", "paint", "places", "heights"]: # big ones have files of their own
 				if made.data.get(part) is String:
 					made.data.merge(read(at.path_join(str(made.data[part]).get_file())))
 			made.read_events()
