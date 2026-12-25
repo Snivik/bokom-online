@@ -6,3 +6,7 @@
 *.tmp
 /captures/
 /builds/
+
+# Claude Code: only the skills belong to the project
+/.claude/*
+!/.claude/skills/

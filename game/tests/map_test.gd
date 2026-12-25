@@ -1,18 +1,26 @@
 extends Check
-## Plays the events of the real-streets map in the real game, without a window.
-##   godot --headless --path game -s res://tests/cats_test.gd -- start errand ring
+## Plays the errands and races of a map in the real game, without a window, with a computer
+## driver at your wheel. `start` only drives out of the yard, for races that begin in one.
+##   godot --headless --path game -s res://tests/map_test.gd -- cats [start] [event ...]
 
 const FRAME := 1.0 / 60.0
 
 
 func _init() -> void:
 	var wanted := OS.get_cmdline_user_args()
-	for part: String in ["start", "errand", "ring"]:
-		if wanted.is_empty() or part in wanted:
-			var game := await open_game("cats")
-			DirAccess.remove_absolute("user://records_test_%s.cfg" % part)
-			game.records = Records.new("user://records_test_%s.cfg" % part)
+	var map := wanted[0] if wanted else "cats"
+	for event in GameMap.open(map).events:
+		for part: String in ["start", event.type]:
+			if not part in ["start", "errand", "race"] or part == "start" and not event.has("out"):
+				continue
+			if wanted.size() > 1 and not (part if part == "start" else event.id) in wanted.slice(1):
+				continue
+			var game := await open_game(map)
+			var records := "user://records_test_%s_%s.cfg" % [event.id, part]
+			DirAccess.remove_absolute(records)
+			game.records = Records.new(records)
 			game.set_process(false) # stepped here, as fast as it goes
+			game.play(event.id)
 			await call("_" + part, game)
 			await close_game(game)
 	done()
@@ -20,7 +28,6 @@ func _init() -> void:
 
 ## The race leaves the yard in single file.
 func _start(game: Node3D) -> void:
-	game.play("ring")
 	var event: NightRace = game.event
 	var driver := Rival.new(game.player, Rival.plan_line(game.plan, event.route), 0.85, NightRace.lead_line_for(game.plan, event.lead, event.data))
 	driver.traffic = game.traffic
@@ -40,7 +47,6 @@ func _start(game: Node3D) -> void:
 
 
 func _errand(game: Node3D) -> void:
-	game.play("cats")
 	var event: Errand = game.event
 	var driver := Rival.new(game.player, Rival.plan_line(game.plan, event.route), 0.8)
 	driver.traffic = game.traffic
@@ -71,13 +77,12 @@ func _errand(game: Node3D) -> void:
 		time += FRAME
 		if int(time * 60.0) % 600 == 0:
 			await process_frame
-	check(fed_at > 0.0, "the cats are fed after %s" % Look.time(fed_at))
+	check(fed_at > 0.0, "the errand is done after %s" % Look.time(fed_at))
 	check(event.over and event.mine.u > 0.0, "and home after %s with %d bumps, put back on the road %d times" % [Look.time(event.clock), event.bumps, rescued])
-	check(not is_nan(game.records.best("cats/cats")) or not is_nan(game.records.best(event.record_name())), "the best time is remembered")
+	check(not is_nan(game.records.best(event.record_name())), "the best time is remembered")
 
 
-func _ring(game: Node3D) -> void:
-	game.play("ring")
+func _race(game: Node3D) -> void:
 	var event: NightRace = game.event
 	var driver := Rival.new(game.player, Rival.plan_line(game.plan, event.route), 0.88, NightRace.lead_line_for(game.plan, event.lead, event.data))
 	driver.traffic = game.traffic
@@ -89,5 +94,5 @@ func _ring(game: Node3D) -> void:
 		if int(time * 60.0) % 600 == 0:
 			await process_frame
 	var theirs := event.theirs.map(func(rival: Array) -> int: return int(rival[1].distance()))
-	check(event.over, "a lap of the ring ends after %s (%s)" % [Look.time(event.clock), game.menu.results.get("title", "not finished")])
+	check(event.over, "the race ends after %s (%s)" % [Look.time(event.clock), game.menu.results.get("title", "not finished")])
 	check(theirs.min() > event.route.length * 0.7, "nobody got lost: %s of %d m" % [theirs, event.route.length])

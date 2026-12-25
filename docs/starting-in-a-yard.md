@@ -33,5 +33,5 @@ Each row has one of these:
 
 Where: `"at"` is one place, `"all"` a list of them, `"from"`, `"to"` and `"every"` a row.
 
-Check a yard with `tests/cats_test.gd -- start` (everybody gets out, nobody touches) and
+Check a yard with `tests/map_test.gd -- cats start` (everybody gets out, nobody touches) and
 `tests/clear_road.gd -- cats` (nothing stands on a road).

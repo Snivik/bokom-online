@@ -60,6 +60,8 @@ const FEET := {"cemetery_gate": [[Rect2(-49, -9.4, 42, 12), 7.0], [Rect2(7, -9.4
 	"red_gate": [[Rect2(-3.6, -0.9, 1.7, 1.8), 7.4], [Rect2(1.9, -0.9, 1.7, 1.8), 7.4]], "light_mast": [[Rect2(-1.8, -1.8, 3.6, 3.6), 28.0]], "crane": [[Rect2(-2.5, -2.5, 5, 5), 46.0]],
 	"pylon": [[Rect2(-2.5, -2.5, 5, 5), 20.0]], "vase_office": [[Rect2(-15, -15, 30, 30), 56.0]]}
 
+const KINDS := ["nordstar", "spire_tower", "legs_house", "cemetery_gate", "hyatt", "vase_office", "twin_towers", "station", "yar", "azhur", "footbridge", "pylon", "light_mast", "crane", "red_gate", "horses"]
+
 
 func put(what: String, place: Transform3D, options := {}) -> void:
 	var whole := town.taken.whole()

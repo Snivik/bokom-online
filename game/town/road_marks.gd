@@ -187,9 +187,9 @@ func _walks() -> Dictionary:
 	for street: Dictionary in plan.map.data.get("dress", []):
 		var rows: Array = street.rows.filter(func(row: Dictionary) -> bool: return row.get("put", "") == "zebra_pair")
 		if rows:
-			var way := plan.route(street.way.map(GameMap.spot))
+			var way := Dresser.way_of(plan, street)
 			for row: Dictionary in rows:
-				for u: float in (row.at if row.at is Array else [row.at]):
+				for u in Dresser.spots_of(row):
 					put.call(way.at(u), 0.0, false)
 	return out
 

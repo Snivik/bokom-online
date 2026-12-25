@@ -1,0 +1,117 @@
+# What a map is made of
+
+A map is a folder `game/maps/<id>/` with `map.json` in it. Maps in the player's own `user://maps` work too. They are only data, never code. `game/town/game_map.gd` reads them.
+
+Places are `[x, z]` in metres: x to the east, z to the **south**, `[0, 0]` in the middle. A line is `[x, z, x, z, ...]`; only the `line` of a street in `dress.json` is a list of places, `[[x, z], [x, z], ...]`. Colours are `[red, green, blue]` from 0 to 1, as they look by daylight. `about` is for people, the game ignores it.
+
+Two kinds of map:
+
+| | Invented (`estate`) | Real streets (`cats`) |
+|---|---|---|
+| Roads | written by hand in `map.json` as `roads` | `streets.json`, made by `tools/import_osm.py` |
+| Houses | placed by rules | `buildings.json` from the same tool, dressed by hand in `dress.json` |
+| Change it in | `map.json` | the recipe `tools/maps/<id>.json`, `dress.json`, `yard.json`, `map.json` |
+
+**Never edit `streets.json`, `buildings.json` or `paint.json`:** the next import overwrites them. Never let a script write over `dress.json` or `yard.json`: they hold what somebody saw, and corrections made by hand.
+
+## map.json
+
+| Field | What |
+|---|---|
+| `format` | 1 |
+| `name`, `about` | what the menu shows |
+| `size` | `[wide, tall]` in metres. The ground is baked at one point per metre, so size costs loading time |
+| `credit` | shown on the map screen. `"© OpenStreetMap contributors"` for real streets, always |
+| `start` | `{"at": [x, z], "facing": [x, z]}` for free roam and for joining online |
+| `streets`, `scenery`, `dressing`, `paint`, `places` | names of the files `streets.json`, `buildings.json`, `dress.json`, `paint.json`, `yard.json` |
+| `roads`, `lots`, `islands`, `zones`, `buildings`, `infill`, `landmarks` | an invented map has these here; see `estate` |
+| `kinds` | changes road kinds for this map: `{"street": {"bank": 0.75}}`. The standard ones are in `game/town/road_kind.gd` |
+| `traffic` | models of the traffic cars; as many as there are names |
+| `zone` | `city`, `blocks`, ... what the rules build where nothing is written |
+| `view`, `mist`, `banks` | metres until the haze has closed, how it thickens, low drifting mist. See [how-it-works.md](how-it-works.md#view-distance) |
+| `skyline` | `{"kind": "centre", "towers": [{"what": "city" or "stalin", "at": [x, z], "size": 1}]}`: painted, beyond the haze |
+| `crossings`, `lights` | zebras and traffic lights. The data brings lights of its own, and `lights` here takes the place of **all** of them; it brings no zebras, except those at lights |
+| `labels` | words on the map screen |
+| `tour` | stops of a round trip; pictures and measurements count metres along it |
+| `bench` | `{"name": metres along the tour}`: where the frame rate is measured. Put the heaviest places here |
+
+## events/<id>.json
+
+| Field | What |
+|---|---|
+| `type` | `race`, `errand` (there, stop, back), `rally` or `drift` |
+| `order`, `name`, `about`, `brief` | menu and start |
+| `stops` | the route as places, each taken to the nearest junction and joined by the shortest way. Name every turn, and a junction in between where a shortcut would be shorter |
+| `metres` | how long the drive is on the street data. The road check fails if `stops` lead another way |
+| `shut` | street names the route must not use |
+| `closed`, `laps`, `start` | a ring; laps begin `start` metres after the first stop |
+| `grid: "file"`, `out` | cars start one behind another, and their way out of a yard. See [starting-in-a-yard.md](starting-in-a-yard.md) |
+| `rivals` | name, car, paint, `skill` 0.7 to 0.95 |
+| `traffic` | how many cars are about |
+| `place`, `back`, `hint`, `ending` | an errand: where to stop, for how many `seconds`, what is said |
+
+## The recipe, `tools/maps/<id>.json`
+
+```bash
+python3 -I tools/import_osm.py tools/maps/cats.osm.json.gz tools/maps/cats.json game/maps/cats
+```
+Ways are named by the last digits of their number in OpenStreetMap. `tools/map/osm.py draw` shows them.
+
+| Field | What it says that open data does not |
+|---|---|
+| `middle`, `size`, `area` | where the map is and which part of it is built |
+| `leave_out`, `holes`, `also`, `keep` | ways not wanted, areas where only some are, service roads that are, stubs to keep |
+| `kinds` | road kind by street name, or by the last digits of one way where a street changes. **This is where a street gets its true width** |
+| `roads` | drawn by hand, for yards and driveways: `points` may be `["end", way]`, `["start", way]`, `["on", way, x, z]` |
+| `loops` | where big roads leave the map, traffic turns round instead of vanishing |
+| `ground` | heights: an `area` with a `height`, a `path` of `[x, z, height]`, or `marks` of the same `on` one road. `snap` takes the roads along, `sheer` makes a wall at that side, `last` marks ramps that leave a cutting |
+| `under` | a road below others: its ways, heights along it, `clear` headroom, `mouths`, `boards` |
+| `decks` | flyovers one only drives under |
+| `paving`, `islands`, `called` | forecourts, raised islands, names for nameless stretches |
+| `buildings` | single houses: `style`, `paint`, `tall`, `flood`, `crown`, `legs`, or `gone` |
+
+It prints what it doubts: roads that cross without meeting, houses with a corner on a road, marks that fall together. Read all of it. A house whose wall crosses a road is found later: `places_test` lists it as not built.
+
+## dress.json
+
+`dress` is a list of ways: `name`, `way` (stops, like a route) or `line` (points), and `rows`. Every row counts metres `from`, `to`, `every`, or `at` (one or a list) from the start of its way. `side` is `L`, `R` or `both` for somebody driving that way, `off` is metres from the **edge of the road**, `face` is `road`, `driver`, `along` or `away`. A `way` runs between junctions; a street that ends at the rim of the map needs a `line`.
+
+| Row | Example |
+|---|---|
+| `edge` a fence, wall or rail | `{"edge": "green_sheet", "side": "L", "from": 84, "to": 186, "off": 4.4}` |
+| `lamp` | `{"lamp": "lamp_led", "side": "R", "from": 14, "to": 545, "every": 37, "off": 2.5, "led": false}`; also `twin`, `dead`, `strength` |
+| `cars` parked, share of places taken | `{"cars": 0.88, "side": "R", "from": 127, "to": 356}`; `nose` parks across, `kinds`. With `"cars": 0` nobody parks there |
+| `put` a single thing | `{"put": "billboard", "side": "R", "at": [486, 1000], "off": 6, "face": "driver", "size": [8, 4]}` |
+| `put` a road sign | `{"put": "sign", "side": "R", "at": 40, "off": 1.2, "face": "driver", "with": {"face": "speed_40", "more": ["zebra"]}}`. `with` holds options that share a name with something the row says itself |
+| `trees` size | `{"trees": 1.1, "side": "R", "from": 20, "to": 350, "every": 14, "off": 3.4}` |
+| `house` look of the house at that place, the nearest outline within 14 m of the point `off` metres behind the edge | `{"house": {"kind": "stalin", "floors": 7, "paint": [0.66, 0.6, 0.47]}, "side": "R", "at": 105, "off": 9}` |
+| `mark`, `mark_on` landmark, alone or in place of a house | `{"mark": "cemetery_gate", "side": "L", "at": 0, "off": 7}` |
+
+`off` left out means 3.4 for an edge, 1.6 for lamps, trees and things, 1.1 for cars, 2.7 for cars that stand across.
+
+**What the rules add where the lists say nothing:** parked cars on four of ten places of every `street`, `narrow` and `yard`; lamps on alternating sides, except within 21 m of one from the list; shops in a quarter of the fronts on a `street`; fences, trees, bus stops and traffic lights from the data. Against it: `"cars": 0`, lamps `every` 33 m or less, `"shops": 0` in the look of a house.
+
+`far` holds things not beside a way: `mark` or `put` with `at` and `to` (what it faces).
+
+What there is to choose from:
+```bash
+/Applications/Godot.app/Contents/MacOS/Godot --headless --path game -s "$PWD/tools/map/stock.gd"
+```
+```bash
+tools/pictures.sh kits
+```
+What stands along a street now, in the numbers of `dress.json`: every house with its metres and `off`, and all things.
+```bash
+/Applications/Godot.app/Contents/MacOS/Godot --headless --path game -s "$PWD/tools/map/street.gd" -- cats Декабрьская
+```
+Options of a thing are the `o.get(...)` lines of its function in `game/town/kit/`; those of houses are listed above `KitHouses.raise`.
+
+Things that cannot move are placed first, then walls, big things, posts, cars, small ones. Each asks `Town.taken` whether its ground is free, moves a little if not, and is left out if nothing fits; `places_test` names what was left out, what a list calls by a wrong name, and long rows of which little is there. So a new kind of thing must tell `Town.taken` what ground it covers, or nothing keeps clear of it.
+
+## yard.json
+
+Things at exact places, for yards and key places: [starting-in-a-yard.md](starting-in-a-yard.md).
+
+## After a change
+
+`tools/map/check.sh <id>`. A map's files are compared when somebody joins online, so a changed map needs new packages for everybody **and** a new server.

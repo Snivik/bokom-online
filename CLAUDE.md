@@ -8,6 +8,9 @@ This is a long-running game project worked on across many sessions. Assume you r
 1. Read `docs/roadmap.md` for the current milestone.
 2. Read the decisions in `docs/decisions/` that touch your task. Do not reopen an Accepted decision unless the owner asks or new facts break it.
 
+## A new map, or a place that looks wrong
+Use the skill `build-map` (`.claude/skills/build-map/SKILL.md`). It holds the way of working and what went wrong the first time. `docs/map-format.md` explains the files.
+
 ## Before you finish
 - A choice that would be costly to reverse gets a numbered file in `docs/decisions/`. Mark it Proposed until the owner agrees, then Accepted.
 - Facts looked up go in `docs/research/` with the source link and the date checked. Say what could not be verified.

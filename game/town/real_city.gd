@@ -55,6 +55,7 @@ func _houses() -> void:
 			continue
 		ring = _off_the_road(ring)
 		if Taken.on_road(plan, ring) > 1.0: # drawn right across a street
+			town.taken.unbuilt.append("%s at %s" % [rows[i].style, ring[0].round()])
 			continue
 		_take(ring)
 		var base := INF
@@ -557,14 +558,22 @@ func _strip(parent: Node3D, one: PackedVector3Array, other: PackedVector3Array, 
 func _trees() -> void:
 	var bark := town.shader("snowy", {"base": Color(0.12, 0.10, 0.09), "cover": 0.35, "noise": town.noise})
 	var places := [[], [], [], []]
-	var put := func(at: Vector2, size: float) -> void:
+	var put := func(at: Vector2, size: float) -> bool:
 		if plan.edge(at) > 1.6 and town.taken.in_the_way("tree", Taken.disc(at, 0.22 * size), 0.0, 2.2) == null and town.taken.in_the_way("crown", Taken.disc(at, 1.1 * size), 2.2, 5.5 * size) == null:
 			var whole := town.taken.whole()
 			town.taken.note("tree", "tree", Taken.disc(at, 0.16 * size), 0.0, 2.2, whole)
 			town.taken.note("crown", "tree", Taken.disc(at, 1.1 * size), 2.2, 5.5 * size, whole)
 			places[rng.randi() % 4].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size), scenery._spot(at, Scenery.FLOOR_SNOW)))
+			return true
+		return false
+	var asked := {} # row -> [trees, how many of them found no free ground]
 	for tree: Array in dresser.trees:
-		put.call(tree[0], tree[1])
+		var row: Array = asked.get_or_add(tree[2], [0, 0])
+		row[0] += 1
+		row[1] += int(not put.call(tree[0], tree[1]))
+	for row: String in asked:
+		if asked[row][1] * 2 > asked[row][0]:
+			town.taken.thin.append("%s (%d of %d found no free ground)" % [row, asked[row][1], asked[row][0]])
 	for pair: Array in data.get("trees", []):
 		put.call(GameMap.spot(pair), rng.randf_range(0.9, 1.7))
 	for row: Array in data.get("woods", []):

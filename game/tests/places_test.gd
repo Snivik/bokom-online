@@ -48,6 +48,12 @@ func _init() -> void:
 	_tell(out, all)
 	check(count == 0, "nothing stands on a road: %d do" % count)
 
+	var faults := MapLists.faults(plan.map)
+	check(faults.is_empty(), "the lists use words the game knows%s" % "".join(faults.map(func(what: String) -> String: return "\n      " + what)))
+	for what in town.taken.thin:
+		print("  little of a row is there: ", what)
+	if town.taken.unbuilt:
+		print("  not built, for they stand across a road: ", ", ".join(town.taken.unbuilt))
 	var lost := town.taken.left_out.filter(func(what: String) -> bool: return not what.begins_with("snow_heap"))
 	check(lost.is_empty(), "all that the lists ask for has found a place: %s" % ", ".join(lost))
 

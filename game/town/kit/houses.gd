@@ -123,6 +123,9 @@ func _init(on: Town) -> void:
 ## ends     end walls: "brick", "paint2" or "plain"             caps     pointed roofs on the corners of a tower
 ## shafts   glazed stair shafts added outside                   garland  a fringe of warm lamps over the ground floor
 ## sign     letters on the roof     stripes  cream bands on brick     cats   cats in ground-floor windows
+## shops    how likely a wall on the road has shops, 0 for never          sign_colour  of the letters on the roof
+## finish   "brick", "plaster" or "panel", if not that of the kind   balconies  colour of their fronts
+## foot, sparse, gables, net, roof   see where they are asked for, below
 func raise(ring: PackedVector2Array, base: float, look: Dictionary) -> float:
 	var h := _survey(ring, base, look)
 	if h.ring.size() < 3:

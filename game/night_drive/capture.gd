@@ -2,6 +2,8 @@ class_name Capture
 extends RefCounted
 ## Pictures and measurements for automatic checks, instead of playing.
 ##   --shots=60:0:-4:14,...      place:yaw:pitch:speed (degrees, metres per second), --out=folder.
+##   --tour=ring                 metres count along the route of this event of the map, not along the tour
+##                               along/150/0/9000:0:-4:0 is one picture every 150 m, from there to there.
 ##                               The place is metres along TOUR (or the map's own tour), or x/z/heading in degrees
 ##                               (and /1 for the first road that runs under others, and so on).
 ##                               A fifth number adds that many extra frames.
@@ -30,6 +32,7 @@ var profile := false
 var profile_at := 130.0
 var show_reflection := false
 var tour: Track
+var tour_of := "" # the event whose route it is
 
 
 static func from_arguments(on: Node3D) -> Capture:
@@ -39,6 +42,8 @@ static func from_arguments(on: Node3D) -> Capture:
 		if arg.begins_with("--shots="):
 			for item in arg.trim_prefix("--shots=").split(","):
 				made.shots.append(item.split(":"))
+		elif arg.begins_with("--tour="):
+			made.tour_of = arg.trim_prefix("--tour=")
 		elif arg.begins_with("--out="):
 			made.out_dir = arg.trim_prefix("--out=")
 		elif arg.begins_with("--bench="):
@@ -69,6 +74,8 @@ static func from_arguments(on: Node3D) -> Capture:
 func run() -> void:
 	var own: Array = game.plan.map.data.get("tour", [])
 	tour = game.plan.route(own.map(GameMap.spot), true) if own else game.plan.route(TOUR, true, ["Северная улица"])
+	if tour_of:
+		tour = TownEvent.route_of(game.plan, game.plan.map.event(tour_of))
 	game.player.towed = true
 	if fog >= 0.0:
 		game.cabin.weather.fill_fog(fog)
@@ -92,9 +99,13 @@ func ride(at: Vector2, forward: Vector2, speed: float, delta := 1.0 / 60.0, leve
 
 func _shots() -> void:
 	var pictures: Array[Image] = []
+	var names := PackedStringArray()
+	_spread()
 	await game.get_tree().create_timer(1.0).timeout # let generated textures finish
 	for i in shots.size():
 		var shot: PackedStringArray = shots[i]
+		while names.size() < pictures.size():
+			names.append(":".join(shots[i - 1]))
 		if shot[0].begins_with("behind/"): # so many metres behind, or before, a car of the traffic
 			var item := shot[0].split("/")
 			var car: Traffic.Car = game.traffic.cars[item[1].to_int()]
@@ -105,9 +116,7 @@ func _shots() -> void:
 				await RenderingServer.frame_post_draw
 			var seen := game.get_viewport().get_texture().get_image()
 			seen.save_png("%s/shot_%02d.png" % [out_dir, i])
-			seen.resize(960, 540, Image.INTERPOLATE_LANCZOS)
-			seen.convert(Image.FORMAT_RGB8)
-			pictures.append(seen)
+			pictures.append(small(seen))
 			continue
 		if shot[0].begins_with("glass/"): # other windows from here on
 			game.age_glass(shot[0].trim_prefix("glass/").split("/"))
@@ -138,10 +147,27 @@ func _shots() -> void:
 			if k >= steps:
 				var image := game.get_viewport().get_texture().get_image()
 				image.save_png("%s/shot_%02d%s.png" % [out_dir, i, "_%d" % (k - steps) if k > steps else ""])
-				image.resize(960, 540, Image.INTERPOLATE_LANCZOS)
-				image.convert(Image.FORMAT_RGB8)
-				pictures.append(image)
-	sheet(pictures, out_dir + "/sheet.png")
+				pictures.append(small(image))
+	while names.size() < pictures.size():
+		names.append(":".join(shots[-1]))
+	sheets(pictures, names, out_dir + "/sheet")
+
+
+## Writes out along/<every>/<from>/<to> as one shot for each place.
+func _spread() -> void:
+	var all := []
+	for shot: PackedStringArray in shots:
+		if not shot[0].begins_with("along/"):
+			all.append(shot)
+			continue
+		var steps := shot[0].trim_prefix("along/").split_floats("/")
+		var u := steps[1] if steps.size() > 1 else 0.0
+		while u < minf(steps[2] if steps.size() > 2 else INF, tour.length - 5.0):
+			var one := shot.duplicate()
+			one[0] = "%d" % u
+			all.append(one)
+			u += steps[0]
+	shots = all
 
 
 ## Does anything pop up? The camera stands still and all drawing distances shrink metre
@@ -216,18 +242,34 @@ func _from_outside(spot: PackedFloat64Array, number: int) -> Image:
 		await RenderingServer.frame_post_draw
 	var image := game.get_viewport().get_texture().get_image()
 	image.save_png("%s/shot_%02d.png" % [out_dir, number])
-	image.resize(960, 540, Image.INTERPOLATE_LANCZOS)
-	image.convert(Image.FORMAT_RGB8)
 	eye.queue_free()
 	game.cabin.show()
+	return small(image)
+
+
+static func small(image: Image) -> Image:
+	image.resize(960, 540, Image.INTERPOLATE_LANCZOS)
+	image.convert(Image.FORMAT_RGB8)
 	return image
 
 
-## One contact sheet, two pictures wide.
-static func sheet(pictures: Array[Image], path: String) -> void:
-	var all := Image.create(1920, 540 * ceili(pictures.size() / 2.0), false, Image.FORMAT_RGB8)
+## Sheets of four rows, so that one can still make things out, and what is on each of them.
+static func sheets(pictures: Array[Image], names: PackedStringArray, path: String, across := 2) -> void:
+	var many := across * 4
+	for i in range(0, pictures.size(), many):
+		var file := "%s%s.png" % [path, "_%d" % (i / many + 1) if i else ""]
+		sheet(pictures.slice(i, i + many), file, across)
+		print("%s  %s" % [file.get_file(), "  ".join(names.slice(i, i + many))])
+
+
+## One contact sheet, 1920 wide.
+static func sheet(pictures: Array[Image], path: String, across := 2) -> void:
+	var one := Vector2i(1920, 1080) / across
+	var all := Image.create(1920, one.y * ceili(float(pictures.size()) / across), false, Image.FORMAT_RGB8)
 	for i in pictures.size():
-		all.blit_rect(pictures[i], Rect2i(0, 0, 960, 540), Vector2i(960 * (i % 2), 540 * (i / 2)))
+		if pictures[i].get_size() != one:
+			pictures[i].resize(one.x, one.y, Image.INTERPOLATE_LANCZOS)
+		all.blit_rect(pictures[i], Rect2i(Vector2i.ZERO, one), Vector2i(i % across, i / across) * one)
 	all.save_png(path)
 
 

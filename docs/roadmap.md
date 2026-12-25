@@ -15,7 +15,9 @@ Each milestone is playable and answers one risky question. Everything from miles
 
 On 2026-12-25 the owner asked for a larger free-roam map and events to start from a menu, including a race against computer drivers. Parts of milestones 2, 4 and 5 therefore came early: an invented town with about 20 km of road, traffic that turns at junctions, a night race, a rally stage and a drift contest. See [decision 0003](decisions/0003-town-from-code.md). The cars, traffic and events run without a window, ready for a server.
 
-**Next:** friends try the server in Frankfurt (`docs/multiplayer.md`), then races together.
+**Next:** friends try the server in Frankfurt (`docs/multiplayer.md`), then races together: the owner wants to race with family (2026-12-25), and online there is only free roam so far.
+
+**New maps** are made with the skill `.claude/skills/build-map`: the user draws a route, the agent walks it in street view, catalogues what is missing, has it built, and checks the result. It was written after the cats map and has not made a map for the owner yet. They have a couple of routes to try it on.
 
 **For milestone 4:** the owner wants a police car. Its model is not here yet. A VAZ-2105 in white and blue would also be true to life.
 

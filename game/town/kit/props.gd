@@ -8,6 +8,7 @@ const CAST := Color(0.36, 0.365, 0.37, 0.30)
 const IRON := Color(0.13, 0.13, 0.135, 0.24)
 ## What stands on a post, for the list of taken ground; the rest is "prop".
 const POSTS := ["sign", "zebra_pair", "drum", "keep_right", "chevron", "chevron_board", "direction_board", "gantry", "traffic_light", "billboard", "totem", "metro_m", "street_clock", "flags"]
+const LAMPS := ["lamp_led", "lamp_fat", "lamp_twin", "lamp_both", "lamp_mast", "lamp_lantern", "lamp_lantern_twin", "lamp_portal"]
 ## These come in several shapes or pictures; which one depends on where it stands.
 const VARIED := {"snow_heap": 4, "totem": 10, "bus_stop": 10, "advert_column": 10, "billboard": 5}
 

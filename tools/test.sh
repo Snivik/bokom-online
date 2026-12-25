@@ -28,15 +28,22 @@ run controls "$GODOT" --headless --fixed-fps 60 --path game -s res://tests/contr
 for part in roads banks traffic crashes rivals long; do
 	run "$part" "$GODOT" --headless --path game -s res://tests/drive_test.gd -- "$part" & pids="$pids $!"
 done
-for part in estate cats; do
-	run "traffic-$part" "$GODOT" --headless --path game -s res://tests/traffic_test.gd -- "$part" & pids="$pids $!"
+for map in game/maps/*/; do
+	map=$(basename "$map")
+	run "traffic-$map" "$GODOT" --headless --path game -s res://tests/traffic_test.gd -- "$map" & pids="$pids $!"
+	run "ride-$map" "$GODOT" --headless --path game -s res://tests/ride_test.gd -- "$map" & pids="$pids $!"
+	if [ -f "game/maps/$map/streets.json" ]; then # real streets
+		run "places-$map" "$GODOT" --headless --path game -s res://tests/places_test.gd -- "$map" & pids="$pids $!"
+	fi
+	if grep -q '"out"' "game/maps/$map/events/"*.json; then # a race that starts in a yard
+		run "start-$map" "$GODOT" --headless --path game -s res://tests/map_test.gd -- "$map" start & pids="$pids $!"
+	fi
 done
 for part in race rally drift menu; do
 	run "$part" "$GODOT" --headless --path game -s res://tests/events_test.gd -- "$part" & pids="$pids $!"
 done
-run places "$GODOT" --headless --path game -s res://tests/places_test.gd & pids="$pids $!"
-run cats-start "$GODOT" --headless --path game -s res://tests/cats_test.gd -- start & pids="$pids $!"
 run lobby node --test lobby/lobby.test.mjs & pids="$pids $!"
+run maps tools/map/same.sh & pids="$pids $!"
 for part in wire guess hits; do
 	run "net-$part" "$GODOT" --headless --path game -s res://tests/net_test.gd -- "$part" & pids="$pids $!"
 done

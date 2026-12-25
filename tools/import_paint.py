@@ -7,9 +7,9 @@ Reads the same extract and recipe as import_osm.py and writes where the right la
 buses, as lines of x, z in the direction of traffic. The data is (c) OpenStreetMap
 contributors, ODbL. All other paint is worked out in the game (town/road_marks.gd).
 """
-import json, math, sys
+import gzip, json, math, sys
 
-data = json.load(open(sys.argv[1]))
+data = json.load((gzip.open if sys.argv[1].endswith(".gz") else open)(sys.argv[1], "rt", encoding="utf-8"))
 recipe = json.load(open(sys.argv[2]))
 LAT0, LON0 = recipe["middle"]
 W, H = recipe["size"]
