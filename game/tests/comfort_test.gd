@@ -1,15 +1,7 @@
-extends SceneTree
+extends Check
 ## Things that make driving unpleasant and cannot be seen in pictures: a view
 ## that shakes, and sounds that hiss.
 ##   godot --headless --fixed-fps 60 --path game -s res://tests/comfort_test.gd -- shake hiss
-
-var failed := 0
-
-
-func check(ok: bool, what: String) -> void:
-	failed += int(not ok)
-	print("%s  %s" % ["PASS" if ok else "FAIL", what])
-
 
 ## Size of everything in `v` that moves faster than about 3 times a second.
 func buzz(v: PackedFloat64Array) -> float:
@@ -36,17 +28,12 @@ func _init() -> void:
 		await _shake()
 	if wanted.is_empty() or "hiss" in wanted:
 		_hiss()
-	print("%d failed" % failed)
-	quit(1 if failed else 0)
+	done()
 
 
 func _shake() -> void:
-	var game: Node3D = (load("res://night_drive/night_drive.tscn") as PackedScene).instantiate()
-	root.add_child(game)
-	await process_frame
-	game.paused = true
-	game.street.puddles.clear() # holes are supposed to be felt
-	game.street._puddles_near.clear()
+	var game := await open_game()
+	game.set_process(false)
 	for speed: float in [8.0, 25.0, 40.0]:
 		# A straight-ahead pose, so only the road's own movement is left.
 		var pitch: PackedFloat64Array = []
@@ -58,7 +45,7 @@ func _shake() -> void:
 			pitch.append(rad_to_deg(pose.basis.get_euler().x))
 			height.append(pose.origin.y * 1000.0)
 		check(buzz(pitch) < 0.07 and buzz(height) < 3.0 and rate(height) < 7.0, "calm at %.0f km/h: nods %.3f degrees, bobs %.1f mm, %.1f turns a second" % [speed * 3.6, buzz(pitch), buzz(height), rate(height)])
-	game.free()
+	await close_game(game)
 
 
 ## Share of a sound's power above a pitch, from a plain Fourier sum on a few slices.

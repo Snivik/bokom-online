@@ -1,178 +1,267 @@
-extends SceneTree
-## Drives the real street with a scripted driver and no window, and checks that
-## nothing breaks, gets stuck or leaves the road.
-##   godot --headless --path game -s res://tests/drive_test.gd -- road banks traffic long
-## Name only some parts to run just those. tools/test.sh runs them side by side.
+extends Check
+## The town and everything that drives in it, without a window.
+##   godot --headless --path game -s res://tests/drive_test.gd -- roads banks traffic crashes rivals long
 
 const FRAME := 1.0 / 60.0
 
-var failed := 0
-var street := Street.new()
-
-
-func check(ok: bool, what: String) -> void:
-	failed += int(not ok)
-	print("%s  %s" % ["PASS" if ok else "FAIL", what])
-
-
-## Steer along the lane like a simple driver.
-func hold_lane(car: PlayerCar, lane := PlayerCar.LANE) -> float:
-	var target := street.at(car.s + 8.0 + car.model.speed * 0.8, lane)
-	var to := Vector2(target.x - car.model.x, target.z - car.model.z)
-	return clampf(car.model.forward().angle_to(to) * 2.4, -1.0, 1.0)
+var plan := TownPlan.get_plan()
 
 
 func _init() -> void:
-	var parts := {"road": _road, "banks": _banks, "traffic": _traffic, "long": _long}
 	var wanted := OS.get_cmdline_user_args()
-	for part: String in parts:
+	for part: String in ["roads", "banks", "traffic", "crashes", "rivals", "long"]:
 		if wanted.is_empty() or part in wanted:
-			parts[part].call()
-	street.free()
-	print("%d failed" % failed)
-	quit(1 if failed else 0)
+			call("_" + part)
+	done()
 
 
-func _road() -> void:
-	# The loop must join up.
-	var gap := 0.0
-	for x: float in [0.0, 3.0, 250.0, 999.0]:
-		gap = maxf(gap, (street.centre(x + Street.LENGTH) - street.centre(x) + Vector3(0, 0, Street.LENGTH)).length())
-	check(gap < 0.001, "the street joins up with itself (gap %.4f m)" % gap)
-	var worst := 0.0
-	for i in 400:
-		var spot := street.locate(street.at(i * 7.3 - 900.0, sin(i) * 6.0))
-		worst = maxf(worst, maxf(absf(spot.x - (i * 7.3 - 900.0)), absf(spot.y - sin(i) * 6.0)))
-	check(worst < 0.05, "finding a position on the street works (off by %.4f m)" % worst)
-
-	# A clean lap.
-	var car := PlayerCar.new(street)
-	car.place(0.0, PlayerCar.LANE)
-	var time := 0.0
-	var widest := 0.0
-	var top := 0.0
-	while car.s < Street.LENGTH * 1.05 and time < 120.0:
-		car.advance(FRAME, hold_lane(car), 0.9 if car.model.speed < 22.0 else 0.0, 0.0, false, true)
-		widest = maxf(widest, absf(car.d))
-		top = maxf(top, car.model.speed)
-		time += FRAME
-	check(time < 80.0 and widest < 4.0, "one lap past the loop point in %.0f s, top %.0f km/h, never more than %.1f m from the middle" % [time, top * 3.6, widest])
-
-	# Slides on purpose.
-	car.place(0.0, 0.0, 0.0, 14.0)
-	var drift := 0.0
-	var held := 0.0
-	for i in 60 * 6:
-		var t := i * FRAME
-		car.advance(FRAME, 1.0 if t < 1.0 else -0.2, 1.0, 0.0, t > 0.3 and t < 0.7, false)
-		drift = maxf(drift, absf(car.model.drift_angle))
-		held += FRAME * float(absf(car.model.drift_angle) > 0.2)
-	check(rad_to_deg(drift) > 20.0 and held > 0.6, "a handbrake flick slides to %.0f degrees and lasts %.1f s" % [rad_to_deg(drift), held])
+## Steer for a point ahead on a track.
+func hold(car: FreeCar, track: Track, about := -1.0) -> float:
+	var u := track.locate(car.at(), about).x
+	var goal := track.at(u + 6.0 + car.model.speed * 0.55)
+	return clampf(car.forward().angle_to(goal - car.at()) * 2.5, -1.0, 1.0)
 
 
+func _roads() -> void:
+	# Every place can be reached from every other.
+	var seen := {0: true}
+	var open := [0]
+	while open:
+		for arm: Array in plan.junctions[open.pop_back()].arms:
+			for next: int in [plan.edges[arm[0]].a, plan.edges[arm[0]].b]:
+				if next >= 0 and not seen.has(next):
+					seen[next] = true
+					open.append(next)
+	check(seen.size() == plan.junctions.size(), "all %d junctions are connected" % seen.size())
+	var km := 0.0
+	var middle := -INF
+	for road in plan.roads:
+		km += road.track.length / 1000.0
+		for i in range(3, int(road.track.length / 5.0) - 3): # the ends run into other, narrower roads
+			middle = maxf(middle, plan.edge(road.track.at(i * 5.0)) + road.half)
+	check(km > 15.0, "%.1f km of road" % km)
+	check(middle < 0.6, "the middle of every road is clear (closest edge is %.1f m nearer than it should be)" % middle)
+	var worst := -INF
+	var stranded := 0
+	for e in plan.edges.size():
+		for way in 2:
+			for i in plan.edges[e].lanes[way].size():
+				var lane: Track = plan.edges[e].lanes[way][i]
+				if plan.edges[e].road.kind in [TownPlan.LANE, TownPlan.ALLEY]:
+					continue
+				for k in int(lane.length / 4.0):
+					worst = maxf(worst, plan.edge(lane.at(k * 4.0)))
+				var choices := plan.onward(e, way, i)
+				stranded += int(choices.is_empty())
+				for choice: Array in choices:
+					for k in int((choice[3] as Track).length):
+						worst = maxf(worst, plan.edge(choice[3].at(float(k))))
+	check(worst < -1.2 and stranded == 0, "every lane and every turn stays %.1f m from the snowbanks, and none is a dead end" % -worst)
+	var off := 0.0
+	var ring := plan.roads[0].track
+	for i in 300:
+		var u := i * 17.3
+		var spot := ring.locate(ring.beside(u, sin(i) * 6.0), u)
+		off = maxf(off, maxf(absf(wrapf(spot.x - u, -ring.length / 2.0, ring.length / 2.0)), absf(spot.y - sin(i) * 6.0)))
+	check(off < 0.6, "finding a place on a road works (off by %.2f m)" % off)
+	check(TownPlan.new().edge(Vector2(12, 34)) == plan.edge(Vector2(12, 34)) and TownPlan.new().puddles.size() == plan.puddles.size(), "the plan comes out the same every time")
+
+
+## Into the snowbank at many angles and speeds: must stay near the road, and be able to get out.
 func _banks() -> void:
-	var car := PlayerCar.new(street)
-	# Into the snowbank at many angles and speeds: must stay on the road, and be able to get out.
+	var road := plan.roads[3].track # улица Победы
+	var car := FreeCar.new(plan)
 	var deepest := 0.0
 	var stuck: Array[String] = []
 	var knocked := 0.0
+	var start := 330.0
 	for speed: float in [6.0, 14.0, 24.0, 38.0]:
 		for angle: float in [8.0, 25.0, 50.0, 90.0, 150.0]:
 			for side: float in [-1.0, 1.0]:
-				car.place(300.0, 0.0, deg_to_rad(angle) * -side, speed)
-				car.hit = 0.0
-				for i in 60 * 3:
-					car.advance(FRAME, 0.0, 0.0, 0.0, false, false)
-					deepest = maxf(deepest, absf(car.d))
+				car.place(road.at(start), road.heading(start).rotated(deg_to_rad(angle) * side), speed)
+				car.steer = 0.0
+				car.gas = 0.0
+				car.brakes = 0.0
+				car.analog = false
+				for i in 120 * 3:
+					car.tick(Sim.TICK)
+					deepest = maxf(deepest, car.edge)
 				knocked = maxf(knocked, car.hit)
-				var parked := Vector2(car.model.x, car.model.z)
+				var parked := car.at()
 				var free := false
 				for back: bool in [true, false, true, false]:
-					for i in 60 * 3:
-						# Aim for the middle of the road while rocking backwards and forwards.
-						var facing := 1.0 if absf(car.turn()) < PI / 2 else -1.0
-						var middle := street.centre(car.s + 9.0 * facing)
-						var want := clampf(car.model.forward().angle_to(Vector2(middle.x - car.model.x, middle.z - car.model.z)) * 2.0, -1.0, 1.0)
-						car.advance(FRAME, (-want if back else want), 0.0 if back else 0.8, 1.0 if back else 0.0, false, false)
-						deepest = maxf(deepest, absf(car.d))
-						if parked.distance_to(Vector2(car.model.x, car.model.z)) > 3.0 and absf(car.d) < 3.0:
+					for i in 120 * 3:
+						# Aim along the road while rocking backwards and forwards.
+						var u := road.locate(car.at(), start, 120.0).x
+						var facing := 1.0 if car.forward().dot(road.heading(u)) > 0.0 else -1.0
+						var want := clampf(car.forward().angle_to(road.at(u + 9.0 * facing) - car.at()) * 2.0, -1.0, 1.0)
+						car.steer = -want if back else want
+						car.gas = 0.0 if back else 0.8
+						car.brakes = 1.0 if back else 0.0
+						car.tick(Sim.TICK)
+						deepest = maxf(deepest, car.edge)
+						if parked.distance_to(car.at()) > 3.0 and car.edge < -1.8:
 							free = true
 				if not free:
 					stuck.append("%.0f m/s at %.0f degrees" % [speed, angle * side])
-	check(deepest < 7.4, "snowbanks hold the car (furthest %.1f m out, lamp posts stand at 7.9)" % deepest)
+	check(deepest < 2.6 and knocked > 3.0, "snowbanks hold the car (furthest %.1f m into the snow, lamp posts stand at 3.0)" % deepest)
 	check(stuck.is_empty(), "the car can always get out of a snowbank %s" % [stuck if stuck else ""])
-
 	# Glancing the bank at speed should cost some speed, not stop the car.
-	car.place(300.0, 2.0, deg_to_rad(-7.0), 22.0)
-	for i in 90:
-		car.advance(FRAME, hold_lane(car) if i > 20 else 0.0, 0.7, 0.0, false, true)
+	car.place(road.beside(start, 2.0), road.heading(start).rotated(deg_to_rad(7.0)), 22.0)
+	car.analog = true
+	for i in 180:
+		car.steer = hold(car, road, start) if i > 40 else 0.0
+		car.gas = 0.7
+		car.brakes = 0.0
+		car.tick(Sim.TICK)
 	check(car.model.speed > 13.0, "brushing the bank at 79 km/h leaves %.0f km/h" % (car.model.speed * 3.6))
+	# Slides on purpose.
+	car.place(road.at(start), road.heading(start), 14.0)
+	car.analog = false
+	var drift := 0.0
+	var held := 0.0
+	for i in 120 * 6:
+		var t := i * Sim.TICK
+		car.steer = 1.0 if t < 1.0 else -0.2
+		car.gas = 1.0
+		car.handbrake = t > 0.3 and t < 0.7
+		car.tick(Sim.TICK)
+		drift = maxf(drift, absf(car.model.drift_angle))
+		held += Sim.TICK * float(absf(car.model.drift_angle) > 0.2)
+	check(rad_to_deg(drift) > 20.0 and held > 0.6, "a handbrake flick slides to %.0f degrees and lasts %.1f s" % [rad_to_deg(drift), held])
+
+
+func _with_traffic(count: int, eye: Vector2) -> Sim:
+	var traffic := Traffic.new()
+	traffic.setup(plan, count, eye)
+	var sim := Sim.new(plan, traffic)
+	sim.eye = eye
+	return sim
 
 
 func _traffic() -> void:
-	var car := PlayerCar.new(street)
-	# Traffic.
-	var traffic := Traffic.new()
-	traffic.setup(street)
-	car.place(0.0, PlayerCar.LANE)
-	var touched := 0.0
-	car.hit = 0.0
-	for i in 60 * 60:
-		car.advance(FRAME, hold_lane(car), 0.6 if car.model.speed < 8.0 else 0.0, 0.0, false, true, traffic)
-	touched = car.hit
-	check(touched == 0.0 and traffic.cars.all(func(c: Traffic.Car) -> bool: return not c.loose), "a minute of calm driving at 29 km/h without any contact (hardest knock %.1f)" % touched)
-
-	# Stop in the lane: the car behind has to stop too.
-	for i in 60 * 40:
-		car.advance(FRAME, 0.0, 0.0, 0.0 if car.model.speed < 0.3 else 1.0, false, true, traffic)
-	var behind := traffic.cars.filter(func(c: Traffic.Car) -> bool: return c.way > 0 and c.s < car.s and c.s > car.s - 60.0)
-	check(car.hit == 0.0 and behind.size() > 0, "cars queue behind a parked player (%d waiting, no contact)" % behind.size())
-
-	# Head-on, side-on, from behind.
-	for title: String in ["head-on", "from behind", "from the side"]:
-		traffic.free()
-		traffic = Traffic.new()
-		traffic.setup(street, 1 if title != "from behind" else 0, 0 if title != "from behind" else 1)
-		var other := traffic.cars[0]
-		other.s = 330.0
-		match title:
-			"head-on": car.place(280.0, -PlayerCar.LANE, 0.0, 20.0)
-			"from behind": car.place(300.0, PlayerCar.LANE, 0.0, 26.0)
-			"from the side": car.place(317.0, 3.4, PI / 2, 9.0)
-		car.hit = 0.0
-		var before := 0.0
-		var wild := 0.0
-		for i in 60 * 25:
-			car.advance(FRAME, 0.0, 0.0, 0.0, false, false, traffic)
-			before = maxf(before, car.hit)
-			wild = maxf(wild, maxf(car.model.speed, other.speed))
-		check(before > 2.0 and wild < 40.0 and is_finite(car.model.x) and is_finite(other.at.x) and absf(car.d) < 7.4,
-			"%s crash: knock %.1f m/s, fastest %.0f km/h afterwards, both still on the road, other car drives on: %s" % [title, before, wild * 3.6, not other.loose])
-	traffic.free()
-
-
-func _long() -> void:
-	var car := PlayerCar.new(street)
-	# A long random drive must never produce nonsense.
-	var traffic := Traffic.new()
-	traffic.setup(street)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 5
-	car.place(0.0, PlayerCar.LANE)
-	var fine := true
-	var steer := 0.0
-	var gas := 1.0
-	var brake := 0.0
+	# Five minutes at a busy corner.
+	var eye := Vector2(4, 40)
+	var sim := _with_traffic(9, eye)
+	var crashed := 0
+	var waited := 0.0
+	var gone := 0.0
+	var near := 0
 	var from := Time.get_ticks_msec()
-	var minutes := 10
-	for i in 60 * 60 * minutes:
+	for i in 120 * 300:
+		sim.step()
+		for car in sim.traffic.cars:
+			if car.loose:
+				crashed += 1
+				sim.traffic._start_afresh(car, eye)
+			waited = maxf(waited, car.waited)
+			gone += car.speed * Sim.TICK
+		near += int(i % 120 == 0 and sim.traffic.cars.any(func(car: Traffic.Car) -> bool: return car.where.distance_to(eye) < 120.0))
+	check(crashed == 0 and waited < 9.5 and gone > 20000.0, "5 minutes of traffic: %.0f km, no crashes (%d), nobody stands longer than %.0f s" % [gone / 1000.0, crashed, waited])
+	check(near > 150, "there is somebody about: a car within 120 m for %d of 300 seconds" % near)
+	check((Time.get_ticks_msec() - from) / 18000.0 < 1.0, "traffic costs %.2f ms per frame" % ((Time.get_ticks_msec() - from) / 18000.0))
+	# Stand in the lane: whoever comes up behind has to stop too.
+	var lane: Track = plan.edges[0].lanes[0][0]
+	for edge in plan.edges:
+		if edge.road.name == "улица Победы" and edge.lanes[0] and (edge.lanes[0][0] as Track).length > 180.0:
+			lane = edge.lanes[0][0]
+	var car := FreeCar.new(plan)
+	car.place(lane.at(130.0), lane.heading(130.0))
+	sim.cars.append(car)
+	sim.eye = car.at()
+	var spot := plan.lane_at(lane.at(20.0), lane.heading(20.0))
+	sim.traffic.put(sim.traffic.cars[0], spot[0], spot[1], spot[2], spot[3])
+	for i in 120 * 20:
+		sim.step()
+	var behind := car.at().distance_to(sim.traffic.cars[0].where)
+	check(car.hit == 0.0 and behind < 12.0, "a car stops %.1f m behind a parked player" % behind)
+	sim.traffic.free()
+
+
+## Head-on, from behind and from the side.
+func _crashes() -> void:
+	var road := plan.roads[3].track
+	for title: String in ["head-on", "from behind", "from the side"]:
+		var sim := _with_traffic(1, Vector2.ZERO)
+		var other := sim.traffic.cars[0]
+		var u := 560.0
+		var spot := plan.lane_at(road.beside(u, -2.0 if title == "head-on" else 2.0), road.heading(u) * (-1.0 if title == "head-on" else 1.0))
+		sim.traffic.put(other, spot[0], spot[1], spot[2], spot[3])
+		var car := FreeCar.new(plan)
+		match title:
+			"head-on": car.place(road.beside(u - 45.0, -2.05), road.heading(u - 45.0), 20.0)
+			"from behind": car.place(road.beside(u - 25.0, 2.05), road.heading(u - 25.0), 28.0)
+			"from the side": car.place(road.beside(u + 13.0, -3.2), Track.right_of(road.heading(u)), 8.0)
+		sim.cars.append(car)
+		sim.eye = car.at()
+		var wild := 0.0
+		for i in 120 * 25:
+			sim.step()
+			wild = maxf(wild, maxf(car.model.speed, other.speed))
+		check(car.hit > 2.0 and wild < 40.0 and is_finite(car.model.x) and is_finite(other.where.x) and car.edge < 2.6 and plan.edge(other.where) < 0.5,
+			"%s crash: knock %.1f m/s, fastest %.0f km/h, both still on the road, other car drives on: %s" % [title, car.hit, wild * 3.6, not other.loose])
+		sim.traffic.free()
+
+
+## The computer's drivers get round without help.
+func _rivals() -> void:
+	for what: String in ["race", "rally"]:
+		var route := NightRace.make_route(plan) if what == "race" else RallyStage.make_route(plan)
+		var line := Rival.plan_line(plan, route)
+		var sim := Sim.new(plan)
+		var car := FreeCar.new(plan)
+		car.place(route.at(RallyStage.START), route.heading(RallyStage.START))
+		var driver := Rival.new(car, line, 1.0)
+		sim.cars.append(car)
+		sim.drivers.append(driver)
+		var stuck := 0.0
+		var knock := 0.0
+		while sim.clock < 400.0 and not (driver.laps > 0 or (what == "rally" and driver.u > line.line.length - RallyStage.END)):
+			sim.step()
+			stuck = maxf(stuck, driver.backing)
+			knock = maxf(knock, car.hit)
+			car.hit = 0.0
+		var known := RallyStage.PAR if what == "rally" else 86.0
+		check(absf(sim.clock / known - 1.0) < 0.08 and stuck == 0.0 and knock < 4.0, "%s: %.1f km in %.0f s (expected %.0f), hardest knock %.1f m/s, never stuck" % [what, route.length / 1000.0, sim.clock, known, knock])
+	# Put one into the snow, facing the wrong way.
+	var route := NightRace.make_route(plan)
+	var car := FreeCar.new(plan)
+	car.place(route.beside(300.0, 8.0), Track.right_of(route.heading(300.0)).rotated(0.6), 9.0)
+	var driver := Rival.new(car, Rival.plan_line(plan, route), 0.9)
+	var sim := Sim.new(plan)
+	sim.cars.append(car)
+	sim.drivers.append(driver)
+	for i in 120 * 25:
+		sim.step()
+	check(driver.u > 380.0, "a rival in a snowbank facing the wrong way gets out and drives on (%.0f m in 25 s)" % (driver.u - 300.0))
+
+
+## A long random drive must never produce nonsense.
+func _long() -> void:
+	var sim := _with_traffic(9, Vector2(4, 40))
+	var car := FreeCar.new(plan)
+	var road := plan.roads[3].track
+	car.place(road.beside(700.0, 2.05), road.heading(700.0))
+	sim.cars.append(car)
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 5
+	var fine := true
+	var from := Time.get_ticks_msec()
+	const MINUTES := 8
+	for i in 60 * 60 * MINUTES:
 		if i % 40 == 0:
-			steer = [-1.0, 0.0, 0.0, 1.0, hold_lane(car), hold_lane(car)][rng.randi() % 6]
-			gas = 1.0 if rng.randf() < 0.75 else 0.0
-			brake = 1.0 if rng.randf() < 0.15 else 0.0
-		car.advance(FRAME, steer, gas, brake, rng.randf() < 0.02, false, traffic)
-		fine = fine and is_finite(car.model.x) and is_finite(car.model.yaw_rate) and absf(car.d) < 7.6 and car.model.speed < 60.0 and absf(car.model.yaw_rate) < 12.0
-	var cost := (Time.get_ticks_msec() - from) / float(60 * 60 * minutes)
-	check(fine, "%d minutes of wild random driving stay sane (%.1f km up the street)" % [minutes, car.s / 1000.0])
+			var lane := plan.lane_at(car.at(), car.forward()) if i % 120 == 0 else []
+			car.steer = [-1.0, 0.0, 0.0, 1.0][dice.randi() % 4]
+			if lane:
+				var track: Track = plan.edges[lane[0]].lanes[lane[1]][lane[2]]
+				car.steer = hold(car, track, lane[3])
+			car.gas = 1.0 if dice.randf() < 0.75 else 0.0
+			car.brakes = 1.0 if dice.randf() < 0.15 else 0.0
+		car.handbrake = dice.randf() < 0.02
+		sim.eye = car.at()
+		sim.advance(FRAME)
+		fine = fine and is_finite(car.model.x) and is_finite(car.model.yaw_rate) and car.edge < 2.7 and car.model.speed < 60.0 and absf(car.model.yaw_rate) < 12.0
+	var cost := (Time.get_ticks_msec() - from) / float(60 * 60 * MINUTES)
+	check(fine, "%d minutes of wild random driving stay sane (%.1f km)" % [MINUTES, car.rolled / 1000.0])
 	check(cost < 1.5, "simulation costs %.2f ms per frame" % cost)
-	traffic.free()
+	sim.traffic.free()

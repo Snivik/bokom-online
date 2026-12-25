@@ -24,8 +24,8 @@ func build(tray: Material, layer: int) -> void:
 		rows.append(row)
 	MeshKit.add(self, MeshKit.skin(rows), tray, Transform3D.IDENTITY, layer)
 	MeshKit.add(self, MeshKit.rounded_box(Vector3(TRAY.x * 0.93, 0.001, TRAY.y * 0.93), 0.0004, 1), tray, Transform3D(Basis.IDENTITY, Vector3(0, 0.0004, 0)), layer)
-	var silver := Street.paint(Color(0.62, 0.61, 0.58), 0.28, 1.0)
-	var brass := Street.paint(Color(0.66, 0.47, 0.20), 0.30, 1.0)
+	var silver := Town.paint(Color(0.62, 0.61, 0.58), 0.28, 1.0)
+	var brass := Town.paint(Color(0.66, 0.47, 0.20), 0.30, 1.0)
 	for coin: Array in [[0.0125, silver], [0.0115, silver], [0.0102, brass], [0.0102, silver], [0.0098, brass], [0.0087, brass], [0.0115, silver]]:
 		var i := coins.size()
 		sizes.append(coin[0])

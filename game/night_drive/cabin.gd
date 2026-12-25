@@ -59,10 +59,10 @@ static func glass_at(u: float, v: float) -> Vector3:
 
 func build(shared_noise: NoiseTexture2D, plates: Texture2D) -> void:
 	noise = shared_noise
-	plastic = Street.paint(Color(0.024, 0.024, 0.026), 0.35)
-	cloth = Street.paint(Color(0.075, 0.066, 0.060), 0.95)
-	chrome = Street.paint(Color(0.75, 0.75, 0.78), 0.14, 1.0)
-	rubber = Street.paint(Color(0.012, 0.012, 0.013), 0.55)
+	plastic = Town.paint(Color(0.024, 0.024, 0.026), 0.35)
+	cloth = Town.paint(Color(0.075, 0.066, 0.060), 0.95)
+	chrome = Town.paint(Color(0.75, 0.75, 0.78), 0.14, 1.0)
+	rubber = Town.paint(Color(0.012, 0.012, 0.013), 0.55)
 	kit = CarKit.of("2105", noise, plates)
 	_car()
 	_things()
@@ -105,7 +105,7 @@ func _car() -> void:
 func _things() -> void:
 	# A "back soon" card, as left in many a parked car. White paper is what
 	# really shows up in a windscreen at night.
-	var card := Street.paint(Color(0.62, 0.60, 0.55), 0.8)
+	var card := Town.paint(Color(0.62, 0.60, 0.55), 0.8)
 	part(MeshKit.rounded_box(Vector3(0.200, 0.003, 0.090), 0.001), card, CARD, Vector3(DASH_SLOPE, 0.16, 0))
 	var note := Label3D.new()
 	note.text = "Скоро вернусь,\n+79175576498"
@@ -169,6 +169,36 @@ func _instruments() -> void:
 	_display(_screen(gauges, gauges.SIZE), Vector2(0.322, 0.103), 1.5, Vector3(-0.334, 0.914, -0.7145), -0.112)
 	radio = preload("res://night_drive/radio.gd").new()
 	_display(_screen(radio, Vector2i(512, 200)), Vector2(0.0765, 0.030), 1.6, Vector3(0.042, 0.658, -0.756), -0.10)
+
+
+## A phone in a holder on the dashboard, showing `screen`.
+func mount_phone(screen: Control) -> void:
+	var holder := Node3D.new()
+	holder.transform = Transform3D(Basis.from_euler(Vector3(-0.16, 0.46, 0.0)).scaled(Vector3.ONE * 1.22), Vector3(0.075, 1.000, -0.700))
+	add_child(holder)
+	part(MeshKit.rounded_box(Vector3(0.072, 0.136, 0.009), 0.0044), plastic, Vector3(0, 0, -0.006), Vector3.ZERO, holder)
+	part(MeshKit.tube(PackedVector3Array([Vector3(0, -0.02, -0.012), Vector3(0, -0.055, -0.03), Vector3(0, -0.085, -0.032)]), PackedFloat32Array([0.007, 0.006, 0.016]), 8), rubber, Vector3.ZERO, Vector3.ZERO, holder)
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.066, 0.1283)
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color.BLACK
+	m.emission_enabled = true
+	m.emission = Color.BLACK
+	m.emission_operator = BaseMaterial3D.EMISSION_OP_ADD
+	m.emission_texture = _screen(screen, Navigator.PIXELS)
+	m.emission_energy_multiplier = 0.9
+	m.roughness = 0.12
+	part(quad, m, Vector3(0, 0, -0.0008), Vector3.ZERO, holder)
+	var glow := OmniLight3D.new()
+	glow.position = Vector3(0, 0, 0.08)
+	glow.light_color = Color(0.6, 0.75, 1.0)
+	glow.light_energy = 0.004
+	glow.omni_range = 0.6
+	glow.light_cull_mask = INSIDE
+	glow.layers = INSIDE
+	glow.light_volumetric_fog_energy = 0.0
+	glow.light_specular = 0.0
+	holder.add_child(glow)
 
 
 ## Glass from the model, with coordinates in metres for the frost and the drops.
@@ -306,7 +336,7 @@ func _mirror() -> void:
 		for p: Vector3 in [Vector3(0, t[0], 0), Vector3(t[1], t[0] - absf(t[2]), 0), Vector3(-t[1], t[0] - absf(t[2]), 0)]:
 			st.set_normal(Vector3.BACK)
 			st.add_vertex(p)
-	part(st.commit(), Street.paint(Color(0.02, 0.22, 0.07), 0.7), Vector3.ZERO, Vector3(0, 0.3, 0), charm)
+	part(st.commit(), Town.paint(Color(0.02, 0.22, 0.07), 0.7), Vector3.ZERO, Vector3(0, 0.3, 0), charm)
 	# The dashboard as the windscreen sees it
 	reflect_view.size = Vector2i(1200, 675)
 	reflect_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
