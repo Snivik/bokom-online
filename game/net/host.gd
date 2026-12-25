@@ -22,6 +22,7 @@ class Player:
 	var heard := 0.0
 	var fresh := false # moved since the last message to the others
 	var states := 0 # this second
+	var hits := 0 # this second
 
 
 var map_id := GameMap.DEFAULT
@@ -178,6 +179,7 @@ func _sweep(delta: float) -> void:
 	_second = 0.0
 	for player: Player in players.values():
 		player.states = 0
+		player.hits = 0
 		if time - player.heard > SILENCE:
 			link.show_out(player.line)
 			_gone(player.line)
@@ -197,6 +199,9 @@ func _heard(who: int, packet: PackedByteArray) -> void:
 		Wire.STATE:
 			if player:
 				_moved(player, packet)
+		Wire.HIT:
+			if player:
+				_hit(player, packet)
 		Wire.PICK_MAP:
 			var which := str(Wire.heard(packet).get("map", ""))
 			if player and player == _chooser() and not keep_map and not _next_map and which != map_id and which in GameMap.ids():
@@ -309,6 +314,18 @@ func _tell_chooser() -> void:
 
 
 # --- What they are told -------------------------------------------------------------
+
+## Passes on what one car gave another. Only cars that are near each other can hit.
+func _hit(player: Player, packet: PackedByteArray) -> void:
+	player.hits += 1
+	var said := Wire.read_hit(packet)
+	if not said or player.hits > 60 or not player.friend.is_here():
+		return
+	for who: int in players:
+		var other: Player = players[who]
+		if other.id == said[0] and other != player and other.friend.is_here() and other.friend.car.at().distance_to(player.friend.car.at()) < Friend.NEAR * 1.5:
+			link.tell(who, Wire.hit(player.id, said[1], said[2]), true)
+
 
 func _tell_all(packet: PackedByteArray) -> void:
 	for who: int in players:

@@ -3,6 +3,10 @@ extends RefCounted
 ## Somebody who drives on another computer, and their car here. The rest of the game
 ## treats the car like any other: it can be seen, bumped into and splashed by.
 
+const WORTH := 120.0 # newton seconds: less is not worth telling, about 0.1 m/s
+const NEAR := 14.0 # metres: nobody hits from further away
+const BELIEVED := 0.7 # seconds in which their word about a hit must arrive
+
 var id := 0
 var name := ""
 var kind := "2105"
@@ -13,6 +17,10 @@ var far := 0.0 # metres to me, for the name above the car
 var _put := Vector2.ZERO # where the last step left the car
 var _going := Vector2.ZERO
 var _spin := 0.0
+var _dealt := Vector2.ZERO # what my car has given theirs in hits, not told yet
+var _dealt_spin := 0.0
+var _taken := Vector2.ZERO # what theirs has given mine here, that they have not told me about yet
+var _taken_for := 0.0
 
 
 func _init(plan: TownPlan, who: int) -> void:
@@ -54,10 +62,53 @@ func step(dt: float, now: float) -> void:
 	if not is_here():
 		return
 	_notice_knocks()
+	_taken_for -= dt
+	car.given = Vector2.ZERO # what the traffic gave it is not mine to tell
+	car.given_spin = 0.0
 	guess.jumped = false
 	guess.step(dt, now)
 	car.mirror(guess.at, guess.yaw, guess.velocity, guess.turning, guess.last, dt)
 	_keep()
+
+
+## Each computer works out a hit by itself, and each sees the other a little late. So one may feel
+## it fully while on the other the cars hardly touch. That is why both also tell what they gave.
+## Right after my car has met theirs.
+func tally() -> void:
+	if car.given:
+		_dealt += car.given
+		_dealt_spin += car.given_spin
+		_taken = (_taken if _taken_for > 0.0 else Vector2.ZERO) - car.given
+		_taken_for = BELIEVED
+
+
+## What my car gave theirs since the last time, as impulse and spin. Empty if nothing.
+func dealt() -> Array:
+	if _dealt.length() < WORTH:
+		return []
+	var out := [_dealt, _dealt_spin]
+	_dealt = Vector2.ZERO
+	_dealt_spin = 0.0
+	return out
+
+
+## They say that they gave my car this much. I get what I have not felt here yet.
+func hit_me(impulse: Vector2, spin: float, me: FreeCar) -> void:
+	if not is_here() or me.at().distance_to(car.at()) > NEAR or absf(me.high - car.high) > 2.5:
+		return
+	impulse = impulse.limit_length(FreeCar.MASS * 40.0)
+	var hard := impulse.length()
+	if hard < WORTH:
+		return
+	var felt := clampf(_taken.dot(impulse) / hard, 0.0, hard)
+	_taken -= impulse / hard * felt
+	var rest := 1.0 - felt / hard
+	if rest < 0.1:
+		return
+	impulse *= rest
+	spin = clampf(spin * rest, -hard * 2.0, hard * 2.0)
+	me.shove(impulse, Vector2(impulse.y, -impulse.x) * spin / impulse.length_squared())
+	me.struck(impulse.length() / FreeCar.MASS)
 
 
 ## My own car, as the others need to know it.

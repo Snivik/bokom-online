@@ -1,6 +1,6 @@
 # Playing together
 
-Built on 2026-12-25 and tested with 8 pretend players on one Mac. Not yet tried between real people, on Linux or over the real internet.
+Built on 2026-12-25. A server runs in Frankfurt at `45.151.74.128` (EDIS, Debian 13, one core, 4 GB), rented by the owner, called "Котаны". Tested there with 8 pretend players from the owner's Mac. Not yet tried between real people.
 
 ## What a player does
 **With friends** in the menu lists the open servers. Choose one, type an address, or open a server on your own computer for friends in the same network. Whoever has been on a server longest can pick another map from the pause menu, and everybody comes along. Only cars are shared: where they are and how they move. Glass, heater, radio and weather stay on each computer.
@@ -17,7 +17,7 @@ Built on 2026-12-25 and tested with 8 pretend players on one Mac. Not yet tried 
 | Words | `game/net/wire.gd` | Every message as bytes. Raise `PROTOCOL` when one changes |
 
 ## Rules that hold it together
-- Each computer drives its own car, so steering never waits for the server. In a crash each side works out only its own car.
+- Each computer drives its own car, so steering never waits for the server. In a crash each side works out only its own car, and both tell the other what they gave (`Friend.dealt`, `hit_me`), so whoever felt less gets the rest. Without that, one of two could get five times what the other lost.
 - Both must have the same map. `Wire.chart_of` is a fingerprint of the map's files; a player with other files is told to update. So changing a map means new packages for all *and* a new server.
 - What comes from others is never trusted: sizes, numbers and names are checked in `wire.gd`, and the server drops who sends too much.
 - The clock comes from the quickest answers (`net_clock.gd`). Never add up frame times instead: a slow computer would fall behind.
@@ -44,7 +44,7 @@ Check that data arrives in Russia and the UAE:
 ```bash
 python3 tools/reach.py ADDRESS 24650 /servers
 ```
-Then set `HOME` in `game/net/lobby.gd` to `http://ADDRESS:24650` and build new packages. Anyone who has the address can see the list and join.
+If the address changes, set `HOME` in `game/net/lobby.gd` to `http://ADDRESS:24650` and build new packages. Anyone who has the address can see the list and join.
 
 Where to rent: [research/hosting-2026-12.md](research/hosting-2026-12.md).
 
@@ -58,7 +58,12 @@ Where to rent: [research/hosting-2026-12.md](research/hosting-2026-12.md).
 | The same by web socket, 1% held up | At most 0.10 m |
 | 6 friends nearby in the real game | 79 fps in place of 83 |
 
-A rented processor core is several times slower than this Mac's, so expect 20 to 40% there. That is a guess until a server runs.
+The rented server in Frankfurt with 8 players, driven from the owner's Mac about 100 ms away: 8% of its one core, 400 MB at most, others at most 0.11 m uneven, by UDP and by web socket alike.
+
+To see how it is doing (who joined, players, load):
+```bash
+ssh root@45.151.74.128 journalctl -u bokom-game -n 40 --no-pager -o cat
+```
 
 ## Not there yet
 Races together, damage, police, voice. Voice chat would be a problem of its own in the UAE, which restricts internet calls.

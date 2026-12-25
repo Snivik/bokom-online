@@ -82,6 +82,10 @@ func _heard(_who: int, packet: PackedByteArray) -> void:
 			moving = said.map
 		Wire.CHOOSER:
 			chooser = int(said.id)
+		Wire.HIT:
+			var hit := Wire.read_hit(packet)
+			if hit and others.has(hit[0]):
+				others[hit[0]].hit_me(hit[1], hit[2], car)
 		Wire.PONG:
 			time.answer(packet)
 		Wire.WORLD:
@@ -113,6 +117,10 @@ func tick(delta: float) -> void:
 	if id and _tell <= 0.0:
 		_tell = maxf(_tell + 1.0 / Online.STATES, 0.0)
 		link.tell(1, Wire.state(Friend.state_of(car, sim.shared)))
+		for friend: Friend in others.values():
+			var dealt := friend.dealt()
+			if dealt:
+				link.tell(1, Wire.hit(friend.id, dealt[0], dealt[1]), true)
 
 
 func leave() -> void:

@@ -3,7 +3,7 @@ extends Node
 ## Asks the lobby which servers are open. Runs only while the menu shows them.
 
 ## Where the lobby is, unless --lobby= says otherwise.
-const HOME := "http://127.0.0.1:24650"
+const HOME := "http://45.151.74.128:24650"
 const EVERY := 4.0
 
 signal changed

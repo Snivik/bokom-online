@@ -1,6 +1,6 @@
 extends Check
 ## Playing together: messages, guessing where others are, the server and the real game.
-##   godot --headless --path game -s res://tests/net_test.gd -- wire guess host game web
+##   godot --headless --path game -s res://tests/net_test.gd -- wire guess hits host game web
 
 const FRAME := 1.0 / 60.0
 
@@ -11,7 +11,7 @@ var _at := Time.get_ticks_usec()
 func _init() -> void:
 	var wanted := OS.get_cmdline_user_args()
 	port = 25000 + OS.get_process_id() % 20000
-	for part: String in ["wire", "guess", "host", "game", "web"]:
+	for part: String in ["wire", "guess", "hits", "host", "game", "web"]:
 		if wanted.is_empty() or part in wanted:
 			await call("_" + part)
 	done()
@@ -54,6 +54,8 @@ func _wire() -> void:
 		Wire.read_world(junk)
 		Wire.heard(junk)
 	check(taken == 0, "nonsense does no harm")
+	var hit := Wire.read_hit(Wire.hit(200, Vector2(-9000.5, 120.25), -4000.0))
+	check(hit == [200, Vector2(-9000.5, 120.25), -4000.0] and Wire.read_hit(Wire.hit(1, Vector2(NAN, 0), 0)).is_empty() and Wire.read_hit(Wire.hit(1, Vector2(1e9, 0), 0)).is_empty(), "hits are passed on, impossible ones are not")
 	check(Wire.line("  Серёга\n\u202e\u200b!  ") == "Серёга!" and Wire.line("x".repeat(99)).length() == 20 and Wire.line(5) == "", "names are cleaned")
 	check(Lobby.typed(" 203.0.113.7:99 ") == ["203.0.113.7", 99] and Lobby.typed("cats.example") == ["cats.example", Wire.PORT] and Lobby.typed("http://x") == [] and Lobby.typed("a b") == [] and Lobby.typed("[::1]:5") == ["::1", 5], "typed addresses")
 
@@ -100,6 +102,98 @@ func _guess() -> void:
 				jerk = maxf(jerk, guess.at.distance_to(before) - 32.0 / 120.0)
 			before = guess.at
 		check(sum / many < 0.10 + late * 3.0 and worst < 1.0 + late * 22.0 and jerk < 0.12, "%d ms late: %.2f m off on average, %.1f m at worst, no step more than %.2f m too long" % [late * 1000, sum / many, worst, jerk])
+
+
+func _hits() -> void:
+	var plan := TownPlan.of("estate")
+	var start := Vector2.ZERO # on a straight road
+	var way := Vector2.ZERO
+	for edge in plan.edges:
+		for lanes: Array in edge.lanes:
+			for track: Track in lanes:
+				if start or track.length < 110.0 or track.heading(20.0).dot(track.heading(90.0)) < 0.9999:
+					continue
+				way = track.heading(55.0)
+				if range(-30, 41, 5).all(func(k: int) -> bool: return plan.edge(track.at(55.0) + way * k, 0) < -1.6):
+					start = track.at(55.0)
+	for late: float in [0.02, 0.06, 0.14]:
+		var least := INF
+		var most := 0.0
+		for n in 60:
+			var share := _one_hit(plan, start, way, late, n)
+			least = minf(least, share)
+			most = maxf(most, share)
+		check(least > 0.7 and most < 1.4, "%d ms late: 60 hits are felt alike on both sides (%.2f to %.2f)" % [late * 1000, least, most])
+
+
+## One hit between two computers with a line of `late` seconds between them: what the one who is hit
+## gains, as a share of what the other loses.
+func _one_hit(plan: TownPlan, start: Vector2, way: Vector2, late: float, n: int) -> float:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = n * 7919 + 1
+	var sims: Array[Sim] = []
+	var cars: Array[FreeCar] = []
+	var friends: Array[Friend] = []
+	for i in 2:
+		var sim := Sim.new(plan, null)
+		var car := FreeCar.new(plan)
+		sim.cars.append(car)
+		var friend := Friend.new(plan, 1 - i)
+		sim.friends.append(friend)
+		sim.cars.append(friend.car)
+		sims.append(sim)
+		cars.append(car)
+		friends.append(friend)
+	var fast := dice.randf_range(8.0, 16.0)
+	cars[0].place(start - way * (fast * 0.6 + 4.0), way, fast)
+	cars[1].place(start + way.orthogonal() * dice.randf_range(-0.5, 0.5), way.rotated([0.0, PI, PI * 0.5][n % 3]))
+	var phase := [dice.randf() / 60.0, dice.randf() / 60.0]
+	var wrong := [dice.randf_range(-0.004, 0.004), dice.randf_range(-0.004, 0.004)] # clocks are never quite right
+	var due := [0.0, dice.randf() / 30.0]
+	var server := dice.randf() / 30.0
+	var up := []
+	var down := []
+	var t := 0.0
+	var before := 0.0
+	var lost := 0.0 # by the one who hits, in the first moment
+	var got := 0.0 # by the one who is hit
+	var hit_at := -1.0
+	while t < 2.2:
+		t += 1.0 / 480.0
+		for m: Array in up.duplicate():
+			if m[0] <= t:
+				up.erase(m)
+				if m[3] == null:
+					down.append([maxf((floorf((t - server) * 30.0) + 1.0) / 30.0 + server, t) + late * 0.5 + dice.randf() * 0.006, m[1], m[2], null])
+				else:
+					down.append([t + late * 0.5 + dice.randf() * 0.006, m[1], m[2], m[3]])
+		for i in 2:
+			while phase[i] <= t:
+				phase[i] += 1.0 / 60.0
+				var now: float = t + wrong[i]
+				for m: Array in down.duplicate():
+					if m[0] <= t and m[1] == 1 - i:
+						down.erase(m)
+						if m[3] == null:
+							friends[i].news(m[2], now)
+						else:
+							friends[i].hit_me(m[3][0], m[3][1], cars[i])
+				sims[i].shared = now - (sims[i]._left + 1.0 / 60.0)
+				var speed := cars[i].model.velocity()
+				sims[i].advance(1.0 / 60.0)
+				if i == 0 and hit_at < 0.0 and speed.length() - cars[0].model.speed > 1.5:
+					hit_at = t
+					lost = (speed - cars[0].model.velocity()).dot(way)
+				if i == 1:
+					got = maxf(got, cars[1].model.velocity().dot(way))
+				due[i] -= 1.0 / 60.0
+				if due[i] <= 0.0:
+					due[i] += 1.0 / 30.0
+					up.append([t + late * 0.5 + dice.randf() * 0.006, i, Friend.state_of(cars[i], sims[i].shared), null])
+					var dealt := friends[i].dealt()
+					if dealt:
+						up.append([t + late * 0.5 + dice.randf() * 0.006, i, null, dealt])
+	return got / lost if lost > 0.0 else 1.0
 
 
 func _pass_time(host: Host, bots: Array, seconds: float, game: Node3D = null) -> void:

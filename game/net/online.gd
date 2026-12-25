@@ -95,6 +95,10 @@ func tell(delta: float) -> void:
 	if inside and _state_due <= 0.0:
 		_state_due = maxf(_state_due + 1.0 / STATES, 0.0)
 		link.tell(1, Wire.state(Friend.state_of(game.player, game.sim.shared)))
+		for friend: Friend in friends.values():
+			var dealt := friend.dealt()
+			if dealt:
+				link.tell(1, Wire.hit(friend.id, dealt[0], dealt[1]), true)
 
 
 func _heard_from(_who: int, packet: PackedByteArray) -> void:
@@ -103,6 +107,10 @@ func _heard_from(_who: int, packet: PackedByteArray) -> void:
 		Wire.WORLD:
 			if inside:
 				_world(packet)
+		Wire.HIT:
+			var hit := Wire.read_hit(packet)
+			if inside and hit and friends.has(hit[0]):
+				friends[hit[0]].hit_me(hit[1], hit[2], game.player)
 		Wire.PONG:
 			time.answer(packet)
 		Wire.WELCOME:
