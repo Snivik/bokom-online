@@ -40,6 +40,10 @@ Needs a Debian 12 or Ubuntu 24.04 computer (x86-64, 1 GB of free memory) that yo
 ```bash
 tools/deploy_server.sh root@ADDRESS --name="Котаны" --map=cats --players=8
 ```
+Check that data arrives in Russia and the UAE:
+```bash
+python3 tools/reach.py ADDRESS 24650 /servers
+```
 Then set `HOME` in `game/net/lobby.gd` to `http://ADDRESS:24650` and build new packages. Anyone who has the address can see the list and join.
 
 Where to rent: [research/hosting-2026-12.md](research/hosting-2026-12.md).

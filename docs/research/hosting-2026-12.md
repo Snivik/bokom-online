@@ -16,7 +16,7 @@ Measured with [Globalping](https://globalping.io) from home connections in Russi
 | Railway, web addresses | **1 of 10** | 5 of 5 | |
 | Railway, TCP proxy in Amsterdam, which a game would use | **1 of 10** | 3 of 3 | |
 
-Price in Frankfurt on 2026-12-25, without VAT: €8.49 a month for 2 GB, one core and 2 TB of traffic (KVM Starter), €4.99 for 1 GB, which would be tight. Debian 13 and Ubuntu 24 are offered. Eight players around the clock would use about 0.13 TB. The page says nothing on game servers, UDP, stock or a minimum term, so look at the order page and the terms of use first.
+Price in Frankfurt on 2026-12-25, without VAT: €8.49 a month for 2 GB, one core and 2 TB of traffic (KVM Starter), €4.99 for 1 GB, which would be tight. Debian 13 and Ubuntu 24 are offered. Eight players around the clock would use about 0.13 TB. Checked in their own pages the same day: billed monthly, [cancelled in the portal at any time](https://docs.edisglobal.com/faq/billing-lifecycle/cancel-a-service), [refundable within 24 hours](https://docs.edisglobal.com/faq/billing-lifecycle/cancellation-and-refund-policy), [no ports blocked, UDP included](https://docs.edisglobal.com/faq/ip-addresses/ports-firewalls-and-connectivity). Their [use policy](https://docs.edisglobal.com/getting-started/acceptable-use-policy) does not mention game servers. An address under attack may be [switched off](https://docs.edisglobal.com/faq/traffic-bandwidth/dos-attacks/edis-global-ddos-protection-overview).
 
 ## Railway
 - About $5 to 8 a month: [Hobby is $5 with $5 of use included](https://docs.railway.com/reference/pricing/plans), memory $10 per GB, a processor core $20.
