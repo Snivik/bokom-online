@@ -6,6 +6,7 @@ extends Node3D
 ##   godot --path game -- --shots=60:0:-4:14,-200/128/90:0:-4:0 --out=/some/folder
 ##   godot --path game -- --bench=10
 ## Pick a map with --map=estate, and skip the menu with --play=roam or an event's id.
+## Join a server with --join=address or --join=address:port, and run one with --serve (see net/host.gd).
 
 signal built
 
@@ -18,7 +19,8 @@ var types := {"errand": Errand, "race": NightRace, "rally": RallyStage, "drift":
 ## their presets in export_presets.cfg, so the project itself still starts in the menu.
 const SHARED_MAP := "cats"
 
-static var _next := {} # what to open after the scene starts afresh: map, play
+static var _next := {} # what to open after the scene starts afresh: map, play, join
+static var _server := 0 # process of the server on this computer, if you opened one
 
 var map_id := "" # empty: the last one played
 
@@ -42,6 +44,8 @@ var navigator: Navigator
 var records := Records.new()
 
 var ready_to_play := false
+var online: Online # a game with others; null when alone
+var has_place := false # online: my car has been put somewhere
 var event: TownEvent
 var event_name := ""
 var looks := {} # rival FreeCar -> CarLook
@@ -78,6 +82,9 @@ var capture: Capture # set when this run only takes pictures or measures
 
 
 func _ready() -> void:
+	if "--serve" in OS.get_cmdline_user_args(): # no game at all, only the server
+		add_child(Host.from_arguments())
+		return
 	capture = Capture.from_arguments(self)
 	roughness.frequency = 1.0
 	roughness.fractal_type = FastNoiseLite.FRACTAL_NONE
@@ -176,7 +183,13 @@ func _build() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--play="):
 			first = arg.trim_prefix("--play=")
-	if first:
+		elif arg.begins_with("--join=") and _next.is_empty():
+			var to := Lobby.typed(arg.trim_prefix("--join="))
+			if to:
+				_next = {"join": to}
+	if _next.has("join"):
+		go_online(_next.join[0], _next.join[1])
+	elif first:
 		play(first)
 	_next = {}
 
@@ -220,8 +233,67 @@ func _main_menu() -> void:
 	menu.open("main")
 
 
-## Start "roam" or one of the map's events.
+# --- With others -----------------------------------------------------------------
+
+## Join a server. If it is known to have another map, that is loaded first.
+func go_online(address: String, port: int, on_map := "") -> void:
+	leave_online()
+	if on_map and on_map != plan.map.id:
+		records.remember("map", on_map)
+		_next = {"map": on_map, "join": [address, port]}
+		TownPlan.forget()
+		get_tree().reload_current_scene()
+		return
+	online = Online.new()
+	online.my_name = Wire.line(records.remembered("name", ""))
+	add_child(online)
+	in_menu = true
+	menu.open("calling")
+	online.join(self, address, port)
+
+
+func leave_online() -> void:
+	if online:
+		online.leave()
+		online.queue_free()
+		online = null
+	has_place = false
+
+
+## Open a server on this computer, for friends in the same network, and join it.
+func host_here(on_map: String) -> void:
+	stop_server()
+	var args := PackedStringArray(["--headless"])
+	if OS.has_feature("editor"):
+		args.append_array(["--path", ProjectSettings.globalize_path("res://")])
+	var mine := Wire.line(records.remembered("name", ""))
+	args.append_array(["--", "--serve", "--map=" + on_map, "--name=" + (mine if mine else "Bokom Online")])
+	_server = OS.create_process(OS.get_executable_path(), args)
+	go_online("127.0.0.1", Wire.PORT, on_map)
+
+
+static func stop_server() -> void:
+	if _server > 0:
+		OS.kill(_server)
+	_server = 0
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		stop_server()
+
+
+func quit() -> void:
+	stop_server()
+	get_tree().quit()
+
+
+# --- What you are doing: starting and ending ----------------------------------------
+
+## Start "roam" or one of the map's events. "online" is what joining a server calls.
 func play(what: String) -> void:
+	if what != "online":
+		leave_online()
 	if glass_state.is_empty():
 		cabin.weather.get_ready()
 	leave_event()
@@ -241,7 +313,7 @@ func play(what: String) -> void:
 		add_child(event)
 		event.begin()
 		last_position = player.pose(1.0).origin
-	else:
+	elif not online:
 		hud.say("Free roam", "M: map     T: all controls     Esc: menu", 6.0)
 
 
@@ -263,6 +335,7 @@ func leave_event() -> void:
 
 
 func to_main_menu() -> void:
+	leave_online()
 	leave_event()
 	in_menu = true
 	paused = false
@@ -610,7 +683,7 @@ func _process(delta: float) -> void:
 	if not ready_to_play or capture:
 		return
 	_keep_up(delta, DisplayServer.window_is_focused())
-	if not paused:
+	if not paused or online: # nobody can stop the time for all
 		_step(minf(delta, 0.05))
 
 
@@ -618,7 +691,7 @@ func _step(delta: float, use := {}) -> void:
 	clock += delta
 	road_phase += minf(speed * 0.16, 2.6) * delta
 	if use.is_empty():
-		use = NOTHING if in_menu else _controls()
+		use = NOTHING if in_menu or paused else _controls()
 	if not driving and (use.gas > 0.0 or use.brake > 0.0 or use.steer != 0.0 or use.handbrake) and not capture:
 		_take_over()
 	if event:
@@ -629,11 +702,17 @@ func _step(delta: float, use := {}) -> void:
 	player.handbrake = use.handbrake
 	player.analog = use.analog
 	cabin.gauges.lit["parking"] = use.handbrake or in_menu
+	if online:
+		online.tick(delta)
+		if not is_inside_tree(): # off to another map
+			return
 	sim.eye = player.at()
 	var ahead := -camera.global_basis.z
 	traffic.facing = Vector2(ahead.x, ahead.z).normalized()
 	sim.advance(delta)
 	speed = player.model.speed
+	if online:
+		online.tell(delta)
 	_drive(delta)
 	town.follow(cabin.global_position)
 	skyline.follow(player.at(), player.forward(), clock, delta)
@@ -651,6 +730,8 @@ func _step(delta: float, use := {}) -> void:
 	_roadside(delta)
 	_light_cabin(delta)
 	_guide(delta)
+	if online:
+		online.show_names(camera)
 
 
 ## Tell the navigator and the map where everybody is.

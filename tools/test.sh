@@ -36,7 +36,17 @@ for part in race rally drift menu; do
 done
 run places "$GODOT" --headless --path game -s res://tests/places_test.gd & pids="$pids $!"
 run cats-start "$GODOT" --headless --path game -s res://tests/cats_test.gd -- start & pids="$pids $!"
+run lobby node --test lobby/lobby.test.mjs & pids="$pids $!"
+for part in wire guess; do
+	run "net-$part" "$GODOT" --headless --path game -s res://tests/net_test.gd -- "$part" & pids="$pids $!"
+done
 bad=0
+for pid in $pids; do wait "$pid" || bad=1; done
+# These go by the real clock, so they wait until the computer has time for them.
+pids=""
+for part in host game web; do
+	run "net-$part" "$GODOT" --headless --path game -s res://tests/net_test.gd -- "$part" & pids="$pids $!"
+done
 for pid in $pids; do wait "$pid" || bad=1; done
 [ "$bad" -eq 0 ] && echo "All tests passed" || echo "Some tests failed"
 exit "$bad"

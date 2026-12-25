@@ -1,5 +1,6 @@
 #!/bin/sh
 # Makes a zip to share:   tools/build.sh windows   or   tools/build.sh mac
+# or the server for a Linux computer:   tools/build.sh server   (tools/deploy_server.sh installs it)
 # Needs Godot's export templates of the same version: in Godot, Editor > Manage
 # Export Templates, or the .tpz file from github.com/godotengine/godot-builds.
 cd "$(dirname "$0")/.." || exit 1
@@ -8,24 +9,32 @@ command -v "$GODOT" >/dev/null || GODOT=godot
 case "$1" in
 	windows) preset=Windows; made="BokomOnline.exe" ;;
 	mac) preset=Mac; made="Bokom Online.app" ;;
-	*) echo "Usage: tools/build.sh windows|mac"; exit 1 ;;
+	server) preset=Server; made="bokom-server.x86_64" ;;
+	*) echo "Usage: tools/build.sh windows|mac|server"; exit 1 ;;
 esac
 name="BokomOnline-$1"
 out="$PWD/builds/$name"
 # Start clean, so that nothing from an older build is shared by accident.
-rm -rf "$out" "builds/$name.zip"
+rm -rf "$out" "builds/$name.zip" "builds/$name.tar.gz"
 mkdir -p "$out/licences" || exit 1
 "$GODOT" --headless --path game --import >/dev/null 2>&1
 "$GODOT" --headless --path game --export-release "$preset" "$out/$made" 2>&1 | grep -E 'ERROR|WARNING|rror:'
 if [ "$1" = mac ]; then
 	codesign --verify --deep --strict "$out/$made" || { echo "No good build was made"; exit 1; }
 else
-	[ -s "$out/$made" ] && [ -s "$out/BokomOnline.pck" ] || { echo "No build was made"; exit 1; }
+	[ -s "$out/$made" ] && [ -s "$out/${made%.*}.pck" ] || { echo "No build was made"; exit 1; }
 fi
 cp CREDITS.md "$out/CREDITS.txt"
 for car in game/car/models/*/; do cp "$car/license.txt" "$out/licences/$(basename "$car").txt"; done
 "$GODOT" --headless --path game -s "$PWD/tools/engine_licence.gd" -- "$out/licences/godot.txt" >/dev/null 2>&1
 [ -s "$out/licences/godot.txt" ] || { echo "The engine's licence is missing"; exit 1; }
+if [ "$1" = server ]; then
+	cp tools/server/* lobby/lobby.mjs "$out/" || exit 1
+	# Without the Mac's own extra files, which Linux would complain about.
+	COPYFILE_DISABLE=1 tar czf "builds/$name.tar.gz" -C builds --no-xattrs "$name" || exit 1
+	ls -lh "builds/$name.tar.gz" | awk '{print $5, $9}'
+	exit 0
+fi
 cp "tools/$1_readme.txt" "$out/README.txt"
 (cd builds && zip -qry "$name.zip" "$name" -x '*.DS_Store') || exit 1
 ls -lh "builds/$name.zip" | awk '{print $5, $9}'

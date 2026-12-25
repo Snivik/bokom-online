@@ -42,6 +42,7 @@ class Car:
 	var splashed := 0.0 # strength of a splash since last read, 0 to 1
 	var ahead := 0.0 # metres in front of the player at the last look
 	var level := 0 # as in FreeCar
+	var life := 0 # goes up whenever it starts afresh somewhere
 	var high := 0.0
 
 	func at() -> Vector2:
@@ -102,6 +103,9 @@ var awake := 9: # how many of them may be out; events can clear the streets
 			_send_away(cars[i])
 		awake = many
 var facing := Vector2.ZERO # where the player looks; zero if that is not known
+var watchers: Array = [] # on a server, which has many players: [place, facing] of each
+var slots := 0 # on a server: car n and car n + slots look alike, and nobody has both around
+var shared: SharedTraffic # in a game with others, where the server moves the cars
 var reach := 420.0 # metres from which everything is lost in the haze
 var rng := RandomNumberGenerator.new()
 var _spots := {} # 64 m cell -> places a car can start from: [edge, way, lane, u, position]
@@ -157,6 +161,7 @@ func put(car: Car, e: int, way: int, lane: int, u: float) -> void:
 	join(car, [e, way, lane])
 	car.speed = car.cruise
 	car.target = car.cruise
+	car.life = (car.life + 1) % 4
 	car.velocity = car.forward() * car.speed
 	var road := plan.edges[e].road
 	car.level = 0
@@ -195,14 +200,63 @@ func _send_away(car: Car) -> void:
 
 
 ## Would somebody at `eye` notice a car that appears or vanishes there?
-func is_seen(there: Vector2, eye: Vector2) -> bool:
+func is_seen(there: Vector2, eye: Vector2, looking := facing) -> bool:
 	var to := there - eye
 	var far := to.length()
 	if far > reach + 10.0:
 		return false
-	if far > BEHIND and to.dot(facing) < -0.15 * far:
+	if far > BEHIND and to.dot(looking) < -0.15 * far:
 		return false
 	return not plan.cover.hides(there, eye)
+
+
+## The same for everybody there is, but for one of them if wanted.
+func _is_seen_by_any(there: Vector2, eye: Vector2, but := Vector2.INF) -> bool:
+	if watchers.is_empty():
+		return is_seen(there, eye) and eye != but
+	return watchers.any(func(one: Array) -> bool: return one[0] != but and is_seen(there, one[0], one[1]))
+
+
+func _nearest(there: Vector2, eye: Vector2) -> float:
+	if watchers.is_empty():
+		return there.distance_to(eye)
+	var found := INF
+	for one: Array in watchers:
+		found = minf(found, there.distance_to(one[0]))
+	return found
+
+
+## Is a car that looks like this one already around there?
+func _has_twin(i: int, there: Vector2) -> bool:
+	for k in range(i % slots, awake, slots):
+		if k != i and cars[k].out and cars[k].where.distance_to(there) < reach + 60.0:
+			return true
+	return false
+
+
+## On a server: a car goes when nobody has it around, and comes to whoever lacks one like it.
+func _share_out(i: int) -> void:
+	var car := cars[i]
+	if car.out:
+		var away := _nearest(car.where, Vector2.ZERO)
+		var hidden := away > NEAREST and not _is_seen_by_any(car.where, Vector2.ZERO)
+		car.lost = car.lost + 1 if hidden and away > LEFT else 0
+		if away > reach + 60.0 or car.lost > 5 or (hidden and _has_twin(i, car.where)):
+			_send_away(car)
+	if not car.out:
+		var first := rng.randi() % watchers.size()
+		for k in watchers.size():
+			var eye: Vector2 = watchers[(first + k) % watchers.size()][0]
+			if not _has_twin(i, eye):
+				_start_afresh(car, eye)
+				return
+
+
+## On a server: somebody has just come to this place, or was put there.
+func arrive(eye: Vector2) -> void:
+	for i in awake:
+		if not cars[i].out and not _has_twin(i, eye):
+			_start_afresh(cars[i], eye, 45.0, false)
 
 
 ## The player has just been put here: give the streets around their cars.
@@ -230,7 +284,7 @@ func _start_afresh(car: Car, eye: Vector2, nearest := NEAREST, unseen := true) -
 	for attempt in mini(near.size(), 14):
 		var spot: Array = near[rng.randi() % near.size()]
 		var away: float = eye.distance_to(spot[4])
-		if away < nearest or away > far or (unseen and is_seen(spot[4], eye)):
+		if minf(away, _nearest(spot[4], eye)) < nearest or away > far or _is_seen_by_any(spot[4], eye, Vector2.INF if unseen else eye):
 			continue
 		if cars.any(func(other: Car) -> bool: return other.out and other != car and other.where.distance_squared_to(spot[4]) < 900.0) or _others.any(func(other: FreeCar) -> bool: return other.at().distance_squared_to(spot[4]) < 3600.0):
 			continue
@@ -272,13 +326,20 @@ func _follow_lane(car: Car) -> void:
 ## One fixed step. `others` are the cars with a driver; `eye` is where the player is.
 func tick(dt: float, others: Array, eye: Vector2) -> void:
 	_others = others
+	if shared:
+		shared.step(dt, others)
+		return
 	_thinking += 1
-	if _was.distance_to(eye) > 60.0:
-		_fill(eye)
-	_was = eye
+	if watchers.is_empty():
+		if _was.distance_to(eye) > 60.0:
+			_fill(eye)
+		_was = eye
 	for i in awake:
 		var car := cars[i]
-		if (_thinking + i * 9) % 60 == 0:
+		if watchers:
+			if (_thinking + i * 9) % 60 == 0:
+				_share_out(i)
+		elif (_thinking + i * 9) % 60 == 0:
 			var away := car.where.distance_to(eye)
 			car.lost = car.lost + 1 if away > LEFT and not is_seen(car.where, eye) else 0
 			if not car.out or away > reach + 60.0 or car.lost > 5:
@@ -292,10 +353,8 @@ func tick(dt: float, others: Array, eye: Vector2) -> void:
 		if (_thinking + i * 2) % 12 == 0:
 			_think(car)
 		move(car, dt)
-		var deep := maxf(plan.puddle_at(car.where + car.right() * 0.7, car.level), plan.puddle_at(car.where - car.right() * 0.7, car.level))
-		if deep > 0.1 and not car.in_puddle:
-			car.splashed = maxf(car.splashed, clampf(deep * car.speed / 12.0, 0.0, 1.0))
-		car.in_puddle = deep > 0.1
+		if watchers.is_empty(): # a server has nobody to splash
+			splash(car)
 		_climb(car)
 	for i in awake:
 		if not cars[i].out:
@@ -306,6 +365,20 @@ func tick(dt: float, others: Array, eye: Vector2) -> void:
 		for other: FreeCar in others:
 			if cars[i].where.distance_squared_to(other.at()) < 100.0 and absf(cars[i].high - other.high) < 2.5:
 				Bump.touch(cars[i], other)
+
+
+func splash(car: Car) -> void:
+	var deep := maxf(plan.puddle_at(car.where + car.right() * 0.7, car.level), plan.puddle_at(car.where - car.right() * 0.7, car.level))
+	if deep > 0.1 and not car.in_puddle:
+		car.splashed = maxf(car.splashed, clampf(deep * car.speed / 12.0, 0.0, 1.0))
+	car.in_puddle = deep > 0.1
+
+
+## Between solo play and a game with others: nobody is on the streets any more.
+func clear() -> void:
+	for car in cars:
+		_send_away(car)
+	_was = Vector2.INF
 
 
 func _climb(car: Car) -> void:
@@ -433,8 +506,11 @@ func _slide(car: Car, dt: float, eye: Vector2) -> void:
 				join(car, spot)
 				car.speed = 0.0
 				return
-	if car.rest > 12.0 and car.where.distance_to(eye) > NEAREST and not is_seen(car.where, eye):
-		_start_afresh(car, eye)
+	if car.rest > 12.0 and _nearest(car.where, eye) > NEAREST and not _is_seen_by_any(car.where, eye):
+		if watchers:
+			_send_away(car)
+		else:
+			_start_afresh(car, eye)
 
 
 ## Give every car a body and lamps.

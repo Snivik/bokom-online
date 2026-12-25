@@ -1,0 +1,25 @@
+[Unit]
+Description=Bokom Online lobby, the list of servers
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+EnvironmentFile=/etc/bokom.env
+Environment=PORT=24650
+ExecStart=/usr/bin/env node /opt/bokom/lobby.mjs
+Restart=always
+RestartSec=5
+MemoryMax=200M
+DynamicUser=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

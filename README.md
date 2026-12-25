@@ -4,7 +4,7 @@ A multiplayer, free-roam winter driving game set at night in a snowbound Moscow 
 
 It grows out of [Bokom](docs/reference-bokom.md), a single-player browser drift game.
 
-**Status:** a whole town to drive in, with a night race, a rally stage and a drift contest. It is single player so far. Playing together (milestone 1) is next. The engine is Godot 4.8, and the game is in `game/`.
+**Status:** a whole town to drive in, with a night race, a rally stage and a drift contest. Up to 8 friends can drive around together; races are for one so far. The engine is Godot 4.8, and the game is in `game/`.
 
 | Read | For |
 |---|---|
@@ -33,6 +33,7 @@ The game opens with a menu:
 | **Night race** | Two laps of the estate, 2.2 km each, against five locals and ordinary traffic |
 | **Rally stage** | 4.7 km through the forest, the garages and the dachas against the clock, with every bend called out |
 | **Drift contest** | 90 seconds in the supermarket car park. Long, fast slides score, lamp posts count double, snowbanks take the points back |
+| **With friends** | Join a server and drive around together, see [docs/multiplayer.md](docs/multiplayer.md) |
 
 In an event, the phone on the dashboard shows the way. Best results are kept on your computer.
 

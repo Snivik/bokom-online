@@ -3,11 +3,15 @@
 ## Accepted (owner, 2026-12-24)
 Multiplayer is first class. Single player is a self-hosted multiplayer game: the same server, running locally.
 
-## Proposed
-- **Each player's computer simulates that player's own car,** so steering never feels laggy. The server checks speed and position for plausibility and passes the state on.
-- **The server owns everything shared:** traffic, public transport, police, damage, repairs, races, weather and time.
+## Built (2026-12-25)
+- **Each player's computer simulates that player's own car,** so steering never feels laggy. The server checks that speed and position make sense and passes the state on, 30 times a second.
+- **The server owns everything shared:** so far that is the traffic and the map. Public transport, police, races, weather and time belong there too when they come.
 - **Other cars are smoothed and predicted** a little ahead from their last known motion.
-- **Car-to-car hits** are the hard part, because each side sees the other slightly late. Milestone 1 tests this early.
+- **In a hit, each computer works out its own car only.** Both agree within half a metre afterwards, but whether it feels fair is for people to say.
+- **UDP first, web socket second,** on the same port number, because some providers cut one or the other.
+- **The lobby is a separate small service** that only keeps the list, so it can move or fail without touching a game.
+
+**Still open:** free roam alone and the events do not go through a local server yet. They use the same simulation without one. "Open one here" does start a local server.
 
 The trade-off: a modified client could cheat a little. That is fine for friends on self-hosted servers, and would need stricter checks for public ranked play.
 

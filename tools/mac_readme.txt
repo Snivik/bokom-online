@@ -1,5 +1,5 @@
 BOKOM ONLINE
-Sideways through a Moscow night. An early version, single player so far.
+Sideways through a Moscow night. An early version.
 It opens straight in free roam. The first start can take a minute or more and may
 look stuck, because the graphics are being prepared. Later starts are quicker.
 
@@ -21,6 +21,10 @@ F    Washer fluid                      R       Back on the road
 M    Map                               Mouse   Look around
 Esc  Menu: races and the other map     Tab     Sliders for the windows
 A gamepad works too.
+
+WITH FRIENDS
+Esc, Main menu, With friends. Type your name, then choose a server from the list.
+You see where the others are and can bump into them. All need the same version.
 
 THE GLASS
 You start with clear windows. Without heat they freeze over from the edges, and
