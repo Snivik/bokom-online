@@ -9,12 +9,13 @@ leave out, and everything the open data does not know (heights, tunnels, what a
 building looks like). Writes streets.json and buildings.json; map.json beside
 them is written by hand. The data is (c) OpenStreetMap contributors, ODbL.
 """
-import collections, heapq, json, math, sys
+import collections, gzip, heapq, json, math, os, sys
 
-data = json.load(open(sys.argv[1]))
+data = json.load((gzip.open if sys.argv[1].endswith(".gz") else open)(sys.argv[1], "rt", encoding="utf-8"))
 recipe = json.load(open(sys.argv[2]))
 LAT0, LON0 = recipe["middle"]
 W, H = recipe["size"]
+AREA = recipe.get("area", [[-W / 2 + 120, -H / 2 + 120], [W / 2 - 120, -H / 2 + 120], [W / 2 - 120, H / 2 - 120], [-W / 2 + 120, H / 2 - 120]])
 NODES, TAGS = {}, {}
 for e in data["elements"]:
     if e["type"] == "node":
@@ -124,11 +125,12 @@ def clip(runs, polygon, keep_inside):
 picked = {}
 for way in WAYS:
     t = way.get("tags", {})
-    if "highway" not in t or tail_in(way, recipe["leave_out"]) or t.get("area") == "yes":
+    if "highway" not in t or tail_in(way, recipe.get("leave_out", [])) or t.get("area") == "yes":
         continue
     if t["highway"] in WANTED or tail_in(way, recipe.get("also", [])):
-        kind = recipe.get("kinds", {}).get(t.get("name", ""), kind_of(way))
-        runs = clip([way["nodes"]], recipe["area"], True)
+        kinds = recipe.get("kinds", {}) # by the end of a way's number, or for a whole street by its name
+        kind = next((kinds[k] for k in kinds if k.isdigit() and str(way["id"]).endswith(k)), kinds.get(t.get("name", ""), kind_of(way)))
+        runs = clip([way["nodes"]], AREA, True)
         for hole in recipe.get("holes", []): # places where only some of the ways are wanted
             if (tail_in(way, hole["only"]) if "only" in hole else not tail_in(way, hole["but"])):
                 runs = clip(runs, hole["area"], False)
@@ -472,6 +474,7 @@ for row in recipe.get("called", []): # stretches that the open data leaves witho
         u = sorted(to_line(NODES[way["nodes"][k]], piece["line"])[1] for k in (0, -1))
         streets["roads"][i].setdefault("called", []).append([round(u[0], 1), round(u[1], 1), row["name"]])
 out = sys.argv[3]
+os.makedirs(out, exist_ok=True)
 
 # Where the two halves of a wide road nearly touch, a barrier keeps them apart.
 halves = []
@@ -879,7 +882,7 @@ if len(sys.argv) > 4:
             o.append('<polygon points="%s" fill="#eee"/>' % " ".join(q(NODES[n]) for n in way["nodes"]))
         elif "railway" in t:
             o.append('<polyline points="%s" fill="none" stroke="#ddd"/>' % " ".join(q(NODES[n]) for n in way["nodes"]))
-    o.append('<polygon points="%s" fill="none" stroke="#f0f"/>' % " ".join(q(p) for p in recipe["area"]))
+    o.append('<polygon points="%s" fill="none" stroke="#f0f"/>' % " ".join(q(p) for p in AREA))
     for p in pieces:
         colour = "#999" if p.get("inner") else "#d62" if "one" in p["kind"] else "#28c"
         o.append('<polyline points="%s" fill="none" stroke="%s" stroke-opacity="0.35" stroke-width="%.1f"/>' % (" ".join(q(v) for v in p["line"]), colour, HALF[p["kind"]] * 2 * s))

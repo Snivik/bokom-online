@@ -76,6 +76,7 @@ var lower: Array[TownPlan] = [] # stretches that run under other roads, each a s
 var centre := Vector2.ZERO # of a small plan
 var mouths := [] # of a small plan, where its road comes out from under the others: middle, direction out, half width, metres that it is drawn beyond
 var words := {} # what the map says about a small plan
+var lost := PackedStringArray() # stops of a map file that no road joins, for whoever makes the map
 var picture: Image # distance to: any edge, nearest road, second road; and what kinds those are
 
 var _field: PackedFloat32Array
@@ -673,7 +674,10 @@ func way_between(from: int, to: int, shut: Array = []) -> Array:
 				open[next] = true
 	var way := []
 	if to != from and not came.has(to):
-		push_warning("No way from junction %d to %d" % [from, to])
+		var leg := "%s to %s" % [junctions[from].at.round(), junctions[to].at.round()]
+		if not leg in lost:
+			lost.append(leg)
+			push_warning("%s: no way from %s" % [map.id, leg])
 		return way
 	while to != from:
 		way.push_front([came[to][1], came[to][2]])
@@ -746,6 +750,8 @@ func route(stops: Array, closed := false, shut: Array = [], ends := false) -> Tr
 			var u := next.from + next.gaps.x + 2.0 if after[1] == 0 else next.to - next.gaps.y - 2.0
 			var leaving := next.road.track.heading(u) * (1.0 if after[1] == 0 else -1.0)
 			line.append_array(Track.turn_between(piece.points[-1], piece.heading(piece.length), next.road.track.at(u), leaving).points)
+	if line.size() < 2:
+		return Track.even([stops[0], stops[0] + Vector2.RIGHT]) # shorter than any road
 	if closed:
 		line.append(line[0])
 	var made := Track.even(line, closed)

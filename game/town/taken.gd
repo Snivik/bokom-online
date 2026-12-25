@@ -34,6 +34,8 @@ class Thing:
 
 var things: Array[Thing] = []
 var left_out: Array[String] = [] # what the lists of a map ask for and found no free ground
+var thin: Array[String] = [] # long rows of which less than half did, and rows that lost to a landmark
+var unbuilt: Array[String] = [] # houses of the data that stand right across a road
 var _in := {} # cell -> numbers of things
 var _wholes := 0
 

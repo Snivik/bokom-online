@@ -68,7 +68,7 @@ func _one(row: Dictionary, at: Vector2, number: int) -> void:
 	elif row.has("car"):
 		_car(row.car, at, GameMap.spot(row.front).normalized(), row, number)
 	elif row.has("tree"):
-		dresser.trees.append([at, float(row.tree)])
+		dresser.trees.append([at, float(row.tree), "tree at %s in the yard" % at])
 	elif row.has("light"):
 		dresser.town.omni(Vector3(at.x, plan.height(at) + float(row.high), at.y), Color(row.light[0], row.light[1], row.light[2]), row.strength, row.reach)
 	elif row.has("trim"):

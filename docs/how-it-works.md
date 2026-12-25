@@ -1,7 +1,7 @@
 # How the game works
 
 ## The town
-- `game/town/town_plan.gd` is the whole town as data: 22 roads as lists of points, open ground, junctions, lanes and puddles. To change the map, edit `ROADS`, then run the tests. Nothing in it is random between runs, so every computer builds the same town.
+- `game/town/town_plan.gd` turns a map's files ([map-format.md](map-format.md)) into numbers: roads, open ground, junctions, lanes and puddles. After changing a map run `tools/map/check.sh <id>`. Nothing in it is random between runs, so every computer builds the same town.
 - The plan bakes a picture of 2048 x 2048 m, one pixel per metre, holding the distance to the nearest road edge: negative on the road, positive in the snow. Physics, traffic, rivals and the ground shader all read it. A snowbank is simply a place where that distance passes zero.
 - `HALF`, `LANES` and the wear of each kind of road are repeated at the top of `ground.gdshader`. Change both.
 - `town.gd` draws the ground as tiles that are finer near the car. `scenery.gd` puts up everything else and keeps things from overlapping. It all builds in about a second.

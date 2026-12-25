@@ -17,12 +17,13 @@ var edges: KitEdges
 var props: KitProps
 var vehicles: KitVehicles
 var marks: KitLandmarks
-var trees := [] # [place, size]
+var trees := [] # [place, size, row it comes from]
 var _claimed := {} # what -> places, so that rules add nothing where the list has something
 var _bays: Array[Vector2] = [] # where events ask you to stop: nobody may park there
 var _fenced := {} # 4 m cells that have a fence
 var _clear := [] # [place, radius] that stays free of parked cars, such as crossings
 var _openings := [] # [place, radius] where a gate stands and no fence runs on
+var _street := "" # the one being dressed, for messages
 
 
 func _init(on: Scenery) -> void:
@@ -45,7 +46,12 @@ enum {MARKS, WALLS, BIG, POSTS, CARS, SMALL}
 
 func dress(turn: int) -> void:
 	for street: Dictionary in plan.map.data.get("dress", []):
-		var way := _way(street)
+		var way := way_of(plan, street)
+		_street = street.name
+		if way.length < 3.0:
+			if turn == MARKS:
+				town.taken.left_out.append("everything along %s: no road joins its stops" % street.name)
+			continue
 		var number := 0
 		for row: Dictionary in street.rows:
 			number += 1
@@ -55,7 +61,10 @@ func dress(turn: int) -> void:
 			if row.get("size") is Array:
 				row.size = Vector2(row.size[0], row.size[1])
 			for side: float in ([-1.0, 1.0] if row.get("side", "R") == "both" else [_side(row)]):
-				_row(way, row, side)
+				if row.get("from", row.get("at", 0.0)) is Array or row.get("from", row.get("at", 0.0)) < way.length:
+					_row(way, row, side)
+				else:
+					_miss("row %d" % number, row.get("from", row.get("at")), "%s is only %.0f m long" % [_street, way.length])
 	Spots.new(self).dress()
 	for row: Dictionary in plan.map.data.get("far", []):
 		if (row.has("mark") and turn == MARKS) or (row.has("put") and turn == BIG):
@@ -83,10 +92,15 @@ func finish() -> void:
 		made.finish()
 
 
-func _way(street: Dictionary) -> Track:
+static func way_of(plan: TownPlan, street: Dictionary) -> Track:
 	if street.has("line"): # drawn by hand, for a road without junctions that the network's routes pass by
 		return Track.through(PackedVector2Array(street.line.map(GameMap.spot)))
 	return plan.route(street.way.map(GameMap.spot), false)
+
+
+## Tell the checks that something on the list is not there, or that little of a long row is.
+func _miss(what: String, at: float, why: String, row := false) -> void:
+	(town.taken.thin if row else town.taken.left_out).append("%s at %.0f m of %s (%s)" % [what, at, _street, why])
 
 
 static func _side(row: Dictionary) -> float:
@@ -95,47 +109,68 @@ static func _side(row: Dictionary) -> float:
 
 func _row(way: Track, row: Dictionary, side: float) -> void:
 	if row.has("edge"):
+		var long := 0.0
 		for path in _paths(way, side, row.from, row.to, row.get("off", 3.4), row.edge != "kerb"):
 			edges.run(row.edge, path, row)
+			long += path.size() * 2.0
 			for p in path if row.get("off", 3.4) > 1.0 else PackedVector3Array():
 				_fenced[Vector2i((Vector2(p.x, p.z) / 4.0).floor())] = true
+		if long < (row.to - row.from) * 0.4:
+			_miss(row.edge, row.from, "%.0f m of %.0f found free ground" % [long, row.to - row.from], true)
 	elif row.has("lamp"):
-		for u in _spots(row):
+		var spots := spots_of(row)
+		var none := 0
+		for u in spots:
 			var fits := func(place: Transform3D) -> bool:
 				return lamp_fits(place) and not _has_lamp(place, row.get("every", 20.0) * 0.6)
-			_lamp(_find(way, u, side, row, fits, 7.0), row)
+			var place := _find(way, u, side, row, fits, 7.0)
+			none += int(place == Transform3D.IDENTITY and not _has_lamp(_place(way, u, side, row.get("off", 1.6), 0.0), 25.0))
+			_lamp(place, row)
+		if none * 2 > spots.size():
+			_miss(row.lamp, spots[0], "%d of %d found no free ground" % [none, spots.size()], row.has("every"))
 	elif row.has("cars"):
-		park(way, side, row)
+		if row.cars == 0: # nobody parks here, whatever the rules think
+			for u in range(int(row.from), int(row.to) + 1, 4):
+				var d := _edge(way, u, side)
+				if d < INF:
+					_clear.append([way.beside(u, (d + 1.1) * side), 3.2])
+		elif park(way, side, row) == 0 and row.cars > 0.2:
+			_miss("parked cars", row.from, "none found free ground", true)
 	elif row.has("trees"):
-		for u in _spots(row):
+		for u in spots_of(row):
 			var place := _place(way, u, side, row.get("off", 1.6), row.get("off", 1.6) + 0.5)
 			if place != Transform3D.IDENTITY:
 				var luck := absf(sin(u * 12.9898 + side * 4.1))
-				trees.append([Vector2(place.origin.x, place.origin.z) + Vector2(sin(u), cos(u * 1.7)) * 0.9, float(row.trees) * lerpf(0.75, 1.25, luck)])
+				trees.append([Vector2(place.origin.x, place.origin.z) + Vector2(sin(u), cos(u * 1.7)) * 0.9, float(row.trees) * lerpf(0.75, 1.25, luck), "trees at %.0f m of %s" % [spots_of(row)[0], _street]])
 	elif row.has("put"):
-		for u in _spots(row):
+		var told := row
+		if row.has("with"): # options that have the name of something the row says itself: the `face` of a sign
+			told = row.merged(row.with, true)
+		if told.has("pick"): # numbers in JSON are never whole
+			told = told.merged({"pick": int(told.pick)}, true)
+		for u in spots_of(row):
 			if row.put in ["zebra_pair", "gantry"]:
 				_span(way, u, row)
 				continue
-			var fits := func(place: Transform3D) -> bool: return stands_free(row.put, _turned(place, side, row), row)
+			var fits := func(place: Transform3D) -> bool: return stands_free(row.put, _turned(place, side, row), told)
 			var place := _find(way, u, side, row, fits, 40.0 if row.put == "billboard" else 14.0)
 			if place == Transform3D.IDENTITY:
-				town.taken.left_out.append("%s at %.0f, %s" % [row.put, u, way.at(u).round()])
+				_miss(row.put, u, "no free ground near %s" % way.at(u).round())
 				continue
 			if row.put == "bus_stop":
 				claim("bus_stop", Vector2(place.origin.x, place.origin.z), 0.0)
 			if row.put == "gate_leaves":
 				_openings.append([Vector2(place.origin.x, place.origin.z), 3.0])
-			props.put(row.put, _turned(place, side, row), row)
+			props.put(row.put, _turned(place, side, row), told)
 	elif row.has("mark"):
-		for u in _spots(row):
+		for u in spots_of(row):
 			var fits := func(place: Transform3D) -> bool:
 				return KitLandmarks.FEET.get(row.mark, []).all(func(foot: Array) -> bool:
 					var ring := Taken.patch(_turned(place, side, row), foot[0])
 					return Taken.on_road(plan, ring) < -0.5 and town.taken.in_the_way("prop", ring, 0.0, foot[1]) == null)
 			var place := _find(way, u, side, row, fits, 40.0)
 			if place == Transform3D.IDENTITY:
-				town.taken.left_out.append("%s at %.0f, %s" % [row.mark, u, way.at(u).round()])
+				_miss(row.mark, u, "no free ground near %s" % way.at(u).round())
 			else:
 				marks.put(row.mark, _turned(place, side, row), row)
 
@@ -143,11 +178,13 @@ func _row(way: Track, row: Dictionary, side: float) -> void:
 ## What the list says about the houses: number of the outline -> row.
 func looks_of(rings: Array[PackedVector2Array]) -> Dictionary:
 	var found := {}
+	_street = "the list `far`"
 	for row: Dictionary in plan.map.data.get("far", []):
 		if row.has("mark_on"):
 			_tell(found, rings, GameMap.spot(row.at), row, GameMap.spot(row.get("front", [0, 0])))
 	for street: Dictionary in plan.map.data.get("dress", []):
-		var way := _way(street)
+		var way := way_of(plan, street)
+		_street = street.name
 		for row: Dictionary in street.rows:
 			if row.has("house") or row.has("mark_on"):
 				var side := _side(row)
@@ -155,6 +192,7 @@ func looks_of(rings: Array[PackedVector2Array]) -> Dictionary:
 				if d == INF:
 					d = plan.kind_at(way.at(row.at)).half
 				_tell(found, rings, way.beside(row.at, (d + row.off + 2.0) * side), row, Track.right_of(way.heading(row.at)) * -side)
+	_street = "the yard"
 	for row: Dictionary in Spots.houses(plan):
 		_tell(found, rings, GameMap.spot(row.at), row, GameMap.spot(row.get("front", [0, 1])))
 	return found
@@ -173,10 +211,19 @@ func _tell(found: Dictionary, rings: Array[PackedVector2Array], at: Vector2, row
 			best = away
 			which = i
 	if which < 0:
-		push_warning("dress.json: no house at %s for %s" % [at, row])
+		town.taken.left_out.append("%s at %s m of %s (no outline within 14 m of %s)" % [row.get("house", row.get("mark_on")), row.at, _street, at.round()])
 		return
+	var told: Variant = row.get("house", row.get("mark_on"))
+	if found.has(which):
+		var taken := "%s at %s m of %s (that house is told already at %s: %s)" % [told, row.at, _street, found[which].at, found[which].told]
+		if found[which].has("mark_on") and not row.has("mark_on"): # a landmark is never painted over
+			town.taken.thin.append(taken)
+			return
+		if not row.at is Array and str(found[which].told) != str(told): # the list of a yard is the exact one and may outrank a street's
+			town.taken.left_out.append(taken)
 	row = row.duplicate(true)
 	row.front = front
+	row.told = told
 	for paint: String in ["paint", "paint2", "balconies"]:
 		if row.get("house", {}).get(paint) is Array:
 			row.house[paint] = Color(row.house[paint][0], row.house[paint][1], row.house[paint][2])
@@ -263,7 +310,7 @@ func _paths(way: Track, side: float, from: float, to: float, off: float, solid :
 
 
 ## Where along the way a row wants its things: at `at`, or every so many metres from `from` to `to`.
-static func _spots(row: Dictionary) -> Array[float]:
+static func spots_of(row: Dictionary) -> Array[float]:
 	var spots: Array[float] = []
 	if row.has("at"):
 		spots.assign(row.at if row.at is Array else [row.at])
@@ -335,12 +382,12 @@ func _span(way: Track, u: float, row: Dictionary) -> void:
 			if row.put == "zebra_pair":
 				_clear.append([p, options.width * 0.5 + 2.8])
 			return
-	town.taken.left_out.append("%s at %.0f, %s" % [row.put, u, way.at(u).round()])
+	_miss(row.put, u, "no free ground on both sides of %s" % way.at(u).round())
 
 
 ## `face`: road, driver (whoever comes along on this way), away or along.
 func _turned(place: Transform3D, side: float, row: Dictionary) -> Transform3D:
-	var turn: float = {"road": -PI * 0.5, "away": PI * 0.5, "along": PI if side > 0.0 else 0.0, "driver": 0.0 if side > 0.0 else PI}[row.get("face", "road")]
+	var turn: float = {"road": -PI * 0.5, "away": PI * 0.5, "along": PI if side > 0.0 else 0.0, "driver": 0.0 if side > 0.0 else PI}.get(row.get("face", "road"), -PI * 0.5)
 	return place * Transform3D(Basis(Vector3.UP, turn + deg_to_rad(row.get("turn", 0.0))), Vector3.ZERO)
 
 
@@ -392,7 +439,8 @@ func rule_lamp(kind: String, foot: Transform3D, led: bool, dead: bool) -> void:
 ## A row of parked cars, `cars` is the share of the places taken. `nose`: they stand across.
 ## `shy`: not where the list has put some. One that finds something in its way stands a little
 ## farther on, or not at all.
-func park(way: Track, side: float, row: Dictionary, shy := false) -> void:
+func park(way: Track, side: float, row: Dictionary, shy := false) -> int:
+	var count := 0
 	var dice := RandomNumberGenerator.new()
 	dice.seed = row.seed
 	var across: bool = row.get("nose", false)
@@ -415,8 +463,10 @@ func park(way: Track, side: float, row: Dictionary, shy := false) -> void:
 				if place != Transform3D.IDENTITY:
 					vehicles.parked(kind, place * Transform3D(Basis(Vector3.UP, askew + (PI if against and not across else 0.0)), Vector3.ZERO), look)
 					u = v
+					count += 1
 					break
 		u += step
+	return count
 
 
 ## A free place for one car, or IDENTITY.

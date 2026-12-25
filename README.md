@@ -12,6 +12,8 @@ It grows out of [Bokom](docs/reference-bokom.md), a single-player browser drift 
 | [docs/roadmap.md](docs/roadmap.md) | Milestones and what each must prove |
 | [docs/decisions/](docs/decisions/) | Choices made, with the reasons |
 | [docs/research/](docs/research/) | Facts gathered, with sources and dates |
+| [docs/map-format.md](docs/map-format.md) | What a map is made of |
+| [.claude/skills/build-map/](.claude/skills/build-map/SKILL.md) | How Claude builds a map of real streets from a route you draw: paste a map link and ask for it |
 | [memory/MEMORY.md](memory/MEMORY.md) | Project memory for AI sessions |
 | [CREDITS.md](CREDITS.md) | Who made the car models, and their licences |
 

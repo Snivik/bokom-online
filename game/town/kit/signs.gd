@@ -20,6 +20,9 @@ const LAMPS := {"red": Color(1.0, 0.06, 0.03), "amber": Color(1.0, 0.50, 0.05), 
 const PLATES := {"zebra": ["square", 0.95], "parking": ["square", 0.7], "hump": ["square", 0.7], "one_way": ["square", 0.7], "bus_stop": ["tall", 0.6],
 	"main_road": ["diamond", 0.98], "give_way": ["down", 1.04], "children": ["up", 1.04], "slippery": ["up", 1.04]}
 
+## All that draw_face knows; <N> is a number.
+const FACES := ["speed_<N>", "no_stopping", "no_entry", "keep_right", "keep_left", "keep_both", "right_only", "straight_only", "main_road", "give_way", "children", "slippery", "zebra", "parking", "hump", "one_way", "bus_stop"]
+
 var picture: PropPrint
 
 

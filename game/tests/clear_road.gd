@@ -1,5 +1,5 @@
 extends Check
-## Does anything between 0.4 and 2.6 m high stand on a road? Needs a window,
+## Does anything stand on a road between 0.4 and 2.6 m above it? Needs a window,
 ## because without one the engine forgets where scattered objects are:
 ##   godot --path game -s res://tests/clear_road.gd -- estate
 func _init() -> void:
@@ -15,8 +15,12 @@ func _init() -> void:
 		elif node is MultiMeshInstance3D:
 			mesh = node.multimesh.mesh
 			for i in node.multimesh.instance_count: places.append(node.global_transform * node.multimesh.get_instance_transform(i))
-		if not mesh or (node.material_override is ShaderMaterial and node.material_override.shader.resource_path.ends_with("ground.gdshader")): continue
+		var look: Material = node.material_override if node.material_override else mesh.surface_get_material(0) if mesh and mesh.get_surface_count() else null
+		var shader: String = look.shader.resource_path.get_file().get_basename() if look is ShaderMaterial else ""
+		if not mesh or shader.begins_with("ground") or shader == "halo": continue # a halo is only light
 		if mesh.get_aabb().size.length() > 600.0: continue
+		# Walls that hold up the land stand right beside a sunken lane; places_test measures those.
+		var may := 0.75 if shader.begins_with("kit_edge") or shader.begins_with("kit_mark") else 0.35
 		var points := PackedVector3Array()
 		var faces := mesh.get_faces()
 		var hop := maxi(3, int(faces.size() / 3 / 220) * 3)
@@ -27,10 +31,10 @@ func _init() -> void:
 		for place: Transform3D in places:
 			for p in points:
 				var w := place * p
-				if w.y > 0.4 and w.y < 2.6 and plan.edge(Vector2(w.x, w.z)) < -0.35:
-					var name := "%s %s" % [node.get_parent().name if node.name.begins_with("@") else node.name, (node.material_override if node.material_override else mesh.surface_get_material(0))]
-					name = name.left(60) + " size " + str(mesh.get_aabb().size.snapped(Vector3.ONE * 0.1))
-					bad[name] = bad.get(name, []) + [Vector2(w.x, w.z).round()] if bad.get(name, []).size() < 6 else bad[name]
+				var above := w.y - plan.height(Vector2(w.x, w.z))
+				if above > 0.4 and above < 2.6 and plan.edge(Vector2(w.x, w.z)) < -may:
+					var name := "%s %s, size %s" % [node.name if not node.name.begins_with("@") else "", shader if shader else str(look), mesh.get_aabb().size.snapped(Vector3.ONE * 0.1)]
+					bad[name] = bad.get(name, []) + ["%s, %.1f m from the edge, %.1f above" % [Vector2(w.x, w.z).round(), -plan.edge(Vector2(w.x, w.z)), above]] if bad.get(name, []).size() < 6 else bad[name]
 					break
 	for b in bad: print(b, " ", bad[b])
 	check(bad.is_empty(), "nothing stands on a road %s" % [bad.keys() if bad else ""])
