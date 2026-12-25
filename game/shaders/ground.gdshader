@@ -108,11 +108,13 @@ void fragment() {
 	SPECULAR = mix(SPECULAR, 0.55, max(soaked, water));
 	worn = max(worn, water * (1.0 - floes));
 
-	// Small relief: crumbly snow, smooth ice.
+	// Small relief: snow pressed by tyres and wind, smooth ice. Headlights graze it
+	// at a low angle, which exaggerates every bump, so it is gentle and has two sizes.
 	float step_by = 0.35;
-	float hx = texture(noise, (world.xz + vec2(step_by, 0.0)) * 0.9).r - fine;
-	float hz = texture(noise, (world.xz + vec2(0.0, step_by)) * 0.9).r - fine;
-	vec3 bump = vec3(-hx, 0.0, -hz) * mix(0.55, 0.05, worn);
+	vec2 slope = vec2(texture(noise, (world.xz + vec2(step_by, 0.0)) * 0.9).r, texture(noise, (world.xz + vec2(0.0, step_by)) * 0.9).r) - fine;
+	vec2 broad = vec2(texture(noise, (world.xz + vec2(0.9, 0.0)) * 0.11).r, texture(noise, (world.xz + vec2(0.0, 0.9)) * 0.11).r) - mid;
+	vec2 lean = slope * mix(0.17, 0.05, road) + broad * 0.22;
+	vec3 bump = -vec3(lean.x, 0.0, lean.y) * mix(1.0, 0.2, worn);
 	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(bump, 0.0)).xyz);
 
 	// Snow crystals that catch the lamps.

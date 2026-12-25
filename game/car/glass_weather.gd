@@ -39,7 +39,6 @@ func set_state(state: String) -> void:
 	fog = {"foggy": 0.85, "highway": 0.15}.get(state, 0.0)
 
 
-## The switch goes off, low, high and round again.
 ## The start of an event: the engine is up to temperature and the glass scraped clean.
 func get_warm() -> void:
 	engine_heat = 1.0
@@ -50,6 +49,7 @@ func get_warm() -> void:
 	fog = minf(fog, 0.1)
 
 
+## The switch goes off, low, high and round again.
 func next_heater() -> void:
 	heater = (heater + 1) % WARMTH.size()
 

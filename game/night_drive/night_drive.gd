@@ -53,6 +53,11 @@ var last_position := Vector3.ZERO
 var roughness := FastNoiseLite.new()
 var paused := false
 var env := Environment.new()
+var _lines := 1080.0 # drawn, before upscaling
+var _pace := 1.0 / 60.0 # seconds per frame lately
+var _slow := 0.0 # seconds it has been too slow
+var _pace_before := 0.0 # when the lines were last cut
+var _useless := 0 # steps in a row that did not help
 var dazzle := 0.0 # how blinded you are by headlights, 0 to 1
 var bounce := 0.0 # body dropping into holes, in metres
 var bounce_speed := 0.0
@@ -119,7 +124,7 @@ func _build() -> void:
 		in_menu = false
 		capture.run.call_deferred()
 		return
-	menu.open("main")
+	_main_menu()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--play="):
 			play(arg.trim_prefix("--play="))
@@ -132,8 +137,16 @@ func _park() -> void:
 	last_position = player.pose(1.0).origin
 
 
+func _main_menu() -> void:
+	if glass_state.is_empty():
+		cabin.weather.set_state("clear") # so the tree can be seen behind the menu
+	menu.open("main")
+
+
 ## Start "roam", "race", "rally" or "drift".
 func play(what: String) -> void:
+	if what == "roam" and menu.page == "main" and glass_state.is_empty():
+		cabin.weather.set_state("frozen") # you have just got into a cold car
 	leave_event()
 	in_menu = false
 	paused = false
@@ -178,7 +191,7 @@ func to_main_menu() -> void:
 	sim.autopilot = null
 	player.towed = false
 	_park()
-	menu.open("main")
+	_main_menu()
 
 
 func pause(on: bool) -> void:
@@ -210,11 +223,42 @@ func _others() -> Array:
 	return found
 
 
+## Fewer lines when the computer cannot keep up: smooth matters more than sharp
+## at speed. Goes down in small steps and stays there, because every change is
+## itself a short hitch. A step that does not help is undone, and after three of
+## those it stops trying: then it is not the picture that is slow.
+func _keep_up(delta: float, in_front: bool) -> void:
+	if delta > 0.2 or not in_front or _useless >= 3: # loading, or in the background
+		_slow = 0.0
+		return
+	var refresh := DisplayServer.screen_get_refresh_rate() # a 40 Hz screen is not a slow computer
+	var enough := minf(56.0, refresh * 0.93) if refresh > 0.0 else 56.0
+	_pace = lerpf(_pace, delta, 0.05)
+	_slow += delta
+	if _pace_before > 0.0: # did the last step help?
+		if _slow > 1.2:
+			if _pace > _pace_before * 0.97:
+				_lines /= 0.9
+				_useless += 1
+				_sharpness()
+			else:
+				_useless = 0
+			_pace_before = 0.0
+			_slow = 0.0
+	elif _pace < 1.0 / enough:
+		_slow = 0.0
+	elif _slow > 2.0 and _lines > 640.0:
+		_pace_before = _pace
+		_slow = 0.0
+		_lines *= 0.9
+		_sharpness()
+
+
 ## Draw at about 1080 lines and upscale, so high-density screens stay smooth.
 func _sharpness() -> void:
 	var view := get_viewport()
 	var tall := float(DisplayServer.window_get_size().y)
-	view.scaling_3d_scale = clampf(1080.0 / tall, 0.4, 1.0)
+	view.scaling_3d_scale = clampf(_lines / tall, 0.4, 1.0)
 	view.scaling_3d_mode = Viewport.SCALING_3D_MODE_METALFX_SPATIAL if OS.get_name() == "macOS" else Viewport.SCALING_3D_MODE_FSR
 
 
@@ -476,6 +520,7 @@ func _past_rest(trigger: float) -> float:
 func _process(delta: float) -> void:
 	if not ready_to_play or capture:
 		return
+	_keep_up(delta, DisplayServer.window_is_focused())
 	if not paused:
 		_step(minf(delta, 0.05))
 
@@ -503,7 +548,7 @@ func _step(delta: float, use := {}) -> void:
 	traffic.draw()
 	for car: FreeCar in looks:
 		looks[car].show_at(car.pose(sim.between()), 2.4 if car.brakes > 0.1 or car.held else 1.0, car.rolled)
-	if glass_state.is_empty():
+	if glass_state.is_empty() and menu.page != "main":
 		cabin.weather.tick(delta, speed, cabin.blades.keeps_off())
 	cabin.tick(delta, clock)
 	_roadside(delta)

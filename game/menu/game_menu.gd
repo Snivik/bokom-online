@@ -148,7 +148,12 @@ func _paint() -> void:
 		"main":
 			Look.write(_picture, Vector2(110, 290), "BOKOM ONLINE", 150, Look.PALE, 0.0, true)
 			Look.write(_picture, Vector2(114, 340), "Sideways through a Moscow night", 30, Look.DIM)
-			Look.write(_picture, Vector2(136, 850), _about, 26, Look.PALE)
+			for pass_by in 2: # dark edge first, then the words
+				var where := Vector2(136, 850)
+				if pass_by == 0:
+					_picture.draw_multiline_string_outline(Look.face(), where, _about, HORIZONTAL_ALIGNMENT_LEFT, 500, 26, -1, 5, Color(0, 0, 0, 0.6))
+				else:
+					_picture.draw_multiline_string(Look.face(), where, _about, HORIZONTAL_ALIGNMENT_LEFT, 500, 26, -1, Look.PALE)
 		"pause":
 			Look.write(_picture, Vector2(110, 330), "PAUSED", 120, Look.PALE, 0.0, true)
 		"results":
