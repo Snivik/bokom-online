@@ -12,7 +12,7 @@ signal built
 const CRUISE := [10.0, 16.0, 24.0] # keys 1, 2 and 3
 const CABIN_LAMPS := 5
 const EXPOSURE := 1.15
-var types := {"race": NightRace, "rally": RallyStage, "drift": DriftContest} # kinds of event
+var types := {"errand": Errand, "race": NightRace, "rally": RallyStage, "drift": DriftContest} # kinds of event
 
 static var _next := {} # what to open after the scene starts afresh: map, play
 
@@ -33,6 +33,7 @@ var wake := Wake.new()
 var player: FreeCar
 var menu := GameMenu.new()
 var hud := Hud.new()
+var desk := GlassDesk.new()
 var navigator: Navigator
 var records := Records.new()
 
@@ -57,6 +58,8 @@ var last_position := Vector3.ZERO
 var roughness := FastNoiseLite.new()
 var paused := false
 var env := Environment.new()
+var skyline: Skyline
+var mist := FogVolume.new() # drifting banks of it around the car
 var _lines := 1080.0 # drawn, before upscaling
 var _pace := 1.0 / 60.0 # seconds per frame lately
 var _slow := 0.0 # seconds it has been too slow
@@ -128,7 +131,7 @@ func _build() -> void:
 	_lights()
 	await breathe.call(0.9)
 	add_child(traffic)
-	traffic.setup(plan, 9, GameMap.spot(plan.map.data.start.at))
+	traffic.setup(plan, maxi(9, plan.map.data.get("traffic", []).size()), GameMap.spot(plan.map.data.start.at))
 	traffic.build(town, _beam_pattern())
 	add_child(spray)
 	spray.build(town)
@@ -136,10 +139,16 @@ func _build() -> void:
 	player = FreeCar.new(plan)
 	sim.cars.append(player)
 	_park()
+	desk.use(cabin)
+	add_child(desk)
+	if not capture and DisplayServer.get_name() != "headless":
+		cabin.weather.settings.load_saved()
+		desk.keeps = true
+		for arg in OS.get_cmdline_user_args():
+			if arg == "--clear-glass":
+				cabin.weather.settings.always_clear = true
 	if glass_state:
-		cabin.weather.set_state(glass_state)
-		for i in 240: # as if the wipers had been running
-			cabin.blades.tick(1.0 / 60.0, clock - 4.0 + i / 60.0)
+		age_glass(glass_state.split("/"))
 	if not capture:
 		sound = CabinSound.new()
 		add_child(sound)
@@ -160,6 +169,31 @@ func _build() -> void:
 	_next = {}
 
 
+## A state of the windows for pictures: its name, and if wanted heater, speed in m/s, seconds
+## driven like that and seconds of washer at the end, as in "ready/1/25/60/2".
+func age_glass(how: PackedStringArray) -> void:
+	var weather := cabin.weather
+	weather.set_state(how[0])
+	if how[0] == "ready":
+		weather.get_ready()
+	if how.size() > 1:
+		weather.heater = int(how[1])
+	var fast := float(how[2]) if how.size() > 2 else 0.0
+	var seconds := float(how[3]) if how.size() > 3 else 4.0
+	var washed := float(how[4]) if how.size() > 4 else 0.0
+	for i in int(seconds * 60.0):
+		var now := clock - seconds + i / 60.0
+		if how.size() > 1:
+			weather.squirting = float(washed > 0.0 and now > clock - washed - 1.0 and now < clock - 1.0)
+			weather.tick(1.0 / 60.0, fast)
+			cabin.ran += (0.04 + fast * 0.020) / 60.0
+		cabin.blades.tick(1.0 / 60.0, now, weather.ice_wiped if i % 20 == 0 else cabin.drag)
+		cabin.drag = weather.ice_wiped if i % 20 == 0 else cabin.drag
+		if how[0] != "frozen" or how.size() > 1:
+			weather.wipe(cabin.blades)
+	weather.squirting = 0.0
+
+
 # --- What you are doing ---------------------------------------------------------
 
 func _park() -> void:
@@ -176,8 +210,8 @@ func _main_menu() -> void:
 
 ## Start "roam" or one of the map's events.
 func play(what: String) -> void:
-	if what == "roam" and menu.page == "main" and glass_state.is_empty():
-		cabin.weather.set_state("frozen") # you have just got into a cold car
+	if glass_state.is_empty():
+		cabin.weather.get_ready()
 	leave_event()
 	in_menu = false
 	paused = false
@@ -195,12 +229,12 @@ func play(what: String) -> void:
 		add_child(event)
 		event.begin()
 		last_position = player.pose(1.0).origin
-		cabin.weather.get_warm()
 	else:
 		hud.say("Free roam", "M: map     T: all controls     Esc: menu", 6.0)
 
 
 func leave_event() -> void:
+	desk.hide()
 	if event:
 		event.leave()
 		event.queue_free()
@@ -231,6 +265,7 @@ func pause(on: bool) -> void:
 	if in_menu:
 		return
 	paused = on
+	desk.hide()
 	if on:
 		menu.open("pause")
 	else:
@@ -296,17 +331,9 @@ func _sharpness() -> void:
 
 
 func _environment() -> void:
-	var sky_material := ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = Color(0.010, 0.011, 0.020)
-	sky_material.sky_horizon_color = Color(0.040, 0.028, 0.026)
-	sky_material.sky_curve = 0.25
-	sky_material.ground_horizon_color = Color(0.030, 0.019, 0.015)
-	sky_material.ground_bottom_color = Color(0.010, 0.008, 0.008)
-	sky_material.sun_angle_max = 0.0
-	var sky := Sky.new()
-	sky.sky_material = sky_material
+	skyline = Skyline.new(plan.map.data.get("skyline", {}), town.noise)
 	env.background_mode = Environment.BG_SKY
-	env.sky = sky
+	env.sky = skyline.sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_energy = 0.75
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
@@ -314,8 +341,15 @@ func _environment() -> void:
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.036, 0.027, 0.028)
 	env.fog_light_energy = 0.8
-	env.fog_density = 0.0062
-	env.fog_sky_affect = 0.65
+	# The view distance: there the haze has closed. Nothing is ever seen to start or
+	# end, because all things that stand in the town are drawn from beyond it.
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_density = 1.0
+	env.fog_depth_begin = 0.0
+	env.fog_depth_end = plan.map.view()
+	env.fog_depth_curve = plan.map.data.get("mist", 0.6) # lower: thicker close by
+	RenderingServer.global_shader_parameter_set("haze_end", plan.map.view())
+	env.fog_sky_affect = 0.0 # the skyline has its own
 	env.volumetric_fog_enabled = true
 	env.volumetric_fog_density = 0.0065
 	env.volumetric_fog_albedo = Color(0.92, 0.94, 1.0)
@@ -343,12 +377,16 @@ func _environment() -> void:
 	var node := WorldEnvironment.new()
 	node.environment = env
 	add_child(node)
+	mist.shape = RenderingServer.FOG_VOLUME_SHAPE_BOX
+	mist.size = Vector3(200.0, 24.0, 200.0)
+	mist.material = town.shader("mist", {"noise": town.noise, "thick": plan.map.data.get("banks", 0.11)})
+	add_child(mist)
 
 
 func _camera() -> void:
 	camera.fov = 54.0
 	camera.near = 0.04
-	camera.far = 420.0
+	camera.far = plan.map.view() * 1.3
 	camera.position = Cabin.EYE
 	cabin.add_child(camera)
 	if capture and capture.no_glass:
@@ -432,7 +470,7 @@ func _lights() -> void:
 
 # --- Controls ---------------------------------------------------------------------
 
-const NOTHING := {"steer": 0.0, "gas": 0.0, "brake": 0.0, "handbrake": false, "analog": false}
+const NOTHING := {"steer": 0.0, "gas": 0.0, "brake": 0.0, "handbrake": false, "washer": false, "analog": false}
 
 
 func _unhandled_input(event_in: InputEvent) -> void:
@@ -443,14 +481,20 @@ func _unhandled_input(event_in: InputEvent) -> void:
 		look_target.x = clampf(look_target.x, -2.3, 2.3)
 		look_target.y = clampf(look_target.y, -0.9, 0.7)
 		look_idle = 0.0
-	elif event_in is InputEventMouseButton and event_in.pressed and not paused:
+	elif event_in is InputEventMouseButton and event_in.pressed and not paused and not desk.visible:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif event_in is InputEventKey and event_in.pressed and not event_in.echo:
 		match event_in.physical_keycode:
 			KEY_1, KEY_2, KEY_3:
 				_let_go(CRUISE[event_in.physical_keycode - KEY_1])
 			KEY_P, KEY_ESCAPE:
-				pause(not paused)
+				if desk.visible:
+					desk.toggle()
+				else:
+					pause(not paused)
+			KEY_TAB:
+				if not paused:
+					desk.toggle()
 			KEY_T:
 				hud.show_controls(not hud.controls_shown)
 			KEY_M:
@@ -485,9 +529,9 @@ func _back_on_the_road() -> void:
 	if event:
 		event.rescue()
 	else:
-		var lane := plan.lane_at(player.at(), player.forward())
+		var lane := plan.lane_at(player.at(), player.forward(), player.level)
 		var track: Track = plan.edges[lane[0]].lanes[lane[1]][lane[2]]
-		player.place(track.at(lane[3]), track.heading(lane[3]))
+		player.place(track.at(lane[3]), track.heading(lane[3]), 0.0, player.level)
 	last_position = player.pose(1.0).origin
 
 
@@ -496,15 +540,14 @@ func _let_go(cruise: float) -> void:
 	if event or paused:
 		return
 	if driving:
-		var lane := plan.lane_at(player.at(), player.forward())
+		var lane := plan.lane_at(player.at(), player.forward(), player.level)
 		if absf(lane[4]) > 9.0:
 			hud.say("", "Too far from a road for that", 2.5)
 			return
 		var pilot := Traffic.Car.new()
-		traffic.put(pilot, lane[0], lane[1], lane[2], lane[3])
-		var f := pilot.track.heading(pilot.u)
-		pilot.d = lane[4]
-		pilot.turn = clampf(wrapf(player.model.yaw - atan2(f.x, -f.y), -PI, PI), -1.2, 1.2)
+		pilot.where = player.at()
+		pilot.yaw = player.model.yaw
+		traffic.join(pilot, lane)
 		pilot.speed = maxf(player.model.vx, 0.0)
 		sim.autopilot = pilot
 		player.towed = true
@@ -518,7 +561,7 @@ func _take_over() -> void:
 	driving = true
 	sim.autopilot = null
 	player.towed = false
-	player.place(player.at(), player.forward(), player.model.vx)
+	player.place(player.at(), player.forward(), player.model.vx, player.level)
 	last_position = player.pose(1.0).origin
 
 
@@ -528,7 +571,7 @@ func _controls() -> Dictionary:
 	var use := {
 		"steer": float(down.call([KEY_D, KEY_RIGHT])) - float(down.call([KEY_A, KEY_LEFT])),
 		"gas": float(down.call([KEY_W, KEY_UP])), "brake": float(down.call([KEY_S, KEY_DOWN])),
-		"handbrake": down.call([KEY_SPACE]), "analog": false}
+		"handbrake": down.call([KEY_SPACE]), "washer": down.call([KEY_F]), "analog": false}
 	for pad in Input.get_connected_joypads():
 		var stick := Input.get_joy_axis(pad, JOY_AXIS_LEFT_X)
 		if absf(stick) > 0.12:
@@ -537,6 +580,7 @@ func _controls() -> Dictionary:
 		use.gas = maxf(use.gas, _past_rest(Input.get_joy_axis(pad, JOY_AXIS_TRIGGER_RIGHT)))
 		use.brake = maxf(use.brake, _past_rest(Input.get_joy_axis(pad, JOY_AXIS_TRIGGER_LEFT)))
 		use.handbrake = use.handbrake or Input.is_joy_button_pressed(pad, JOY_BUTTON_A) or Input.is_joy_button_pressed(pad, JOY_BUTTON_RIGHT_SHOULDER)
+		use.washer = use.washer or Input.is_joy_button_pressed(pad, JOY_BUTTON_LEFT_SHOULDER)
 		var turn := Vector2(Input.get_joy_axis(pad, JOY_AXIS_RIGHT_X), Input.get_joy_axis(pad, JOY_AXIS_RIGHT_Y))
 		if turn.length() > 0.2:
 			look_target = Vector2(-turn.x * 1.9, -turn.y * 0.5)
@@ -574,16 +618,24 @@ func _step(delta: float, use := {}) -> void:
 	player.analog = use.analog
 	cabin.gauges.lit["parking"] = use.handbrake or in_menu
 	sim.eye = player.at()
+	var ahead := -camera.global_basis.z
+	traffic.facing = Vector2(ahead.x, ahead.z).normalized()
 	sim.advance(delta)
 	speed = player.model.speed
 	_drive(delta)
 	town.follow(cabin.global_position)
+	skyline.follow(player.at(), player.forward(), clock, delta)
+	RenderingServer.global_shader_parameter_set("now", clock)
+	mist.position = cabin.global_position
+	mist.material.set_shader_parameter("ground", cabin.global_position.y)
 	traffic.draw()
 	for car: FreeCar in looks:
 		looks[car].show_at(car.pose(sim.between()), 2.4 if car.brakes > 0.1 or car.held else 1.0, car.rolled)
+	cabin.wash(use.get("washer", false), delta)
 	if glass_state.is_empty() and menu.page != "main":
-		cabin.weather.tick(delta, speed, cabin.blades.keeps_off())
+		cabin.weather.tick(delta, speed, plan.sheltered(player.at(), player.level))
 	cabin.tick(delta, clock)
+	cabin.ran += (0.04 + speed * 0.020) * delta
 	_roadside(delta)
 	_light_cabin(delta)
 	_guide(delta)
@@ -594,6 +646,8 @@ func _guide(_delta: float) -> void:
 	navigator.at = player.at()
 	navigator.facing = player.forward()
 	navigator.speed = speed
+	navigator.outside = cabin.weather.settings.value.outside
+	navigator.level = player.level
 	navigator.others.clear()
 	for car: FreeCar in looks:
 		navigator.others.append(car.at())
@@ -644,7 +698,7 @@ func _roadside(delta: float) -> void:
 		if sound:
 			sound.slush(player.slush * 0.7)
 	if player.drop > 0.0:
-		bounce_speed -= player.drop * 0.30
+		bounce_speed -= player.drop * 0.13
 		if sound:
 			sound.knock(1.0 + player.drop * 3.0)
 	cabin.change.tick(delta, Vector2(-lean.x, lean.y), player.drop)
@@ -654,7 +708,7 @@ func _roadside(delta: float) -> void:
 	bounce += bounce_speed * delta
 	if sound:
 		sound.coins(cabin.change.clink)
-		sound.windows([0.0, 0.45, 1.0][cabin.weather.heater], cabin.wiper_push, cabin.blades)
+		sound.windows([0.0, 0.45, 1.0][cabin.weather.heater], cabin.wiper_push, cabin.blades, cabin.weather.squirting)
 	cabin.change.clink = 0.0
 
 
@@ -708,8 +762,8 @@ func _shake() -> float:
 
 ## Gentle movement of the body over an uneven road. `tilt` is pitch and roll from driving.
 func _sway_on_springs(pose: Transform3D, tilt: Vector2, shake: float) -> Transform3D:
-	pose.basis *= Basis.from_euler(Vector3(tilt.x + roughness.get_noise_1d(road_phase + 90.0) * 0.0040 * shake, 0.0, tilt.y + roughness.get_noise_1d(road_phase * 0.8 + 300.0) * 0.0055 * shake))
-	pose.origin.y += roughness.get_noise_1d(road_phase * 1.1) * 0.007 * shake
+	pose.basis *= Basis.from_euler(Vector3(tilt.x + roughness.get_noise_1d(road_phase + 90.0) * 0.0014 * shake, 0.0, tilt.y + roughness.get_noise_1d(road_phase * 0.8 + 300.0) * 0.0018 * shake))
+	pose.origin.y += roughness.get_noise_1d(road_phase * 1.1) * 0.0022 * shake
 	return pose
 
 
@@ -722,13 +776,13 @@ func _dress(delta: float, pose: Transform3D, head: Vector3, turn: float, wheel_t
 	last_position = pose.origin
 
 	look = look.lerp(look_target, 1.0 - exp(-delta * 16.0))
-	camera.position = Cabin.EYE + head + Vector3(roughness.get_noise_1d(road_phase * 0.7 + 500.0) * 0.003 * shake, 0, 0)
+	camera.position = Cabin.EYE + head + Vector3(roughness.get_noise_1d(road_phase * 0.7 + 500.0) * 0.001 * shake, 0, 0)
 	camera.basis = Basis.from_euler(Vector3(look.y - 0.075, look.x + turn, 0))
 	camera.force_update_transform()
 
 	cabin.wheel.rotation.z = lerpf(cabin.wheel.rotation.z, wheel_turn, 1.0 - exp(-delta * 9.0))
 	# The air freshener swings away from the push.
-	var push := Vector2(-lean.x * 0.14, -lean.y * 0.14) + Vector2(roughness.get_noise_1d(road_phase + 40.0), roughness.get_noise_1d(road_phase * 0.9 + 70.0)) * shake * 1.2
+	var push := Vector2(-lean.x * 0.14, -lean.y * 0.14) + Vector2(roughness.get_noise_1d(road_phase + 40.0), roughness.get_noise_1d(road_phase * 0.9 + 70.0)) * shake * 0.5
 	sway_speed += (push * 5.0 - sway * 62.0 - sway_speed * 1.3) * delta
 	sway = (sway + sway_speed * delta).limit_length(1.2)
 	cabin.gauges.speed = lerpf(cabin.gauges.speed, dial_speed, 1.0 - exp(-delta * 9.0))
@@ -740,7 +794,8 @@ func _dress(delta: float, pose: Transform3D, head: Vector3, turn: float, wheel_t
 	flakes.set_shader_parameter("camera_velocity", velocity)
 	flakes.set_shader_parameter("cabin_inverse", cabin.global_transform.affine_inverse())
 	flakes.set_shader_parameter("clock", clock)
-	snow.position = Vector3(pose.origin.x, 0.0, pose.origin.z)
+	flakes.set_shader_parameter("brightness", move_toward(flakes.get_shader_parameter("brightness") if flakes.get_shader_parameter("brightness") != null else 1.0, 0.0 if plan.sheltered(player.at(), player.level) else 1.0, delta * 3.0))
+	snow.position = Vector3(pose.origin.x, player.high, pose.origin.z)
 
 
 ## Aim the pool of cabin lights from the nearest street lamps, and tell the
@@ -748,8 +803,11 @@ func _dress(delta: float, pose: Transform3D, head: Vector3, turn: float, wheel_t
 func _light_cabin(delta: float) -> void:
 	var heart := cabin.global_transform * Vector3(0, 1.0, -0.25)
 	var near: Array = []
+	var roof := heart.y + 5.5 if plan.sheltered(player.at(), player.level) else INF
 	for index: int in town.lamps_near(heart):
 		var lamp := town.lamps[index]
+		if lamp.y > roof or lamp.y < heart.y: # on the other side of a bridge
+			continue
 		var flat := Vector2(lamp.x - heart.x, lamp.z - heart.z).length()
 		if flat < 130.0:
 			near.append([flat, lamp, town.lamp_colours[index]])

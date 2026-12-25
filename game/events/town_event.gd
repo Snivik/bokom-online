@@ -13,19 +13,39 @@ class Progress:
 	var u := 0.0
 	var laps := 0
 	var off := false # too far from the route
+	var lead: Track # still on the way out of a yard, see `lead_of`
+	var lead_u := 0.0
 
-	func _init(on: Track, at: Vector2, behind_line := false) -> void:
+	## `about`: metres along the route, where it passes the same place twice.
+	func _init(on: Track, at: Vector2, behind_line := false, about := -1.0, out: Track = null) -> void:
 		route = on
-		u = route.locate(at).x
+		lead = out
+		if lead:
+			lead_u = lead.locate(at).x
+			at = lead.at(lead.length)
+		u = route.locate(at, about).x
 		if behind_line and u > route.length * 0.5:
 			laps = -1
 
 	func distance() -> float:
-		return laps * route.length + u
+		return laps * route.length + u - (lead.length - lead_u if lead else 0.0)
 
 	func follow(at: Vector2) -> void:
+		if lead:
+			lead_u = lead.locate(at, lead_u, 45.0).x
+			off = lead.at(lead_u).distance_to(at) > 26.0
+			if lead_u < lead.length - 1.0:
+				var here := route.locate(at).x # some leave a yard by another gate
+				if not off or route.at(here).distance_to(at) > 8.0:
+					return
+				u = here
+				laps = -1 if here > route.length * 0.5 else 0
+			lead = null
 		var spot := route.locate(at, u, 45.0)
 		off = absf(spot.y) > 26.0 or route.at(spot.x).distance_to(at) > 26.0
+		if off: # back on the course a bit further along? A longer cut than this does not count.
+			spot = route.locate(at, u, 160.0)
+			off = route.at(spot.x).distance_to(at) > 10.0
 		if off:
 			return
 		if route.closed:
@@ -50,8 +70,20 @@ var _counted := 9
 ## The way an event goes, down the middle of the road.
 static func route_of(plan: TownPlan, from: Dictionary) -> Track:
 	var closed: bool = from.get("closed", false)
-	var way := plan.route(from.stops.map(GameMap.spot), closed, from.get("shut", []))
-	return way.starting_at(from.get("start", 0.0)) if closed else way
+	var way := plan.route(from.stops.map(GameMap.spot), closed, from.get("shut", []), not closed and plan.network)
+	return plan.trace(way.starting_at(from.get("start", 0.0))) if closed else way
+
+
+## The way from a yard, where the last car stands, to where it runs onto the route: `out` in the event's
+## file, places on real streets like `stops`. Null for an event that starts on its route.
+static func lead_of(plan: TownPlan, from: Dictionary, onto: Track) -> Track:
+	if not from.has("out"):
+		return null
+	var way := plan.route(from.out.map(GameMap.spot), false, from.get("shut", []), true)
+	var u := 0.0
+	while u < way.length - 2.0 and onto.at(onto.locate(way.at(u)).x).distance_to(way.at(u)) > 0.5:
+		u += 2.0
+	return plan.trace(way.cut(0.0, minf(u + 6.0, way.length)))
 
 
 ## The name its best result is kept under.
@@ -69,10 +101,15 @@ func begin() -> void:
 	prepare()
 	if route:
 		notes = read_notes(route)
-		game.navigator.route = route
+		game.navigator.route = on_map()
 		_mark_turns()
 	for car: FreeCar in game.sim.cars:
 		car.held = true
+
+
+## What the phone shows as the way to go.
+func on_map() -> Track:
+	return route
 
 
 func prepare() -> void:
@@ -196,9 +233,10 @@ func _mark_turns() -> void:
 	var board := MeshKit.flat(Vector3(-0.9, 0.6, 0), Vector3(0.9, 0.6, 0), Vector3(0.9, -0.6, 0), Vector3(-0.9, -0.6, 0))
 	var flares := []
 	for note in notes:
-		if note.grade > 3:
+		if note.grade > 3 or (game.plan.network and [note.u, note.to].all(func(u: float) -> bool: return game.plan.kind_at(route.at(u), route.level(u)).name == "court")): # everybody knows their own yard
 			continue
 		var middle: float = lerpf(note.u, note.to, 0.55)
+		var on := route.level(middle)
 		var incoming := route.heading(note.u - 6.0)
 		for k in 3:
 			var from := route.beside(middle, 0.0)
@@ -206,12 +244,12 @@ func _mark_turns() -> void:
 			var spot := from
 			for push in 60:
 				spot = from + out * (push * 0.8)
-				if game.plan.edge(spot) > 1.7:
+				if game.plan.edge(spot, on) > 1.7:
 					break
-			var place := Transform3D(Basis.looking_at(Vector3(incoming.x, 0, incoming.y)) * Basis.from_scale(Vector3(note.way, 1, 1)), Vector3(spot.x, 1.75, spot.y))
+			var place := Transform3D(Basis.looking_at(Vector3(incoming.x, 0, incoming.y)) * Basis.from_scale(Vector3(note.way, 1, 1)), Vector3(spot.x, 1.75 + game.plan.height(spot, on), spot.y))
 			MeshKit.add(props, board, material, place, 1, false)
 			if k == 1:
-				flares.append(Transform3D(Basis.IDENTITY, Vector3(spot.x, 2.6, spot.y)))
+				flares.append(Transform3D(Basis.IDENTITY, Vector3(spot.x, 2.6 + game.plan.height(spot, on), spot.y)))
 	_flares(flares, Color(1.0, 0.12, 0.05))
 
 
@@ -235,9 +273,10 @@ func _flares(places: Array, colour: Color) -> void:
 
 ## A banner across the road.
 func gate(u: float, text: String, colour: Color) -> void:
-	var place := route.frame(u, 0.0)
+	var on := route.level(u)
+	var place := route.frame(u, 0.0, game.plan.height(route.at(u), on))
 	var wide := 0.0
-	while wide < 14.0 and game.plan.edge(route.beside(u, wide)) < 1.2 and game.plan.edge(route.beside(u, -wide)) < 14.0:
+	while wide < 14.0 and game.plan.edge(route.beside(u, wide), on) < 1.2 and game.plan.edge(route.beside(u, -wide), on) < 14.0:
 		wide += 0.5
 	var dark := Town.paint(Color(0.05, 0.05, 0.06), 0.6)
 	for side: float in [-1.0, 1.0]:

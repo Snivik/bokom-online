@@ -9,6 +9,7 @@ extends RefCounted
 
 const FAR := 30.0 # the map does not look further than this from a road
 const CORNER := 9.0 # how generously junction corners are rounded
+const RIDGE := 1.3 # half the width of a ridge of snow between two halves of a road
 const PUDDLE_CELL := 16.0
 
 
@@ -21,12 +22,24 @@ class Road:
 	var trim := Vector2.ZERO # metres left out at either end, where it runs into another road
 	var wires := false # trolley wires above it
 	var has_sign := true
+	var gaps := Vector2.ZERO # in a ready-made network: metres its lanes stop before either end
+	var paving := false # only ground to drive on, no lanes
+	var low := Vector2(-1, -1) # from and to where it runs under other roads
+	var called := [] # stretches with a name of their own: [from, to, name]
+
+	func is_low(u: float) -> bool:
+		return u > low.x and u < low.y
+
+	func name_at(u: float) -> String:
+		for part: Array in called:
+			if u >= part[0] and u <= part[1]:
+				return part[2]
+		return name
 
 
 class Junction:
 	var at: Vector2
 	var gap := 0.0 # lanes stop this far from the middle
-	var wide := 0.0 # how far apart the roads that meet here cross each other
 	var arms := [] # [edge, 0 if it starts here or 1 if it ends here]
 
 
@@ -38,6 +51,8 @@ class Edge:
 	var b: int
 	var lanes := [[], []] # for each way: the lanes as tracks, from the left one to the right one
 	var box: Rect2
+	var gaps := Vector2.ZERO # metres that its lanes stop before either junction
+	var flows := [true, true] # for each way: does it lead somewhere, so that traffic can use it?
 
 	func length() -> float:
 		return to - from
@@ -47,18 +62,27 @@ var map: GameMap
 var kinds: Array[RoadKind] = []
 var size := Vector2i(2048, 2048) # metres, and pixels: one per metre. The middle is (0, 0).
 var lots := [] # open ground: middle, half size, corner radius
-var islands := [] # round snowy islands left standing in open ground: middle, radius
+var islands := [] # snowy islands left standing in open ground: middle, radius and, for long ones, the other end
+var standing := {} # 8 m cell -> what stands where a car can hit it; RealCity puts it there
+var ridges := [] # lines of snow with a crash barrier in them, between the halves of wide roads
+var network := false # the map brings its own junctions, with roads cut at each of them
+var cover: Cover # what houses hide
 var zones := [] # [what kind of place, Rect2], the first that fits counts
 var roads: Array[Road] = []
 var junctions: Array[Junction] = []
 var edges: Array[Edge] = []
 var puddles: Array[Dictionary] = [] # at, along (unit vector), long, wide (half sizes), deep (0 to 1), hole
+var lower: Array[TownPlan] = [] # stretches that run under other roads, each a small plan of its own
+var centre := Vector2.ZERO # of a small plan
+var mouths := [] # of a small plan, where its road comes out from under the others: middle, direction out, half width, metres that it is drawn beyond
+var words := {} # what the map says about a small plan
 var picture: Image # distance to: any edge, nearest road, second road; and what kinds those are
 
 var _field: PackedFloat32Array
 var _kinds: PackedByteArray
 var _puddle_in := {} # cell -> puddle
 var _segments := [] # [a, b, road index, half]
+var _ridges_in := {} # 16 m cell -> pieces of ridges
 var _near := {} # 64 m cell -> segment indices
 var _turns := {} # joined lanes, made when first needed
 
@@ -77,20 +101,51 @@ static func forget() -> void:
 	_made.clear()
 
 
-func _init(from: GameMap) -> void:
+func _init(from: GameMap, part := {}) -> void:
 	map = from
+	network = map.data.has("junctions")
+	for line: Array in map.data.get("dividers", []):
+		ridges.append(GameMap.line(line))
+	if part:
+		_lay_under(part)
+		return
+	for one: Dictionary in map.data.get("under", []):
+		lower.append(TownPlan.new(map, one))
 	size = Vector2i(map.data.size[0], map.data.size[1])
 	for lot: Dictionary in map.data.get("lots", []):
 		lots.append([GameMap.spot(lot.at), GameMap.spot(lot.half), float(lot.round)])
 	for island: Dictionary in map.data.get("islands", []):
-		islands.append([GameMap.spot(island.at), float(island.radius)])
+		islands.append([GameMap.spot(island.at), float(island.radius), GameMap.spot(island.get("to", island.at))])
 	for one: Dictionary in map.data.get("zones", []):
 		zones.append([one.kind, _box(one.box)])
+	_lay_relief(map.data.get("ground", []))
 	_lay_roads()
 	_find_junctions()
 	_make_edges()
 	_bake()
+	for road in roads:
+		if road.low.y > 0.0:
+			trace(road.track)
 	_place_puddles()
+	cover = Cover.new(size)
+	for house: Dictionary in map.data.get("buildings", []):
+		if house.style != "canopy" and house.floors > 1:
+			cover.add(GameMap.line(house.at))
+
+
+## Only the piece of a road that runs under others, and a little of it before and after.
+func _lay_under(part: Dictionary) -> void:
+	words = part
+	size = Vector2i(part.size[0], part.size[1])
+	centre = GameMap.spot(part.at)
+	for one: Dictionary in part.mouths:
+		mouths.append([GameMap.spot(one.at), GameMap.spot(one.out), float(one.wide), float(one.band)])
+	for row: Array in part.low:
+		var road := _road(map.data.roads[row[0]])
+		road.trim = Vector2(maxf(row[1] - 60.0, 0.0), maxf(road.track.length - row[2] - 60.0, 0.0))
+		roads.append(road)
+	_lay_relief([{"line": part.line, "wide": part.wide + 8.0, "slope": part.slope, "leans": true}])
+	_bake()
 
 
 static func _box(corners: Array) -> Rect2:
@@ -115,18 +170,12 @@ func _kind(called: String) -> RoadKind:
 
 func _lay_roads() -> void:
 	for row: Dictionary in map.data.roads:
-		var road := Road.new()
-		road.name = row.get("name", "")
-		road.kind = _kind(row.kind)
-		road.half = road.kind.half
-		road.wires = row.get("wires", false)
-		road.has_sign = row.get("sign", road.name != "")
-		var closed: bool = row.get("closed", false)
-		var knots := GameMap.line(row.points)
-		if row.has("meets"): # the map already knows its junctions
-			road.track = Track.through(knots, closed)
+		var road := _road(row)
+		if network:
 			roads.append(road)
 			continue
+		var closed: bool = row.get("closed", false)
+		var knots := GameMap.line(row.points)
 		if not closed:
 			# An end close to another road runs right up to its middle.
 			for end: int in [0, knots.size() - 1]:
@@ -138,10 +187,29 @@ func _lay_roads() -> void:
 						break
 		road.track = Track.through(knots, closed)
 		roads.append(road)
+	for one: Dictionary in map.data.get("under", []):
+		for row: Array in one.low:
+			roads[row[0]].low = Vector2(row[1], row[2])
+
+
+func _road(row: Dictionary) -> Road:
+	var road := Road.new()
+	road.name = row.get("name", "")
+	road.kind = _kind(row.kind)
+	road.half = road.kind.half
+	road.wires = row.get("wires", false)
+	road.has_sign = row.get("sign", road.name != "")
+	road.called = row.get("called", [])
+	if network:
+		road.track = Track.through(GameMap.line(row.points))
+		road.paving = row.get("paving", false)
+		if row.has("gaps"):
+			road.gaps = GameMap.spot(row.gaps)
+	return road
 
 
 func _find_junctions() -> void:
-	if map.data.has("junctions"):
+	if network:
 		_take_junctions()
 		return
 	var cells := {}
@@ -176,30 +244,12 @@ func _take_junctions() -> void:
 	for one: Dictionary in map.data.junctions:
 		var junction := Junction.new()
 		junction.at = GameMap.spot(one.at)
-		junction.wide = one.get("wide", 0.0)
 		junctions.append(junction)
 	for r in roads.size():
-		for id: int in map.data.roads[r].meets:
-			roads[r].stops.append([roads[r].track.locate(junctions[id].at).x, id])
-			junctions[id].gap = maxf(junctions[id].gap, roads[r].half + 6.0 + junctions[id].wide)
-		roads[r].stops.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
-	# Where a road ends against one that runs on, its surface stops at the edge of that.
-	for road in roads:
-		for end in (0 if road.track.closed else 2):
-			var tip := road.track.at(0.0 if end == 0 else road.track.length)
-			for other in roads:
-				if other == road or not Rect2(tip, Vector2.ZERO).grow(4.0).intersects(_around(other)):
-					continue
-				var spot := other.track.locate(tip)
-				if absf(spot.y) < 1.5 and spot.x > other.half + 4.0 and spot.x < other.track.length - other.half - 4.0:
-					road.trim[end] = maxf(road.trim[end], other.half + 1.0)
-
-
-func _around(road: Road) -> Rect2:
-	var box := Rect2(road.track.points[0], Vector2.ZERO)
-	for p in road.track.points:
-		box = box.expand(p)
-	return box
+		var meets: Array = map.data.roads[r].get("meets", [])
+		for end in meets.size():
+			if meets[end] >= 0:
+				roads[r].stops.append([0.0 if end == 0 else roads[r].track.length, int(meets[end])])
 
 
 func _join(at: Vector2, one: int, other: int) -> void:
@@ -219,6 +269,8 @@ func _join(at: Vector2, one: int, other: int) -> void:
 
 func _make_edges() -> void:
 	for road in roads:
+		if road.paving:
+			continue
 		var marks := road.stops.duplicate()
 		if road.track.closed:
 			marks.append([marks[0][0] + road.track.length, marks[0][1]])
@@ -241,27 +293,83 @@ func _make_edges() -> void:
 			if edge.b >= 0:
 				junctions[edge.b].arms.append([id, 1])
 	for edge in edges:
+		edge.gaps = edge.road.gaps if network else Vector2(junctions[edge.a].gap if edge.a >= 0 else 3.0, junctions[edge.b].gap if edge.b >= 0 else 3.0)
+	for edge in edges:
 		edge.box = Rect2(edge.road.track.at(edge.from), Vector2.ZERO)
 		for k in range(0, int(edge.length()) + 8, 8):
 			edge.box = edge.box.expand(edge.road.track.at(minf(edge.from + k, edge.to)))
-		var from := edge.from + (junctions[edge.a].gap if edge.a >= 0 else 3.0)
-		var to := edge.to - (junctions[edge.b].gap if edge.b >= 0 else 3.0)
+		var from := edge.from + edge.gaps.x
+		var to := edge.to - edge.gaps.y
 		if to - from < 4.0:
 			continue
 		var middle := edge.road.track.cut(from, to)
 		for way in 2:
 			for d: float in edge.road.kind.ways[way]:
-				edge.lanes[way].append(middle.shifted(d, way == 1))
+				edge.lanes[way].append(middle.shifted(d, way == 1).eased())
+	if network:
+		_find_flows()
+
+
+## Which ways lead somewhere? Those among the largest set of junctions where
+## each can be reached from every other. Traffic keeps out of the rest.
+func _find_flows() -> void:
+	var on := []
+	var back := []
+	for j in junctions.size():
+		on.append([])
+		back.append([])
+	for edge in edges:
+		if edge.a >= 0 and edge.b >= 0 and edge.lanes[0]:
+			on[edge.a].append(edge.b)
+			back[edge.b].append(edge.a)
+			if edge.lanes[1]:
+				on[edge.b].append(edge.a)
+				back[edge.a].append(edge.b)
+	var best := {}
+	for j in junctions.size():
+		if best.has(j):
+			continue
+		var there := _reached(j, on)
+		var here := _reached(j, back)
+		var both := {}
+		for k: int in there:
+			if here.has(k):
+				both[k] = true
+		if both.size() > best.size():
+			best = both
+	for edge in edges:
+		var good := best.has(edge.a) and best.has(edge.b)
+		edge.flows = [good, good]
+
+
+static func _reached(from: int, next: Array) -> Dictionary:
+	var seen := {from: true}
+	var open := [from]
+	while open:
+		for j: int in next[open.pop_back()]:
+			if not seen.has(j):
+				seen[j] = true
+				open.append(j)
+	return seen
 
 
 # --- The map of road edges -------------------------------------------------
 
 func _bake() -> void:
+	var pieces := [] # road, from, to
 	for r in roads.size():
+		var road := roads[r]
+		if road.low.y > 0.0: # up here it stops before it goes under
+			pieces.append([r, 0.0, road.low.x - road.half - 1.0])
+			pieces.append([r, road.low.y + road.half + 1.0, road.track.length])
+		else:
+			pieces.append([r, road.trim.x, road.track.length - road.trim.y])
+	for piece: Array in pieces:
+		var r: int = piece[0]
 		var track := roads[r].track
 		var line := PackedVector2Array()
-		var u := roads[r].trim.x
-		var last := track.length - roads[r].trim.y
+		var u: float = piece[1]
+		var last: float = piece[2]
 		while u < last - 0.5:
 			line.append(track.at(u))
 			u += 2.0
@@ -283,6 +391,14 @@ func _bake() -> void:
 		for y in range(floori(box.position.y / 64.0), floori(box.end.y / 64.0) + 1):
 			for x in range(floori(box.position.x / 64.0), floori(box.end.x / 64.0) + 1):
 				_near.get_or_add(Vector2i(x, y), []).append(i)
+	for line: PackedVector2Array in ridges:
+		for i in line.size() - 1:
+			if mouths.is_empty() and dives(line[i], line[i + 1] - line[i]) or mouths and absf((line[i + 1] - line[i]).normalized().dot(mouths[0][1])) < 0.7:
+				continue
+			var box := Rect2(line[i], Vector2.ZERO).expand(line[i + 1]).grow(RIDGE + 1.0)
+			for y in range(floori(box.position.y / 16.0), floori(box.end.y / 16.0) + 1):
+				for x in range(floori(box.position.x / 16.0), floori(box.end.x / 16.0) + 1):
+					_ridges_in.get_or_add(Vector2i(x, y), []).append([line[i], line[i + 1]])
 	const BAND := 32
 	var bands := []
 	bands.resize(size.y / BAND)
@@ -310,7 +426,7 @@ func _bake_band(top: int, rows: int) -> Array:
 		full[i * 4 + 3] = 0.0
 	for ty in range(0, rows, TILE):
 		for tx in range(0, size.x, TILE):
-			var middle := Vector2(tx + TILE * 0.5, top + ty + TILE * 0.5) - Vector2(size) * 0.5
+			var middle := Vector2(tx + TILE * 0.5, top + ty + TILE * 0.5) - Vector2(size) * 0.5 + centre
 			# Which pieces of road can be nearest to anything in this tile?
 			var closest := {}
 			var reach := {}
@@ -327,6 +443,7 @@ func _bake_band(top: int, rows: int) -> Array:
 			var open := lots.filter(func(lot: Array) -> bool: return Rect2(lot[0] - lot[1], lot[1] * 2.0).grow(FAR + 12.0).has_point(middle))
 			if groups.is_empty() and open.is_empty():
 				continue
+			var walls: Array = _ridges_in.get(Vector2i((middle / float(TILE)).floor()), [])
 			var a := PackedVector2Array()
 			var ab := PackedVector2Array()
 			var inverse := PackedFloat32Array()
@@ -345,7 +462,7 @@ func _bake_band(top: int, rows: int) -> Array:
 				sorts.append(roads[r].kind.index)
 			for y in range(ty, ty + TILE):
 				for x in range(tx, tx + TILE):
-					var p := Vector2(x + 0.5 - size.x * 0.5, top + y + 0.5 - size.y * 0.5)
+					var p := Vector2(x + 0.5 - size.x * 0.5, top + y + 0.5 - size.y * 0.5) + centre
 					var e1 := FAR
 					var e2 := FAR
 					var k1 := 0
@@ -372,7 +489,9 @@ func _bake_band(top: int, rows: int) -> Array:
 						edge = _blend(edge, q.max(Vector2.ZERO).length() + minf(maxf(q.x, q.y), 0.0) - lot[2], CORNER)
 					if edge < 0.0:
 						for island: Array in islands:
-							edge = maxf(edge, island[1] - p.distance_to(island[0]))
+							edge = maxf(edge, island[1] - p.distance_to(Geometry2D.get_closest_point_to_segment(p, island[0], island[2])))
+						for wall: Array in walls:
+							edge = maxf(edge, RIDGE - Geometry2D.get_closest_point_to_segment(p, wall[0], wall[1]).distance_to(p))
 					var at := y * size.x + x
 					edge_of[at] = minf(edge, FAR)
 					kind_of[at] = k1
@@ -391,10 +510,49 @@ static func _blend(a: float, b: float, soft: float) -> float:
 	return minf(a, b) - h * h * soft * 0.25
 
 
+# Where one road runs under another, `level` tells which is meant: 0 is the upper one.
+
+## On which level is somebody at `p` who was at height `y` a moment ago?
+func level_at(p: Vector2, y: float) -> int:
+	for i in lower.size():
+		if lower[i]._holds(p) and absf(lower[i].height(p) - y) < 1.6:
+			return i + 1
+	return 0
+
+
+func _holds(p: Vector2) -> bool:
+	var away := (p - centre).abs()
+	if away.x > size.x * 0.5 - 3.0 or away.y > size.y * 0.5 - 3.0:
+		return false
+	for mouth: Array in mouths:
+		if (p - mouth[0]).dot(mouth[1]) > 0.0 and p.distance_to(mouth[0]) > mouth[2] + 24.0:
+			return false
+	return edge(p) < 4.0
+
+
+## Note on which level each point of a line is, if it starts on the upper one.
+func trace(line: Track) -> Track:
+	line.levels = trace_points(line.points)
+	return line
+
+
+func trace_points(points: PackedVector2Array) -> PackedByteArray:
+	var found := PackedByteArray()
+	if lower.is_empty():
+		return found
+	var y := height(points[0])
+	for p in points:
+		found.append(level_at(p, y))
+		y = height(p, found[-1])
+	return found
+
+
 ## Metres to the edge of the road: below 0 on it, above 0 in the snow.
-func edge(p: Vector2) -> float:
-	var x := p.x + size.x * 0.5 - 0.5
-	var y := p.y + size.y * 0.5 - 0.5
+func edge(p: Vector2, level := 0) -> float:
+	if level > 0:
+		return lower[level - 1].edge(p)
+	var x := p.x - centre.x + size.x * 0.5 - 0.5
+	var y := p.y - centre.y + size.y * 0.5 - 0.5
 	var ix := int(x)
 	var iy := int(y)
 	if x < 1.0 or y < 1.0 or ix >= size.x - 2 or iy >= size.y - 2:
@@ -407,16 +565,21 @@ func edge(p: Vector2) -> float:
 
 
 ## Which way is out of the road from here.
-func outward(p: Vector2) -> Vector2:
+func outward(p: Vector2, level := 0) -> Vector2:
+	if level > 0:
+		return lower[level - 1].outward(p)
 	return Vector2(edge(p + Vector2(0.7, 0)) - edge(p - Vector2(0.7, 0)), edge(p + Vector2(0, 0.7)) - edge(p - Vector2(0, 0.7))).normalized()
 
 
-func kind_at(p: Vector2) -> RoadKind:
-	return kinds[_kinds[clampi(int(p.y + size.y * 0.5), 0, size.y - 1) * size.x + clampi(int(p.x + size.x * 0.5), 0, size.x - 1)]]
+func kind_at(p: Vector2, level := 0) -> RoadKind:
+	if level > 0:
+		return lower[level - 1].kind_at(p)
+	p += Vector2(size) * 0.5 - centre
+	return kinds[_kinds[clampi(int(p.y), 0, size.y - 1) * size.x + clampi(int(p.x), 0, size.x - 1)]]
 
 
-func grip(p: Vector2) -> float:
-	return kind_at(p).grip
+func grip(p: Vector2, level := 0) -> float:
+	return kind_at(p, level).grip
 
 
 # --- Puddles ----------------------------------------------------------------
@@ -438,7 +601,7 @@ func _place_puddles() -> void:
 				var at := road.track.beside(u + nudge, d)
 				var cell := Vector2i((at / PUDDLE_CELL).floor())
 				var room := Vector2(cell) * PUDDLE_CELL + Vector2.ONE * PUDDLE_CELL * 0.5
-				if not _puddle_in.has(cell) and maxf(absf(at.x - room.x), absf(at.y - room.y)) + puddle.long * 1.3 < PUDDLE_CELL * 0.5 and edge(at) < -0.6:
+				if not _puddle_in.has(cell) and not road.is_low(u + nudge) and maxf(absf(at.x - room.x), absf(at.y - room.y)) + puddle.long * 1.3 < PUDDLE_CELL * 0.5 and edge(at) < -0.6:
 					puddle.at = at
 					puddle.along = road.track.heading(u + nudge)
 					puddles.append(puddle)
@@ -448,7 +611,9 @@ func _place_puddles() -> void:
 
 
 ## How deep the slush is at a spot, 0 to 1.
-func puddle_at(p: Vector2) -> float:
+func puddle_at(p: Vector2, level := 0) -> float:
+	if level > 0:
+		return 0.0
 	var puddle: Variant = _puddle_in.get(Vector2i((p / PUDDLE_CELL).floor()))
 	if puddle == null:
 		return 0.0
@@ -507,17 +672,61 @@ func way_between(from: int, to: int, shut: Array = []) -> Array:
 				came[next] = [here, arm[0], arm[1]]
 				open[next] = true
 	var way := []
+	if to != from and not came.has(to):
+		push_warning("No way from junction %d to %d" % [from, to])
+		return way
 	while to != from:
 		way.push_front([came[to][1], came[to][2]])
 		to = came[to][0]
 	return way
 
 
+## Where a place lies on a road between two junctions, as [edge, metres along its road]. Empty near a junction.
+func _between(p: Vector2) -> Array:
+	if junctions[nearest_junction(p)].at.distance_to(p) < 12.0:
+		return []
+	for e in edges.size():
+		if edges[e].box.grow(4.0).has_point(p):
+			var u := edges[e].road.track.locate(p).x
+			if edges[e].road.track.at(u).distance_to(p) < 4.0 and u >= edges[e].from and u <= edges[e].to:
+				return [e, u]
+	return []
+
+
+## The shorter way from a place on an edge to a junction, by either end of it. `coming`: from the junction to the place.
+func _way_off(place: Array, junction: int, coming: bool, shut: Array) -> Array:
+	var here := edges[place[0]]
+	var best := []
+	var least := INF
+	for way in 2:
+		var end := here.b if (way == 0) != coming else here.a
+		if end < 0 or (way == 1 and here.road.kind.one_way):
+			continue
+		var rest := way_between(junction, end, shut) if coming else way_between(end, junction, shut)
+		if rest.is_empty() and end != junction:
+			continue
+		var far := absf((here.to if end == here.b else here.from) - float(place[1]))
+		for part: Array in rest:
+			far += edges[part[0]].length()
+		if far < least:
+			least = far
+			best = rest + [[place[0], way]] if coming else [[place[0], way]] + rest
+	return best
+
+
 ## One line down the middle of the road through all these places, for races and rides.
-func route(stops: Array, closed := false, shut: Array = []) -> Track:
+## Stops are junctions, but with `ends` a route may begin and end anywhere on a road.
+func route(stops: Array, closed := false, shut: Array = [], ends := false) -> Track:
 	var way := []
+	var first := _between(stops[0]) if ends and not closed else []
+	var last := _between(stops[-1]) if ends and not closed else []
 	for i in stops.size() - (0 if closed else 1):
-		way.append_array(way_between(nearest_junction(stops[i]), nearest_junction(stops[(i + 1) % stops.size()]), shut))
+		if i == 0 and first:
+			way.append_array(_way_off(first, nearest_junction(stops[1]), false, shut))
+		elif i == stops.size() - 2 and last:
+			way.append_array(_way_off(last, nearest_junction(stops[i]), true, shut))
+		else:
+			way.append_array(way_between(nearest_junction(stops[i]), nearest_junction(stops[(i + 1) % stops.size()]), shut))
 	var line := PackedVector2Array()
 	for i in way.size():
 		var here := edges[way[i][0]]
@@ -526,34 +735,41 @@ func route(stops: Array, closed := false, shut: Array = []) -> Track:
 		var turns_in: bool = before != null and edges[before[0]].road != here.road
 		var turns_out: bool = after != null and edges[after[0]].road != here.road
 		var ways: int = way[i][1]
-		var first: int = here.a if ways == 0 else here.b
-		var second: int = here.b if ways == 0 else here.a
-		var skip_in := junctions[first].gap + 2.0 if turns_in else 0.0
-		var skip_out := junctions[second].gap + 2.0 if turns_out else 0.0
+		var skip_in := here.gaps[ways] + 2.0 if turns_in else 0.0
+		var skip_out := here.gaps[1 - ways] + 2.0 if turns_out else 0.0
 		var piece := here.road.track.cut(here.from + (skip_in if ways == 0 else skip_out), here.to - (skip_out if ways == 0 else skip_in))
 		if ways == 1:
 			piece = piece.shifted(0.0, true)
 		line.append_array(piece.points)
 		if turns_out:
 			var next := edges[after[0]]
-			var u := next.from + junctions[second].gap + 2.0 if after[1] == 0 else next.to - junctions[second].gap - 2.0
+			var u := next.from + next.gaps.x + 2.0 if after[1] == 0 else next.to - next.gaps.y - 2.0
 			var leaving := next.road.track.heading(u) * (1.0 if after[1] == 0 else -1.0)
 			line.append_array(Track.turn_between(piece.points[-1], piece.heading(piece.length), next.road.track.at(u), leaving).points)
 	if closed:
 		line.append(line[0])
-	return Track.even(line, closed)
+	var made := Track.even(line, closed)
+	if first or last:
+		var from := 0.0
+		var to := made.length
+		if first:
+			from = made.locate(stops[0], absf(float(first[1]) - (edges[first[0]].from if way[0][1] == 0 else edges[first[0]].to)), 20.0).x
+		if last:
+			to = made.locate(stops[-1], made.length - absf(float(last[1]) - (edges[last[0]].to if way[-1][1] == 0 else edges[last[0]].from)), 20.0).x
+		made = made.cut(from, to)
+	return trace(made)
 
 
 ## The lane that runs most nearly under a point and in its direction:
 ## [edge, way, lane, metres along it, metres to the right of it], or empty.
-func lane_at(p: Vector2, facing: Vector2) -> Array:
+func lane_at(p: Vector2, facing: Vector2, level := 0) -> Array:
 	var best := []
 	var score := INF
 	for e in edges.size():
 		if not edges[e].box.grow(41.0).has_point(p):
 			continue
 		var spot := edges[e].road.track.locate(p, edges[e].from + edges[e].length() * 0.5, edges[e].length() * 0.5)
-		if absf(spot.y) > 40.0:
+		if absf(spot.y) > 40.0 or edges[e].road.is_low(spot.x) != (level > 0 and lower[level - 1].sheltered(p)):
 			continue
 		for way in 2:
 			for i in edges[e].lanes[way].size():
@@ -566,11 +782,21 @@ func lane_at(p: Vector2, facing: Vector2) -> Array:
 	return best
 
 
-## Where a lane may lead: [edge, way, lane, joining track] for each choice.
+## Where a lane may lead: [edge, way, lane, joining track, metres along this lane
+## where that begins, metres along the next where it ends] for each choice.
 func onward(e: int, way: int, lane: int) -> Array:
+	if network and _turns.is_empty():
+		_find_turns()
 	var key := Vector3i(e, way, lane)
-	if _turns.has(key):
-		return _turns[key]
+	if not _turns.has(key):
+		_turns[key] = _corners(e, way, lane)
+	for choice: Array in _turns[key]:
+		if choice.size() == 3:
+			choice.append_array(_joined(edges[e].lanes[way][lane], edges[choice[0]].lanes[choice[1]][choice[2]]))
+	return _turns[key]
+
+
+func _corners(e: int, way: int, lane: int) -> Array:
 	var choices := []
 	var from: Track = edges[e].lanes[way][lane]
 	var junction := edges[e].b if way == 0 else edges[e].a
@@ -583,10 +809,323 @@ func onward(e: int, way: int, lane: int) -> Array:
 			var lanes: Array = next.lanes[arm[1]]
 			var turn := going.angle_to((lanes[0] as Track).heading(0.0)) # right is positive
 			var last: int = edges[e].lanes[way].size() - 1
-			if (turn > 0.6 and lane != last) or (turn < -0.6 and lane != 0) or absf(turn) > 2.6:
+			if (turn > 0.6 and lane != last) or (turn < -0.6 and lane != 0) or absf(turn) > SHARPEST:
 				continue
-			var into := mini(lane, lanes.size() - 1) if absf(turn) < 0.6 else (lanes.size() - 1 if turn > 0.0 else 0)
-			var to: Track = lanes[into]
-			choices.append([arm[0], arm[1], into, Track.turn_between(from.at(from.length), going, to.at(0.0), to.heading(0.0))])
-	_turns[key] = choices
+			choices.append([arm[0], arm[1], mini(lane, lanes.size() - 1) if absf(turn) < 0.6 else (lanes.size() - 1 if turn > 0.0 else 0)])
 	return choices
+
+
+const SHARPEST := 2.25 # radians; nobody turns back on the spot
+
+## All turns of real streets. Lanes that only lead to where nobody can go on
+## from are left out, so that traffic never has to turn round.
+func _find_turns() -> void:
+	var into := {} # lane -> lanes that lead into it
+	var open := []
+	for e in edges.size():
+		if not edges[e].road.kind.traffic:
+			continue
+		for way in 2:
+			for lane in edges[e].lanes[way].size():
+				var key := Vector3i(e, way, lane)
+				_turns[key] = _fan(e, way, lane) if (edges[e].lanes[way][lane] as Track)._kinks(3.4).is_empty() else []
+				for choice: Array in _turns[key]:
+					into.get_or_add(Vector3i(choice[0], choice[1], choice[2]), []).append(key)
+				if _turns[key].is_empty():
+					open.append(key)
+	while open:
+		var ended: Vector3i = open.pop_back()
+		for key: Vector3i in into.get(ended, []):
+			var left: Array = _turns[key].filter(func(choice: Array) -> bool: return Vector3i(choice[0], choice[1], choice[2]) != ended)
+			if left.is_empty() and _turns[key]:
+				open.append(key)
+			_turns[key] = left
+
+
+## Can traffic use a lane, and go on from its end?
+func is_through(e: int, way: int, lane: int) -> bool:
+	if network and _turns.is_empty():
+		_find_turns()
+	return edges[e].road.kind.traffic and edges[e].flows[way] and (not network or not _turns[Vector3i(e, way, lane)].is_empty())
+
+
+## The way from one lane into another. Where their ends are too close together or
+## at too sharp an angle it leaves the one earlier and meets the other later, and
+## it swings out wide where the straight way would cut across the pavement.
+func _joined(from: Track, to: Track) -> Array:
+	var best := []
+	var least := INF
+	for back: float in [0.0, 3.0, 6.0, 10.0, 15.0]:
+		for fore: float in [0.0, 3.0, 6.0, 10.0, 15.0]:
+			if back > from.length * 0.45 or fore > to.length * 0.45:
+				continue
+			for swing: float in [0.40, 0.55, 0.70]:
+				var a := from.at(from.length - back)
+				var b := to.at(fore)
+				var going := from.heading(from.length - back)
+				var leaving := to.heading(fore)
+				var reach := a.distance_to(b) * swing
+				var tightest := 0.0
+				var over := 0.0 # metres that it leaves the road by
+				var last := a
+				var way := going
+				for k in range(1, 9):
+					var p := a.bezier_interpolate(a + going * reach, b - leaving * reach, b, k / 8.0)
+					var step := p - last
+					tightest = maxf(tightest, absf(way.angle_to(step)) / maxf(step.length(), 0.2))
+					way = step
+					last = p
+					over = maxf(over, edge(p) + 1.4)
+				var cost := maxf(tightest - 0.11, 0.0) * 40.0 + tightest + over * 2.0 + (back + fore) * 0.02
+				if cost < least:
+					least = cost
+					best = [a, going, b, leaving, from.length - back, fore, swing]
+				if tightest < 0.11 and over == 0.0:
+					break
+		if least < 0.2:
+			break
+	return [Track.turn_between(best[0], best[1], best[2], best[3], best[6]), best[4], best[5]]
+
+
+## The same for real streets, where roads split and join at a slant: a lane goes
+## on into the one it lines up with, and slip roads are reached from beside them.
+func _fan(e: int, way: int, lane: int) -> Array:
+	var choices := []
+	var junction := edges[e].b if way == 0 else edges[e].a
+	if junction < 0:
+		return choices
+	var lanes: Array = edges[e].lanes[way]
+	var from: Track = lanes[lane]
+	var going := from.heading(from.length)
+	var right := Track.right_of(going)
+	var here := from.at(from.length)
+	var nearest := [] # the best shallow one, in case no other fits
+	var least := [] # and the least sharp one, for the end of a road
+	for arm: Array in junctions[junction].arms:
+		var next := edges[arm[0]]
+		var into: Array = next.lanes[arm[1]]
+		if into.is_empty() or not next.road.kind.traffic or not next.flows[arm[1]] or arm[0] == e:
+			continue
+		var leaving := (into[0] as Track).heading(0.0)
+		var turn := going.angle_to(leaving) # right is positive
+		if absf(turn) > SHARPEST:
+			continue
+		if not least or absf(turn) < least[0]:
+			least = [absf(turn), [arm[0], arm[1], into.size() - 1 - mini(lanes.size() - 1 - lane, into.size() - 1) if turn > 0.0 else mini(lane, into.size() - 1)]]
+		if absf(turn) > 0.75:
+			if lane == (lanes.size() - 1 if turn > 0.0 else 0):
+				choices.append([arm[0], arm[1], into.size() - 1 if turn > 0.0 else 0])
+			continue
+		# How far to the side is each lane over there, seen from each lane here?
+		var best := [INF, 0]
+		var closest := INF
+		for i in into.size():
+			var start: Vector2 = into[i].at(0.0)
+			var back := start - leaving * ((start - here).dot(going) / leaving.dot(going))
+			var aside := (back - here).dot(right)
+			if absf(aside) < best[0]:
+				best = [absf(aside), i]
+			for other: Track in lanes:
+				closest = minf(closest, absf(aside - (other.at(other.length) - here).dot(right)))
+		var way_in := [arm[0], arm[1], best[1]]
+		if best[0] < 2.2 or best[0] < closest + 0.6:
+			choices.append(way_in)
+		elif not nearest or best[0] < nearest[0]:
+			nearest = [best[0], way_in]
+	if choices.is_empty() and least:
+		choices.append(nearest[1] if nearest else least[1])
+	return choices
+
+
+# --- Ups and downs ----------------------------------------------------------------
+
+const RELIEF_CELL := 2.0
+const RELIEF_EASE := 14.0 # metres in which the end of a height line gives way to the ground around it
+
+var relief: Image # height of the ground in metres, one pixel per 2 m; null where all is flat
+var _heights := PackedFloat32Array()
+var _wide := 0
+
+
+## The map lists what lies higher or lower than the rest, later ones on top:
+## {"line": [[x, z, height], ...], "wide": metres, "slope": metres} or
+## {"area": [[x, z], ...], "height": metres, "slope": metres}.
+func _lay_relief(ground: Array) -> void:
+	if ground.is_empty():
+		return
+	_wide = int(size.x / RELIEF_CELL)
+	var rows := int(size.y / RELIEF_CELL)
+	var shapes := []
+	for one: Dictionary in ground:
+		var points := PackedVector2Array()
+		var tall := PackedFloat32Array()
+		for p: Array in one.get("line", one.get("area", [])):
+			points.append(Vector2(p[0], p[1]))
+			tall.append(p[2] if p.size() > 2 else one.get("height", 0.0))
+		var wide: float = one.get("wide", 0.0)
+		var slope: float = maxf(one.get("slope", 4.0), RELIEF_CELL)
+		var box := Rect2(points[0], Vector2.ZERO)
+		for p in points:
+			box = box.expand(p)
+		shapes.append([points, tall, wide, slope, box.grow(maxf(wide + slope, RELIEF_EASE)), one.has("area"), _rounded(points, tall, one.get("leans", false)),
+			one.get("sheer", [false, false]).map(func(sheer: bool) -> float: return RELIEF_CELL if sheer else RELIEF_EASE)])
+	var bands := []
+	bands.resize(rows)
+	_relief_row(0, shapes) # once alone: a crash was seen when all threads were the first to run it
+	var work := WorkerThreadPool.add_group_task(func(row: int) -> void: bands[row] = _relief_row(row, shapes), rows, -1, true)
+	WorkerThreadPool.wait_for_group_task_completion(work)
+	for band: PackedFloat32Array in bands:
+		_heights.append_array(band)
+	var pairs := PackedFloat32Array()
+	pairs.resize(_heights.size() * 2)
+	for i in _heights.size():
+		pairs[i * 2] = _heights[i]
+	if mouths:
+		for z in rows:
+			for x in _wide:
+				if sheltered(Vector2(x + 0.5, z + 0.5) * RELIEF_CELL - Vector2(size) * 0.5 + centre):
+					pairs[(z * _wide + x) * 2 + 1] = 1.0
+	relief = Image.create_from_data(_wide, rows, false, Image.FORMAT_RGF, pairs.to_byte_array())
+
+
+## How steep a height line is at each of its points, so that it runs through them all as
+## one smooth curve without waves in between. It starts and ends level unless it `leans`.
+static func _rounded(points: PackedVector2Array, tall: PackedFloat32Array, leans := false) -> PackedFloat32Array:
+	var steep := PackedFloat32Array()
+	steep.resize(points.size())
+	for i in range(1, points.size() - 1):
+		var here := points[i].distance_to(points[i - 1])
+		var next := points[i + 1].distance_to(points[i])
+		var a := (tall[i] - tall[i - 1]) / maxf(here, 0.01)
+		var b := (tall[i + 1] - tall[i]) / maxf(next, 0.01)
+		if a * b > 0.0:
+			var w := 2.0 * next + here
+			var v := next + 2.0 * here
+			steep[i] = (w + v) / (w / a + v / b)
+	if leans and points.size() > 1:
+		var n := points.size() - 1
+		if tall[0] != 0.0:
+			steep[0] = (tall[1] - tall[0]) / maxf(points[1].distance_to(points[0]), 0.01)
+		if tall[n] != 0.0:
+			steep[n] = (tall[n] - tall[n - 1]) / maxf(points[n].distance_to(points[n - 1]), 0.01)
+	return steep
+
+
+func _relief_row(row: int, shapes: Array) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(_wide)
+	var z := (row + 0.5) * RELIEF_CELL - size.y * 0.5 + centre.y
+	var west := size.x * 0.5 - centre.x
+	for shape: Array in shapes:
+		var box: Rect2 = shape[4]
+		if z < box.position.y or z > box.end.y:
+			continue
+		var points: PackedVector2Array = shape[0]
+		var tall: PackedFloat32Array = shape[1]
+		for x in range(maxi(int((box.position.x + west) / RELIEF_CELL), 0), mini(int((box.end.x + west) / RELIEF_CELL) + 1, _wide)):
+			var p := Vector2((x + 0.5) * RELIEF_CELL - west, z)
+			var away := INF
+			var height := tall[0]
+			var count := points.size()
+			# Past a square end only the last piece counts, or the pieces before it would round it off.
+			var before := false
+			var past := false
+			if not shape[5]:
+				var near: float = shape[2] + shape[3] + RELIEF_EASE
+				before = (p - points[0]).dot(points[1] - points[0]) < 0.0 and p.distance_to(points[0]) < near
+				past = (p - points[-1]).dot(points[-1] - points[-2]) > 0.0 and p.distance_to(points[-1]) < near
+			for i in (count if shape[5] else count - 1):
+				if before and i > 0 and points[i].distance_to(points[0]) < shape[2] * 1.5:
+					continue
+				if past and i < count - 2 and points[i + 1].distance_to(points[-1]) < shape[2] * 1.5:
+					continue
+				var a := points[i]
+				var ab := points[(i + 1) % count] - a
+				var raw := (p - a).dot(ab) / maxf(ab.length_squared(), 0.001)
+				var t := clampf(raw, 0.0, 1.0)
+				var d := p.distance_to(a + ab * t)
+				if not shape[5] and (i == 0 and raw < 0.0 or i == count - 2 and raw > 1.0):
+					# It ends square, and eases into what comes next.
+					var over := (absf(raw - t)) * ab.length()
+					d = maxf(p.distance_to(a + ab * raw), shape[2] + over * shape[3] / shape[7][0 if raw < 0.0 else 1])
+				if d < away:
+					away = d
+					if shape[5]:
+						height = lerpf(tall[i], tall[(i + 1) % count], t)
+					else:
+						var long := ab.length()
+						height = tall[i] * (1.0 + 2.0 * t) * (1.0 - t) * (1.0 - t) + tall[i + 1] * t * t * (3.0 - 2.0 * t) + long * t * (1.0 - t) * (shape[6][i] * (1.0 - t) - shape[6][i + 1] * t)
+			if shape[5]:
+				if Geometry2D.is_point_in_polygon(p, points):
+					away = 0.0
+			away -= shape[2]
+			if away < shape[3]:
+				out[x] = lerpf(height, out[x], smoothstep(0.0, shape[3], away))
+	return out
+
+
+## Is this under another road, where no snow falls?
+func sheltered(p: Vector2, level := 0) -> bool:
+	if level > 0:
+		return lower[level - 1].sheltered(p)
+	return not mouths.is_empty() and mouths.all(func(mouth: Array) -> bool: return (p - mouth[0]).dot(mouth[1]) < 0.0 and absf((p - mouth[0]).cross(mouth[1])) < mouth[2] + 6.0)
+
+
+## Is this the open end of a road that runs under others, where the lower ground shows?
+func open_at(p: Vector2) -> bool:
+	for mouth: Array in mouths:
+		var out := (p - (mouth[0] as Vector2)).dot(mouth[1])
+		if out > 0.0 and out < mouth[3] and absf((p - (mouth[0] as Vector2)).cross(mouth[1])) < mouth[2]:
+			return true
+	return false
+
+
+## Does something that runs this way go under the others here, or into the cutting right before?
+func dives(p: Vector2, along: Vector2) -> bool:
+	for under in lower:
+		if absf(along.normalized().dot(under.mouths[0][1])) > 0.7 and under.mouths.all(func(mouth: Array) -> bool: return (p - mouth[0]).dot(mouth[1]) < mouth[3] and absf((p - mouth[0]).cross(mouth[1])) < mouth[2] + 2.0):
+			return true
+	return false
+
+
+## Height of the ground, metres. A soft curve through the cells, so no wheel feels where one ends.
+func height(p: Vector2, level := 0) -> float:
+	if level > 0:
+		return lower[level - 1].height(p)
+	if not relief:
+		return 0.0
+	var x := clampf((p.x - centre.x + size.x * 0.5) / RELIEF_CELL, 1.0, _wide - 1.001)
+	var y := clampf((p.y - centre.y + size.y * 0.5) / RELIEF_CELL, 1.0, size.y / RELIEF_CELL - 1.001)
+	var i := (int(y) - 1) * _wide + int(x) - 1
+	var fx := x - int(x)
+	var fy := y - int(y)
+	var a := 0.5 * (1.0 - fx) * (1.0 - fx)
+	var c := 0.5 * fx * fx
+	var b := 1.0 - a - c
+	var top := _heights[i] * a + _heights[i + 1] * b + _heights[i + 2] * c
+	i += _wide
+	var middle := _heights[i] * a + _heights[i + 1] * b + _heights[i + 2] * c
+	i += _wide
+	var low := _heights[i] * a + _heights[i + 1] * b + _heights[i + 2] * c
+	return top * 0.5 * (1.0 - fy) * (1.0 - fy) + middle * (0.5 + fy - fy * fy) + low * 0.5 * fy * fy
+
+
+## Which way is up, and how steeply: metres of climb for each metre east and south.
+func climb(p: Vector2, level := 0) -> Vector2:
+	if level > 0:
+		return lower[level - 1].climb(p)
+	if not relief:
+		return Vector2.ZERO
+	return Vector2(height(p + Vector2(1.4, 0)) - height(p - Vector2(1.4, 0)), height(p + Vector2(0, 1.4)) - height(p - Vector2(0, 1.4))) / 2.8
+
+
+## Put something that stands on flat ground onto the real one, tilted as it lies.
+func settle(place: Transform3D, level := 0) -> Transform3D:
+	if level > 0:
+		return lower[level - 1].settle(place)
+	if not relief:
+		return place
+	var p := Vector2(place.origin.x, place.origin.z)
+	var up := climb(p)
+	var tilt := Basis(Quaternion(Vector3.UP, Vector3(-up.x, 1.0, -up.y).normalized()))
+	return Transform3D(tilt * place.basis, place.origin + Vector3(0, height(p), 0))

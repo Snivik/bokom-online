@@ -1,0 +1,43 @@
+{
+	"order": 1,
+	"type": "errand",
+	"name": "Покормить Серёгиных котанов",
+	"about": "To Серёга and back through the real city. Squeeze into his yard and stop there long enough to feed the cats.",
+	"brief": "To Серёга by Беговая and Ленинградский. The phone knows the way.",
+	"stops": [
+		[-490, 1288.4],
+		[-676, 1039],
+		[-806, 910],
+		[-713, 720],
+		[-831, 150],
+		[-592, -428],
+		[-312, -794],
+		[-69, -968],
+		[752, -289],
+		[857, -310],
+		[204, -844],
+		[230, -824],
+		[64, -959],
+		[11, -1235],
+		[-373, -746],
+		[-677, -297],
+		[-770, 565],
+		[-713, 720],
+		[-411, 1268],
+		[-490, 1288.4]
+	],
+	"grid": "file",
+	"traffic": 14,
+	"place": {
+		"name": "CATS",
+		"at": [284, -928],
+		"side": 0.7,
+		"seconds": 5,
+		"sign": "КОТЫ ЗДЕСЬ",
+		"doing": "Кормим котанов…",
+		"done": "Котаны накормлены"
+	},
+	"back": "BACK",
+	"hint": "Now all the way back. Mind the turn under the avenue.",
+	"ending": "Котаны накормлены, все довольны"
+}

@@ -55,7 +55,7 @@ func _init() -> void:
 		key(KEY_H, false)
 		await wait(0.1)
 		seen.append([game.cabin.weather.heater, game.cabin.gauges.fan, game.cabin.gauges.lit["fan"]])
-	check(seen == [[0, 0, false], [1, 1, true], [2, 2, true]], "H turns the heater off, low, high, and the dashboard shows it")
+	check(seen == [[2, 2, true], [0, 0, false], [1, 1, true]], "a drive starts with the heater on low; H turns it to high, off and low again, and the dashboard shows it")
 	seen = []
 	for code: Key in [KEY_E, KEY_E, KEY_Q, KEY_Q, KEY_Q, KEY_Q, KEY_E]:
 		key(code, true)
@@ -63,6 +63,37 @@ func _init() -> void:
 		await wait(0.1)
 		seen.append(game.cabin.gauges.wipers)
 	check(seen == [3, 3, 2, 1, 0, 0, 1], "E speeds the wipers up, Q slows them down to off, and the dashboard shows it")
+	var weather: GlassWeather = game.cabin.weather
+	key(KEY_F, true)
+	await wait(1.0)
+	key(KEY_F, false)
+	var wet := weather.front.mean(weather.front.air, 2)
+	var strokes: int = game.cabin.blades.strokes
+	await wait(2.0)
+	check(wet > 0.1 and weather.squirting == 0.0 and game.cabin.blades.strokes >= strokes + 3, "F sprays washer fluid, and the wipers take it off")
+	key(KEY_TAB, true)
+	key(KEY_TAB, false)
+	await wait(0.1)
+	var slider: HSlider = game.desk._rows["wind"][1]
+	slider.value = 0.012
+	await wait(0.1)
+	check(game.desk.visible and is_equal_approx(weather.settings.value.wind, 0.012) and game.desk._rows.size() == GlassSettings.LIST.size(), "Tab opens %d sliders, and turning one changes the windows at once" % game.desk._rows.size())
+	key(KEY_W, true)
+	await wait(1.0)
+	key(KEY_W, false)
+	check(game.speed > 1.0 and is_equal_approx(weather.settings.value.wind, 0.012), "the car can be driven while they are open")
+	game.cabin.keep_clear(true)
+	weather.heater = GlassWeather.OFF
+	game.cabin.throw_slush(game.clock, 1.0, 0.0)
+	await wait(3.0)
+	check(weather.ice_wiped + weather.ice_edge + weather.ice_side + weather.fog + game.cabin.powder.edge == 0.0 and game.cabin.slush[0].at.is_empty() and weather.heater == GlassWeather.OFF, "always clear keeps every window clear")
+	game.cabin.keep_clear(false)
+	game.desk._all_usual()
+	weather.heater = GlassWeather.LOW
+	key(KEY_ESCAPE, true)
+	key(KEY_ESCAPE, false)
+	await wait(0.1)
+	check(not game.desk.visible and not game.paused, "Esc closes them")
 	var shown: bool = game.hud.controls_shown
 	key(KEY_T, true)
 	key(KEY_T, false)

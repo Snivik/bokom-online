@@ -22,7 +22,10 @@ func _roads() -> Array:
 			for i in range(0, road.track.points.size(), 4):
 				line.append(road.track.points[i])
 			line.append(road.track.points[-1])
-			_lines.append([road, line])
+			var box := Rect2(line[0], Vector2.ZERO)
+			for p in line:
+				box = box.expand(p)
+			_lines.append([road, line, box.grow(road.half + 40.0)])
 	return _lines
 
 

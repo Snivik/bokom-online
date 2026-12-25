@@ -3,6 +3,7 @@ extends RefCounted
 ## Steps every car in the town at one fixed rate, so driving feels the same at
 ## any frame rate. Has no pictures or sound; a game server can run it as it is.
 
+const PATIENCE := 9.0 # seconds a computer driver may go nowhere
 const TICK := 1.0 / 120.0
 
 var plan: TownPlan
@@ -37,12 +38,22 @@ func step() -> void:
 		traffic.move(autopilot, TICK)
 		cars[0].tow(autopilot.where, autopilot.forward(), autopilot.speed, TICK)
 	for driver in drivers:
+		driver.traffic = traffic
 		driver.think(TICK, cars)
+		if driver.lost_for > PATIENCE:
+			driver.put_back(cars)
 	for car in cars:
 		car.tick(TICK)
 	for i in cars.size():
 		for j in range(i + 1, cars.size()):
 			Bump.touch(cars[i], cars[j])
+		var here := plan if cars[i].level == 0 else plan.lower[cars[i].level - 1]
+		if here.standing:
+			var cell := Vector2i((cars[i].at() / Standing.CELL).floor())
+			for y in range(-1, 2):
+				for x in range(-1, 2):
+					for parked: Standing in here.standing.get(cell + Vector2i(x, y), []):
+						Bump.touch(cars[i], parked)
 	if traffic:
 		traffic.tick(TICK, cars, eye)
 

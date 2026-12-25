@@ -7,24 +7,44 @@ const PIXELS := Vector2i(360, 700)
 
 var speed := 0.0
 var street := ""
+var outside := -14.0 # °C
+var level := 0 # of the car, where roads run above each other
 var _due := 0.0
+var _look_up := 0.0
 
 
 func _process(delta: float) -> void:
 	_due -= delta
+	_look_up -= delta
 	if _due > 0.0 or not plan:
 		return
 	_due = 1.0 / 20.0
-	var best := INF
-	if Engine.get_process_frames() % 4 == 0:
-		for item: Array in _roads():
-			var line: PackedVector2Array = item[1]
-			for i in range(1, line.size()):
-				var away: float = Geometry2D.get_closest_point_to_segment(at, line[i - 1], line[i]).distance_to(at) - item[0].half
-				if away < best:
-					best = away
-					street = item[0].name
+	if _look_up <= 0.0:
+		_look_up = 0.25
+		street = street_at(at, facing, level, street)
 	queue_redraw()
+
+
+## The street you are on: the nearest one that runs your way, on your level.
+func street_at(p: Vector2, forward: Vector2, on_level: int, otherwise := "") -> String:
+	var best := 30.0
+	var found := otherwise
+	for item: Array in _roads():
+		var road: TownPlan.Road = item[0]
+		var line: PackedVector2Array = item[1]
+		if not road.name and not road.called or not (item[2] as Rect2).has_point(p):
+			continue
+		for i in range(1, line.size()):
+			var away := maxf(Geometry2D.get_closest_point_to_segment(p, line[i - 1], line[i]).distance_to(p) - road.half, -2.0)
+			if away >= best:
+				continue
+			away += (1.0 - absf(line[i - 1].direction_to(line[i]).dot(forward))) * 8.0
+			if away < best:
+				var u := road.track.locate(p).x
+				if road.is_low(u) == (on_level > 0) and road.name_at(u):
+					best = away
+					found = road.name_at(u)
+	return found
 
 
 func _draw() -> void:
@@ -43,7 +63,7 @@ func _draw() -> void:
 	draw_rect(Rect2(0, 0, 360, 44), Color(0, 0, 0, 0.75))
 	var font := Look.face()
 	draw_string(font, Vector2(18, 32), "03:47", HORIZONTAL_ALIGNMENT_LEFT, -1, 25, Look.PALE)
-	draw_string(font, Vector2(236, 32), "−14°  17%", HORIZONTAL_ALIGNMENT_LEFT, -1, 25, Look.PALE)
+	draw_string(font, Vector2(236, 32), ("%d°  17%%" % roundi(outside)).replace("-", "−"), HORIZONTAL_ALIGNMENT_LEFT, -1, 25, Look.PALE)
 	draw_rect(Rect2(0, 566, 360, 134), Color(0.055, 0.066, 0.086))
 	draw_string(font, Vector2(18, 604), street, HORIZONTAL_ALIGNMENT_LEFT, 330, 27, Look.PALE)
 	draw_string(Look.face(true), Vector2(18, 680), "%d" % roundi(speed * 3.6), HORIZONTAL_ALIGNMENT_LEFT, -1, 74, Look.RED if speed > 22.5 else Look.PALE)

@@ -11,3 +11,7 @@ The cars are models by other people, changed for this game: merged into fewer pa
 | [UAZ 469 1973 (Classic)](https://sketchfab.com/3d-models/uaz-469-1973-classic-027fa204ce25452fac61a93ccfb8f1f8) | [zhe_kan](https://sketchfab.com/zhe_kan) | [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) | Traffic, parked cars |
 
 **The game cannot be sold while the two models by matthew0451 are in it.** Sharing it for free is fine as long as these credits go with it.
+
+## Map data
+
+The streets and houses of the map "Покормить Серёгиных котанов" come from [OpenStreetMap](https://www.openstreetmap.org/copyright): © OpenStreetMap contributors, under the Open Database Licence (ODbL). They were changed for this game.

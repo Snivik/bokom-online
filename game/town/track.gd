@@ -8,6 +8,7 @@ var points: PackedVector2Array
 var step := 2.0
 var length := 0.0
 var closed := false
+var levels: PackedByteArray # where roads run above each other: which one each point is on, see TownPlan.trace
 
 
 ## A smooth curve through a few points.
@@ -55,18 +56,83 @@ static func even(line: PackedVector2Array, is_closed := false, spacing := 2.0) -
 
 
 ## A gentle turn from one place and direction to another.
-static func turn_between(a: Vector2, going: Vector2, b: Vector2, leaving: Vector2) -> Track:
-	var reach := a.distance_to(b) * 0.40
+static func turn_between(a: Vector2, going: Vector2, b: Vector2, leaving: Vector2, swing := 0.40) -> Track:
+	var reach := a.distance_to(b) * swing
 	var line := PackedVector2Array()
 	for k in 25:
 		line.append(a.bezier_interpolate(a + going * reach, b - leaving * reach, b, k / 24.0))
 	return even(line, false, 1.0)
 
 
+## The same line with its kinks and little loops, as lines get where they are moved
+## to the inside of a narrow bend, replaced by curves that a car can take.
+func eased(tightest := 7.0) -> Track:
+	var sharp := _kinks(tightest)
+	if closed or sharp.is_empty():
+		return self
+	var corners: Array[Vector2i] = [] # kinks that follow each other closely belong to one corner
+	for i in sharp:
+		if corners and i - corners[-1].y < 6:
+			corners[-1].y = i
+		else:
+			corners.append(Vector2i(i, i))
+	corners.reverse()
+	var line := points
+	for corner in corners:
+		var last := line.size() - 1
+		var least := INF
+		var best := []
+		for before in range(1, 13):
+			for behind in range(1, 13):
+				# The directions are taken a little outside the corner.
+				var a := maxi(corner.x - before, 0)
+				var b := mini(corner.y + behind, last)
+				var going := (line[maxi(a, 1)] - line[maxi(a, 1) - 1]).normalized()
+				var leaving := (line[mini(b, last - 1) + 1] - line[mini(b, last - 1)]).normalized()
+				var cost := maxf(_sharpness(line[a], going, line[b], leaving), 1.0 / tightest) + (before + behind) * 0.002
+				if cost < least:
+					least = cost
+					best = [a, b, going, leaving]
+		var whole := line.slice(0, best[0])
+		whole.append_array(turn_between(line[best[0]], best[2], line[best[1]], best[3]).points)
+		whole.append_array(line.slice(best[1] + 1))
+		line = whole
+	return even(line)
+
+
+func _kinks(tightest: float) -> PackedInt32Array:
+	var found := PackedInt32Array()
+	for i in range(1, points.size() - 1):
+		if absf((points[i] - points[i - 1]).angle_to(points[i + 1] - points[i])) > step / tightest * 1.3:
+			found.append(i)
+	return found
+
+
+## How tight the tightest bend of a turn_between would be, one over metres.
+static func _sharpness(a: Vector2, going: Vector2, b: Vector2, leaving: Vector2) -> float:
+	var reach := a.distance_to(b) * 0.40
+	var found := 0.0
+	var last := a
+	var way := going
+	for k in range(1, 9):
+		var p := a.bezier_interpolate(a + going * reach, b - leaving * reach, b, k / 8.0)
+		var part := p - last
+		found = maxf(found, absf(way.angle_to(part)) / maxf(part.length(), 0.2))
+		way = part
+		last = p
+	return found
+
+
 func at(u: float) -> Vector2:
 	u = fposmod(u, length) if closed else clampf(u, 0.0, length)
 	var i := mini(int(u / step), points.size() - 2)
 	return points[i].lerp(points[i + 1], u / step - i)
+
+
+func level(u: float) -> int:
+	if levels.is_empty():
+		return 0
+	return levels[mini(int((fposmod(u, length) if closed else clampf(u, 0.0, length)) / step + 0.5), levels.size() - 1)]
 
 
 func heading(u: float) -> Vector2:

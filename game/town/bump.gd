@@ -1,14 +1,19 @@
 class_name Bump
 ## Two cars running into each other. Works on anything with the last few
-## functions of FreeCar and Traffic.Car.
+## functions of FreeCar, Traffic.Car and Standing.
 
 const HALF_LONG := 2.1
 const HALF_WIDE := 0.84
 
 
+static func _half(car: Object) -> Vector2:
+	return Vector2(HALF_LONG, HALF_WIDE) if car is FreeCar else car.half
+
+
 static func _corners(car: Object) -> PackedVector2Array:
-	var f: Vector2 = car.forward() * HALF_LONG
-	var r: Vector2 = car.right() * HALF_WIDE
+	var half := _half(car)
+	var f: Vector2 = car.forward() * half.x
+	var r: Vector2 = car.right() * half.y
 	var at: Vector2 = car.at()
 	return PackedVector2Array([at + f + r, at + f - r, at - f - r, at - f + r])
 
@@ -18,7 +23,7 @@ static func _corners(car: Object) -> PackedVector2Array:
 static func touch(a: Object, b: Object) -> bool:
 	var a_at: Vector2 = a.at()
 	var b_at: Vector2 = b.at()
-	if a_at.distance_squared_to(b_at) > 25.0:
+	if a_at.distance_squared_to(b_at) > pow(_half(a).length() + _half(b).length(), 2.0):
 		return false
 	var mine := _corners(a)
 	var theirs := _corners(b)
@@ -47,12 +52,14 @@ static func touch(a: Object, b: Object) -> bool:
 	# Touching point: the middle of all corners that are inside the other box.
 	var spot := Vector2.ZERO
 	var count := 0
+	var half := _half(b)
 	for p in mine:
-		if absf((p - b_at).dot(b_f)) <= HALF_LONG and absf((p - b_at).dot(b_r)) <= HALF_WIDE:
+		if absf((p - b_at).dot(b_f)) <= half.x and absf((p - b_at).dot(b_r)) <= half.y:
 			spot += p
 			count += 1
+	half = _half(a)
 	for p in theirs:
-		if absf((p - a_at).dot(a_f)) <= HALF_LONG and absf((p - a_at).dot(a_r)) <= HALF_WIDE:
+		if absf((p - a_at).dot(a_f)) <= half.x and absf((p - a_at).dot(a_r)) <= half.y:
 			spot += p
 			count += 1
 	spot = spot / count if count else (a_at + b_at) * 0.5
