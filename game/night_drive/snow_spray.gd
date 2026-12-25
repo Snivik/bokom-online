@@ -6,7 +6,7 @@ var material: ShaderMaterial
 var wheels: Array[GPUParticles3D] = []
 var bank: GPUParticles3D
 var bursts: Array[GPUParticles3D] = [] # one-off splashes, used in turn
-var plumes := {} # traffic car -> what its wheels throw up
+var plumes := {} # CarLook -> what its wheels throw up
 var next_burst := 0
 
 
@@ -53,8 +53,8 @@ func _emitter(amount: int, life: float, size: Vector2, spread: float, speed: Vec
 	return node
 
 
-func build(street: Street) -> void:
-	material = street.shader("powder", {"noise": street.noise})
+func build(town: Town) -> void:
+	material = town.shader("powder", {"noise": town.noise})
 	for x: float in [-0.74, 0.74]:
 		var wheel := _emitter(90, 1.3, Vector2(0.7, 1.9), 22.0, Vector2(2.0, 5.5), 0.34)
 		wheel.position = Vector3(x, 0.16, 1.62)
@@ -86,19 +86,26 @@ func splash(at: Vector3, carried: Vector3, strength: float) -> void:
 	burst.restart()
 
 
-## The cloud of powder that follows every moving car.
-func follow_traffic(traffic: Traffic, eye: Vector3) -> void:
-	for car in traffic.cars:
-		var near := car.node.global_position.distance_to(eye) < 75.0
-		if near and not plumes.has(car):
+## The cloud of powder that follows every moving car. `others` holds pairs of
+## a CarLook and what moves it.
+func follow_traffic(others: Array, eye: Vector3) -> void:
+	for look: CarLook in plumes.keys():
+		if not is_instance_valid(look.node) or look.node.is_queued_for_deletion():
+			plumes[look].queue_free()
+			plumes.erase(look)
+	for pair: Array in others:
+		var look: CarLook = pair[0]
+		var near := look.node.global_position.distance_to(eye) < 75.0
+		if near and not plumes.has(look):
 			var plume := _emitter(64, 1.3, Vector2(0.7, 2.3), 34.0, Vector2(0.8, 3.0), 0.42)
 			plume.top_level = true
-			plumes[car] = plume
-		if plumes.has(car):
-			var plume: GPUParticles3D = plumes[car]
-			plume.global_transform = car.node.global_transform * Transform3D(Basis.IDENTITY, Vector3(0, 0.25, 2.0))
+			plumes[look] = plume
+		if plumes.has(look):
+			var plume: GPUParticles3D = plumes[look]
+			plume.global_transform = look.node.global_transform * Transform3D(Basis.IDENTITY, Vector3(0, 0.25, 2.0))
 			(plume.process_material as ParticleProcessMaterial).emission_sphere_radius = 0.6
-			plume.amount_ratio = clampf((car.speed - 3.0) / 12.0, 0.0, 1.0) if near else 0.0
+			var pace: float = pair[1].model.speed if pair[1] is FreeCar else pair[1].speed
+			plume.amount_ratio = clampf((pace - 3.0) / 12.0, 0.0, 1.0) if near else 0.0
 
 
 ## Call every frame. `pose` is the car's placement; amounts run from 0 to 1.

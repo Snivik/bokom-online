@@ -40,6 +40,16 @@ func set_state(state: String) -> void:
 
 
 ## The switch goes off, low, high and round again.
+## The start of an event: the engine is up to temperature and the glass scraped clean.
+func get_warm() -> void:
+	engine_heat = 1.0
+	glass_heat = maxf(glass_heat, 0.5)
+	ice_wiped = minf(ice_wiped, 0.0)
+	ice_edge = minf(ice_edge, 0.45)
+	ice_side = minf(ice_side, 0.25)
+	fog = minf(fog, 0.1)
+
+
 func next_heater() -> void:
 	heater = (heater + 1) % WARMTH.size()
 

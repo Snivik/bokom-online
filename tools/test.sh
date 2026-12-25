@@ -23,8 +23,11 @@ for part in shake hiss; do
 	run "$part" "$GODOT" --headless --fixed-fps 60 --path game -s res://tests/comfort_test.gd -- "$part" & pids="$pids $!"
 done
 run controls "$GODOT" --headless --fixed-fps 60 --path game -s res://tests/controls_test.gd & pids="$pids $!"
-for part in road banks traffic long; do
+for part in roads banks traffic crashes rivals long; do
 	run "$part" "$GODOT" --headless --path game -s res://tests/drive_test.gd -- "$part" & pids="$pids $!"
+done
+for part in race rally drift menu; do
+	run "$part" "$GODOT" --headless --path game -s res://tests/events_test.gd -- "$part" & pids="$pids $!"
 done
 bad=0
 for pid in $pids; do wait "$pid" || bad=1; done
