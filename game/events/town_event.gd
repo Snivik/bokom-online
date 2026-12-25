@@ -1,7 +1,8 @@
 class_name TownEvent
 extends Node
-## Something to do in the town: has a countdown, maybe a route, and results.
-## Subclasses fill in `prepare`, `update` and `rescue`.
+## Something to do on a map: has a countdown, maybe a route, and results. What
+## happens where comes from the event's file (`data`); each type is a subclass
+## that fills in `prepare`, `update` and `rescue`.
 
 const COUNTDOWN := 4.2
 
@@ -36,6 +37,7 @@ class Progress:
 
 
 var game: Node3D
+var data := {} # the event's file
 var route: Track
 var clock := -COUNTDOWN # below 0 while counting down
 var over := false
@@ -43,6 +45,22 @@ var notes: Array[Dictionary] = [] # bends worth a warning: u, way, grade
 var props := Node3D.new()
 var _beeps := AudioStreamPlayer.new()
 var _counted := 9
+
+
+## The way an event goes, down the middle of the road.
+static func route_of(plan: TownPlan, from: Dictionary) -> Track:
+	var closed: bool = from.get("closed", false)
+	var way := plan.route(from.stops.map(GameMap.spot), closed, from.get("shut", []))
+	return way.starting_at(from.get("start", 0.0)) if closed else way
+
+
+## The name its best result is kept under.
+func record_name() -> String:
+	return Records.key(game.plan.map.id, data.id)
+
+
+static func paint_of(who: Dictionary) -> Color:
+	return Color(who.paint[0], who.paint[1], who.paint[2]) if who.has("paint") else Color.BLACK # black: as it came
 
 
 func begin() -> void:
@@ -92,6 +110,12 @@ func tick(delta: float) -> void:
 		for car: FreeCar in game.sim.cars:
 			car.held = false
 	update(delta)
+
+
+static func title_for(place: int, of: int) -> String:
+	if place == 1:
+		return "Победа!"
+	return "Last" if place == of else ["Second", "Third", "Fourth", "Fifth", "Sixth", "Seventh"][mini(place, 7) - 2]
 
 
 func finish(title: String, line: String, rows: Array) -> void:

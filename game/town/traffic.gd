@@ -90,7 +90,7 @@ func setup(on: TownPlan, count := 9, eye := Vector2.ZERO, dice := 5) -> void:
 	plan = on
 	rng.seed = dice
 	for e in plan.edges.size():
-		if plan.edges[e].road.kind in [TownPlan.LANE, TownPlan.ALLEY]:
+		if not plan.edges[e].road.kind.traffic:
 			continue
 		for way in 2:
 			for i in plan.edges[e].lanes[way].size():
@@ -191,7 +191,7 @@ func think_for(car: Car, itself: FreeCar) -> void:
 ## How fast to go now: slower for bends, for whoever is in front, and for a busy junction.
 func _think(car: Car) -> void:
 	var road := plan.edges[car.lane[0]].road
-	var target: float = car.cruise * [1.25, 1.0, 0.8, 1.2, 0.6][road.kind]
+	var target: float = car.cruise * road.kind.pace
 	target = minf(target, sqrt(2.6 / maxf(absf(car.track.bend(car.u + car.speed * 0.6)), 0.001)))
 	if not car.joining:
 		var left := car.track.length - car.u
@@ -275,7 +275,7 @@ func _slide(car: Car, dt: float, eye: Vector2) -> void:
 	car.rest += dt
 	if car.rest > 5.0 and car.rest - dt <= 5.0:
 		var spot := plan.lane_at(car.where, car.forward())
-		if spot and absf(spot[4]) < 6.0 and not plan.edges[spot[0]].road.kind in [TownPlan.LANE, TownPlan.ALLEY]:
+		if spot and absf(spot[4]) < 6.0 and plan.edges[spot[0]].road.kind.traffic:
 			var lane: Track = plan.edges[spot[0]].lanes[spot[1]][spot[2]]
 			var f := lane.heading(spot[3])
 			var turned := wrapf(car.yaw - atan2(f.x, -f.y), -PI, PI)

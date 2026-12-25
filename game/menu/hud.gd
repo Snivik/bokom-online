@@ -45,7 +45,6 @@ func clear() -> void:
 
 func show_map(on: bool) -> void:
 	map_shown = on
-	map.plan = TownPlan.get_plan()
 	map.visible = on
 
 

@@ -1,69 +1,32 @@
 class_name TownPlan
 extends RefCounted
-## The town as numbers: roads, squares, junctions, lanes and puddles. It has no
-## scene, so tests, traffic, rivals and later a game server can all use it.
+## A map as numbers: roads, squares, junctions, lanes and puddles. It is made from
+## a GameMap and has no scene, so tests, traffic, rivals and later a game server
+## can all use it.
 ##
 ## Everything drivable is baked into one map of the distance to the road edge:
 ## below 0 is road, above 0 is snowbank. Physics and the ground shader share it.
 
-enum {AVENUE, STREET, LANE, FOREST, ALLEY}
-## Half width up to the snowbank, by kind of road. The ground shader has the same numbers.
-const HALF := [8.6, 4.85, 3.4, 4.4, 3.7]
-const LANES := [[2.1, 5.8], [2.05], [1.5], [1.95], [1.7]]
-const GRIP := [0.82, 0.80, 0.77, 0.77, 0.76]
-const SIDE := 2048 # metres, and pixels: one per metre
 const FAR := 30.0 # the map does not look further than this from a road
 const CORNER := 9.0 # how generously junction corners are rounded
 const PUDDLE_CELL := 16.0
 
-## Name, kind, points it runs through (x, z), closed. Roads that are run into come first.
-const ROADS := [
-	["Объездная дорога", FOREST, [-860, 60, -905, -150, -850, -380, -700, -560, -480, -690, -250, -760, 0, -730, 230, -800, 480, -760, 570, -812, 655, -745, 645, -655, 735, -605, 818, -550, 760, -450, 845, -385, 832, -295, 922, -232, 855, -150, 860, -60, 932, 12, 880, 95, 932, 178, 845, 232, 800, 330, 880, 405, 828, 490, 888, 572, 800, 640, 715, 590, 680, 690, 585, 680, 560, 765, 480, 740, 260, 830, 20, 770, -230, 840, -470, 770, -640, 830, -820, 690, -770, 480, -900, 300], true],
-	["проспект Космонавтов", AVENUE, [-860, 60, -600, 20, -300, -30, 0, -10, 300, 30, 600, 10, 860, -60], false],
-	["улица Гагарина", STREET, [-480, -690, -450, -500, -420, -280, -400, -15, -430, 250, -420, 480, -470, 770], false],
-	["улица Победы", STREET, [0, -730, 10, -500, -20, -260, 0, -10, 30, 230, 0, 480, 20, 770], false],
-	["Школьная улица", STREET, [480, -760, 440, -520, 410, -260, 400, 25, 430, 260, 400, 500, 480, 740], false],
-	["Северная улица", STREET, [-450, -500, -220, -530, 10, -500, 220, -470, 440, -520, 600, -500, 760, -450], false],
-	["Молодёжная улица", STREET, [-850, -380, -640, -300, -420, -280, -220, -250, -20, -260, 200, -285, 410, -260], false],
-	["Южная улица", STREET, [-430, 250, -200, 270, 30, 230, 230, 250, 430, 260, 620, 300, 800, 330], false],
-	["Заводская улица", STREET, [-420, 480, -200, 500, 0, 480, 200, 470, 400, 500], false],
-	["Берёзовая улица", LANE, [-425, 350, -560, 360, -690, 400, -775, 470], false],
-	["Садовая улица", LANE, [-560, 360, -575, 480, -540, 620, -565, 800], false],
-	["Вишнёвая улица", LANE, [-690, 400, -675, 510, -570, 545], false],
-	["Ягодная улица", LANE, [-440, 640, -540, 620, -680, 640, -795, 610], false],
-	["Гаражный проезд", ALLEY, [150, 240, 160, 320, 155, 400, 160, 470], false],
-	["1-й ряд", ALLEY, [160, 315, 250, 312, 340, 318], false],
-	["2-й ряд", ALLEY, [157, 365, 250, 362, 340, 368, 418, 362], false],
-	["3-й ряд", ALLEY, [155, 415, 250, 412, 340, 418], false],
-	["Дальний ряд", ALLEY, [340, 318, 343, 368, 340, 418], false],
-	["въезд", LANE, [-200, -30, -205, 40, -200, 100], false],
-	["въезд", LANE, [-150, 160, -145, 220, -150, 268], false],
-	["въезд", LANE, [215, 470, 220, 530, 220, 590], false],
-	["въезд", LANE, [260, 620, 350, 615, 435, 610], false],
-]
-## Open ground: middle, half size, corner radius.
-const LOTS := [
-	[Vector2(-200, 128), Vector2(88, 50), 8.0], # the supermarket car park
-	[Vector2(68, -58), Vector2(56, 40), 8.0], # the square with the New Year tree
-	[Vector2(220, 612), Vector2(62, 36), 6.0], # the boiler house yard
-]
-## Round snowy islands left standing in open ground.
-const ISLANDS := [
-	[Vector2(78, -66), 9.5], [Vector2(-250, 128), 1.7], [Vector2(-200, 128), 1.7], [Vector2(-150, 128), 1.7], [Vector2(200, 612), 1.6]]
-
 
 class Road:
 	var name: String
-	var kind: int
+	var kind: RoadKind
 	var half: float
 	var track: Track
 	var stops := [] # [metres along, junction], sorted
 	var trim := Vector2.ZERO # metres left out at either end, where it runs into another road
+	var wires := false # trolley wires above it
+	var has_sign := true
 
 
 class Junction:
 	var at: Vector2
 	var gap := 0.0 # lanes stop this far from the middle
+	var wide := 0.0 # how far apart the roads that meet here cross each other
 	var arms := [] # [edge, 0 if it starts here or 1 if it ends here]
 
 
@@ -73,12 +36,19 @@ class Edge:
 	var to: float
 	var a: int # junctions, or -1 at a dead end
 	var b: int
-	var lanes := [[], []] # for each way: the lanes as tracks, from the middle outwards
+	var lanes := [[], []] # for each way: the lanes as tracks, from the left one to the right one
+	var box: Rect2
 
 	func length() -> float:
 		return to - from
 
 
+var map: GameMap
+var kinds: Array[RoadKind] = []
+var size := Vector2i(2048, 2048) # metres, and pixels: one per metre. The middle is (0, 0).
+var lots := [] # open ground: middle, half size, corner radius
+var islands := [] # round snowy islands left standing in open ground: middle, radius
+var zones := [] # [what kind of place, Rect2], the first that fits counts
 var roads: Array[Road] = []
 var junctions: Array[Junction] = []
 var edges: Array[Edge] = []
@@ -93,17 +63,29 @@ var _near := {} # 64 m cell -> segment indices
 var _turns := {} # joined lanes, made when first needed
 
 
-static var shared: TownPlan
+static var _made := {}
 
 
-## The town, built once.
-static func get_plan() -> TownPlan:
-	if not shared:
-		shared = TownPlan.new()
-	return shared
+## The plan of a map, worked out once.
+static func of(which: String) -> TownPlan:
+	if not _made.has(which):
+		_made[which] = TownPlan.new(GameMap.open(which))
+	return _made[which]
 
 
-func _init() -> void:
+static func forget() -> void:
+	_made.clear()
+
+
+func _init(from: GameMap) -> void:
+	map = from
+	size = Vector2i(map.data.size[0], map.data.size[1])
+	for lot: Dictionary in map.data.get("lots", []):
+		lots.append([GameMap.spot(lot.at), GameMap.spot(lot.half), float(lot.round)])
+	for island: Dictionary in map.data.get("islands", []):
+		islands.append([GameMap.spot(island.at), float(island.radius)])
+	for one: Dictionary in map.data.get("zones", []):
+		zones.append([one.kind, _box(one.box)])
 	_lay_roads()
 	_find_junctions()
 	_make_edges()
@@ -111,16 +93,41 @@ func _init() -> void:
 	_place_puddles()
 
 
+static func _box(corners: Array) -> Rect2:
+	return Rect2(corners[0], corners[1], corners[2] - corners[0], corners[3] - corners[1])
+
+
+## What kind of place this is: blocks, forest, dacha, garages, works or city.
+func zone(p: Vector2) -> String:
+	for one: Array in zones:
+		if (one[1] as Rect2).has_point(p):
+			return one[0]
+	return map.data.get("zone", "blocks")
+
+
+func _kind(called: String) -> RoadKind:
+	for kind in kinds:
+		if kind.name == called:
+			return kind
+	kinds.append(RoadKind.new(called, kinds.size(), map.data.get("kinds", {}).get(called, {})))
+	return kinds[-1]
+
+
 func _lay_roads() -> void:
-	for row: Array in ROADS:
+	for row: Dictionary in map.data.roads:
 		var road := Road.new()
-		road.name = row[0]
-		road.kind = row[1]
-		road.half = HALF[road.kind]
-		var knots := PackedVector2Array()
-		for i in range(0, row[2].size(), 2):
-			knots.append(Vector2(row[2][i], row[2][i + 1]))
-		if not row[3]:
+		road.name = row.get("name", "")
+		road.kind = _kind(row.kind)
+		road.half = road.kind.half
+		road.wires = row.get("wires", false)
+		road.has_sign = row.get("sign", road.name != "")
+		var closed: bool = row.get("closed", false)
+		var knots := GameMap.line(row.points)
+		if row.has("meets"): # the map already knows its junctions
+			road.track = Track.through(knots, closed)
+			roads.append(road)
+			continue
+		if not closed:
 			# An end close to another road runs right up to its middle.
 			for end: int in [0, knots.size() - 1]:
 				for other in roads:
@@ -129,11 +136,14 @@ func _lay_roads() -> void:
 						knots[end] = other.track.at(spot.x)
 						road.trim[0 if end == 0 else 1] = other.half + 1.0
 						break
-		road.track = Track.through(knots, row[3])
+		road.track = Track.through(knots, closed)
 		roads.append(road)
 
 
 func _find_junctions() -> void:
+	if map.data.has("junctions"):
+		_take_junctions()
+		return
 	var cells := {}
 	for r in roads.size():
 		var track := roads[r].track
@@ -158,6 +168,38 @@ func _find_junctions() -> void:
 						_join(tip, r, other)
 	for road in roads:
 		road.stops.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+
+
+## Junctions as the map lists them, for real streets: there, lines that cross
+## may be a bridge, and one big junction may be a dozen crossings.
+func _take_junctions() -> void:
+	for one: Dictionary in map.data.junctions:
+		var junction := Junction.new()
+		junction.at = GameMap.spot(one.at)
+		junction.wide = one.get("wide", 0.0)
+		junctions.append(junction)
+	for r in roads.size():
+		for id: int in map.data.roads[r].meets:
+			roads[r].stops.append([roads[r].track.locate(junctions[id].at).x, id])
+			junctions[id].gap = maxf(junctions[id].gap, roads[r].half + 6.0 + junctions[id].wide)
+		roads[r].stops.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	# Where a road ends against one that runs on, its surface stops at the edge of that.
+	for road in roads:
+		for end in (0 if road.track.closed else 2):
+			var tip := road.track.at(0.0 if end == 0 else road.track.length)
+			for other in roads:
+				if other == road or not Rect2(tip, Vector2.ZERO).grow(4.0).intersects(_around(other)):
+					continue
+				var spot := other.track.locate(tip)
+				if absf(spot.y) < 1.5 and spot.x > other.half + 4.0 and spot.x < other.track.length - other.half - 4.0:
+					road.trim[end] = maxf(road.trim[end], other.half + 1.0)
+
+
+func _around(road: Road) -> Rect2:
+	var box := Rect2(road.track.points[0], Vector2.ZERO)
+	for p in road.track.points:
+		box = box.expand(p)
+	return box
 
 
 func _join(at: Vector2, one: int, other: int) -> void:
@@ -199,14 +241,17 @@ func _make_edges() -> void:
 			if edge.b >= 0:
 				junctions[edge.b].arms.append([id, 1])
 	for edge in edges:
+		edge.box = Rect2(edge.road.track.at(edge.from), Vector2.ZERO)
+		for k in range(0, int(edge.length()) + 8, 8):
+			edge.box = edge.box.expand(edge.road.track.at(minf(edge.from + k, edge.to)))
 		var from := edge.from + (junctions[edge.a].gap if edge.a >= 0 else 3.0)
 		var to := edge.to - (junctions[edge.b].gap if edge.b >= 0 else 3.0)
 		if to - from < 4.0:
 			continue
 		var middle := edge.road.track.cut(from, to)
-		for d: float in LANES[edge.road.kind]:
-			edge.lanes[0].append(middle.shifted(d))
-			edge.lanes[1].append(middle.shifted(d, true))
+		for way in 2:
+			for d: float in edge.road.kind.ways[way]:
+				edge.lanes[way].append(middle.shifted(d, way == 1))
 
 
 # --- The map of road edges -------------------------------------------------
@@ -240,7 +285,7 @@ func _bake() -> void:
 				_near.get_or_add(Vector2i(x, y), []).append(i)
 	const BAND := 32
 	var bands := []
-	bands.resize(SIDE / BAND)
+	bands.resize(size.y / BAND)
 	var work := WorkerThreadPool.add_group_task(func(i: int) -> void: bands[i] = _bake_band(i * BAND, BAND), bands.size(), -1, true)
 	WorkerThreadPool.wait_for_group_task_completion(work)
 	var all := PackedByteArray()
@@ -248,7 +293,7 @@ func _bake() -> void:
 		_field.append_array(band[0])
 		_kinds.append_array(band[1])
 		all.append_array(band[2])
-	picture = Image.create_from_data(SIDE, SIDE, false, Image.FORMAT_RGBAH, all)
+	picture = Image.create_from_data(size.x, size.y, false, Image.FORMAT_RGBAH, all)
 
 
 func _bake_band(top: int, rows: int) -> Array:
@@ -256,16 +301,16 @@ func _bake_band(top: int, rows: int) -> Array:
 	var edge_of := PackedFloat32Array()
 	var kind_of := PackedByteArray()
 	var full := PackedFloat32Array()
-	edge_of.resize(rows * SIDE)
+	edge_of.resize(rows * size.x)
 	edge_of.fill(FAR)
-	kind_of.resize(rows * SIDE)
-	full.resize(rows * SIDE * 4)
+	kind_of.resize(rows * size.x)
+	full.resize(rows * size.x * 4)
 	full.fill(FAR)
-	for i in rows * SIDE:
+	for i in rows * size.x:
 		full[i * 4 + 3] = 0.0
 	for ty in range(0, rows, TILE):
-		for tx in range(0, SIDE, TILE):
-			var middle := Vector2(tx + TILE * 0.5, top + ty + TILE * 0.5) - Vector2.ONE * SIDE * 0.5
+		for tx in range(0, size.x, TILE):
+			var middle := Vector2(tx + TILE * 0.5, top + ty + TILE * 0.5) - Vector2(size) * 0.5
 			# Which pieces of road can be nearest to anything in this tile?
 			var closest := {}
 			var reach := {}
@@ -279,15 +324,15 @@ func _bake_band(top: int, rows: int) -> Array:
 				var piece: Array = _segments[i]
 				if reach[i] < closest[piece[2]] + 23.0 and reach[i] - piece[3] < FAR + 12.0:
 					groups.get_or_add(piece[2], []).append(i)
-			var lots := LOTS.filter(func(lot: Array) -> bool: return Rect2(lot[0] - lot[1], lot[1] * 2.0).grow(FAR + 12.0).has_point(middle))
-			if groups.is_empty() and lots.is_empty():
+			var open := lots.filter(func(lot: Array) -> bool: return Rect2(lot[0] - lot[1], lot[1] * 2.0).grow(FAR + 12.0).has_point(middle))
+			if groups.is_empty() and open.is_empty():
 				continue
 			var a := PackedVector2Array()
 			var ab := PackedVector2Array()
 			var inverse := PackedFloat32Array()
 			var ends := PackedInt32Array()
 			var halves := PackedFloat32Array()
-			var kinds := PackedInt32Array()
+			var sorts := PackedInt32Array()
 			for r: int in groups:
 				for i: int in groups[r]:
 					var from: Vector2 = _segments[i][0]
@@ -297,10 +342,10 @@ func _bake_band(top: int, rows: int) -> Array:
 					inverse.append(1.0 / maxf(along.length_squared(), 1e-6))
 				ends.append(a.size())
 				halves.append(roads[r].half)
-				kinds.append(roads[r].kind)
+				sorts.append(roads[r].kind.index)
 			for y in range(ty, ty + TILE):
 				for x in range(tx, tx + TILE):
-					var p := Vector2(x + 0.5 - SIDE * 0.5, top + y + 0.5 - SIDE * 0.5)
+					var p := Vector2(x + 0.5 - size.x * 0.5, top + y + 0.5 - size.y * 0.5)
 					var e1 := FAR
 					var e2 := FAR
 					var k1 := 0
@@ -317,25 +362,25 @@ func _bake_band(top: int, rows: int) -> Array:
 							e2 = e1
 							k2 = k1
 							e1 = e
-							k1 = kinds[g]
+							k1 = sorts[g]
 						elif e < e2:
 							e2 = e
-							k2 = kinds[g]
+							k2 = sorts[g]
 					var edge := _blend(e1, e2, CORNER)
-					for lot: Array in lots:
+					for lot: Array in open:
 						var q: Vector2 = (p - lot[0]).abs() - lot[1] + Vector2.ONE * lot[2]
 						edge = _blend(edge, q.max(Vector2.ZERO).length() + minf(maxf(q.x, q.y), 0.0) - lot[2], CORNER)
 					if edge < 0.0:
-						for island: Array in ISLANDS:
+						for island: Array in islands:
 							edge = maxf(edge, island[1] - p.distance_to(island[0]))
-					var at := y * SIDE + x
+					var at := y * size.x + x
 					edge_of[at] = minf(edge, FAR)
 					kind_of[at] = k1
 					full[at * 4] = minf(edge, FAR)
 					full[at * 4 + 1] = e1
 					full[at * 4 + 2] = e2
-					full[at * 4 + 3] = k1 + 8 * k2
-	var bytes := Image.create_from_data(SIDE, rows, false, Image.FORMAT_RGBAF, full.to_byte_array())
+					full[at * 4 + 3] = k1 + RoadKind.MOST * k2
+	var bytes := Image.create_from_data(size.x, rows, false, Image.FORMAT_RGBAF, full.to_byte_array())
 	bytes.convert(Image.FORMAT_RGBAH)
 	return [edge_of, kind_of, bytes.get_data()]
 
@@ -348,16 +393,16 @@ static func _blend(a: float, b: float, soft: float) -> float:
 
 ## Metres to the edge of the road: below 0 on it, above 0 in the snow.
 func edge(p: Vector2) -> float:
-	var x := p.x + SIDE * 0.5 - 0.5
-	var y := p.y + SIDE * 0.5 - 0.5
+	var x := p.x + size.x * 0.5 - 0.5
+	var y := p.y + size.y * 0.5 - 0.5
 	var ix := int(x)
 	var iy := int(y)
-	if x < 1.0 or y < 1.0 or ix >= SIDE - 2 or iy >= SIDE - 2:
+	if x < 1.0 or y < 1.0 or ix >= size.x - 2 or iy >= size.y - 2:
 		return FAR
 	var fx := x - ix
-	var i := iy * SIDE + ix
+	var i := iy * size.x + ix
 	var top := _field[i] + (_field[i + 1] - _field[i]) * fx
-	i += SIDE
+	i += size.x
 	return top + (_field[i] + (_field[i + 1] - _field[i]) * fx - top) * (y - iy)
 
 
@@ -366,12 +411,12 @@ func outward(p: Vector2) -> Vector2:
 	return Vector2(edge(p + Vector2(0.7, 0)) - edge(p - Vector2(0.7, 0)), edge(p + Vector2(0, 0.7)) - edge(p - Vector2(0, 0.7))).normalized()
 
 
-func kind_at(p: Vector2) -> int:
-	return _kinds[clampi(int(p.y + SIDE * 0.5), 0, SIDE - 1) * SIDE + clampi(int(p.x + SIDE * 0.5), 0, SIDE - 1)]
+func kind_at(p: Vector2) -> RoadKind:
+	return kinds[_kinds[clampi(int(p.y + size.y * 0.5), 0, size.y - 1) * size.x + clampi(int(p.x + size.x * 0.5), 0, size.x - 1)]]
 
 
 func grip(p: Vector2) -> float:
-	return GRIP[kind_at(p)]
+	return kind_at(p).grip
 
 
 # --- Puddles ----------------------------------------------------------------
@@ -385,7 +430,7 @@ func _place_puddles() -> void:
 		var u := 30.0
 		while u < road.track.length - 20.0:
 			var hole := dice.randf() < 0.35 # short and deep, or long and shallow
-			var lane: float = LANES[road.kind][dice.randi() % LANES[road.kind].size()]
+			var lane: float = road.kind.lanes[dice.randi() % road.kind.lanes.size()]
 			var d := (1.0 if dice.randf() < 0.5 else -1.0) * (lane + (0.76 if dice.randf() < 0.5 else -0.76) + dice.randf_range(-0.15, 0.15))
 			var puddle := {"long": dice.randf_range(0.7, 1.1) if hole else dice.randf_range(1.8, 4.2), "wide": dice.randf_range(0.42, 0.55) if hole else dice.randf_range(0.45, 0.85),
 				"deep": dice.randf_range(0.8, 1.0) if hole else dice.randf_range(0.35, 0.6), "hole": hole}
@@ -416,12 +461,12 @@ func puddle_at(p: Vector2) -> float:
 
 ## The puddles as two small pictures for the ground shader, one pixel per cell.
 func puddle_pictures() -> Array[Image]:
-	var cells := int(SIDE / PUDDLE_CELL)
-	var where := Image.create(cells, cells, false, Image.FORMAT_RGBAF)
-	var how := Image.create(cells, cells, false, Image.FORMAT_RGBAF)
+	var cells := size / int(PUDDLE_CELL)
+	var where := Image.create(cells.x, cells.y, false, Image.FORMAT_RGBAF)
+	var how := Image.create(cells.x, cells.y, false, Image.FORMAT_RGBAF)
 	for cell: Vector2i in _puddle_in:
 		var puddle: Dictionary = _puddle_in[cell]
-		var pixel := cell + Vector2i.ONE * (cells / 2)
+		var pixel := cell + cells / 2
 		where.set_pixelv(pixel, Color(puddle.at.x, puddle.at.y, puddle.along.x, puddle.along.y))
 		how.set_pixelv(pixel, Color(puddle.long, puddle.wide, puddle.deep, 1.0))
 	return [where, how]
@@ -454,7 +499,7 @@ func way_between(from: int, to: int, shut: Array = []) -> Array:
 		for arm: Array in junctions[here].arms:
 			var edge_here := edges[arm[0]]
 			var next: int = edge_here.b if arm[1] == 0 else edge_here.a
-			if next < 0 or edge_here.road.name in shut:
+			if next < 0 or edge_here.road.name in shut or (arm[1] == 1 and edge_here.road.kind.one_way):
 				continue
 			var cost: float = far[here] + edge_here.length()
 			if cost < far.get(next, INF):
@@ -505,6 +550,8 @@ func lane_at(p: Vector2, facing: Vector2) -> Array:
 	var best := []
 	var score := INF
 	for e in edges.size():
+		if not edges[e].box.grow(41.0).has_point(p):
+			continue
 		var spot := edges[e].road.track.locate(p, edges[e].from + edges[e].length() * 0.5, edges[e].length() * 0.5)
 		if absf(spot.y) > 40.0:
 			continue
@@ -531,7 +578,7 @@ func onward(e: int, way: int, lane: int) -> Array:
 	if junction >= 0:
 		for arm: Array in junctions[junction].arms:
 			var next := edges[arm[0]]
-			if (arm[0] == e and arm[1] != way) or next.lanes[arm[1]].is_empty() or next.road.kind in [LANE, ALLEY]:
+			if (arm[0] == e and arm[1] != way) or next.lanes[arm[1]].is_empty() or not next.road.kind.traffic:
 				continue
 			var lanes: Array = next.lanes[arm[1]]
 			var turn := going.angle_to((lanes[0] as Track).heading(0.0)) # right is positive

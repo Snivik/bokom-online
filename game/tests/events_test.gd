@@ -49,10 +49,10 @@ func _race(game: Node3D) -> void:
 	var event: NightRace = game.event
 	var rows: Array = game.menu.results.rows
 	var times := event.theirs.map(func(rival: Array) -> float: return rival[1].distance())
-	check(event.over and event.mine.laps == NightRace.LAPS and rows.size() == 6 and game.menu.page == "results", "a race of %d laps ends with a table of six (%s, %s)" % [NightRace.LAPS, game.menu.results.title, Look.time(event.clock)])
+	check(event.over and event.mine.laps == event.laps and rows.size() == 6 and game.menu.page == "results", "a race of %d laps ends with a table of six (%s, %s)" % [event.laps, game.menu.results.title, Look.time(event.clock)])
 	var mine: Array = rows.filter(func(row: Array) -> bool: return row[3])[0]
 	check(best_place <= 3, "a good driver can fight from 6th up to place %d (finished %d; traffic decides a lot)" % [best_place, mine[0]])
-	check(times.min() > NightRace.LAPS * event.route.length * 0.72, "and nobody was left behind (last one %.0f m from the finish)" % (NightRace.LAPS * event.route.length - times.min()))
+	check(times.min() > event.laps * event.route.length * 0.72, "and nobody was left behind (last one %.0f m from the finish)" % (event.laps * event.route.length - times.min()))
 	check(not is_nan(game.records.best("race")), "the best time is remembered")
 	game.to_main_menu()
 	check(game.sim.cars.size() == 1 and game.looks.is_empty() and game.traffic.awake == 9, "leaving the race clears it away")
@@ -93,7 +93,7 @@ func _drift(game: Node3D) -> void:
 		game._step(FRAME, {"steer": clampf(angle * 1.4 + 0.25, -1.0, 1.0), "gas": 0.95 if car.model.speed < 13.0 else 0.4, "brake": 0.0, "handbrake": fmod(t, 9.0) > 4.0 and fmod(t, 9.0) < 4.35, "analog": true})
 		bound = maxf(bound, event.pot)
 		i += 1
-	check(event.over and absf(event.clock - DriftContest.LASTS) < 0.1, "the contest ends after %.0f seconds" % event.clock)
+	check(event.over and absf(event.clock - event.lasts) < 0.1, "the contest ends after %.0f seconds" % event.clock)
 	check(event.score > 3000.0 and bound > 500.0, "circles round a lamp post score %d, best slide %d, longest %.1f s: %s" % [event.score, bound, event.longest, game.menu.results.title])
 	event.over = false
 	event.pot = 900.0
@@ -102,7 +102,7 @@ func _drift(game: Node3D) -> void:
 
 
 func _menu(game: Node3D) -> void:
-	check(game.in_menu and game.menu.page == "main" and game.menu._list.get_child_count() == 5, "the game opens with a menu of five")
+	check(game.in_menu and game.menu.page == "main" and game.menu._list.get_child_count() == 6, "the game opens with a menu of six")
 	var at: Vector2 = game.player.at()
 	for i in 60:
 		game._step(FRAME)

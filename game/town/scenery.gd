@@ -29,17 +29,13 @@ func steps() -> Array[Callable]:
 	return [_landmarks, _garages, _dachas, _lamps, _blocks, _town_trees, _forest, _parked_cars, _garlands, _kiosks, _bus_stops, _wires, _crossings, _markers]
 
 
-## What kind of place this is.
-static func zone(p: Vector2) -> String:
-	if p.x < -448.0 and p.y > 300.0:
-		return "dacha"
-	if Rect2(70, 262, 338, 210).has_point(p):
-		return "garages"
-	if Rect2(60, 498, 350, 230).has_point(p):
-		return "works"
-	if p.x < -545.0 or p.x > 560.0 or p.y < -625.0 or p.y > 590.0:
-		return "forest"
-	return "blocks"
+func zone(p: Vector2) -> String:
+	return plan.zone(p)
+
+
+## Is this among houses?
+func _built(p: Vector2) -> bool:
+	return plan.zone(p) in ["blocks", "city"]
 
 
 func _flat(at: Vector2, forward: Vector2, y := 0.0) -> Transform3D:
@@ -82,10 +78,10 @@ func _is_free(p: Vector2) -> bool:
 	return true
 
 
-## Calls `put(u, side)` along both sides of every road of these kinds.
-func _along(kinds: Array, step: Vector2, put: Callable) -> void:
+## Calls `put(road, u, side)` along both sides of every street, and of village lanes if asked.
+func _along(with_lanes: bool, step: Vector2, put: Callable) -> void:
 	for road in plan.roads:
-		if road.kind in kinds:
+		if road.kind.town or (with_lanes and road.kind.name == "lane"):
 			for side: float in [-1.0, 1.0]:
 				var u := rng.randf_range(0.0, step.y)
 				while u < road.track.length:
@@ -120,23 +116,24 @@ func _lamps() -> void:
 			town.add_lamp(bulb.origin, colour)
 			_lamp_light(bulb.origin - Vector3(0, 0.08, 0), -foot.basis.z, colour, 0.55 if wooden else 1.0)
 	for road in plan.roads:
-		var step: float = [38.0, 40.0, 58.0, 0.0, 64.0][road.kind]
+		var step := road.kind.lamps
+		var alley := road.kind.name == "alley"
 		if step == 0.0:
 			continue
 		var u := 10.0
 		var side := 1.0
 		var count := rng.randi() % 20
 		while u < road.track.length:
-			for s: float in ([side, -side] if road.kind == TownPlan.AVENUE else [side]):
-				var at := road.track.beside(u + (19.0 if s != side else 0.0), (road.half + (2.4 if road.kind == TownPlan.ALLEY else 3.05)) * s)
-				if plan.edge(at) > (1.6 if road.kind == TownPlan.ALLEY else 2.3) and zone(at) != "forest" and _is_free(at):
+			for s: float in ([side, -side] if road.kind.both_sides else [side]):
+				var at := road.track.beside(u + (19.0 if s != side else 0.0), (road.half + (2.4 if alley else 3.05)) * s)
+				if plan.edge(at) > (1.6 if alley else 2.3) and zone(at) != "forest" and _is_free(at):
 					# Moscow is swapping sodium for white LED, a few lamps at a time.
-					var led := rng.randf() < 0.7 if road.kind == TownPlan.AVENUE else count % 25 in [8, 9, 18]
+					var led := rng.randf() < 0.7 if road.kind.both_sides else count % 25 in [8, 9, 18]
 					var f := road.track.heading(u) * s
-					stand.call(_flat(at, f), int(led), road.kind in [TownPlan.LANE, TownPlan.ALLEY], rng.randf() < (0.35 if road.kind == TownPlan.LANE else 0.10))
+					stand.call(_flat(at, f), int(led), road.kind.wooden, rng.randf() < (0.35 if road.kind.name == "lane" else 0.10))
 				count += 1
 			u += step
-			if road.kind != TownPlan.AVENUE:
+			if not road.kind.both_sides:
 				side = -side
 	# Lone lamps where the ring road meets the others, and masts in the car parks.
 	for junction in plan.junctions:
@@ -147,8 +144,9 @@ func _lamps() -> void:
 				if plan.edge(at) > 1.5 and plan.edge(at) < 4.0:
 					stand.call(_flat(at, Track.right_of(f) * -1.0), 0, false, false)
 					break
-	for island: Array in TownPlan.ISLANDS.slice(1):
-		stand.call(_flat(island[0], Vector2(0, 1)), 1, false, false, true)
+	for island: Dictionary in plan.map.data.get("islands", []):
+		if island.get("lamp", false):
+			stand.call(_flat(GameMap.spot(island.at), Vector2(0, 1)), 1, false, false, true)
 	town.scatter(pole_mesh, steel, poles, true, 230.0)
 	town.scatter(post_mesh, Town.paint(Color(0.10, 0.08, 0.065), 0.9), posts, true, 200.0)
 	town.scatter(head_mesh, steel, heads, false, 200.0)
@@ -228,7 +226,7 @@ func _blocks() -> void:
 	var doors := []
 	# Along the streets first, then whatever fits in the yards behind.
 	for road in plan.roads:
-		if not road.kind in [TownPlan.AVENUE, TownPlan.STREET]:
+		if not road.kind.town:
 			continue
 		for side: float in [-1.0, 1.0]:
 			var u := 0.0
@@ -246,8 +244,9 @@ func _blocks() -> void:
 					u += length + rng.randf_range(9.0, 26.0)
 				else:
 					u += 12.0
-	for i in 700:
-		var at := Vector2(rng.randf_range(-540, 555), rng.randf_range(-620, 585))
+	var infill: Dictionary = plan.map.data.get("infill", {"box": [0, 0, 0, 0], "tries": 0})
+	for i in int(infill.tries):
+		var at := Vector2(rng.randf_range(infill.box[0], infill.box[2]), rng.randf_range(infill.box[1], infill.box[3]))
 		if zone(at) != "blocks" or plan.edge(at) < 24.0:
 			continue
 		var floors: int = [5, 9, 9, 12, 16, 16][rng.randi() % 6]
@@ -329,10 +328,10 @@ func _spruce(skirts: int, points: int, sides_seed: int) -> ArrayMesh:
 func _town_trees() -> void:
 	var bark := town.shader("snowy", {"base": Color(0.12, 0.10, 0.09), "cover": 0.35, "noise": town.noise})
 	var places := [[], [], [], []]
-	_along([TownPlan.AVENUE, TownPlan.STREET], Vector2(7, 30), func(road: TownPlan.Road, u: float, side: float) -> void:
+	_along(false, Vector2(7, 30), func(road: TownPlan.Road, u: float, side: float) -> void:
 		var at := road.track.beside(u, side * (road.half + rng.randf_range(6.2, 10.7)))
 		var size := rng.randf_range(0.8, 1.45)
-		if zone(at) == "blocks" and plan.edge(at) > 5.8 and _is_free(at):
+		if _built(at) and plan.edge(at) > 5.8 and _is_free(at):
 			places[rng.randi() % 4].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size), Vector3(at.x, FLOOR_SNOW, at.y))))
 	for kind in 4:
 		town.scatter(_bare_tree(rng.randf_range(4.2, 6.0)), bark, places[kind], true, 170.0)
@@ -397,7 +396,7 @@ func _dachas() -> void:
 	var panels := [[], [], [], []]
 	var porches := []
 	for road in plan.roads:
-		if road.kind != TownPlan.LANE:
+		if road.kind.name != "lane":
 			continue
 		for side: float in [-1.0, 1.0]:
 			var u := rng.randf_range(4.0, 14.0)
@@ -447,7 +446,7 @@ func _garages() -> void:
 	var roofs := []
 	var doors := [[], [], [], [], []]
 	for road in plan.roads:
-		if road.kind != TownPlan.ALLEY:
+		if road.kind.name != "alley":
 			continue
 		for side: float in [-1.0, 1.0]:
 			var u := 1.6
@@ -468,10 +467,16 @@ func _garages() -> void:
 
 # --- Landmarks ---------------------------------------------------------------------
 
+## Each landmark in the map file names one of these.
 func _landmarks() -> void:
-	_new_year_tree(TownPlan.ISLANDS[0][0])
-	# The supermarket.
-	var place := Transform3D(Basis(Vector3.UP, PI), Vector3(-232, 0, 206))
+	var known := {"new_year_tree": _new_year_tree, "supermarket": _supermarket, "boiler_house": _boiler_house, "metro": _metro}
+	for mark: Dictionary in plan.map.data.get("landmarks", []):
+		var at := GameMap.spot(mark.at)
+		if known.has(mark.what):
+			known[mark.what].call(Transform3D(Basis(Vector3.UP, deg_to_rad(mark.get("turn", 0.0))), Vector3(at.x, 0, at.y)), mark)
+
+
+func _supermarket(place: Transform3D, _mark: Dictionary) -> void:
 	_claim(place, Vector2(46, 16), 3.0)
 	var shell := Town.paint(Color(0.17, 0.18, 0.20), 0.6, 0.2)
 	var parent := town.home(place.origin)
@@ -486,8 +491,11 @@ func _landmarks() -> void:
 	town.sign_text("24 ЧАСА", place * Transform3D(Basis.IDENTITY, Vector3(33, 6.0, 15.3)), Color(0.2, 0.9, 0.4), 1.5)
 	for x: float in [-14.0, 0.0, 14.0]:
 		town.omni(place * Vector3(x, 6.0, 20.0), Color(1.0, 0.16, 0.08), 60.0, 34.0, 190.0)
-	# The boiler house with its two chimneys.
-	place = Transform3D(Basis.IDENTITY, Vector3(140, 0.2, 690))
+
+
+## With its two chimneys.
+func _boiler_house(place: Transform3D, _mark: Dictionary) -> void:
+	place.origin.y = 0.2
 	_claim(place, Vector2(34, 14), 3.0)
 	_house(place, 20, 5, 26.0, Color(0.30, 0.15, 0.10), 0.05)
 	var red := Town.paint(Color(0.33, 0.04, 0.03), 0.9)
@@ -502,23 +510,28 @@ func _landmarks() -> void:
 				warnings.append(place * Transform3D(Basis.IDENTITY, Vector3(x, y, -22) + Vector3(2.5, 0, 0).rotated(Vector3.UP, turn * TAU / 3.0)))
 		_steam(place * Vector3(x, 70.5, -22))
 	town.halo(warnings, Color(1.0, 0.05, 0.02), 5.0, 2.2, null, 0.45)
-	# The way down to the metro.
-	place = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-17.5, 0.1, -33))
+
+
+## The way down to the metro.
+func _metro(place: Transform3D, mark: Dictionary) -> void:
+	place.origin.y = 0.1
 	_claim(place, Vector2(4.5, 3.5), 2.0)
-	parent = town.home(place.origin)
+	var parent := town.home(place.origin)
+	var shell := Town.paint(Color(0.17, 0.18, 0.20), 0.6, 0.2)
+	var window := town.shader("shop_window", {"noise": town.noise})
 	MeshKit.add(parent, MeshKit.rounded_box(Vector3(8, 3.2, 5), 0.08), shell, place * Transform3D(Basis.IDENTITY, Vector3(0, 1.6, 0)))
 	MeshKit.add(parent, MeshKit.rounded_box(Vector3(8.6, 0.4, 5.6), 0.18), snow, place * Transform3D(Basis.IDENTITY, Vector3(0, 3.35, 0)))
 	for i in 4:
 		MeshKit.add(parent, MeshKit.rounded_box(Vector3(1.6, 2.1, 0.05), 0.02), window, place * Transform3D(Basis.IDENTITY, Vector3(-2.7 + i * 1.8, 1.25, 2.54)), 1, false)
-	town.sign_text("ПЛОЩАДЬ ПОБЕДЫ", place * Transform3D(Basis.IDENTITY, Vector3(0, 2.72, 2.6)), Color(0.8, 0.85, 1.0), 0.42)
+	town.sign_text(mark.text, place * Transform3D(Basis.IDENTITY, Vector3(0, 2.72, 2.6)), Color(0.8, 0.85, 1.0), 0.42)
 	town.sign_text("М", place * Transform3D(Basis.IDENTITY, Vector3(0, 5.0, 2.0)), Color(1.0, 0.05, 0.03), 2.4)
 	town.omni(place * Vector3(0, 4.4, 4.0), Color(1.0, 0.08, 0.05), 22.0, 18.0, 150.0)
 	town.omni(place * Vector3(0, 1.8, 4.5), Color(1.0, 0.85, 0.65), 14.0, 13.0, 120.0)
 
 
-func _new_year_tree(at: Vector2) -> void:
+func _new_year_tree(place: Transform3D, _mark: Dictionary) -> void:
 	const TALL := 21.0
-	var foot := Vector3(at.x, 0.4, at.y)
+	var foot := place.origin + Vector3(0, 0.4, 0)
 	var needles := town.shader("snowy", {"base": Color(0.010, 0.050, 0.022), "cover": 0.45, "ragged": 1.4, "noise": town.noise})
 	MeshKit.add(town.home(foot), _spruce(13, 15, 99), needles, Transform3D(Basis.from_scale(Vector3(TALL * 1.25, TALL, TALL * 1.25)), foot))
 	var colours := [Color(1.0, 0.62, 0.22), Color(0.25, 0.55, 1.0), Color(1.0, 0.12, 0.10), Color(0.25, 1.0, 0.42)]
@@ -599,9 +612,9 @@ func _steam(at: Vector3) -> void:
 
 func _parked_cars() -> void:
 	var kinds := ["2105", "2108", "2101", "2105", "uaz452", "2101", "2105", "uaz469"]
-	_along([TownPlan.AVENUE, TownPlan.STREET, TownPlan.LANE], Vector2(9, 66), func(road: TownPlan.Road, u: float, side: float) -> void:
+	_along(true, Vector2(9, 66), func(road: TownPlan.Road, u: float, side: float) -> void:
 		var at := road.track.beside(u, side * (road.half + rng.randf_range(4.2, 4.5)))
-		if plan.edge(at) < 4.0 or not zone(at) in ["blocks", "works"] or not _is_free(at):
+		if plan.edge(at) < 4.0 or not zone(at) in ["blocks", "works", "city"] or not _is_free(at):
 			return
 		var buried := rng.randf() < 0.8 # the others were cleared today
 		var kit := CarKit.of(kinds[rng.randi() % kinds.size()], town.noise, town.plates, buried)
@@ -617,12 +630,12 @@ func _garlands() -> void:
 	var bulbs := [[], [], [], []]
 	var cable := Town.paint(Color(0.02, 0.02, 0.02), 0.8)
 	for road in plan.roads:
-		if not road.kind in [TownPlan.AVENUE, TownPlan.STREET]:
+		if not road.kind.town:
 			continue
 		var wide := road.half + 3.05
 		var u := 95.0
 		while u < road.track.length - 40.0:
-			if zone(road.track.at(u)) == "blocks" and plan.edge(road.track.beside(u, wide)) > 2.0 and plan.edge(road.track.beside(u, -wide)) > 2.0:
+			if _built(road.track.at(u)) and plan.edge(road.track.beside(u, wide)) > 2.0 and plan.edge(road.track.beside(u, -wide)) > 2.0:
 				for strand in 3:
 					var path := PackedVector3Array()
 					for i in 41:
@@ -653,9 +666,9 @@ func _kiosks() -> void:
 	var cap := MeshKit.rounded_box(Vector3(5.6, 0.34, 3.0), 0.15, 2)
 	var pane := MeshKit.rounded_box(Vector3(1.42, 1.35, 0.05), 0.02, 1)
 	var pick := [0]
-	_along([TownPlan.AVENUE, TownPlan.STREET], Vector2(110, 250), func(road: TownPlan.Road, u: float, side: float) -> void:
+	_along(false, Vector2(110, 250), func(road: TownPlan.Road, u: float, side: float) -> void:
 		var place := road.track.frame(u, side * (road.half + 7.75), 0.1, -PI * 0.5 * side)
-		if zone(Vector2(place.origin.x, place.origin.z)) != "blocks" or not _claim(place, Vector2(2.8, 1.5), 5.4, 1.0):
+		if not _built(Vector2(place.origin.x, place.origin.z)) or not _claim(place, Vector2(2.8, 1.5), 5.4, 1.0):
 			return
 		var what: Array = signs[pick[0] % signs.size()]
 		pick[0] += 1
@@ -672,7 +685,7 @@ func _kiosks() -> void:
 func _bus_stops() -> void:
 	var glass := Town.paint(Color(0.10, 0.12, 0.13), 0.1, 0.3)
 	for road in plan.roads:
-		if not road.kind in [TownPlan.AVENUE, TownPlan.STREET]:
+		if not road.kind.town:
 			continue
 		var u := 60.0
 		var side := 1.0
@@ -680,7 +693,7 @@ func _bus_stops() -> void:
 			var place := road.track.frame(u, side * (road.half + 4.6), 0.1, -PI * 0.5 * side)
 			u += rng.randf_range(190.0, 300.0)
 			side = -side
-			if zone(Vector2(place.origin.x, place.origin.z)) != "blocks" or not _claim(place, Vector2(2.4, 0.9), 3.4, 1.0):
+			if not _built(Vector2(place.origin.x, place.origin.z)) or not _claim(place, Vector2(2.4, 0.9), 3.4, 1.0):
 				continue
 			var parent := town.home(place.origin)
 			MeshKit.add(parent, MeshKit.rounded_box(Vector3(4.6, 2.2, 0.06), 0.02, 1), glass, place * Transform3D(Basis.IDENTITY, Vector3(0, 1.3, -0.8)))
@@ -694,7 +707,7 @@ func _bus_stops() -> void:
 func _wires() -> void:
 	var cable := Town.paint(Color(0.015, 0.015, 0.015), 0.8)
 	for road in plan.roads:
-		var across: Array = [2.4, 1.7, -1.7, -2.4] if road.name in ["проспект Космонавтов", "улица Победы"] else ([road.half + 3.0] if road.kind in [TownPlan.STREET, TownPlan.LANE] else [])
+		var across: Array = [2.4, 1.7, -1.7, -2.4] if road.wires else ([road.half + 3.0] if road.kind.name in ["street", "lane"] else [])
 		for d: float in across:
 			var u := 0.0
 			while u < road.track.length - 1.0:
@@ -715,11 +728,11 @@ func _crossings() -> void:
 	var board := MeshKit.rounded_box(Vector3(2.1, 0.36, 0.04), 0.015, 1)
 	var blue := town.shader("reflective", {"colour": Color(0.02, 0.09, 0.35)})
 	for junction in plan.junctions:
-		if zone(junction.at) != "blocks":
+		if not _built(junction.at):
 			continue
 		for arm: Array in junction.arms:
 			var road: TownPlan.Road = plan.edges[arm[0]].road
-			if not road.kind in [TownPlan.AVENUE, TownPlan.STREET]:
+			if not road.kind.town:
 				continue
 			# To the right of whoever drives up to the junction.
 			var u: float = plan.edges[arm[0]].from + junction.gap - 1.0 if arm[1] == 0 else plan.edges[arm[0]].to - junction.gap + 1.0
@@ -735,7 +748,7 @@ func _crossings() -> void:
 			ambers.append(foot * Transform3D(Basis.IDENTITY, Vector3(0, 3.5, 0.24)))
 			for other: Array in junction.arms:
 				var crossing: TownPlan.Road = plan.edges[other[0]].road
-				if crossing != road and crossing.name != "въезд":
+				if crossing != road and crossing.has_sign:
 					var plate := foot * Transform3D(Basis.IDENTITY, Vector3(0, 4.5, 0.12))
 					MeshKit.add(town.home(at_3d(at)), board, blue, plate, 1, false).visibility_range_end = 90.0
 					town.sign_text(crossing.name, plate * Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.03)), Color(0.9, 0.92, 0.95), 0.20, false)
@@ -768,7 +781,7 @@ func _markers() -> void:
 		var u := 12.0
 		var next_board := 0.0
 		while u < road.track.length:
-			if zone(road.track.at(u)) == "forest" or road.kind == TownPlan.FOREST:
+			if zone(road.track.at(u)) == "forest" or road.kind.name == "forest":
 				for side: float in [-1.0, 1.0]:
 					var at := road.track.beside(u, side * (road.half + 1.1))
 					if plan.edge(at) > 0.8:
@@ -785,6 +798,6 @@ func _markers() -> void:
 							var face := _flat(at, road.track.heading(u + 7.0 * way) * way, 1.45)
 							boards.append(face * Transform3D(Basis.from_scale(Vector3(-1.0 if points_left else 1.0, 1, 1)), Vector3.ZERO))
 					next_board = u + 22.0
-			u += 24.0 if road.kind == TownPlan.FOREST else 40.0
+			u += 24.0 if road.kind.name == "forest" else 40.0
 	town.scatter(MeshKit.flat(Vector3(-0.05, 0.75, 0), Vector3(0.05, 0.75, 0), Vector3(0.05, -0.75, 0), Vector3(-0.05, -0.75, 0)), post, posts, false, 190.0)
 	town.scatter(MeshKit.flat(Vector3(-0.95, 0.36, 0), Vector3(0.95, 0.36, 0), Vector3(0.95, -0.36, 0), Vector3(-0.95, -0.36, 0)), chevron, boards, false, 220.0)

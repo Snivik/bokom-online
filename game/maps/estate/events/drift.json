@@ -1,0 +1,19 @@
+{
+	"order": 3,
+	"type": "drift",
+	"name": "Drift contest",
+	"about": "90 seconds in the supermarket car park. Long, fast slides score; snowbanks take it back.",
+	"where": "the car park",
+	"lot": 0,
+	"posts": [1, 2, 3],
+	"seconds": 90,
+	"place": {"at": [-268, 100], "facing": [1, 0.15]},
+	"traffic": 4,
+	"scores": [
+		{"name": "Серёга", "score": 30000},
+		{"name": "Толян", "score": 21000},
+		{"name": "Витёк", "score": 14000},
+		{"name": "Лёха", "score": 8000},
+		{"name": "Михалыч", "score": 3000}
+	]
+}

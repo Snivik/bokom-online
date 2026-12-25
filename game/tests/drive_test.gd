@@ -4,7 +4,7 @@ extends Check
 
 const FRAME := 1.0 / 60.0
 
-var plan := TownPlan.get_plan()
+var plan := TownPlan.of(GameMap.DEFAULT)
 
 
 func _init() -> void:
@@ -47,7 +47,7 @@ func _roads() -> void:
 		for way in 2:
 			for i in plan.edges[e].lanes[way].size():
 				var lane: Track = plan.edges[e].lanes[way][i]
-				if plan.edges[e].road.kind in [TownPlan.LANE, TownPlan.ALLEY]:
+				if not plan.edges[e].road.kind.traffic:
 					continue
 				for k in int(lane.length / 4.0):
 					worst = maxf(worst, plan.edge(lane.at(k * 4.0)))
@@ -64,7 +64,8 @@ func _roads() -> void:
 		var spot := ring.locate(ring.beside(u, sin(i) * 6.0), u)
 		off = maxf(off, maxf(absf(wrapf(spot.x - u, -ring.length / 2.0, ring.length / 2.0)), absf(spot.y - sin(i) * 6.0)))
 	check(off < 0.6, "finding a place on a road works (off by %.2f m)" % off)
-	check(TownPlan.new().edge(Vector2(12, 34)) == plan.edge(Vector2(12, 34)) and TownPlan.new().puddles.size() == plan.puddles.size(), "the plan comes out the same every time")
+	var again := TownPlan.new(GameMap.open(GameMap.DEFAULT))
+	check(again.edge(Vector2(12, 34)) == plan.edge(Vector2(12, 34)) and again.puddles.size() == plan.puddles.size(), "the plan comes out the same every time")
 
 
 ## Into the snowbank at many angles and speeds: must stay near the road, and be able to get out.
@@ -206,25 +207,27 @@ func _crashes() -> void:
 ## The computer's drivers get round without help.
 func _rivals() -> void:
 	for what: String in ["race", "rally"]:
-		var route := NightRace.make_route(plan) if what == "race" else RallyStage.make_route(plan)
+		var data := plan.map.event(what)
+		var route := TownEvent.route_of(plan, data)
+		var start: float = data.start if what == "rally" else 24.0
 		var line := Rival.plan_line(plan, route)
 		var sim := Sim.new(plan)
 		var car := FreeCar.new(plan)
-		car.place(route.at(RallyStage.START), route.heading(RallyStage.START))
+		car.place(route.at(start), route.heading(start))
 		var driver := Rival.new(car, line, 1.0)
 		sim.cars.append(car)
 		sim.drivers.append(driver)
 		var stuck := 0.0
 		var knock := 0.0
-		while sim.clock < 400.0 and not (driver.laps > 0 or (what == "rally" and driver.u > line.line.length - RallyStage.END)):
+		while sim.clock < 400.0 and not (driver.laps > 0 or (what == "rally" and driver.u > line.line.length - data.end)):
 			sim.step()
 			stuck = maxf(stuck, driver.backing)
 			knock = maxf(knock, car.hit)
 			car.hit = 0.0
-		var known := RallyStage.PAR if what == "rally" else 86.0
+		var known := float(data.par) if what == "rally" else 86.0
 		check(absf(sim.clock / known - 1.0) < 0.08 and stuck == 0.0 and knock < 4.0, "%s: %.1f km in %.0f s (expected %.0f), hardest knock %.1f m/s, never stuck" % [what, route.length / 1000.0, sim.clock, known, knock])
 	# Put one into the snow, facing the wrong way.
-	var route := NightRace.make_route(plan)
+	var route := TownEvent.route_of(plan, plan.map.event("race"))
 	var car := FreeCar.new(plan)
 	car.place(route.beside(300.0, 8.0), Track.right_of(route.heading(300.0)).rotated(0.6), 9.0)
 	var driver := Rival.new(car, Rival.plan_line(plan, route), 0.9)

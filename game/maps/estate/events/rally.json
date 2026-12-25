@@ -1,0 +1,19 @@
+{
+	"order": 2,
+	"type": "rally",
+	"name": "Rally stage",
+	"about": "From the forest road through the garages to the dachas, alone against the clock.",
+	"line": "forest, garages, dachas",
+	"stops": [[480, -760], [760, -450], [860, -60], [800, 330], [480, 740], [400, 500], [418, 362], [157, 365], [160, 470], [0, 480], [-420, 480], [-450, 640], [-540, 620], [-575, 545], [-560, 360], [-690, 400], [-775, 470]],
+	"shut": ["Северная улица", "Южная улица"],
+	"start": 24,
+	"end": 26,
+	"par": 248,
+	"times": [
+		{"name": "Серёга", "pace": 1.1},
+		{"name": "Витёк", "pace": 1.18},
+		{"name": "Толян", "pace": 1.28},
+		{"name": "Лёха", "pace": 1.4},
+		{"name": "Михалыч", "pace": 1.6}
+	]
+}

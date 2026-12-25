@@ -11,6 +11,20 @@ func _init(at := "user://records.cfg") -> void:
 	_file.load(path)
 
 
+## The first map's names are short, because its records are older than the others.
+static func key(map: String, event: String) -> String:
+	return event if map == GameMap.DEFAULT else "%s/%s" % [map, event]
+
+
+func remember(what: String, value: Variant) -> void:
+	_file.set_value("last", what, value)
+	_file.save(path)
+
+
+func remembered(what: String, otherwise: Variant) -> Variant:
+	return _file.get_value("last", what, otherwise)
+
+
 func best(what: String) -> float:
 	return _file.get_value("best", what, NAN)
 

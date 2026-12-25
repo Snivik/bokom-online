@@ -26,8 +26,8 @@ var _spare: Array[MeshInstance3D] = []
 var _tiled_at := Vector2.INF
 
 
-func _init(on: TownPlan = null) -> void:
-	plan = on if on else TownPlan.get_plan()
+func _init(on: TownPlan) -> void:
+	plan = on
 	rng.seed = 7
 	noise = NoiseTexture2D.new()
 	noise.width = 512
@@ -58,7 +58,19 @@ func build(progress := Callable()) -> void:
 func _make_ground() -> void:
 	var pictures := plan.puddle_pictures()
 	_ground = shader("ground", {"noise": noise, "map": ImageTexture.create_from_image(plan.picture),
-		"puddle_where": ImageTexture.create_from_image(pictures[0]), "puddle_how": ImageTexture.create_from_image(pictures[1])})
+		"puddle_where": ImageTexture.create_from_image(pictures[0]), "puddle_how": ImageTexture.create_from_image(pictures[1]), "size": Vector2(plan.size)})
+	var half := PackedFloat32Array()
+	var lanes := PackedVector3Array()
+	var wear := PackedFloat32Array()
+	var bank := PackedFloat32Array()
+	for i in RoadKind.MOST:
+		var kind := plan.kinds[mini(i, plan.kinds.size() - 1)]
+		half.append(kind.half)
+		lanes.append(kind.track_places())
+		wear.append(kind.wear)
+		bank.append(kind.bank)
+	for pair: Array in [["half_wide", half], ["lane_at", lanes], ["wear_of", wear], ["bank_of", bank]]:
+		_ground.set_shader_parameter(pair[0], pair[1])
 	# One flat tile for all sizes; the shader lifts it. A skirt hangs from its rim.
 	const N := 48
 	var points := PackedVector3Array()

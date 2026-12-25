@@ -1,19 +1,22 @@
 extends Node3D
-## The game: the town at night seen from behind the wheel. Starts at the menu,
-## with the car parked by the New Year tree; free roam and events begin there.
+## The game: a map at night seen from behind the wheel. Starts at the menu, with
+## the car parked where the map says; free roam and events begin there.
 ##
 ## For automatic checks (see capture.gd):
 ##   godot --path game -- --shots=60:0:-4:14,-200/128/90:0:-4:0 --out=/some/folder
 ##   godot --path game -- --bench=10
-## Skip the menu with --play=roam, race, rally or drift.
+## Pick a map with --map=estate, and skip the menu with --play=roam or an event's id.
 
 signal built
 
 const CRUISE := [10.0, 16.0, 24.0] # keys 1, 2 and 3
 const CABIN_LAMPS := 5
 const EXPOSURE := 1.15
-const PARKED := Vector2(20, -30) # beside the New Year tree
-var events := {"race": NightRace, "rally": RallyStage, "drift": DriftContest}
+var types := {"race": NightRace, "rally": RallyStage, "drift": DriftContest} # kinds of event
+
+static var _next := {} # what to open after the scene starts afresh: map, play
+
+var map_id := "" # empty: the last one played
 
 var town: Town
 var plan: TownPlan
@@ -76,7 +79,29 @@ func _ready() -> void:
 	add_child(menu)
 	menu.game = self
 	menu.loading(0.0)
+	_pick_map()
 	_build.call_deferred()
+
+
+func _pick_map() -> void:
+	if map_id.is_empty():
+		map_id = _next.get("map", "")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--map=") and map_id.is_empty():
+			map_id = arg.trim_prefix("--map=")
+	if map_id.is_empty():
+		map_id = records.remembered("map", GameMap.DEFAULT)
+	if not GameMap.open(map_id):
+		push_warning("There is no map called %s" % map_id)
+		map_id = GameMap.DEFAULT
+
+
+## Load another map, and start something there if asked.
+func change_map(which: String, then := "") -> void:
+	records.remember("map", which)
+	_next = {"map": which, "play": then}
+	TownPlan.forget()
+	get_tree().reload_current_scene()
 
 
 ## Building takes a few seconds, so the loading bar gets a frame now and then.
@@ -85,7 +110,8 @@ func _build() -> void:
 		menu.loading(share)
 		await get_tree().process_frame
 	await breathe.call(0.02)
-	plan = TownPlan.get_plan()
+	plan = TownPlan.of(map_id)
+	hud.map.plan = plan
 	town = Town.new(plan)
 	_environment()
 	add_child(town)
@@ -101,7 +127,7 @@ func _build() -> void:
 	_lights()
 	await breathe.call(0.9)
 	add_child(traffic)
-	traffic.setup(plan, 9, PARKED)
+	traffic.setup(plan, 9, GameMap.spot(plan.map.data.start.at))
 	traffic.build(town, _beam_pattern())
 	add_child(spray)
 	spray.build(town)
@@ -128,12 +154,16 @@ func _build() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--play="):
 			play(arg.trim_prefix("--play="))
+	if _next.get("play", ""):
+		play(_next.play)
+	_next = {}
 
 
 # --- What you are doing ---------------------------------------------------------
 
 func _park() -> void:
-	player.place(PARKED, (TownPlan.ISLANDS[0][0] - PARKED).rotated(0.22).normalized())
+	var start: Dictionary = plan.map.data.start
+	player.place(GameMap.spot(start.at), GameMap.spot(start.facing).normalized())
 	last_position = player.pose(1.0).origin
 
 
@@ -143,7 +173,7 @@ func _main_menu() -> void:
 	menu.open("main")
 
 
-## Start "roam", "race", "rally" or "drift".
+## Start "roam" or one of the map's events.
 func play(what: String) -> void:
 	if what == "roam" and menu.page == "main" and glass_state.is_empty():
 		cabin.weather.set_state("frozen") # you have just got into a cold car
@@ -156,9 +186,11 @@ func play(what: String) -> void:
 	event_name = what
 	menu.close()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	if events.has(what):
-		event = events[what].new()
+	var chosen := plan.map.event(what)
+	if types.has(chosen.get("type", "")):
+		event = types[chosen.type].new()
 		event.game = self
+		event.data = chosen
 		add_child(event)
 		event.begin()
 		last_position = player.pose(1.0).origin
