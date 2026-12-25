@@ -155,9 +155,9 @@ void fragment() {
 	if (reach > 0.5) thick = mix(powder[spoke].x, powder[min(spoke + 1, 127)].x, fract(wiped.w));
 	float seed = reach * powder[spoke].y;
 	vec2 at = p + UV2;
-	float grain = max(grains(at, 75.0, 0.45 * thick, seed), max(grains(at, 150.0, 1.1 * thick, seed + 0.3), grains(at, 280.0, 1.3 * thick, seed + 0.6)));
+	float grain = max(grains(at, 75.0, 0.65 * thick, seed), max(grains(at, 150.0, 1.4 * thick, seed + 0.3), grains(at, 280.0, 1.6 * thick, seed + 0.6)));
 	float fine = texture(noise, at * 47.0 + seed * 0.13).r * 0.55 + n3 * 0.30 + n * 0.35;
-	float crust = smoothstep(1.02 - 0.90 * thick, 1.38 - 0.90 * thick, fine) * 0.8 + 0.25 * thick;
+	float crust = smoothstep(1.00 - 1.05 * thick, 1.36 - 1.05 * thick, fine) * 0.75 + 0.38 * thick;
 	float dusted = min(max(crust, grain * (0.55 + 0.4 * thick)), 0.93) * (1.0 - solid);
 	// Fog clears first where the warm air comes up, and never evenly.
 	float breath = fog * smoothstep(1.05 - fog, 1.45 - fog, n * 0.7 + 0.45 + 0.35 * smoothstep(0.02, 0.22, p.y));
@@ -224,7 +224,7 @@ void fragment() {
 
 	float cover = clamp(max(max(solid * 0.97, max(ice_cover, dusted)), fog_cover) + bend.z * 0.94, 0.0, 1.0);
 	vec3 tint = mix(vec3(0.75, 0.80, 0.88), vec3(0.56, 0.52, 0.47), solid); // road slush is dirty
-	ALBEDO = tint * (frost * (1.0 - bend.z) + fog_cover * 0.16) + vec3(0.80, 0.86, 0.95) * dusted * (0.35 + 0.8 * grain);
+	ALBEDO = tint * (frost * (1.0 - bend.z) + fog_cover * 0.16) + vec3(0.80, 0.86, 0.95) * dusted * (0.55 + 1.0 * grain);
 	EMISSION = drop_light + smeared + mirrored * (1.0 - 0.7 * ice_cover) + flare;
 	ALPHA = cover;
 	if (debug_reflection > 0.5) { EMISSION = mirrored; ALBEDO = vec3(0.0); ALPHA = 1.0; }

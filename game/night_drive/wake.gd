@@ -6,9 +6,9 @@ extends RefCounted
 ## SnowSpray draws the same cloud, from the same `thrown`.
 
 const LASTS := 1.3 # seconds the powder hangs in the air; the plumes live as long
-const REACH := 28.0 # metres behind a car where nothing is left of it
+const REACH := 26.0 # metres behind a car where nothing is left of it
 const WIDE := 1.15 # metres from the middle of a trail to where it gets thin
-const ROLLING := 0.45 # share a racer throws up just by driving fast; the rest takes a slide
+const ROLLING := 0.50 # share a racer throws up just by driving fast; the rest takes a slide
 const TRAFFIC := 0.24 # the same for ordinary cars, which keep to the beaten tracks
 const TAIL := 1.9 # metres from the middle of a car back to the wheels that throw it
 const EVERY := 0.08 # seconds between two points of a trail

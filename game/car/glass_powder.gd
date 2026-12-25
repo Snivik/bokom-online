@@ -4,10 +4,10 @@ extends RefCounted
 ## builds up evenly, and one pass of a blade takes nearly all of it. The wind
 ## blows it off as well, so it never stays for long. Only numbers, no pictures.
 
-const LANDS := 0.62 # how fast it covers the glass, a second in the thickest cloud
+const LANDS := 0.80 # how fast it covers the glass, a second in the thickest cloud
 const LEFT := 0.10 # share that stays behind a blade
-const SIDES := 0.22 # share that reaches the side windows
-const BLOWN := 0.013 # share the wind takes off a second, for each metre per second
+const SIDES := 0.15 # share that reaches the side windows
+const BLOWN := 0.010 # share the wind takes off a second, for each metre per second
 const MELTS := 0.10 # share a second on hot glass
 
 ## For each angle of the wipers: how thick it is, from 0 to 1 for solid white,
