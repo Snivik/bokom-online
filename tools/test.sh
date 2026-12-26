@@ -28,7 +28,7 @@ for part in text game; do
 	run "music-$part" "$GODOT" --headless --path game -s res://tests/music_test.gd -- "$part" & pids="$pids $!"
 done
 run controls "$GODOT" --headless --fixed-fps 60 --path game -s res://tests/controls_test.gd & pids="$pids $!"
-for part in roads slides crashes rivals; do
+for part in roads slides keen crashes rivals; do
 	run "$part" "$GODOT" --headless --path game -s res://tests/drive_test.gd -- "$part" & pids="$pids $!"
 done
 for part in nose drag tail others seen; do

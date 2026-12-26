@@ -113,8 +113,8 @@ func _results() -> void:
 	var place := place_now()
 	var table := [[clock, "You", true]]
 	for rival: Array in theirs:
-		# Whoever is still driving gets the time they are heading for.
-		var time: float = rival[2] if rival[2] < INF else clock + maxf(laps * route.length - rival[1].distance(), 4.0) / 17.0
+		# Whoever is still driving gets the time they are heading for at the pace they had.
+		var time: float = rival[2] if rival[2] < INF else clock + maxf(laps * route.length - rival[1].distance(), 4.0) / maxf(rival[1].distance() / clock, 10.0)
 		table.append([time, rival[0].name, false])
 		rival[0].done = true
 	table.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])

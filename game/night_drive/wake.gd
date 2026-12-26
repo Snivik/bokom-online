@@ -44,7 +44,7 @@ static func sliding(car: Variant) -> float:
 
 
 static func _pace(speed: float) -> float:
-	return clampf((speed - 3.0) / 23.0, 0.0, 1.0)
+	return clampf((speed - 3.0) / 20.0, 0.0, 1.0)
 
 
 ## `others` holds pairs of a CarLook and what moves it, `me` is where your car

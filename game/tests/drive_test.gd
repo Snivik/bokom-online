@@ -1,6 +1,6 @@
 extends Check
 ## The town and everything that drives in it, without a window.
-##   godot --headless --path game -s res://tests/drive_test.gd -- roads slides traffic crashes rivals long
+##   godot --headless --path game -s res://tests/drive_test.gd -- roads slides keen traffic crashes rivals long
 
 const FRAME := 1.0 / 60.0
 
@@ -9,7 +9,7 @@ var plan := TownPlan.of(GameMap.DEFAULT)
 
 func _init() -> void:
 	var wanted := OS.get_cmdline_user_args()
-	for part: String in ["roads", "slides", "traffic", "crashes", "rivals", "long"]:
+	for part: String in ["roads", "slides", "keen", "traffic", "crashes", "rivals", "long"]:
 		if wanted.is_empty() or part in wanted:
 			call("_" + part)
 	done()
@@ -68,16 +68,14 @@ func _roads() -> void:
 	check(again.edge(Vector2(12, 34)) == plan.edge(Vector2(12, 34)) and again.puddles.size() == plan.puddles.size(), "the plan comes out the same every time")
 
 
-## Into the snowbank at many angles and speeds: must stay near the road, and be able to get out.
+## A flick of the handbrake in the car park, with the wheel turned in for a second. A street would be too narrow for it.
 func _slides() -> void:
-	var road := plan.roads[3].track # улица Победы
 	var car := FreeCar.new(plan)
-	var start := 330.0
-	car.place(road.at(start), road.heading(start), 14.0)
-	car.analog = false
+	var place: Dictionary = plan.map.event("drift").place
+	car.place(GameMap.spot(place.at), GameMap.spot(place.facing).normalized(), 14.0)
 	var drift := 0.0
 	var held := 0.0
-	for i in 120 * 6:
+	for i in 120 * 4:
 		var t := i * Sim.TICK
 		car.steer = 1.0 if t < 1.0 else -0.2
 		car.gas = 1.0
@@ -85,7 +83,37 @@ func _slides() -> void:
 		car.tick(Sim.TICK)
 		drift = maxf(drift, absf(car.model.drift_angle))
 		held += Sim.TICK * float(absf(car.model.drift_angle) > 0.2)
-	check(rad_to_deg(drift) > 20.0 and held > 0.6, "a handbrake flick slides to %.0f degrees and lasts %.1f s" % [rad_to_deg(drift), held])
+	check(rad_to_deg(drift) > 20.0 and held > 0.6 and absf(car.model.drift_angle) < 0.1 and not car.bank.held, "a handbrake flick slides to %.0f degrees, lasts %.1f s, and then the car is straight" % [rad_to_deg(drift), held])
+
+
+## Somebody keen but not perfect, on keys: slides round corners, and not into the snow. See tests/feel.gd for more.
+func _keen() -> void:
+	# Map, event, from and to on the good line, touches allowed in three goes, and seconds for one.
+	for what: Array in [["estate", "race", 20.0, INF, 1, 97.0], ["rublevka", "route", 722.0, 952.0, 1, 13.0], ["rublevka", "route", 1428.0, 1658.0, 1, 14.0]]:
+		var on := TownPlan.of(what[0])
+		var line := Rival.plan_line(on, TownEvent.route_of(on, on.map.event(what[1]))).line
+		var touches := 0
+		var stuck := 0
+		var slide := 0.0
+		var time := 0.0
+		for dice in 3:
+			var sim := Sim.new(on)
+			var car := FreeCar.new(on)
+			car.place(line.at(what[2]), line.heading(what[2]), 18.0, line.level(what[2]))
+			sim.cars.append(car)
+			var who := KeenDriver.new(car, line, dice)
+			who.learn()
+			var touching := false
+			while who.laps < 1 and who.u < what[3] and sim.clock < 200.0:
+				who.drive(Sim.TICK)
+				sim.step()
+				var deep := maxf(car.bank.nose, car.bank.tail)
+				touches += int(deep > 0.05 and not touching)
+				touching = deep > 0.0 if touching else deep > 0.05
+				slide = maxf(slide, rad_to_deg(absf(car.model.drift_angle)))
+			stuck += who.stuck + who.lost
+			time += sim.clock / 3.0
+		check(touches <= what[4] and stuck == 0 and slide > 20.0 and slide < 60.0 and time < what[5], "%s from %d m: a keen human on keys needs %.1f s, slides up to %.0f degrees, touches the snow %d times in three goes and is never stuck" % [what[0], what[2], time, slide, touches])
 
 
 func _with_traffic(count: int, eye: Vector2) -> Sim:
@@ -180,7 +208,7 @@ func _rivals() -> void:
 			stuck = maxf(stuck, driver.backing)
 			knock = maxf(knock, car.hit)
 			car.hit = 0.0
-		var known := float(data.par) if what == "rally" else 91.0
+		var known := float(data.par) if what == "rally" else 89.0
 		check(absf(sim.clock / known - 1.0) < 0.08 and stuck == 0.0 and knock < 4.0, "%s: %.1f km in %.0f s (expected %.0f), hardest knock %.1f m/s, never stuck" % [what, route.length / 1000.0, sim.clock, known, knock])
 	# Put one into the snow, facing the wrong way.
 	var route := TownEvent.route_of(plan, plan.map.event("race"))
@@ -217,6 +245,9 @@ func _long() -> void:
 			car.gas = 1.0 if dice.randf() < 0.75 else 0.0
 			car.brakes = 1.0 if dice.randf() < 0.15 else 0.0
 		car.handbrake = dice.randf() < 0.02
+		if car.bank.held and i % 40 == 0: # nobody rocks it out
+			var u := road.locate(car.at()).x
+			car.place(road.beside(u, 2.05), road.heading(u), 12.0)
 		sim.eye = car.at()
 		sim.advance(FRAME)
 		fine = fine and is_finite(car.model.x) and is_finite(car.model.yaw_rate) and car.edge < 2.7 and car.model.speed < 60.0 and absf(car.model.yaw_rate) < 12.0

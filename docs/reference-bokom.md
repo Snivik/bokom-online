@@ -10,13 +10,27 @@ The original is `reference/bokom/bokom-offline.html`: one self-contained file us
 - Road grip 0.76 to 0.82, and 18% less off the road.
 - Measured in the test: 154 km/h top speed in a 14-second straight run, drifts of 36 to 38 degrees.
 
-The fun comes from four assists. Keep them when porting:
+The fun comes from four assists. The game still has them:
 1. The front wheels counter-steer into a slide by themselves.
 2. Traction control allows much more wheelspin once the car is sideways.
 3. Past about 35 degrees the car is pushed back, so it rarely spins out.
 4. A small free push while drifting on the gas keeps speed up.
 
-The Godot port is `game/car/car_model.gd`. `game/tests/car_model_test.gd` replays `reference/bokom/traces.json` through it, and values agree within 0.000001. After changing the reference, run `node reference/bokom/make-traces.mjs`.
+## Where the game left it
+The game drove exactly like Bokom until 2026-12-26. Then the owner asked for a rally feel instead: less of an ice rink, corners to slide through and not into the wall, a believable top speed, and an engine that lives on the handbrake. `game/car/car_model.gd` still has Bokom's two tyres, its 480 steps a second and its four assists. What is different, and why:
+
+| | Bokom | Now | Why |
+|---|---|---|---|
+| Engine | 330 Nm, 240 km/h on a very long straight | 215 Nm, 147 km/h | 180 on Leningradsky felt unreal |
+| Handbrake | Cuts the engine | Goes with the clutch: free revs, and a kick when it is let go | The engine died in the middle of every slide |
+| Grip | 0.76 to 0.83 | 0.64 on ice to 1.16 on asphalt | Too icy |
+| Brakes | 75 m from 100 km/h on packed snow | 47 m | Most walls were hit because it did not stop |
+| A sliding tyre | Loses grip | Digs into snow and holds a little more | A slide goes round the bend instead of straight on |
+| Turning on the spot | Damped against the ground | Damped against the bend it drives through | The damping pulled the car out of every slide |
+| How far sideways | 35 degrees, always | Set by surface, wheel and gas; more on the handbrake | One slides as far as one asks |
+| "Is it sliding?" | In the middle of the car | At the rear axle | Doughnuts died at 24 km/h |
+
+`game/tests/car_model_test.gd` used to replay `reference/bokom/traces.json` and now holds how the game's car should drive. The reference, its recordings and its own test stay as they are.
 
 It is a flat 2D model. Hills, jumps, kerbs, rolling over and four separate wheels are not in it and must be added.
 

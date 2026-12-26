@@ -3,7 +3,7 @@
 Built on 2026-12-25. A server runs in Frankfurt at `45.151.74.128` (EDIS, Debian 13, one core, 4 GB), rented by the owner, called "Котаны". Tested there with 8 pretend players from the owner's Mac. Not yet tried between real people.
 
 ## What a player does
-**With friends** in the menu lists the open servers. Choose one, type an address, or open a server on your own computer for friends in the same network. Whoever has been on a server longest can pick another map from the pause menu, and everybody comes along. Only cars are shared: where they are and how they move. Glass, heater, radio and weather stay on each computer.
+**With friends** in the menu lists the open servers. Choose one, type an address, or open a server on your own computer for friends in the same network. Whoever has been on a server longest can pick another map from the pause menu, and everybody comes along. Only cars are shared: where they are, how they move and how their engines turn. Glass, heater, radio and weather stay on each computer.
 
 ## The parts
 | Part | Where | Does |

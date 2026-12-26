@@ -91,6 +91,16 @@ func _weigh() -> void:
 	rear = Surfaces.GRIP.dot(b)
 
 
+## Tells the car what it stands on.
+func carry(model: CarModel, bank: Snowbank) -> void:
+	model.grip_front = front * bank.grip_front
+	model.grip_rear = rear * bank.grip_rear
+	model.digs = lerpf(Surfaces.DIGS.dot(mix), Snowbank.DIGS, minf(bank.nose * 4.0, 1.0))
+	model.swings = Surfaces.SWINGS.dot(mix)
+	model.carries = Surfaces.CARRIES.dot(mix)
+	model.helped = 1.0 - smoothstep(0.0, 0.3, bank.nose)
+
+
 ## Loose snow drags on the wheels that run through it, and tracks hold them.
 func pull(model: CarModel, dt: float) -> void:
 	if model.speed < 0.4:

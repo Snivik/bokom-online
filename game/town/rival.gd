@@ -4,6 +4,11 @@ extends RefCounted
 ## brakes in time, steers round slower cars, keeps off the snowbanks and rocks itself out of them.
 
 const DEEPEST := 2.0 # keeps this far from the snowbanks
+const TOP := 42.0 # metres per second that it tries for on a straight
+const HOLDS := 0.92 # share of the grip that it counts on in bends
+const STOPS := 6.0 # metres per second squared that it counts on when it brakes
+const SEES := 1.3 # seconds before it would hit somebody it starts to steer round them
+const FLICKS := 0.75 # skill from which it throws the car into tight bends with the handbrake
 
 
 ## The quickest line through a route, and how fast each part of it can be taken.
@@ -60,11 +65,11 @@ static func plan_line(plan: TownPlan, route: Track) -> Line:
 	made.speeds.resize(count)
 	var ground := Snow.new(plan)
 	for i in count:
-		made.speeds[i] = minf(38.0, sqrt(ground.grip(line.points[i], line.level(i * line.step)) * 9.81 * 0.80 / maxf(absf(line.bend(i * line.step, 9.0)), 0.0004)))
+		made.speeds[i] = minf(TOP, sqrt(ground.grip(line.points[i], line.level(i * line.step)) * 9.81 * HOLDS / maxf(absf(line.bend(i * line.step, 9.0)), 0.0004)))
 	# Slow down early enough: work backwards from every bend.
 	for i in range(count * (2 if route.closed else 1) - 2, -1, -1):
 		var next := made.speeds[(i + 1) % count]
-		made.speeds[i % count] = minf(made.speeds[i % count], sqrt(next * next + 2.0 * 3.4 * line.step))
+		made.speeds[i % count] = minf(made.speeds[i % count], sqrt(next * next + 2.0 * STOPS * line.step))
 	return made
 
 
@@ -88,6 +93,7 @@ var _furthest := -INF
 var _tries := 0 # to get free by backing up
 var _swing := 0.0 # seconds since it changed direction, rocking itself out of a snowbank
 var _ahead := false # which way it is rocking
+var _flick := 0.0 # seconds that it still holds the handbrake, and below 0 those since then
 
 
 ## Set down on the line again, where nobody stands: what R does for a person.
@@ -162,17 +168,19 @@ func think(dt: float, others: Array[FreeCar]) -> void:
 		want = 0.0
 		behind = _behind(others)
 	aside = move_toward(aside, want, since * (4.0 if want != 0.0 else 1.5))
-	var reach := 5.5 + speed * 0.52
-	var goal := track.beside(u + reach, aside)
-	var angle := car.forward().angle_to(goal - car.at())
+	var goal := _goal(5.5 + speed * 0.52) - car.at()
+	var sliding := absf(car.model.drift_angle) > 0.14
+	var angle := car.forward().angle_to(goal)
+	if sliding: # what counts now is where the car goes, not where it points
+		angle = car.model.velocity().angle_to(goal) - car.model.ay / maxf(speed, 4.0) * 0.2
 	var allowed := line.speed_at(u + speed * 0.12) * skill * pace
 	if absf(aside) > 0.5:
 		allowed = minf(allowed, line.speed_at(u) * skill)
 	if behind < allowed:
 		allowed = behind
-		if behind < 1.5: # not stuck, only waiting
+		if behind < 1.5: # not stuck, only waiting, but not for ever: whoever is in front may be stuck
 			stuck = 0.0
-			lost_for = 0.0
+			lost_for -= since * 0.6
 	if done:
 		allowed = 0.0 if u > 1.0 and speed < 3.0 else maxf(speed - 6.0, 0.0)
 	car.handbrake = false
@@ -199,11 +207,38 @@ func think(dt: float, others: Array[FreeCar]) -> void:
 		car.brakes = 0.3
 	if done:
 		return
+	_throw(since, sliding or absf(aside) > 0.5)
 	stuck = stuck + since if speed < 1.2 else maxf(stuck - since * 2.0, 0.0)
 	if stuck > 1.6:
 		stuck = 0.0
 		backing = 1.5 + _tries
 		_tries = mini(_tries + 1, 3)
+
+
+## The furthest point of the line that it can head for without cutting through the snow on the inside.
+func _goal(reach: float) -> Vector2:
+	var from := car.at()
+	while reach > 6.0:
+		var to := line.line.beside(u + reach, aside)
+		if car.plan.edge(from.lerp(to, 0.35), car.level) < -1.1 and car.plan.edge(from.lerp(to, 0.65), car.level) < -1.1:
+			break
+		reach -= 2.0
+	return line.line.beside(u + reach, aside)
+
+
+## Into a tight bend with the handbrake: a slide that is short, quick and good to look at.
+func _throw(since: float, busy: bool) -> void:
+	_flick -= since
+	var speed := car.model.speed
+	var from := u + speed * 0.12
+	var way := line.line.heading(from)
+	if _flick < -2.5 and not busy and skill >= FLICKS and speed > 7.0 and speed < 22.0 and absf(way.angle_to(line.line.heading(from + 16.0))) > 0.75 and absf(way.angle_to(line.line.heading(from + 5.0))) > 0.28:
+		_flick = 0.25
+	if _flick > 0.0:
+		car.handbrake = true
+		car.steer = signf(way.angle_to(line.line.heading(from + 16.0)))
+		car.gas = 0.0
+		car.brakes = 0.0
 
 
 ## Out of a snowbank: back and forth with a light foot, and on backwards as soon as it is free.
@@ -245,7 +280,8 @@ func _round(there: Vector2, moving: Vector2, half: Vector2, otherwise: float) ->
 	var away := there - car.at()
 	var ahead := away.dot(car.forward())
 	var gap := 1.76 + half.y
-	if ahead < 1.0 or ahead > 4.9 + half.x + speed * 0.7 or absf(away.dot(car.right())) > gap - 0.2 or moving.dot(car.forward()) > speed + 1.0:
+	var closing := maxf(speed - moving.dot(car.forward()), speed * 0.5) # what comes towards it has to be seen from further away
+	if ahead < 1.0 or ahead > 4.9 + half.x + closing * SEES or absf(away.dot(car.right())) > gap - 0.2 or moving.dot(car.forward()) > speed + 1.0:
 		return otherwise
 	var spot := line.line.locate(there, u + ahead, 30.0)
 	return spot.y + (-gap if plan_room(spot.x, spot.y - gap) > plan_room(spot.x, spot.y + gap) else gap)

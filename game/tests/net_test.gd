@@ -25,13 +25,26 @@ func _wire() -> void:
 	s.turning = -1.75
 	s.steer = -0.5
 	s.wheels = 40.0
+	s.revs = 6880.0
+	s.pulls = true
 	s.level = 3
 	s.braking = true
 	s.id = 200
 	s.time = 70.123
 	var back := Wire.read_state(Wire.state(s), 69.9)
 	check(back.at.distance_to(s.at) < 0.002 and back.velocity.distance_to(s.velocity) < 0.01 and absf(wrapf(back.yaw - s.yaw, -PI, PI)) < 0.001 and absf(back.turning - s.turning) < 0.002
-		and back.level == 3 and back.braking and not back.handbrake and back.id == 200 and absf(back.time - s.time) < 0.0015, "a car survives the trip")
+		and back.level == 3 and absf(back.revs - s.revs) < 60.0 and back.pulls and back.braking and not back.handbrake and back.id == 200 and absf(back.time - s.time) < 0.0015, "a car survives the trip")
+	# On the handbrake the engine of a friend is heard revving, though the wheels stand.
+	var mine := OpenField.car_on("packed snow", 60.0)
+	mine.gas = 1.0
+	mine.handbrake = true
+	var friend := Friend.new(OpenField.plan(), 7)
+	for i in 120:
+		mine.tick(Sim.TICK)
+		if i % 6 == 0:
+			friend.news(Wire.read_state(Wire.state(Friend.state_of(mine, i * Sim.TICK)), i * Sim.TICK), i * Sim.TICK)
+		friend.step(Sim.TICK, i * Sim.TICK)
+	check(friend.car.model.rpm > 6000.0 and friend.car.model.wheel_speed == 0.0 and EngineSound.pitch(friend.car, friend.car) > 1.7, "a friend on the handbrake revs to %.0f, and their wheels stand" % friend.car.model.rpm)
 	var t := Wire.State.new()
 	t.id = 300
 	t.life = 3
@@ -45,7 +58,7 @@ func _wire() -> void:
 	var taken := 0
 	for i in 20000:
 		var junk := PackedByteArray()
-		junk.resize(dice.randi() % 60 if i % 2 else 23)
+		junk.resize(dice.randi() % 60 if i % 2 else 1 + Wire.CAR)
 		for k in junk.size():
 			junk[k] = dice.randi() & 255
 		var it := Wire.read_state(junk, 5.0)

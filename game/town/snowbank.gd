@@ -10,12 +10,14 @@ const HARD := 42000.0 # and with its square
 
 # A front corner that ploughs along.
 const DRAG := 11500.0 # holds that corner back
-const GRABS := 0.2 # metres: it does so from the first touch as if it were that much deeper in
-const SUCK := 4500.0 # pulls it further in at speed
+const GRABS := 0.3 # metres: it does so from the first touch as if it were that much deeper in
+const SUCK := 6000.0 # pulls it further in at speed
 const LIFTED := 0.15 # share of the pull that is left when the foot is off the gas
 const EASED := 0.6 # and of the drag
 const SHOVES := 0.15 # share of what it takes to push the snow aside that brakes the car
 const FLOATS := 0.5 # share of their grip that front wheels lose in deep snow
+const SPINS := 0.5 # share of their grip that rear wheels lose on the gas, when the snow holds the nose back: they spin, and the tail comes round
+const DIGS := 0.82 # share that is left to tyres that slide while the nose is in: there is nothing firm to dig into, see Surfaces.DIGS
 
 # A tail.
 const BACK := 0.5 # share of the push that is left when the snow springs back
@@ -34,7 +36,7 @@ const GRIPS := 2600.0 # newtons that wheels pull more as long as they do not spi
 const CREEP := 0.12 # metres of room a second for somebody who only pulls
 const DIG := 0.10 # metres of room lost a second to wheels that spin with the nose in the snow
 const SPIN := 15.0 # metres per second of wheels that spin
-const POLISH := 0.4 # share of their grip lost by that
+const POLISH := 0.5 # share of their grip lost by that
 
 const CORNERS: Array[Vector2] = [Vector2(FreeCar.HALF_LONG, -FreeCar.HALF_WIDE), Vector2(FreeCar.HALF_LONG, FreeCar.HALF_WIDE), Vector2(-FreeCar.HALF_LONG, -FreeCar.HALF_WIDE), Vector2(-FreeCar.HALF_LONG, FreeCar.HALF_WIDE)] # forward and to the right
 
@@ -98,6 +100,7 @@ func clear() -> void:
 func meet(car: FreeCar, dt: float) -> void:
 	force = move_toward(force, 0.0, dt * 4.0)
 	grip_front = 1.0
+	grip_rear = 1.0
 	look(car, dt)
 	for i in 4:
 		if _depth[i] <= 0.0:
@@ -238,6 +241,7 @@ func _plough(car: FreeCar, i: int, dt: float) -> void:
 	_dug[i] = maxf(_dug[i], minf(depth, _most))
 	var deep := minf(depth / 0.6, 1.0) * _thick
 	grip_front -= FLOATS * 0.5 * deep * digs
+	grip_rear = minf(grip_rear, 1.0 - SPINS * m.throttle * deep * digs)
 	var pace := absf(sliding)
 	var easy := 0.2 if held or _loose or m.vx < 0.0 else lerpf(0.35, 1.0, digs) * lerpf(EASED, 1.0, m.throttle)
 	var back := DRAG * minf(depth + GRABS * minf(depth * 10.0, 1.0), 0.7) * _thick * easy * clampf(pace / 10.0, 0.75, 1.2) * _drags(pace) * dt
@@ -279,7 +283,6 @@ func _push_back(car: FreeCar, i: int, dt: float) -> void:
 ## against the end of that, it gains some: so rocking gets it out, and the longer the run the better.
 func _hold(car: FreeCar, dt: float) -> void:
 	var m := car.model
-	grip_rear = 1.0
 	if not held:
 		spin = 0.0
 		if _loose or nose < HOLDS_FROM or m.speed > 1.0:

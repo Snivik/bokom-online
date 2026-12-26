@@ -121,6 +121,8 @@ static func state_of(it: FreeCar, now: float) -> Wire.State:
 	s.turning = it.model.yaw_rate
 	s.steer = clampf(it.steering, -1.0, 1.0)
 	s.wheels = it.model.wheel_speed
+	s.revs = it.model.rpm
+	s.pulls = it.model.pulls() > 0.4
 	s.level = it.level
 	s.braking = it.brakes > 0.1
 	s.handbrake = it.handbrake

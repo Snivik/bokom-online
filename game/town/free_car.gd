@@ -55,8 +55,8 @@ func place(at: Vector2, forward: Vector2, speed := 0.0, on_level := 0) -> void:
 	model.vx = speed
 	model.speed = speed
 	model.wheel_speed = speed
-	while model.gear < 4 and speed > CarModel.SHIFT_UP_SPEED[model.gear + 1]:
-		model.gear += 1
+	model.gear = CarModel.gear_at(speed)
+	model.rpm = maxf(CarModel.IDLE, speed * CarModel.RPM * CarModel.GEARS[model.gear] * CarModel.FINAL_DRIVE)
 	_was = Vector3(model.x, model.z, model.yaw)
 	level = on_level
 	high = plan.height(at, level)
@@ -71,8 +71,8 @@ func tick(dt: float) -> void:
 	if towed or mirrored:
 		return
 	_was = Vector3(model.x, model.z, model.yaw)
-	# Same key smoothing as Bokom: quicker when changing direction.
-	var rate := 14.0 if analog else 9.0 if signf(steer) == -signf(steering) else 5.5
+	# A key turns the wheel the more gently the faster the car goes, so that a tap is a small correction. Letting go is quick.
+	var rate := 14.0 if analog else lerpf(6.0, 2.6, clampf(model.speed / 30.0, 0.0, 1.0)) if signf(steer) == signf(steering) or absf(steering) < 0.01 else 9.0
 	steering += clampf(steer - steering, -dt * rate, dt * rate)
 	if brakes > 0.0 and gas <= 0.0 and model.vx < 0.6:
 		reversing = true
@@ -83,12 +83,12 @@ func tick(dt: float) -> void:
 		model.vx = 0.0 # also when somebody runs into it
 		model.vy = 0.0
 		model.yaw_rate = 0.0
-		model.throttle = move_toward(model.throttle, gas, dt * 6.0)
-		model.rpm = lerpf(model.rpm, 900.0 + 4200.0 * gas, dt * 5.0)
+		model.rev(gas, dt)
 		return
 	rolled += model.vx * dt
 	_tread()
-	model.step(steering, gas, brakes, handbrake, reversing, tread.front * bank.grip_front, dt, tread.rear * bank.grip_rear)
+	tread.carry(model, bank)
+	model.step(steering, gas, brakes, handbrake, reversing, dt)
 	tread.pull(model, dt)
 	_climb()
 	if plan.relief:
@@ -125,10 +125,8 @@ func tow(to: Vector2, forward_to: Vector2, speed: float, dt: float) -> void:
 	model.rear_slip = 0.0
 	model.drift_angle = 0.0
 	model.steer = atan2(2.65 * model.yaw_rate, maxf(speed, 3.0))
-	model.gear = 0
-	while model.gear < 4 and speed > CarModel.SHIFT_UP_SPEED[model.gear + 1] * 0.8:
-		model.gear += 1
-	model.rpm = lerpf(model.rpm, maxf(900.0, speed / CarModel.WHEEL_RADIUS * CarModel.GEARS[model.gear] * CarModel.FINAL_DRIVE * 9.549), dt * 8.0)
+	model.gear = CarModel.gear_at(speed * 1.3) # it is in no hurry
+	model.rpm = lerpf(model.rpm, maxf(CarModel.IDLE, speed * CarModel.RPM * CarModel.GEARS[model.gear] * CarModel.FINAL_DRIVE), dt * 8.0)
 	model.throttle = 0.35
 	bank.clear()
 	_climb()
@@ -136,7 +134,7 @@ func tow(to: Vector2, forward_to: Vector2, speed: float, dt: float) -> void:
 	_puddles(dt)
 
 
-## Put the car where its own computer says it is, and make up the rest: engine, wheels, slip.
+## Put the car where its own computer says it is, and make up the rest: springs, slip.
 func mirror(to: Vector2, yaw: float, velocity: Vector2, turning: float, news: Wire.State, dt: float) -> void:
 	_was = Vector3(model.x, model.z, model.yaw)
 	model.x = to.x
@@ -151,6 +149,8 @@ func mirror(to: Vector2, yaw: float, velocity: Vector2, turning: float, news: Wi
 	model.speed = velocity.length()
 	model.yaw_rate = turning
 	model.wheel_speed = news.wheels
+	model.rpm = lerpf(model.rpm, news.revs, minf(dt * 18.0, 1.0))
+	model.throttle = float(news.pulls)
 	model.drift_angle = atan2(side, maxf(absf(ahead), 0.5)) if model.speed > 2.0 else 0.0
 	model.rear_slip = clampf(absf(model.drift_angle) * 1.6 + absf(news.wheels - ahead) / 8.0, 0.0, 2.0)
 	steering = news.steer
@@ -177,7 +177,7 @@ func _puddles(dt: float) -> void:
 		var across := -0.70 if i == 0 else 0.70
 		var deep := plan.puddle_at(at() + forward() * 1.3 + right() * across, level) if pace > 0.5 else 0.0
 		if deep > 0.0:
-			var pull := 850.0 * deep * clampf(pace / 12.0, 0.0, 1.2)
+			var pull := 420.0 * deep * clampf(pace / 12.0, 0.0, 1.2)
 			model.push(-model.velocity().normalized() * pull * dt, 1.3, across)
 			if _in_puddle[i] <= 0.0:
 				var strength := clampf(deep * pace / 16.0, 0.0, 1.0)

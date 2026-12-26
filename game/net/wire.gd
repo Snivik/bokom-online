@@ -11,7 +11,7 @@ const LOBBY_PORT := 24650
 enum {HELLO = 1, STATE, PING, PICK_MAP, HIT, # from a game; HIT also from a server
 	WELCOME = 10, REFUSED, JOINED, LEFT, WORLD, PONG, MOVING, CHOOSER, SNOW} # from a server
 
-const CAR := 22 # bytes of a player's car
+const CAR := 23 # bytes of a player's car
 const TRAFFIC := 20
 const LONGEST := 4096 # no message is longer
 const REACH := 60000.0 # metres from the middle of a map: further away is nonsense
@@ -28,6 +28,8 @@ class State:
 	var turning := 0.0 # radians per second
 	var steer := 0.0
 	var wheels := 0.0 # speed of the driven wheels: spinning ones throw snow
+	var revs := 0.0 # of the engine, for the ear
+	var pulls := false # with the gas down
 	var level := 0
 	var braking := false
 	var handbrake := false
@@ -139,6 +141,7 @@ static func _car(out: PackedByteArray, from: int, s: State) -> void:
 	out.encode_s8(from + 18, clampi(int(roundf(s.wheels * 1.3)), -127, 127))
 	out.encode_u16(from + 19, _clock(s.time))
 	out[from + 21] = s.id
+	out[from + 22] = clampi(roundi(s.revs / 56.0), 0, 127) | int(s.pulls) << 7
 
 
 static func _read_car(from: PackedByteArray, i: int, about: float) -> State:
@@ -148,6 +151,8 @@ static func _read_car(from: PackedByteArray, i: int, about: float) -> State:
 	s.wheels = from.decode_s8(i + 18) / 1.3
 	s.time = _full(from.decode_u16(i + 19), about)
 	s.id = from[i + 21]
+	s.revs = (from[i + 22] & 127) * 56.0
+	s.pulls = from[i + 22] & 128 != 0
 	return s
 
 

@@ -341,7 +341,7 @@ func windows(heater: float, scraping: float, blades: Wipers, washer := 0.0) -> v
 func update(speed: float, rpm: float, load := 0.3, sliding := 0.0, ground := under) -> void:
 	scrub_level = lerpf(scrub_level, sliding, 0.15)
 	under = under.lerp(ground, 0.12)
-	var pace := clampf(speed / 38.0, 0.0, 1.0)
+	var pace := clampf(speed / 32.0, 0.0, 1.0)
 	_level(scrub, scrub_level * 0.8 * Surfaces.SCRUB.dot(under))
 	scrub.pitch_scale = 0.9 + 0.25 * scrub_level
 	_level(crunch, Surfaces.CRUNCH.dot(under) * 0.42 * sqrt(pace))
@@ -357,7 +357,7 @@ func update(speed: float, rpm: float, load := 0.3, sliding := 0.0, ground := und
 	engine_high.pitch_scale = clampf(rpm / 3360.0, 0.35, 2.2)
 	_level(engine, level * sqrt(1.0 - high))
 	_level(engine_high, level * 0.8 * sqrt(high))
-	road.pitch_scale = 0.92 + minf(speed, 40.0) * 0.005
+	road.pitch_scale = 0.90 + minf(speed, 42.0) * 0.0075
 	_level(road, 0.02 + 0.30 * pace * Surfaces.RUMBLE.dot(under))
 
 

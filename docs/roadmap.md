@@ -20,7 +20,7 @@ On 2026-12-25 the owner asked for a larger free-roam map and events to start fro
 - [x] 2. Music and volumes: internet radio on a stereo you can see, own files, and a slider for each kind of sound. Tracks to come with the game are picked but not added yet
 - [x] 3. Living surfaces and ploughs: asphalt, loose snow, packed tracks and ice that change as people drive, and packs of ploughs that keep the main roads clean
 - [x] 5. Snowbanks that hold you: a nose gets stuck and has to be rocked out, a tail is pushed back and helped
-- [ ] 6. Handbrake, engine and speed
+- [x] 6. Handbrake, engine and speed: revs that live on the handbrake, just under 150 km/h, brakes one can trust, and corners one slides through (measured with a scripted driver; the owner has not driven it yet)
 - [ ] 4. Racers in free roam
 
 **Next:** friends try the server in Frankfurt (`docs/multiplayer.md`), then races together: the owner wants to race with family (2026-12-25), and online there is only free roam so far.

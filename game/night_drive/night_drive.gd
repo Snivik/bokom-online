@@ -192,6 +192,7 @@ func _build() -> void:
 		add_child(sound)
 		add_child(Sirens.new(traffic))
 		add_child(PloughSound.new(traffic))
+		add_child(EngineSound.new(self))
 	if _somebody_plays() or "--music" in OS.get_cmdline_user_args(): # the second for benches
 		stereo = Stereo.of(get_tree())
 		stereo.changed.connect(_music_changed)
@@ -915,11 +916,11 @@ func _drive(delta: float) -> void:
 	view_turn = lerpf(view_turn, clampf(-car.drift_angle * 0.72 - player.steering * 0.10 * clampf(speed / 8.0, 0.0, 1.0), -0.62, 0.62), 1.0 - exp(-delta * 5.5))
 	var head := Vector3(-lean.x * 0.0045, -absf(lean.x) * 0.0008, clampf(lean.y, -8.0, 5.0) * 0.007)
 	var sliding := clampf((car.rear_slip - 0.30) * 1.5, 0.0, 1.0) * clampf(maxf(speed, absf(car.wheel_speed)) / 5.0, 0.0, 1.0)
-	_dress(delta, pose, head, view_turn, -car.steer * 6.5, absf(car.wheel_speed) * 3.6, car.rpm, shake)
+	_dress(delta, pose, head, view_turn, -car.steer * 6.5, speed * 3.6, car.rpm, shake)
 	var powder := (0.12 + sliding) * clampf(absf(car.wheel_speed) / 9.0 + speed / 16.0, 0.0, 1.0) * Surfaces.SPRAY.dot(player.tread.mix)
 	spray.update(pose, powder, player.bank.force * clampf(speed / 7.0, 0.0, 1.0), player.bank, Vector3(car.velocity().x, 0.0, car.velocity().y))
 	if sound:
-		sound.update(speed, cabin.gauges.rpm, car.throttle, maxf(sliding, player.bank.force * clampf(speed / 6.0, 0.0, 1.0)), player.tread.mix)
+		sound.update(speed, car.rpm, car.pulls(), maxf(sliding, player.bank.force * clampf(speed / 6.0, 0.0, 1.0)), player.tread.mix)
 	if player.bank.ploughs > 0.4 and clock - cabin.splash_at > 0.7:
 		cabin.throw_slush(clock, clampf(speed / 22.0, 0.35, 1.0), player.bank.side)
 	_snowbanks()
@@ -989,7 +990,7 @@ func _when_stuck() -> void:
 
 
 func _shake() -> float:
-	return clampf(speed / 5.0, 0.0, 1.0) * (0.6 + 0.4 * clampf(speed / 30.0, 0.0, 1.0))
+	return clampf(speed / 5.0, 0.0, 1.0) * (0.6 + 0.4 * clampf(speed / 24.0, 0.0, 1.0))
 
 
 ## Gentle movement of the body over an uneven road. `tilt` is pitch and roll from driving.
@@ -1018,7 +1019,7 @@ func _dress(delta: float, pose: Transform3D, head: Vector3, turn: float, wheel_t
 	sway_speed += (push * 5.0 - sway * 62.0 - sway_speed * 1.3) * delta
 	sway = (sway + sway_speed * delta).limit_length(1.2)
 	cabin.gauges.speed = lerpf(cabin.gauges.speed, dial_speed, 1.0 - exp(-delta * 9.0))
-	cabin.gauges.rpm = lerpf(cabin.gauges.rpm, rpm, 1.0 - exp(-delta * 14.0))
+	cabin.gauges.rpm = lerpf(cabin.gauges.rpm, rpm, 1.0 - exp(-delta * 20.0))
 	cabin.update(camera, clock, sway)
 
 	var flakes: ShaderMaterial = snow.material_override

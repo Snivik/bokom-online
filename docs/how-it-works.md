@@ -7,17 +7,22 @@
 - `plan.route(stops, closed, shut)` makes one line through junctions by the shortest way. `shut` names roads it must not use. Without that, making a road longer can quietly send a route another way.
 
 ## Driving
-- `game/car/car_model.gd` is Bokom's model and knows nothing about the game. Its yaw is positive to the right, the opposite of Godot's.
+- `game/car/car_model.gd` is how a car drives: tyres, engine, clutch, gears and brakes. It grew out of Bokom's model ([where and why it went its own way](reference-bokom.md)) and knows nothing about the game. Its yaw is positive to the right, the opposite of Godot's. The grip and the slides of each surface are in `town/surfaces.gd`.
+- **How it should feel** (the owner, 2026-12-26): like a rally, still a race game, no ice rink. One slides *through* corners, on keys. So: lift, brake or pull the handbrake and turn in, and the tail comes round; on the gas the slide holds and pulls the car round the bend; with the wheel straight it is over within a second. Wide slides belong to packed snow, short ones to asphalt.
+- **The engine** is a tuned VAZ: strong low down, out of breath early. 100 km/h in 8 to 9 s, still pulling at 130, just under 150 at the end of a very long road. The gearbox takes whichever gear pulls best.
+- **The clutch** (`_drive`): on the handbrake and while the gear changes the engine turns freely and its revs follow the gas, up to a limiter that stutters. When the clutch comes back whatever the engine has more of kicks the rear wheels.
+- "Is it sliding?" is judged at the rear axle (`tail`), not in the middle of the car. In a tight circle the middle points where it goes while the tail slides, and the assists that hold a doughnut would stay off.
+- **To tune:** `tests/feel.gd` prints times, braking, circles and slides on each surface, and sends a scripted human round three real corners and whole laps, on keys or with a stick. `tests/keen_driver.gd` is that human: flat out, a bit late on everything, and with a handbrake. It is not the computer's driver. Leave it as it is while comparing two versions of the car. `tests/car_model_test.gd` holds the results.
 - `town/sim.gd` moves everything 120 times a second whatever the frame rate, and the picture is drawn between two ticks. It needs no window, so a server can run it.
 - `town/free_car.gd` is a car with real handling: yours, a rival's or a friend's. It adds key smoothing, snowbanks and slush. `town/traffic.gd` holds simpler cars that follow lanes and give way at junctions. Their front axle keeps to the lane and the rear one trails behind, so they turn like cars. They appear and leave only where nobody sees it: behind houses (`town/cover.gd`), far behind you, or beyond the haze. Turns between lanes come from `TownPlan.onward()`, which leaves out hairpins and dead ends. `town/bump.gd` handles contact between any two of them.
-- `town/rival.gd` drives a FreeCar with the same controls as you. It pulls a line tight through the route, works out how fast each bend can be taken, goes round slower cars, keeps two metres off the snowbanks, and rocks itself out of them. It never cheats with extra grip.
+- `town/rival.gd` drives a FreeCar with the same controls as you. It pulls a line tight through the route, works out how fast each bend can be taken, flicks the car into tight ones with the handbrake, goes round slower cars, keeps two metres off the snowbanks, and rocks itself out of them. It waits behind a jam for some twenty seconds, then it is set down again where there is room. It never cheats with extra grip.
 - Any car that hits a puddle throws slush. Slush that reaches your car covers the glass, and some of it freezes on.
 - Snowbanks stop cars before lamp posts and parked cars, so those have no collision of their own yet.
 
 ## Snowbanks
 The owner's rule: nose first you are stuck, dragging along sucks the front in, and only a tail that swings into the snow is helped.
 - **`game/town/snowbank.gd` holds all the numbers and all the forces**, one `Snowbank` for each `FreeCar`. It measures how deep each of the four corners is (`TownPlan.edge`), and pushes through `CarModel.push`, so the model itself does not know about snow.
-- **A front corner** (`_plough`) pushes the snow aside for good, so nothing springs back. It drags, and is pulled further in as long as the nose points into the bank. Off the gas the pull is a seventh and the drag a good half: whoever lifts off and steers out within about half a second gets away with a third to four fifths of the speed, whoever stays on the gas is stuck after one and a half to three.
+- **A front corner** (`_plough`) pushes the snow aside for good, so nothing springs back. It drags, and is pulled further in as long as the nose points into the bank. On the gas the rear wheels lose up to half of their grip (`SPINS`), so the tail comes round and the nose goes in. Off the gas the pull is a seventh and the drag a good half: whoever lifts off and steers out within about half a second gets away with half of the speed at best, whoever stays on the gas is stuck after one and a half to three.
 - **A rear corner** (`_push_back`) springs back like a cushion. The further the nose points away from the bank, the more of the push turns the car straight.
 - **Held** (`_hold`): a nose deeper than half a metre in a car that has stopped. It can only roll in the `room` its wheels have made. Every run against the end of that adds some, so rocking works. Wheels on full gas spin, polish the ground and dig in; a light foot grips. Holding reverse alone works too, more slowly. A good knock from another car sets it free.
 - Below 5 m/s the snow drags less and less (`ROLLS`). Without that a car on ice could stand in the snow on full gas without being held, and nobody would have told its driver.
@@ -31,7 +36,7 @@ The owner's rule: nose first you are stuck, dragging along sucks the front in, a
 - **`game/town/surfaces.gd` is the table to tune.** For asphalt, loose snow, packed snow and ice it says how well tyres hold, how the car steers, what drags, how much snow flies and how it sounds; below that, how firmly tracks guide a wheel and how hard they kick it.
 - `town/snow.gd` holds what lies where: loose, packed and ice, a byte each, in 64 cells across every road and a row every 2 m. It has no picture, so the server runs it too. Rows where nothing has happened share a line that `snow_usual.gd` works out: what the usual traffic and ploughs have made of such a road. Only rows that somebody touched have cells of their own: at most 8 MB for a whole map, and 0.5 µs a tick.
 - Wheels press loose snow into packed tracks (`press`), and throw some to either side. Where roads cross, tracks turn into ice. Within 170 m of a player snow falls and the usual traffic presses it, a step every 6 seconds of the shared clock; elsewhere a row drifts back to what is usual. Patches of ice lie in the same places every time. Nothing lies in tunnels or under bridges.
-- `town/tread.gd` reads the ground under each wheel and leaves its tracks. `CarModel` only got a second number for the grip of the rear tyres, so it still equals Bokom's.
+- `town/tread.gd` reads the ground under each wheel and leaves its tracks. `Tread.carry()` hands the car what its tyres stand on.
 - `Snow.reset()` lays everything as it was in the beginning. Every event starts with it.
 - **Where two roads cross, the wider one owns the ground** (`goes_over`).
 - To draw it, `town/snow_view.gd` puts the cells into textures, only those that changed, and looks at them from above with two small cameras: one sharp picture of 256 m around the car and one of 900 m. The ground shader reads those (`living_snow.gdshaderinc`), which costs no measurable time.
@@ -56,7 +61,7 @@ The owner's rule: nose first you are stuck, dragging along sucks the front in, a
 ## Sound
 - `game/music/volumes.gd` is the one table of kinds of sound. Each kind has its own audio bus, made in code. A player joins one with `player.bus = Volumes.bus("others")`; without that it only listens to "Everything". A new kind is one line in `LIST`, and Settings > Sound shows it.
 - The last number of each line is the standard level. They came from measurements, because a player could not hear the old music at all: it was at -38 LUFS (the loudness broadcasters use) and everything else at -16 when driving 120 km/h. Now the music is at -14 and the rest at -23.5 at 120 km/h, -26 at 60 and -32 standing. `music_test.gd -- stereo` fails if the music sinks into the noise again. `tests/loudness.gd` is the meter.
-- The effects are all worked out by code in `night_drive/sound.gd`.
+- The effects are all worked out by code in `night_drive/sound.gd`. `engine_sound.gd` gives the three nearest rivals and friends their engines, with the same recording; for friends one byte of the network message says how fast the engine turns and whether it pulls.
 
 ## The stereo
 - `game/music/stereo.gd` plays internet radio, music that comes with the game (`game/music/tracks/`), or the player's own files (`user://music`, MP3, Ogg or WAV). If no station answers it plays files, tries the radio again every 40 seconds and goes back to it. With no file either there is `last_tune.gd`, 16 seconds worked out by code.
@@ -80,6 +85,7 @@ The owner's rule: nose first you are stuck, dragging along sucks the front in, a
 - An event is a script in `game/events/` that extends `TownEvent`. It gets a countdown, called bends, arrow boards, flares and a results table. Give it a line in `events` in `night_drive.gd` and in `EVENTS` in `menu/game_menu.gd`.
 - Progress counts only near the route, so cutting across town gains nothing.
 - The race stays close on purpose. Rivals far ahead ease off and rivals behind push a little (`pace` in `night_race.gd`).
+- In the drift contest a slide counts more the longer it lasts, up to ×3, and half a step more each time the car is thrown over to the other side without straightening, so eights beat endless circles. A scripted slider makes 2000 to 7000 points when it is clumsy and 46000 at best.
 - The rally times to beat come from `par` in the event, the time of a computer driver at the limit. If the route or the grip changes, `tests/drive_test.gd` fails and prints the new time.
 
 ## Playing together

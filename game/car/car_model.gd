@@ -1,25 +1,53 @@
 class_name CarModel
 extends RefCounted
-## Bokom's driving model, ported from reference/bokom/car-model.mjs.
-## tests/car_model_test.gd checks it against that file, so change them together.
+## How the car drives: a saloon with one front and one rear tyre, rear-wheel drive, an engine, a clutch
+## and five gears. It began as Bokom's model and keeps its four assists; docs/reference-bokom.md says
+## where it went another way, and why. tests/car_model_test.gd holds what it must be able to do, and
+## tests/feel.gd prints how it drives.
 ##
 ## Units: metres, seconds, radians, newtons. Heading 0 faces -Z, +X is right,
 ## and a positive yaw turns right (the opposite of Godot's rotation.y).
-## One front and one rear tyre, rear-wheel drive. Knows nothing about the game.
+## Knows nothing about the game: whoever drives it says what lies under the tyres.
 
 const MASS := 1420.0
 const YAW_INERTIA := 2150.0
 const FRONT_AXLE := 1.27 # centre of mass to front axle
 const REAR_AXLE := 1.38
+const WHEELBASE := FRONT_AXLE + REAR_AXLE
 const WEIGHT_TRANSFER := 0.19
 const WHEEL_RADIUS := 0.315
 const WHEEL_INERTIA := 95.0 # expressed as mass at the tyre surface
-const GEARS := [3.6, 2.25, 1.62, 1.24, 1.0]
-const FINAL_DRIVE := 3.35
-const SHIFT_UP_SPEED := [0.0, 13.0, 22.0, 31.0, 41.0]
-const SHIFT_DOWN_SPEED := [0.0, 8.0, 16.0, 25.0, 34.0]
 const SUBSTEP_HZ := 480.0
 const GRAVITY := 9.81
+const AIR := 0.60 # newtons at 1 m/s, growing with the square
+const ROLLING := 170.0
+
+# The engine of a VAZ that friends have tuned: strong low down, out of breath early, and short gears.
+const GEARS: Array[float] = [3.30, 2.12, 1.54, 1.22, 1.01]
+const FINAL_DRIVE := 5.13
+const TORQUE := 215.0 # newton metres, at best
+const IDLE := 850.0
+const LIMIT := 6900.0 # the ignition cuts out
+const SHIFT_UP := 6300.0 # at the latest, when the wheels spin
+const SHIFTING := 0.17 # seconds that a change of gear takes
+const REVS := 58.0 # how quickly a free engine follows: rpm per second for each newton metre
+const BITE := 420.0 # newton metres that the clutch passes on while it slips
+const RPM := 9.549 / WHEEL_RADIUS # of a wheel, for each metre per second
+
+# Brakes, as shares of what the tyres hold. More at the front, or the car would swap ends.
+const FRONT_BRAKE := 0.95
+const REAR_BRAKE := 0.62
+const HANDBRAKE := 11000.0 # newtons, enough to lock the wheels on anything
+
+const PEAK := 0.2 # slip at which a tyre holds best
+
+# What it stands on. The numbers for every surface are in Surfaces.
+var grip_front := 0.95 # 1 holds as much as the car weighs
+var grip_rear := 0.95
+var digs := 1.0 # share of that which is left to a tyre that slides: above 1 where it digs in
+var swings := 0.62 # radians that the car goes sideways before it is held back
+var carries := 1.6 # metres per second squared that a slide on the gas is helped along
+var helped := 1.0 # 0 where something has hold of it, and nobody pushes it back into line
 
 var x := 0.0
 var z := 0.0
@@ -32,9 +60,8 @@ var steer := 0.0
 var throttle := 0.0
 var brake := 0.0
 var gear := 0
-var rpm := 900.0
+var rpm := 900.0 # of the engine, which turns freely while the clutch is out
 var shift_timer := 0.0
-var shifted := 0
 var ax := 0.0
 var ay := 0.0
 var drift_angle := 0.0
@@ -42,34 +69,78 @@ var rear_slip := 0.0
 var wheelspin := 0.0
 var speed := 0.0
 
+var _cut := 0.0 # seconds that the ignition is still off
+var _pulled := 0.0 # 1 on the handbrake, and gone half a second after it
 
-## Grip rises quickly, peaks, then falls only gently. That long flat tail is
-## what makes a slide easy to hold.
-static func tyre(slip: float) -> float:
-	return sin(1.5 * atan(8.5 * slip))
+
+## Grip rises quickly to its peak, and from there changes slowly to what is left to a sliding tyre.
+## That long flat tail is what makes a slide easy to hold.
+static func tyre(slip: float, left := 1.0) -> float:
+	var much := absf(slip)
+	return signf(slip) * (sin(1.5 * atan(8.5 * much)) if much < PEAK else lerpf(1.0, left, smoothstep(PEAK, 0.9, much)))
 
 
 static func engine_torque(at_rpm: float) -> float:
-	return 330.0 * clampf(0.55 + 0.45 * sin(clampf((at_rpm - 700.0) / 5600.0, 0.0, 1.18) * PI * 0.86), 0.2, 1.0)
+	var low := smoothstep(200.0, 3300.0, at_rpm)
+	return TORQUE * (0.62 + 0.38 * low) * (1.0 - 0.82 * smoothstep(5200.0, 7000.0, at_rpm))
+
+
+## Newtons at the wheels in a gear at a speed, flat out.
+static func pull_in(at_gear: int, at_speed: float) -> float:
+	var ratio := GEARS[at_gear] * FINAL_DRIVE
+	var turns := absf(at_speed) * RPM * ratio
+	return engine_torque(maxf(turns, 2500.0)) * ratio / WHEEL_RADIUS if turns < LIMIT else 0.0
+
+
+## The gear for a speed, as somebody chooses who is in no hurry to change.
+static func gear_at(at_speed: float) -> int:
+	var found := 0
+	while found < GEARS.size() - 1 and absf(at_speed) * RPM * GEARS[found] * FINAL_DRIVE > SHIFT_UP * 0.9:
+		found += 1
+	return found
+
+
+## What the engine does by itself, with the clutch out: it follows the gas.
+func rev(gas: float, dt: float) -> void:
+	throttle += clampf(gas - throttle, -dt * 7.0, dt * 5.0)
+	_limit(dt)
+	rpm = clampf(rpm + _push(1.0) * REVS * dt, IDLE, LIMIT + 150.0)
+
+
+## The ignition goes off for a moment at the limit, which makes it stutter there.
+func _limit(dt: float) -> void:
+	_cut = 0.06 if rpm > LIMIT else maxf(_cut - dt, 0.0)
+
+
+## How hard the engine works, 0 to 1, for the ear: it goes quiet while the gear changes and at the limit.
+func pulls() -> float:
+	return 0.1 if shift_timer > 0.0 or _cut > 0.0 else throttle
+
+
+## Newton metres of the engine at its crankshaft, below 0 when it holds the car back.
+func _push(traction: float) -> float:
+	if _cut > 0.0:
+		return -60.0
+	return throttle * traction * engine_torque(rpm) - (1.0 - throttle) * (rpm - IDLE + 300.0) * 0.0095
 
 
 ## steering: -1 to 1. gas and brakes: 0 to 1.
-## grip: 0.76 to 0.82 on Bokom's snowy roads; here it is that of the front tyres, and the rear ones may have another.
-func step(steering: float, gas: float, brakes: float, handbrake: bool, reverse: bool, grip: float, dt: float, grip_rear := -1.0) -> void:
-	if grip_rear < 0.0:
-		grip_rear = grip
-	const WHEELBASE := FRONT_AXLE + REAR_AXLE
+func step(steering: float, gas: float, brakes: float, handbrake: bool, reverse: bool, dt: float) -> void:
 	var steps := maxi(1, ceili(dt * SUBSTEP_HZ))
 	var h := dt / steps
 
 	throttle += clampf(gas - throttle, -dt * 7.0, dt * 5.0)
 	brake += clampf(brakes - brake, -dt * 9.0, dt * 6.0)
+	_pulled = 1.0 if handbrake else maxf(_pulled - dt * 2.0, 0.0)
 
 	for i in steps:
-		var moving := clampf((vx - 3.0) / 6.0, 0.0, 1.0)
+		speed = sqrt(vx * vx + vy * vy)
+		var moving := clampf((speed - 3.0) / 6.0, 0.0, 1.0) * clampf(vx / 1.5, 0.0, 1.0)
 		var direction := -1.0 if vx < -0.5 else 1.0
-		# 0 = gripping, 1 = fully sideways. Drives every assist below.
-		var drifting := clampf((absf(drift_angle) - 0.07) / 0.16, 0.0, 1.0) * moving
+		# 0 = gripping, 1 = fully sideways, by how the rear axle goes: in a tight circle the middle of the
+		# car may point where it goes while the tail slides. Drives every assist below.
+		var tail := atan2(vy - REAR_AXLE * yaw_rate, maxf(3.0, absf(vx)))
+		var drifting := clampf((absf(tail) - 0.07) / 0.16, 0.0, 1.0) * moving
 
 		# Assist 1: the front wheels counter-steer into the slide by themselves.
 		var travel := atan2(vy + FRONT_AXLE * yaw_rate, maxf(2.0, absf(vx))) * moving
@@ -81,33 +152,22 @@ func step(steering: float, gas: float, brakes: float, handbrake: bool, reverse: 
 		var load_rear := (MASS * GRAVITY * FRONT_AXLE) / WHEELBASE + MASS * ax * WEIGHT_TRANSFER
 		var roll_speed := maxf(3.0, absf(vx))
 
-		# Front tyre: sideways force, reduced while braking.
+		# Front tyre: sideways force, a little less while braking.
 		var slip_front := atan2(vy + FRONT_AXLE * yaw_rate, roll_speed) - steer * direction
-		var front_side := -grip * 1.05 * load_front * tyre(slip_front) * sqrt(1.0 - pow(brake * 0.62, 2.0))
-		var front_brake := brake * grip * load_front * 0.72
+		var front_side := -grip_front * 1.05 * load_front * tyre(slip_front, digs) * (1.0 - 0.12 * brake)
+		var front_brake := brake * grip_front * load_front * FRONT_BRAKE
 
-		# Engine and gearbox.
-		var ratio: float = GEARS[gear] * FINAL_DRIVE
-		rpm = maxf(850.0, (absf(wheel_speed) / WHEEL_RADIUS) * ratio * 9.549)
-		var connected := 0.0 if shift_timer > 0.0 or rpm > 7000.0 else 1.0
-		shift_timer -= h
-		# Assist 2: traction control that allows far more wheelspin mid-drift.
-		var traction := clampf(1.0 - (wheelspin - (0.3 + 0.5 * drifting)) * 5.0, 0.0, 1.0)
-		var drive := -3800.0 * brake if reverse else ((throttle * connected * traction * engine_torque(rpm) * ratio) / WHEEL_RADIUS) * 0.98
-		if handbrake:
-			drive = 0.0
-		elif not reverse:
-			drive -= ((1.0 - throttle) * rpm * 0.11 * signf(wheel_speed) * GEARS[gear]) / 2.0
+		var drive := _drive(handbrake, reverse, drifting, h)
 
-		# Rear tyre: drive and cornering share one grip budget.
+		# Rear tyre: drive and cornering share one grip budget. On the gas it sits firmly until it slides.
 		var slip_long := (wheel_speed - vx) / roll_speed
 		var slip_side := (vy - REAR_AXLE * yaw_rate) / roll_speed
 		var slip_total := sqrt(slip_long * slip_long + slip_side * slip_side) + 1e-5
-		var rear_grip := grip_rear * load_rear * tyre(slip_total)
+		var rear_grip := grip_rear * load_rear * tyre(slip_total, digs)
 		var rear_long := (rear_grip * slip_long) / slip_total
-		var rear_side := (-rear_grip * slip_side) / slip_total
+		var rear_side := (-rear_grip * slip_side) / slip_total * (1.0 + 0.16 * throttle * (1.0 - drifting) - 0.12 * throttle * drifting)
 
-		var rear_brake := (0.0 if reverse else brake * grip_rear * load_rear * 0.45) + (11000.0 if handbrake else 0.0)
+		var rear_brake := (0.0 if reverse else brake * grip_rear * load_rear * REAR_BRAKE) + (HANDBRAKE if handbrake else 0.0)
 		wheel_speed += ((drive - rear_long) / WHEEL_INERTIA) * h
 		var brake_step := (rear_brake / WHEEL_INERTIA) * h
 		wheel_speed = 0.0 if absf(wheel_speed) < brake_step else wheel_speed - signf(wheel_speed) * brake_step
@@ -115,16 +175,19 @@ func step(steering: float, gas: float, brakes: float, handbrake: bool, reverse: 
 		rear_slip = slip_total
 
 		var rolling := signf(vx) * minf(1.0, absf(vx))
-		var drag := 0.42 * vx * absf(vx) + 130.0 * rolling + (0.0 if reverse else front_brake * rolling)
+		var drag := AIR * vx * absf(vx) + ROLLING * rolling + (0.0 if reverse else front_brake * rolling)
 		var force_long := rear_long - front_side * sin(steer) - drag
 		var force_side := front_side * cos(steer) + rear_side
 
 		drift_angle = atan2(vy, maxf(1.5, absf(vx))) * moving
-		# Assist 3: past about 35 degrees the car is pushed back, so it rarely spins.
-		var over := maxf(0.0, absf(drift_angle) - 0.62) * signf(drift_angle)
-		var yaw_torque := FRONT_AXLE * front_side * cos(steer) - REAR_AXLE * rear_side + over * YAW_INERTIA * 26.0 - yaw_rate * YAW_INERTIA * (0.5 + 1.5 * drifting)
+		# Assist 3: wheel and gas say how far sideways the car goes. Beyond that it is pushed back, so it rarely spins.
+		var into := clampf(-steering * signf(drift_angle), 0.0, 1.0)
+		var most := lerpf(swings * (0.4 + 0.6 * into) * (0.5 + 0.5 * throttle), 1.35, _pulled)
+		var over := maxf(0.0, absf(drift_angle) - most) * signf(drift_angle) * helped
+		var path := (ay * vx - ax * vy) / maxf(speed * speed, 9.0) # how quickly the way it goes turns
+		var yaw_torque := FRONT_AXLE * front_side * cos(steer) - REAR_AXLE * rear_side + over * YAW_INERTIA * 14.0 - (yaw_rate - path * moving) * YAW_INERTIA * (0.5 + 2.0 * drifting)
 		if absf(over) > 0.0 and signf(yaw_rate) == -signf(drift_angle):
-			yaw_torque -= yaw_rate * YAW_INERTIA * 4.0
+			yaw_torque -= (yaw_rate - path * moving) * YAW_INERTIA * 2.0
 
 		var acc_long := force_long / MASS
 		var acc_side := force_side / MASS
@@ -137,7 +200,7 @@ func step(steering: float, gas: float, brakes: float, handbrake: bool, reverse: 
 			vy *= settle
 			yaw_rate *= settle if absf(vx) < 0.4 else 1.0
 		# Assist 4: a small free push so drifting on the gas does not kill speed.
-		vx += drifting * throttle * 1.7 * h
+		vx += drifting * throttle * carries * h
 
 		ax += (acc_long - ax) * h * 12.0
 		ay += (acc_side - ay) * h * 12.0
@@ -148,18 +211,59 @@ func step(steering: float, gas: float, brakes: float, handbrake: bool, reverse: 
 		z += (-vx * cosine + vy * sine) * h
 
 	speed = sqrt(vx * vx + vy * vy)
-	if shift_timer <= 0.0 and not handbrake:
-		if rpm > 6600.0 and gear < 4 and vx > SHIFT_UP_SPEED[gear] * 0.62:
+	_choose_gear(handbrake, reverse)
+
+
+## Engine and clutch: the newtons that arrive at the driven wheels. While somebody changes gear or holds
+## the handbrake the clutch is out. When it comes back in it slips until both sides turn alike, and
+## whatever the engine has more of kicks the wheels.
+func _drive(handbrake: bool, reverse: bool, drifting: float, h: float) -> float:
+	var ratio := GEARS[gear] * FINAL_DRIVE
+	var turning := absf(wheel_speed) * RPM * ratio
+	_limit(h)
+	if reverse:
+		rpm = maxf(turning, IDLE + 1500.0 * brake * float(turning < 2300.0))
+		return -3800.0 * brake
+	if shift_timer > 0.0: # with a dab of gas, or off it, to meet the new gear
+		shift_timer -= h
+		rpm = clampf(move_toward(rpm, turning, 26000.0 * h), IDLE, LIMIT)
+		return 0.0
+	# Assist 2: traction control that allows far more wheelspin mid-drift.
+	var traction := clampf(1.0 - (wheelspin - (0.3 + 0.5 * drifting)) * 5.0, 0.0, 1.0)
+	if handbrake:
+		rpm = clampf(rpm + _push(1.0) * REVS * h, IDLE, LIMIT + 150.0)
+		return 0.0
+	if wheel_speed < 0.0:
+		turning = -turning
+	var apart := rpm - turning
+	if absf(apart) < 60.0 and turning > IDLE:
+		rpm = turning
+		return _push(traction) * ratio / WHEEL_RADIUS * 0.96
+	# It bites the harder the faster the engine turns, so that nobody can stall it.
+	var bite := signf(apart) * BITE * traction * clampf((maxf(rpm, turning) - IDLE) / 2600.0, 0.0, 1.0)
+	rpm = clampf(rpm + (_push(1.0) - bite) * REVS * h, IDLE, LIMIT + 150.0)
+	if (rpm - turning) * apart < 0.0:
+		rpm = maxf(turning, IDLE)
+	return bite * ratio / WHEEL_RADIUS * 0.96
+
+
+func _choose_gear(handbrake: bool, reverse: bool) -> void:
+	if handbrake: # the right one is in when the clutch comes back
+		gear = mini(gear, gear_at(speed))
+	elif reverse:
+		gear = 0
+	elif shift_timer <= 0.0: # whichever pulls best, so that no drag can trap it in one
+		var here := pull_in(gear, vx)
+		var spins := rpm > SHIFT_UP and vx * RPM * GEARS[gear] * FINAL_DRIVE > SHIFT_UP * 0.72
+		if gear < GEARS.size() - 1 and (spins or pull_in(gear + 1, vx) > here * 1.03):
 			gear += 1
-			shift_timer = 0.16
-			shifted = 1
-		elif gear > 0 and (wheel_speed / WHEEL_RADIUS) * GEARS[gear - 1] * FINAL_DRIVE * 9.549 < 4300.0 and vx < SHIFT_DOWN_SPEED[gear]:
+			shift_timer = SHIFTING
+		elif gear > 0 and pull_in(gear - 1, maxf(wheel_speed, vx)) > here * 1.2:
 			gear -= 1
-			shift_timer = 0.1
-			shifted = -1
+			shift_timer = SHIFTING * 0.7
 
 
-# Everything below is new: contact with the world. Vectors are (x, z).
+# Contact with the world. Vectors are (x, z).
 
 func forward() -> Vector2:
 	return Vector2(sin(yaw), -cos(yaw))

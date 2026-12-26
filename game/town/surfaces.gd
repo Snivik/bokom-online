@@ -6,9 +6,12 @@ class_name Surfaces
 ## A wheel stands on a mixture of the four (see `mix_of`), and gets that mixture of each row.
 
 #                      asphalt loose  packed ice
-const GRIP := Vector4(1.02, 0.76, 0.87, 0.56) # of a tyre; Bokom's snowy roads had 0.76 to 0.83
-const STEERS := Vector4(1.00, 0.88, 0.99, 0.94) # share of it left to the front wheels: less makes the nose swing wide
-const DRAG := Vector4(0.0, 480.0, 25.0, 0.0) # newtons that each wheel is held back with at 12 m/s, more when faster
+const GRIP := Vector4(1.16, 0.92, 1.00, 0.64) # of a tyre; Bokom's snowy roads had 0.76 to 0.83
+const DIGS := Vector4(0.90, 1.14, 1.10, 0.96) # share of it left to a tyre that slides: in snow it digs in, so a slide goes round a tight bend quicker
+const SWINGS := Vector4(0.36, 0.62, 0.68, 0.55) # radians that the car goes sideways with the wheel turned in and the gas down
+const CARRIES := Vector4(0.4, 2.0, 2.4, 0.8) # metres per second squared that such a slide is helped along
+const STEERS := Vector4(1.00, 0.94, 1.00, 0.97) # share of it left to the front wheels: less makes the nose swing wide
+const DRAG := Vector4(0.0, 270.0, 45.0, 0.0) # newtons that each wheel is held back with at 12 m/s, more when faster
 const FLOAT := Vector4(0.0, 1.0, 0.12, 0.0) # how much the car wanders by itself
 const SPRAY := Vector4(0.35, 2.2, 0.85, 0.15) # snow in the air behind the wheels, about 1 on a usual packed road
 

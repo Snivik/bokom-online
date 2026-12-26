@@ -1,7 +1,8 @@
 class_name DriftContest
 extends TownEvent
 ## Slide round the lamp posts of an open square. Points pile up while
-## you slide and are yours once you straighten out. A nose in the snow takes them; the tail may touch it.
+## you slide and are yours once you straighten out. Throwing the car over to the other side without
+## straightening counts more. A nose in the snow takes the points; the tail may touch it.
 
 const BANKED_AFTER := 1.1 # seconds without sliding
 
@@ -13,6 +14,8 @@ var pot := 0.0 # not yours yet
 var slid := 0.0 # seconds in this slide
 var calm := 0.0
 var longest := 0.0
+var swaps := 0 # times that the tail went over to the other side in this slide
+var _side := 0.0 # where the tail is, -1 or 1
 var lamp := false # close to a lamp post, which counts double
 
 
@@ -22,7 +25,7 @@ func prepare() -> void:
 	posts = data.get("posts", []).map(func(i: float) -> Array: return game.plan.islands[int(i)])
 	_line_up()
 	game.traffic.awake = int(data.get("traffic", 4))
-	game.hud.say(data.name, "%d seconds · lamp posts count double · your nose in the snow takes it back" % lasts, COUNTDOWN - 1.0)
+	game.hud.say(data.name, "%d seconds · lamp posts count double, changing sides counts more" % lasts, COUNTDOWN - 1.0)
 	var ring := []
 	for island: Array in posts:
 		for k in 6:
@@ -32,7 +35,7 @@ func prepare() -> void:
 
 
 func multiplier() -> float:
-	return minf(1.0 + floorf(slid / 2.0) * 0.5, 4.0) * (2.0 if lamp else 1.0)
+	return (minf(1.0 + floorf(slid / 2.0) * 0.5, 3.0) + 0.5 * mini(swaps, 6)) * (2.0 if lamp else 1.0)
 
 
 func inside(at: Vector2) -> bool:
@@ -64,14 +67,17 @@ func count(car: FreeCar, delta: float) -> void:
 	if angle > 0.17 and model.speed > 4.0 and inside(car.at()):
 		calm = 0.0
 		slid += delta
+		if _side == -signf(model.drift_angle):
+			swaps += 1
+			game.hud.say("", "Over to the other side  ×%.1f" % multiplier(), 0.9)
+		_side = signf(model.drift_angle)
 		longest = maxf(longest, slid)
 		pot += model.speed * rad_to_deg(minf(angle, 1.0)) * 0.55 * multiplier() * delta
 	else:
 		calm += delta
 		if calm > BANKED_AFTER:
 			score += pot
-			pot = 0.0
-			slid = 0.0
+			_begin_again()
 
 
 func knocked(speed: float) -> void:
@@ -82,8 +88,14 @@ func knocked(speed: float) -> void:
 func _lose() -> void:
 	if pot > 1.0:
 		game.hud.say("−%d" % pot, "The snowbank keeps it", 1.6)
+	_begin_again()
+
+
+func _begin_again() -> void:
 	pot = 0.0
 	slid = 0.0
+	swaps = 0
+	_side = 0.0
 
 
 func _results() -> void:
@@ -102,8 +114,7 @@ func _results() -> void:
 
 
 func rescue() -> void:
-	pot = 0.0
-	slid = 0.0
+	_begin_again()
 	_line_up()
 	game.player.held = clock < 0.0
 
