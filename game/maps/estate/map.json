@@ -50,6 +50,7 @@
 		{"kind": "forest", "box": [-1024, 590, 1024, 1024]}
 	],
 	"zone": "blocks",
+	"snow": {"clean": ["проспект Космонавтов"], "packs": [2]},
 	"infill": {"box": [-540, -620, 555, 585], "tries": 700},
 	"landmarks": [
 		{"what": "new_year_tree", "at": [78, -66]},

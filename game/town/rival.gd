@@ -63,8 +63,9 @@ static func plan_line(plan: TownPlan, route: Track) -> Line:
 	var line := made.line
 	var count := line.points.size() - 1
 	made.speeds.resize(count)
+	var ground := Snow.new(plan)
 	for i in count:
-		made.speeds[i] = minf(38.0, sqrt(plan.grip(line.points[i], line.level(i * line.step)) * 9.81 * 0.80 / maxf(absf(line.bend(i * line.step, 9.0)), 0.0004)))
+		made.speeds[i] = minf(38.0, sqrt(ground.grip(line.points[i], line.level(i * line.step)) * 9.81 * 0.80 / maxf(absf(line.bend(i * line.step, 9.0)), 0.0004)))
 	# Slow down early enough: work backwards from every bend.
 	for i in range(count * (2 if route.closed else 1) - 2, -1, -1):
 		var next := made.speeds[(i + 1) % count]
@@ -169,6 +170,10 @@ func think(dt: float, others: Array[FreeCar]) -> void:
 			if other.out and absf(other.high - car.high) < 3.0:
 				want = _round(other.where, other.velocity, other.half, want)
 	var behind := INF
+	if traffic and _is_behind_ploughs():
+		var found := _slip(others)
+		want = found.x
+		behind = found.y
 	if then: # in single file: wait for the one in front instead
 		want = 0.0
 		behind = _behind(others)
@@ -181,7 +186,7 @@ func think(dt: float, others: Array[FreeCar]) -> void:
 		allowed = minf(allowed, line.speed_at(u) * skill)
 	if behind < allowed:
 		allowed = behind
-		if behind < 1.0: # not stuck, only waiting
+		if behind < 1.5: # not stuck, only waiting
 			stuck = 0.0
 			lost_for = 0.0
 	if done:
@@ -242,6 +247,76 @@ func _round(there: Vector2, moving: Vector2, half: Vector2, otherwise: float) ->
 		return otherwise
 	var spot := line.line.locate(there, u + ahead, 30.0)
 	return spot.y + (-gap if plan_room(spot.x, spot.y - gap) > plan_room(spot.x, spot.y + gap) else gap)
+
+
+## Is there a snow plough ahead that will have to be passed?
+func _is_behind_ploughs() -> bool:
+	return traffic.cars.any(func(other: Traffic.Car) -> bool:
+		if other.blade == 0.0 or not other.out or absf(other.high - car.high) > 3.0:
+			return false
+		var ahead := (other.where - car.at()).dot(car.forward())
+		return ahead > -9.0 and ahead < 75.0 and other.where.distance_to(car.at()) < 90.0)
+
+
+## Ploughs drive side by side but not level with each other, so there is a way through if one looks at when
+## each of them will be where. Returns how many metres off the line to drive, and how fast.
+func _slip(others: Array[FreeCar]) -> Vector2:
+	const LONG := 0.8 # metres of air ahead and behind
+	const WIDE := 0.25 # and to the side
+	const ACROSS := 2.6 # metres per second it moves sideways
+	var track := line.line
+	var mine := track.locate(car.at(), u, 20.0).y
+	var blocks := [] # each: metres on, metres off the line, its speed, how near it may be along and across
+	for other in traffic.cars:
+		if other.out and absf(other.high - car.high) < 3.0 and other.where.distance_to(car.at()) < 90.0:
+			_mark(blocks, other.where, other.velocity, other.half + Vector2(LONG, WIDE))
+	for other in others:
+		if other != car and absf(other.high - car.high) < 3.0 and other.at().distance_to(car.at()) < 40.0:
+			_mark(blocks, other.at(), other.model.velocity(), Vector2(Bump.HALF_LONG, Bump.HALF_WIDE + WIDE))
+	var here := INF # how fast it may go as long as it is still behind somebody
+	for block: Array in blocks:
+		if block[0] > 3.0 and absf(mine - block[1]) < block[4] - WIDE:
+			here = minf(here, _close_up(block))
+	var best := Vector2(aside, here)
+	var longest := -1.0
+	for i in range(-14, 15):
+		var x := i * 0.75
+		if plan_room(u + 8.0, x) < 1.0 or plan_room(u + 25.0, x) < 1.0:
+			continue
+		var clear := 5.0 # seconds until it would hit something on the way there
+		var pace := here
+		for block: Array in blocks:
+			var gap: float = block[0] - block[3]
+			if block[0] < -block[3]:
+				continue
+			if gap <= 0.0: # beside it, or right behind: do not come any nearer
+				if absf(x - block[1]) < block[4] and absf(x - block[1]) <= absf(mine - block[1]):
+					clear = 0.0
+				continue
+			var closing := maxf(car.model.speed - block[2], 0.5)
+			var a := move_toward(mine, x, gap / closing * ACROSS)
+			var b := move_toward(mine, x, (block[0] + block[3]) / closing * ACROSS)
+			if maxf(a, b) > block[1] - block[4] and minf(a, b) < block[1] + block[4] and gap / closing < clear:
+				clear = gap / closing
+				pace = minf(here, _close_up(block))
+		var worth := clear - absf(x - mine) * 0.06 - absf(x) * 0.02
+		if worth > longest:
+			longest = worth
+			best = Vector2(x, pace)
+	return best
+
+
+## The speed to come up behind something with, to wait there for the gap beside it.
+static func _close_up(block: Array) -> float:
+	return maxf(block[2] + sqrt(3.5 * maxf(block[0] - block[3] - 0.5, 0.0)) - 0.4, 1.0)
+
+
+func _mark(blocks: Array, there: Vector2, moving: Vector2, near: Vector2) -> void:
+	var spot := line.line.locate(there, u + (there - car.at()).dot(car.forward()), 30.0)
+	var on := spot.x - u
+	if line.line.closed:
+		on = wrapf(on, -line.line.length * 0.5, line.line.length * 0.5)
+	blocks.append([on, spot.y, moving.dot(line.line.heading(spot.x)), near.x + Bump.HALF_LONG, near.y + Bump.HALF_WIDE])
 
 
 func plan_room(at_u: float, d: float) -> float:

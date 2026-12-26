@@ -3,9 +3,10 @@
 // are lifted into snowbanks from it, so no mesh has to know where the roads run.
 //
 // The picture is made from the bottom up: asphalt and what lies on it (road.gdshaderinc),
-// snow as deep as snow_lying() says, puddles.
+// snow as lying_at() and cover_of() say, puddles.
 #define MARKS
 #include "res://shaders/road.gdshaderinc"
+#include "res://shaders/living_snow.gdshaderinc"
 
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D map : repeat_disable, filter_linear;
@@ -62,6 +63,8 @@ vec2 soft_relief(vec2 at, out vec2 steep) {
 
 const float PAGE = 64.0; // and one more metre around it, so that no pixel mixes with a stranger
 const float FAR = 30.0;
+
+const float RELIEF = 0.85; // of tracks and ridges: 1 is as steep as they are
 
 // What TownPlan has baked for this place.
 vec4 on_map(vec2 at) {
@@ -140,17 +143,12 @@ float tracks(float e, int kind, float wander) {
 	return exp(-pow((lane - 0.76) * 2.7, 2.0)) * smoothstep(0.5, -0.5, e);
 }
 
-// --- How much snow lies there -----------------------------------------------------
-
-// Changes to the snow since the start: red, the share that tyres and ploughs have taken away;
-// green, what has fallen or been pushed there since. Black everywhere means none.
-uniform sampler2D snow_map : repeat_disable, filter_linear, hint_default_black;
-uniform vec3 snow_window = vec3(0.0); // its middle and its size in metres, size 0: there is no such map
+// --- What snow lies there ---------------------------------------------------------
 
 struct Spot {
 	float e; // metres to the edge of the road
 	float road; // 1 on it, 0 beside it
-	float track; // 1 where tyres run
+	float track; // 1 where people turn circles in car parks
 	float open; // 1 in squares and car parks
 	float wear; // salt and traffic
 	float streak; // noise in long streaks along the road
@@ -158,27 +156,34 @@ struct Spot {
 	float roofed; // 1 in tunnels
 };
 
-// THE place that decides it: 0 is bare road, 1 hides all of it. Everything above the
-// asphalt goes by this, so whatever clears or adds snow only has to change it here.
-float snow_lying(vec2 at, Spot s) {
-	float bare = s.road * clamp(s.track * 1.25 + (s.streak - 0.52) * 2.4 * (1.0 - s.open) + (s.large - 0.5) * 1.7 - 0.12, 0.0, 1.0) * mix(s.wear, 0.85, s.open);
-	bare = smoothstep(0.22, 0.72, bare + (s.fine - 0.5) * 0.35) * 0.96;
-	// Where the plough and the salt have been through, only a grey film is left between the
-	// tracks: most of the way on the busiest roads, now and then on a street, never in a yard.
-	float seldom = mix(0.58, 0.40, smoothstep(0.98, 1.14, s.wear));
-	float ploughed = smoothstep(seldom, seldom + 0.13, texture(noise, at * 0.0052 + 0.7).r) * smoothstep(0.90, 0.98, s.wear) * (1.0 - s.open);
-	bare = max(bare, ploughed * s.road * smoothstep(0.0, -1.7, s.e + (s.mid - 0.5) * 1.6) * smoothstep(0.10, 0.62, s.mid * 0.45 + s.fine * 0.35 + s.streak * 0.35));
+struct Cover {
+	float hides; // how much of the asphalt is under snow
+	float soft; // how much of that is loose, and not pressed hard by tyres
+	float ice;
+};
+
+// What lies loose, is packed, and is ice there, from the living snow.
+vec3 lying_at(vec2 at, vec2 px, vec2 py, Spot s) {
+	vec4 seen = snow_seen(at + (vec2(s.large, s.mid) - 0.5) * 0.30, px, py); // no line on a road is drawn with a ruler
+	vec3 open = SNOW_PLAIN + vec3(0.26 - 0.30 * s.track, 0.05 * s.track, 0.0);
+	vec3 lying = mix(open, seen.rgb, seen.a * (1.0 - s.open));
 	// No snow falls in a tunnel; cars drag in a little, and it ends up along the walls.
-	bare = mix(bare, smoothstep(0.25, -0.75, s.e + (s.mid - 0.5) * 1.1 + (s.fine - 0.5) * 0.4), s.roofed);
-	float snow = 1.0 - bare;
-	if (snow_window.z > 0.0) {
-		vec2 q = (at - snow_window.xy) / snow_window.z + 0.5;
-		if (all(greaterThan(q, vec2(0.0))) && all(lessThan(q, vec2(1.0)))) {
-			vec2 change = textureLod(snow_map, q, 0.0).rg;
-			snow = clamp(snow * (1.0 - change.r) + change.g, 0.0, 1.0);
-		}
-	}
-	return snow;
+	return mix(lying, vec3(0.0, 0.7 * smoothstep(-0.75, 0.25, s.e + (s.mid - 0.5) * 1.1), 0.0), s.roofed);
+}
+
+// THE place that decides how it looks. Everything above the asphalt goes by this.
+Cover cover_of(vec3 lying, Spot s) {
+	Cover c;
+	float loose = lying.x * (0.72 + 0.56 * s.mid);
+	float hard = smoothstep(0.14, 0.42, lying.y + (s.streak - 0.5) * 0.40 + (s.fine - 0.5) * 0.24 + (s.large - 0.5) * 0.45);
+	c.soft = smoothstep(0.035, 0.24, loose + (s.fine - 0.5) * 0.10);
+	c.hides = max(c.soft, hard * smoothstep(0.02, 0.12, lying.y));
+	c.ice = smoothstep(0.22, 0.52, lying.z + (s.mid - 0.5) * 0.45 + (s.fine - 0.5) * 0.12) * smoothstep(0.02, 0.10, lying.z);
+	// Beside the road nothing is ever cleared.
+	c.hides = mix(1.0, c.hides, s.road);
+	c.soft = mix(1.0, c.soft, s.road);
+	c.ice *= s.road;
+	return c;
 }
 
 void fragment() {
@@ -231,9 +236,11 @@ void fragment() {
 		spot.roofed *= smoothstep(-1.0, 15.0, inside + (spot.streak - 0.5) * 22.0 + (mid - 0.5) * 6.0);
 	}
 #endif
-	float snow = snow_lying(at, spot);
+	vec3 lying = lying_at(at, px, py, spot);
+	Cover cover = cover_of(lying, spot);
+	float snow = cover.hides;
 	float bare = 1.0 - snow;
-	float ice = bare * smoothstep(0.36, 0.62, mid * 0.6 + large * 0.5);
+	float glazed = bare * smoothstep(0.36, 0.62, mid * 0.6 + large * 0.5);
 
 	// The road, wherever one can see any of it. Outside it is soaked with salt water,
 	// in a tunnel dry but for what drips off the cars.
@@ -244,20 +251,26 @@ void fragment() {
 	if (bare > 0.01 && !gone) {
 		Marks marks = marks_at(at, px, py, fine - 0.5 + (mid - 0.5) * 2.0);
 		float drip = 1.35 * smoothstep(0.50, 0.68, large * 0.55 + mid * 0.45 + 0.05 * ruts);
-		Road road = road_at(at, px, py, marks, large, mid, fine, ruts, mix(0.85 + 0.75 * mid, drip, spot.roofed), mix(ice, 0.4, spot.roofed));
+		Road road = road_at(at, px, py, marks, large, mid, fine, ruts, mix(0.85 + 0.75 * mid, drip, spot.roofed), mix(glazed, 0.4, spot.roofed));
 		colour = road.colour;
 		rough = road.rough;
 		grain = road.lean;
 		paint = road.paint * bare;
 	}
 
-	vec3 white = mix(vec3(0.60, 0.61, 0.65), vec3(0.80, 0.82, 0.86), fine);
-	// Slush and grit near the traffic.
-	white = mix(white, vec3(0.33, 0.31, 0.30), spot.road * (0.35 + 0.45 * mid) * 0.75 * spot.wear);
+	// Soft snow is white, less so where traffic throws its dirt; what tyres have pressed is grey and smoother.
+	vec3 white = mix(vec3(0.66, 0.67, 0.71), vec3(0.82, 0.84, 0.88), fine);
+	white = mix(white, vec3(0.36, 0.34, 0.33), spot.road * (0.15 + 0.55 * mid) * 0.75 * spot.wear * (1.0 - 0.7 * smoothstep(0.25, 0.8, lying.x)));
+	vec3 packed = mix(vec3(0.105, 0.105, 0.112), vec3(0.34, 0.345, 0.36), clamp(fine * 0.7 + spot.streak * 0.6 + (mid - 0.5) * 0.8 - 0.15, 0.0, 1.0));
+	white = mix(packed, white, cover.soft);
 	white = mix(white, vec3(0.10, 0.095, 0.09) * (0.6 + 0.8 * mid), spot.roofed);
 	ALBEDO = mix(colour, white, snow);
-	ROUGHNESS = mix(rough, 0.78, snow);
-	SPECULAR = mix(0.55, 0.35, snow);
+	ROUGHNESS = mix(rough, mix(0.46, 0.80, cover.soft), snow);
+	SPECULAR = mix(0.55, mix(0.45, 0.35, cover.soft), snow);
+	// Ice: dark, smooth as a mirror, with a little of what is frozen into it.
+	ALBEDO = mix(ALBEDO, mix(vec3(0.050, 0.062, 0.074), ALBEDO, 0.05 + 0.16 * fine), cover.ice);
+	ROUGHNESS = mix(ROUGHNESS, 0.075 + 0.10 * fine, cover.ice);
+	SPECULAR = mix(SPECULAR, 0.62, cover.ice);
 
 	// Standing slush: dark, mirror-smooth water with a grey, soaked rim.
 	float pool = 0.0;
@@ -291,7 +304,14 @@ void fragment() {
 	vec2 broad = vec2(texture(noise, (at + vec2(0.9, 0.0)) * 0.11).r, texture(noise, (at + vec2(0.0, 0.9)) * 0.11).r) - mid;
 	vec2 lean = slope * mix(0.17, 0.05, spot.road) + broad * 0.22;
 	lean *= mix(1.0, 0.45, spot.road); // a road is driven flat
-	lean = lean * mix(1.0, 0.2, bare) + grain * bare;
+	lean = lean * mix(1.0, 0.2, max(bare, cover.ice)) + grain * bare * (1.0 - cover.ice);
+	// The sides of tracks and ridges.
+	float close_by = smoothstep(60.0, 30.0, -VERTEX.z) * spot.road * (1.0 - spot.roofed) * (1.0 - spot.open);
+	if (close_by > 0.0) {
+		const float ASIDE = 0.16;
+		vec2 tilt = vec2(snow_high(snow_once(at + vec2(ASIDE, 0.0)).rgb) - snow_high(snow_once(at - vec2(ASIDE, 0.0)).rgb), snow_high(snow_once(at + vec2(0.0, ASIDE)).rgb) - snow_high(snow_once(at - vec2(0.0, ASIDE)).rgb));
+		lean += clamp(tilt / (2.0 * ASIDE), -0.5, 0.5) * RELIEF * close_by;
+	}
 	vec3 bump = -vec3(lean.x, 0.0, lean.y) - vec3(steep.x, 0.0, steep.y);
 	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(bump, 0.0)).xyz);
 	// Glass beads in the paint send light back to where it came from. One's own headlights shine

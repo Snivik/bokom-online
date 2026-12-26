@@ -83,6 +83,8 @@ func step(dt: float, others: Array) -> void:
 		car.blink += dt
 		traffic.splash(car)
 		traffic._climb(car)
+		if traffic.snow:
+			traffic.mark(car)
 		for other: FreeCar in others:
 			if not other.mirrored and car.where.distance_squared_to(other.at()) < 100.0 and absf(car.high - other.high) < 2.5:
 				Bump.touch(car, other)

@@ -8,6 +8,7 @@ extends RefCounted
 ##                               (and /1 for the first road that runs under others, and so on).
 ##                               A fifth number adds that many extra frames.
 ##                               behind/2/9/1 follows car number 2 of the traffic, 9 m behind and 1 m to the right of it.
+##                               pack/900/1/14/2 sends snow ploughs out at 900 m of their longest round and follows truck 1.
 ##                               eye/x/y/z/x/y/z looks from one point to another, without the car.
 ##                               glass/ready/1/25/60/2 changes the windows for the pictures after it: see age_glass().
 ##                               desk shows or hides the sliders for the windows.
@@ -106,11 +107,16 @@ func _shots() -> void:
 		var shot: PackedStringArray = shots[i]
 		while names.size() < pictures.size():
 			names.append(":".join(shots[i - 1]))
-		if shot[0].begins_with("behind/"): # so many metres behind, or before, a car of the traffic
+		if shot[0].begins_with("behind/") or shot[0].begins_with("pack/"): # so many metres behind, or before, a car of the traffic
 			var item := shot[0].split("/")
-			var car: Traffic.Car = game.traffic.cars[item[1].to_int()]
+			var pack := _pack(item[1].to_float()) if item[0] == "pack" else null
+			if pack:
+				item.remove_at(0)
+			var car: Traffic.Car = pack.cars[item[1].to_int()] if pack else game.traffic.cars[item[1].to_int()]
 			var back := item[2].to_float()
-			for k in 40:
+			game.look_target = Vector2(deg_to_rad(shot[1].to_float()), deg_to_rad(shot[2].to_float())) if shot.size() > 2 else Vector2.ZERO
+			game.look = game.look_target
+			for k in 200 if pack else 40:
 				var from := car.where - car.forward() * back + car.right() * item[3].to_float()
 				ride(from, car.forward() * (1.0 if back > 0.0 else -1.0), car.speed if back > 0.0 else 4.0, 1.0 / 60.0, car.level)
 				await RenderingServer.frame_post_draw
@@ -151,6 +157,16 @@ func _shots() -> void:
 	while names.size() < pictures.size():
 		names.append(":".join(shots[-1]))
 	sheets(pictures, names, out_dir + "/sheet")
+
+
+func _pack(u: float) -> Ploughs:
+	var pack: Ploughs = game.traffic.convoys.filter(func(one: Convoy) -> bool: return one is Ploughs)[0]
+	for way: Ploughs.Round in pack.ways:
+		if pack.way == null or way.to - way.from > pack.way.to - pack.way.from:
+			pack.way = way
+	game.traffic.escorted = true
+	pack._start(u)
+	return pack
 
 
 ## Writes out along/<every>/<from>/<to> as one shot for each place.

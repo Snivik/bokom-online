@@ -91,6 +91,7 @@ var _puddle_in := {} # cell -> puddle
 var _segments := [] # [a, b, road index, half]
 var _ridges_in := {} # 16 m cell -> pieces of ridges
 var _near := {} # 64 m cell -> segment indices
+var _snow: SnowUsual
 var _turns := {} # joined lanes, made when first needed
 
 
@@ -657,8 +658,11 @@ func second(p: Vector2) -> float:
 	return _second[i] if i >= 0 else FAR
 
 
-func grip(p: Vector2, level := 0) -> float:
-	return kind_at(p, level).grip
+## What snow the usual traffic leaves on its roads, worked out when first needed.
+func usual_snow() -> SnowUsual:
+	if not _snow:
+		_snow = SnowUsual.new(self)
+	return _snow
 
 
 # --- Puddles ----------------------------------------------------------------
@@ -809,8 +813,27 @@ func route(stops: Array, closed := false, shut: Array = [], ends := false) -> Tr
 			way.append_array(_way_off(last, nearest_junction(stops[i]), true, shut))
 		else:
 			way.append_array(way_between(nearest_junction(stops[i]), nearest_junction(stops[(i + 1) % stops.size()]), shut))
+	var made := line_along(way, closed)
+	if not made:
+		return Track.even([stops[0], stops[0] + Vector2.RIGHT]) # shorter than any road
+	if first or last:
+		var from := 0.0
+		var to := made.length
+		if first:
+			from = made.locate(stops[0], absf(float(first[1]) - (edges[first[0]].from if way[0][1] == 0 else edges[first[0]].to)), 20.0).x
+		if last:
+			to = made.locate(stops[-1], made.length - absf(float(last[1]) - (edges[last[0]].to if way[-1][1] == 0 else edges[last[0]].from)), 20.0).x
+		made = made.cut(from, to)
+	return trace(made)
+
+
+## The middle of the road along a chain of [edge, way] pairs, or null if that is no way at all.
+## Fills `starts` with the metres at which each of them begins.
+func line_along(way: Array, closed := false, starts := []) -> Track:
 	var line := PackedVector2Array()
+	var long := 0.0
 	for i in way.size():
+		starts.append(long)
 		var here := edges[way[i][0]]
 		var before: Variant = way[i - 1] if i > 0 or closed else null
 		var after: Variant = way[(i + 1) % way.size()] if i < way.size() - 1 or closed else null
@@ -827,21 +850,15 @@ func route(stops: Array, closed := false, shut: Array = [], ends := false) -> Tr
 			var next := edges[after[0]]
 			var u := next.from + next.gaps.x + 2.0 if after[1] == 0 else next.to - next.gaps.y - 2.0
 			var leaving := next.road.track.heading(u) * (1.0 if after[1] == 0 else -1.0)
-			line.append_array(Track.turn_between(piece.points[-1], piece.heading(piece.length), next.road.track.at(u), leaving).points)
+			var turn := Track.turn_between(piece.points[-1], piece.heading(piece.length), next.road.track.at(u), leaving)
+			line.append_array(turn.points)
+			long += turn.length
+		long += piece.length
 	if line.size() < 2:
-		return Track.even([stops[0], stops[0] + Vector2.RIGHT]) # shorter than any road
+		return null
 	if closed:
 		line.append(line[0])
-	var made := Track.even(line, closed)
-	if first or last:
-		var from := 0.0
-		var to := made.length
-		if first:
-			from = made.locate(stops[0], absf(float(first[1]) - (edges[first[0]].from if way[0][1] == 0 else edges[first[0]].to)), 20.0).x
-		if last:
-			to = made.locate(stops[-1], made.length - absf(float(last[1]) - (edges[last[0]].to if way[-1][1] == 0 else edges[last[0]].from)), 20.0).x
-		made = made.cut(from, to)
-	return trace(made)
+	return Track.even(line, closed)
 
 
 ## The lane that runs most nearly under a point and in its direction:

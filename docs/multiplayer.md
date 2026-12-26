@@ -12,7 +12,8 @@ Built on 2026-12-25. A server runs in Frankfurt at `45.151.74.128` (EDIS, Debian
 | Server | `game/net/host.gd` | The game itself started with `--serve`: no picture. Relays the cars, owns the traffic. Port 24640, UDP and TCP |
 | Player | `game/net/online.gd` | Joins, keeps the server's clock, sends the own car 30 times a second |
 | Others | `game/net/friend.gd`, `guess.gd` | Shows friends where they are *now*, worked out from news that is a little old |
-| Traffic | `game/net/shared_traffic.gd` | Shows the server's cars in place of the own ones |
+| Traffic | `game/net/shared_traffic.gd` | Shows the server's cars in place of the own ones, motorcades and snow ploughs too |
+| Snow | `game/net/shared_snow.gd` | Tells each player how the snow lies around him |
 | Line | `game/net/link.gd` | UDP first. If nothing comes through in 4 s, a web socket on the same port number, and so on in turn |
 | Words | `game/net/wire.gd` | Every message as bytes. Raise `PROTOCOL` when one changes |
 
@@ -21,6 +22,8 @@ Built on 2026-12-25. A server runs in Frankfurt at `45.151.74.128` (EDIS, Debian
 - Both must have the same map. `Wire.chart_of` is a fingerprint of the map's files; a player with other files is told to update. So changing a map means new packages for all *and* a new server.
 - What comes from others is never trusted: sizes, numbers and names are checked in `wire.gd`, and the server drops who sends too much.
 - The clock comes from the quickest answers (`net_clock.gd`). Never add up frame times instead: a slow computer would fall behind.
+- Every computer works out the snow by itself, from the same clock and the same cars. The server only sends rows of road that do not lie as usual: first those a player comes near, then all within 160 m in turn, about one a minute each. So whoever joins late sees what the ploughs did before, and small differences do not grow.
+- The line must not leave out positions after one slow moment. ENet does that by itself for several seconds; `throttle_configure` in `link.gd` stops it.
 - When news arrives, `Guess` must compare both places at the same moment. Comparing with the next one showed everybody 0.6 m behind at 72 km/h.
 
 ## Try it on one computer
@@ -66,6 +69,8 @@ To see how it is doing (who joined, players, load):
 ```bash
 ssh root@45.151.74.128 journalctl -u bokom-game -n 40 --no-pager -o cat
 ```
+
+**With living snow and ploughs (2026-12-26, protocol 3, on the owner's Mac):** the server needs 9 to 12% of one core with 8 players and up to 35 cars, and each player gets 9.6 KB/s, 1.8 of them for the snow. Not yet tried on the server in Frankfurt.
 
 ## Not there yet
 Races together, damage, police, voice. Voice chat would be a problem of its own in the UAE, which restricts internet calls.

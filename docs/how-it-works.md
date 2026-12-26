@@ -3,7 +3,6 @@
 ## The town
 - `game/town/town_plan.gd` turns a map's files ([map-format.md](map-format.md)) into numbers: roads, open ground, junctions, lanes and puddles. After changing a map run `tools/map/check.sh <id>`. Nothing in it is random between runs, so every computer builds the same town.
 - The plan bakes a picture of 2048 x 2048 m, one pixel per metre, holding the distance to the nearest road edge: negative on the road, positive in the snow. Physics, traffic, rivals and the ground shader all read it. A snowbank is simply a place where that distance passes zero.
-- `HALF`, `LANES` and the wear of each kind of road are repeated at the top of `ground.gdshader`. Change both.
 - `town.gd` draws the ground as tiles that are finer near the car. `scenery.gd` puts up everything else and keeps things from overlapping. It all builds in about a second.
 - `plan.route(stops, closed, shut)` makes one line through junctions by the shortest way. `shut` names roads it must not use. Without that, making a road longer can quietly send a route another way.
 
@@ -14,6 +13,23 @@
 - `town/rival.gd` drives a FreeCar with the same controls as you. It pulls a line tight through the route, works out how fast each bend can be taken, goes round slower cars, and reverses out of snowbanks. It never cheats with extra grip.
 - Any car that hits a puddle throws slush. Slush that reaches your car covers the glass, and some of it freezes on.
 - Snowbanks hold cars before lamp posts and parked cars, so those have no collision of their own yet.
+
+## The snow on the roads
+- **`game/town/surfaces.gd` is the table to tune.** For asphalt, loose snow, packed snow and ice it says how well tyres hold, how the car steers, what drags, how much snow flies and how it sounds; below that, how firmly tracks guide a wheel and how hard they kick it.
+- `town/snow.gd` holds what lies where: loose, packed and ice, a byte each, in 64 cells across every road and a row every 2 m. It has no picture, so the server runs it too. Rows where nothing has happened share a line that `snow_usual.gd` works out: what the usual traffic and ploughs have made of such a road. Only rows that somebody touched have cells of their own: at most 8 MB for a whole map, and 0.5 µs a tick.
+- Wheels press loose snow into packed tracks (`press`), and throw some to either side. Where roads cross, tracks turn into ice. Within 170 m of a player snow falls and the usual traffic presses it, a step every 6 seconds of the shared clock; elsewhere a row drifts back to what is usual. Patches of ice lie in the same places every time. Nothing lies in tunnels or under bridges.
+- `town/tread.gd` reads the ground under each wheel and leaves its tracks. `CarModel` only got a second number for the grip of the rear tyres, so it still equals Bokom's.
+- `Snow.reset()` lays everything as it was in the beginning. Every event starts with it.
+- **Where two roads cross, the wider one owns the ground** (`goes_over`).
+- To draw it, `town/snow_view.gd` puts the cells into textures, only those that changed, and looks at them from above with two small cameras: one sharp picture of 256 m around the car and one of 900 m. The ground shader reads those (`living_snow.gdshaderinc`), which costs no measurable time.
+
+## Snow ploughs
+- `town/ploughs.gd` extends `Convoy`, so packs come, go and travel over the network like motorcades. Each truck drives one lane further right and 17.5 m behind the one before it, and hands its snow on; the last one pushes it over the kerb. A pack has as many trucks out as there are lanes, up to what the map allows.
+- Which roads are kept clean, and how often, is in the map's `snow` ([map-format.md](map-format.md)).
+- The gap between two trucks fits a car that drives 15 to 35 km/h faster than they do. `plough_test.gd -- cats gaps` drives through it.
+- On a road with one lane each way two packs would never get past each other, so there is one at a time within 1.5 km.
+- Looking for a place to appear takes a while, so a pack tries one player at a time. Twice a second for everybody was a hitch of 13 ms.
+- `--shots=pack/900/1/14/2` takes a picture from 14 m behind truck 1.
 
 ## Controls and settings
 - `game/menu/actions.gd` is the one table of everything the player can do, with its usual keys and gamepad inputs. Nothing else in the game names a key. It puts them into Godot's own `InputMap`, so the rest asks `Input.is_action_pressed("washer")` or, for things that happen once, gets a line in `_do()` in `night_drive.gd`.
@@ -51,7 +67,7 @@
 - An event is a script in `game/events/` that extends `TownEvent`. It gets a countdown, called bends, arrow boards, flares and a results table. Give it a line in `events` in `night_drive.gd` and in `EVENTS` in `menu/game_menu.gd`.
 - Progress counts only near the route, so cutting across town gains nothing.
 - The race stays close on purpose. Rivals far ahead ease off and rivals behind push a little (`pace` in `night_race.gd`).
-- The rally times to beat come from `PAR`, the time of a computer driver at the limit. If the route changes, `tests/drive_test.gd` fails and prints the new time.
+- The rally times to beat come from `par` in the event, the time of a computer driver at the limit. If the route or the grip changes, `tests/drive_test.gd` fails and prints the new time.
 
 ## Playing together
 See [multiplayer.md](multiplayer.md).

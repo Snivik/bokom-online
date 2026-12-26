@@ -224,7 +224,7 @@ func _rivals() -> void:
 			stuck = maxf(stuck, driver.backing)
 			knock = maxf(knock, car.hit)
 			car.hit = 0.0
-		var known := float(data.par) if what == "rally" else 86.0
+		var known := float(data.par) if what == "rally" else 91.0
 		check(absf(sim.clock / known - 1.0) < 0.08 and stuck == 0.0 and knock < 4.0, "%s: %.1f km in %.0f s (expected %.0f), hardest knock %.1f m/s, never stuck" % [what, route.length / 1000.0, sim.clock, known, knock])
 	# Put one into the snow, facing the wrong way.
 	var route := TownEvent.route_of(plan, plan.map.event("race"))

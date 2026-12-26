@@ -79,6 +79,8 @@ func _add(name: String, peer: MultiplayerPeer) -> void:
 		_next += 1
 		_lines[who] = [peer, id, name]
 		_names[[peer, id]] = who
+		if peer is ENetMultiplayerPeer: # or after one slow moment it would leave out most positions for seconds
+			(peer as ENetMultiplayerPeer).get_peer(id).throttle_configure(5000, 32, 0)
 		opened.emit(who))
 	peer.peer_disconnected.connect(func(id: int) -> void:
 		var who: int = _names.get([peer, id], 0)

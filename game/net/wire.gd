@@ -4,12 +4,12 @@ class_name Wire
 ## a second, are packed tightly. Whatever arrives may be broken or made up, so
 ## everything read here is checked, and nothing read can carry code.
 
-const PROTOCOL := 2 # raise it whenever old and new games would misunderstand each other
+const PROTOCOL := 3 # raise it whenever old and new games would misunderstand each other
 const PORT := 24640 # UDP, and TCP for those whose provider cuts UDP
 const LOBBY_PORT := 24650
 
 enum {HELLO = 1, STATE, PING, PICK_MAP, HIT, # from a game; HIT also from a server
-	WELCOME = 10, REFUSED, JOINED, LEFT, WORLD, PONG, MOVING, CHOOSER} # from a server
+	WELCOME = 10, REFUSED, JOINED, LEFT, WORLD, PONG, MOVING, CHOOSER, SNOW} # from a server
 
 const CAR := 22 # bytes of a player's car
 const TRAFFIC := 20
@@ -213,6 +213,54 @@ static func read_world(packet: PackedByteArray) -> Array:
 		traffic.append(s)
 		i += TRAFFIC
 	return [time, players, traffic]
+
+
+## Adds a row of the snow to a message: its number, and its cells one after the other, or how many
+## alike there are of each if that is shorter.
+static func add_snow(out: PackedByteArray, row: int, cells: PackedByteArray) -> void:
+	var runs := PackedByteArray()
+	var from := 0
+	for i in range(1, cells.size() + 1):
+		if i == cells.size() or cells[i] != cells[from]:
+			runs.append(i - from)
+			runs.append(cells[from])
+			from = i
+	out.append_array([row & 255, (row >> 8) & 255, row >> 16])
+	if runs.size() < cells.size():
+		out.append(runs.size() / 2)
+		out.append_array(runs)
+	else:
+		out.append(0)
+		out.append_array(cells)
+
+
+## Row -> its cells. Empty if any of it is broken.
+static func read_snow(packet: PackedByteArray) -> Dictionary:
+	var found := {}
+	var i := 1
+	while i < packet.size():
+		if i + 4 > packet.size():
+			return {}
+		var row := packet[i] | packet[i + 1] << 8 | packet[i + 2] << 16
+		var runs := packet[i + 3]
+		i += 4
+		var long := runs * 2 if runs else Snow.ACROSS
+		if i + long > packet.size() or long > Snow.ACROSS:
+			return {}
+		var cells := packet.slice(i, i + long)
+		if runs:
+			cells = PackedByteArray()
+			for k in runs:
+				var many := packet[i + k * 2]
+				if many == 0 or cells.size() + many > Snow.ACROSS:
+					return {}
+				for n in many:
+					cells.append(packet[i + k * 2 + 1])
+			if cells.size() != Snow.ACROSS:
+				return {}
+		found[row] = cells
+		i += long
+	return found
 
 
 static func ping(mine: int) -> PackedByteArray:

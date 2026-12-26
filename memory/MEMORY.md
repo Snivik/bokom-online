@@ -16,3 +16,4 @@ One line per memory. Details are in the linked file.
 - [The cats map](cats-map.md): real streets the owner knows by heart; their memory outranks the data
 - [The Rublyovka map](rublevka-map.md): 20 km of hills and motorcades, with three places of the owner's own to visit
 - [The mechanics round](mechanics-round.md): the owner's six wishes of 2026-12-26 in their own words, and the order they are built in
+- [Godot threads](godot-threads.md): untyped maths on a thread can crash the engine, so type everything there

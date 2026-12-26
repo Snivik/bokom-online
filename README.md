@@ -31,7 +31,7 @@ The game opens with a menu:
 
 | | |
 |---|---|
-| **Free roam** | Three maps. "Спальный район": 20 km of avenue, side streets, dacha lanes, garages and a dark forest road. "Покормить Серёгиных котанов": real streets between Улица 1905 года and Белорусский вокзал. "Рублёвка": a real ring of 20 km west of Moscow, with hills, forest, hairpins and motorcades |
+| **Free roam** | Three maps. "Спальный район": 20 km of avenue, side streets, dacha lanes, garages and a dark forest road. "Покормить Серёгиных котанов": real streets between Улица 1905 года and Белорусский вокзал. "Рублёвка": a real ring of 20 km west of Moscow, with hills, forest, hairpins and motorcades. Snow piles up, wheels press it into tracks, junctions turn to ice, and packs of snow ploughs clear the main roads: slip through between two of them |
 | **Night race** | Two laps of the estate, 2.2 km each, against five locals and ordinary traffic |
 | **Rally stage** | 4.7 km through the forest, the garages and the dachas against the clock, with every bend called out |
 | **Drift contest** | 90 seconds in the supermarket car park. Long, fast slides score, lamp posts count double, snowbanks take the points back |

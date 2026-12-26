@@ -10,8 +10,12 @@ var engine_high := AudioStreamPlayer.new()
 var road := AudioStreamPlayer.new()
 var wiper := AudioStreamPlayer.new()
 var scrub := AudioStreamPlayer.new()
+var crunch := AudioStreamPlayer.new()
+var swish := AudioStreamPlayer.new()
+var squeal := AudioStreamPlayer.new()
 var thud := AudioStreamPlayer.new()
 var scrub_level := 0.0
+var under := Surfaces.mix_of(Snow.PLAIN) # what the tyres run on, a little behind so that nothing clicks
 var fan_level := 0.0
 var last_stroke := 0
 var slap := AudioStreamPlayer.new()
@@ -98,6 +102,51 @@ static func _scrub() -> AudioStreamWAV:
 			var t := float(i) / RATE
 			low += (rng.randf_range(-1.0, 1.0) - low) * 0.10
 			out[(from + i) % count] += (sin(TAU * pitch * t) * 0.35 + low * 1.5) * exp(-t * fade) * minf(t * 500.0, 1.0) * loud
+	return _wav(out, RATE)
+
+
+## Water pressed out from under the tyres on cleared asphalt: a soft rush, without the
+## bright noise on top that would tire the ears.
+static func _swish() -> AudioStreamWAV:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 21
+	var count := RATE * 3
+	var blend := RATE / 3
+	var raw := PackedFloat32Array()
+	raw.resize(count + blend)
+	var low := 0.0
+	var band := 0.0
+	var dull := 0.0
+	for i in raw.size():
+		var t := float(i) / RATE
+		low += band * 0.17 # a wide resonance near 600 Hz
+		band += (rng.randf_range(-1.0, 1.0) - low - band * 1.1) * 0.17
+		dull += (band - dull) * 0.26
+		raw[i] = dull * (0.85 + 0.15 * sin(TAU * t / 1.5))
+	var out := raw.slice(0, count)
+	for i in blend:
+		var t := float(i) / blend
+		out[i] = raw[i] * sqrt(t) + raw[count + i] * sqrt(1.0 - t)
+	return _wav(out, RATE)
+
+
+## Rubber sliding on asphalt: two tones close together that waver, never quite clean.
+static func _squeal() -> AudioStreamWAV:
+	var out := PackedFloat32Array()
+	out.resize(RATE * 2)
+	var a := 0.0
+	var b := 0.0
+	for i in out.size():
+		var t := float(i) / out.size()
+		var waver := sin(TAU * 3.0 * t) * 0.6 + sin(TAU * 7.0 * t + 1.0) * 0.4
+		a += (700.0 + 26.0 * waver) / RATE
+		b += (838.0 + 34.0 * sin(TAU * 5.0 * t)) / RATE
+		var rough := 0.72 + 0.28 * sin(TAU * 58.0 * t * 2.0)
+		out[i] = tanh((sin(TAU * a) * 0.6 + sin(TAU * b) * 0.4) * 1.5) * 0.5 * rough
+	for i in RATE / 10: # fade the end into the start
+		var k := i / (RATE / 10.0)
+		out[i] *= k
+		out[-1 - i] *= k
 	return _wav(out, RATE)
 
 
@@ -193,7 +242,7 @@ static func _wiper() -> AudioStreamWAV:
 
 
 func _ready() -> void:
-	var kinds := {"engine": [engine, engine_high], "road": [road, scrub], "knocks": [thud, slap], "inside": [wiper, clink, fan, pump]}
+	var kinds := {"engine": [engine, engine_high], "road": [road, scrub, crunch, swish, squeal], "knocks": [thud, slap], "inside": [wiper, clink, fan, pump]}
 	for kind: String in kinds:
 		for player: AudioStreamPlayer in kinds[kind]:
 			player.bus = Volumes.bus(kind)
@@ -204,15 +253,17 @@ func _ready() -> void:
 	wiper.stream = _wiper()
 	wiper.volume_db = -17.0
 	scrub.stream = _scrub()
-	scrub.volume_db = -80.0
+	crunch.stream = scrub.stream
+	swish.stream = _swish()
+	squeal.stream = _squeal()
 	thud.stream = _thud()
 	slap.stream = _slap()
 	clink.stream = _clink()
 	fan.stream = _fan()
 	pump.stream = _pump()
-	fan.volume_db = -80.0
-	fan.play()
-	scrub.play()
+	for quiet: AudioStreamPlayer in [fan, scrub, crunch, swish, squeal]:
+		quiet.volume_db = -80.0
+		quiet.play()
 	engine.play()
 	engine_high.play()
 	road.play()
@@ -254,17 +305,30 @@ func windows(heater: float, scraping: float, blades: Wipers, washer := 0.0) -> v
 		wiper.play()
 
 
-## `load` is how hard the engine is working, `sliding` how much the tyres scrub, both 0 to 1.
-func update(speed: float, rpm: float, load := 0.3, sliding := 0.0) -> void:
+## `load` is how hard the engine is working, `sliding` how much the tyres scrub, both 0 to 1,
+## `ground` what the tyres run on, see Surfaces.mix_of.
+func update(speed: float, rpm: float, load := 0.3, sliding := 0.0, ground := under) -> void:
 	scrub_level = lerpf(scrub_level, sliding, 0.15)
-	scrub.volume_db = linear_to_db(maxf(scrub_level * 0.8, 0.0001))
+	under = under.lerp(ground, 0.12)
+	var pace := clampf(speed / 38.0, 0.0, 1.0)
+	_level(scrub, scrub_level * 0.8 * Surfaces.SCRUB.dot(under))
 	scrub.pitch_scale = 0.9 + 0.25 * scrub_level
+	_level(crunch, Surfaces.CRUNCH.dot(under) * 0.42 * sqrt(pace))
+	crunch.pitch_scale = 0.75 + 0.55 * pace
+	_level(swish, Surfaces.SWISH.dot(under) * 0.30 * pace)
+	swish.pitch_scale = 0.8 + 0.4 * pace
+	_level(squeal, Surfaces.SQUEAL.dot(under) * 0.20 * smoothstep(0.15, 0.8, scrub_level))
+	squeal.pitch_scale = 0.88 + 0.2 * scrub_level
 	# Two recordings, faded into each other, so the tone stays natural as it revs.
 	var high := smoothstep(1700.0, 3000.0, rpm)
 	var level := 0.20 + 0.14 * clampf(rpm / 6000.0, 0.0, 1.0) + 0.24 * load
 	engine.pitch_scale = clampf(rpm / 1200.0, 0.5, 3.0)
 	engine_high.pitch_scale = clampf(rpm / 3360.0, 0.35, 2.2)
-	engine.volume_db = linear_to_db(maxf(level * sqrt(1.0 - high), 0.0001))
-	engine_high.volume_db = linear_to_db(maxf(level * 0.8 * sqrt(high), 0.0001))
+	_level(engine, level * sqrt(1.0 - high))
+	_level(engine_high, level * 0.8 * sqrt(high))
 	road.pitch_scale = 0.92 + minf(speed, 40.0) * 0.005
-	road.volume_db = linear_to_db(0.02 + 0.30 * clampf(speed / 38.0, 0.0, 1.0))
+	_level(road, 0.02 + 0.30 * pace * Surfaces.RUMBLE.dot(under))
+
+
+static func _level(player: AudioStreamPlayer, much: float) -> void:
+	player.volume_db = linear_to_db(maxf(much, 0.0001))

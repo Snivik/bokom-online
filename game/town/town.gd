@@ -23,6 +23,7 @@ var taken := Taken.new() # where solid things stand
 var _lamps_in := {} # CELL cell -> lamp numbers
 var _cells := {} # CELL cell -> Node3D
 var _marks: RoadMarks # what is painted on the roads
+var grounds: Array[ShaderMaterial] = [] # all that show the living snow, see SnowView
 var _ground: ShaderMaterial
 var _ground_open: ShaderMaterial # for the tiles where a road comes out from under others
 var _tile: ArrayMesh
@@ -159,6 +160,7 @@ func _ground_of(on: TownPlan, puddles: Array, by: String) -> ShaderMaterial:
 		spread.append(kind.spread)
 	for pair: Array in [["half_wide", half], ["lane_at", lanes], ["wear_of", wear], ["bank_of", bank], ["spread_of", spread]]:
 		made.set_shader_parameter(pair[0], pair[1])
+	grounds.append(made)
 	return made
 
 

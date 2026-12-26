@@ -18,7 +18,7 @@ const LIST := [
 	["road", "Tyres and road", "Rolling, wind, and tyres going sideways.", -6.0],
 	["knocks", "Knocks and slush", "Walls, holes in the road, and slush against the car.", -7.0],
 	["inside", "Inside the car", "Heater, wipers, coins, and the signals before a race.", -6.0],
-	["others", "Other cars", "Sirens and horns.", -6.0],
+	["others", "Other cars", "Sirens, horns and snow ploughs.", -6.0],
 ]
 
 static var file := "user://sound.cfg"

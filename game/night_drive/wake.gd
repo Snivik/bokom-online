@@ -10,6 +10,7 @@ const REACH := 26.0 # metres behind a car where nothing is left of it
 const WIDE := 1.15 # metres from the middle of a trail to where it gets thin
 const ROLLING := 0.50 # share a racer throws up just by driving fast; the rest takes a slide
 const TRAFFIC := 0.24 # the same for ordinary cars, which keep to the beaten tracks
+const BLADE := 0.55 # and the blade of a plough that has little to push
 const TAIL := 1.9 # metres from the middle of a car back to the wheels that throw it
 const EVERY := 0.08 # seconds between two points of a trail
 const NEAR := 75.0 # cars further away are left out
@@ -25,11 +26,13 @@ var _trails := {} # car -> Trail
 var _clock := 0.0
 
 
-## How much powder a car throws up now, 0 to 1.
+## How much powder a car throws up now, 0 to 1: a lot in loose snow, little on a cleared road.
 static func thrown(car: Variant) -> float:
 	if car is FreeCar:
-		return minf(ROLLING * _pace(car.model.speed) + sliding(car), 1.0)
-	return minf(TRAFFIC * _pace(car.speed) + 0.5 * sliding(car), 1.0)
+		return minf((ROLLING * _pace(car.model.speed) + sliding(car)) * Surfaces.SPRAY.dot(car.tread.mix), 1.0)
+	if car.blade > 0.0:
+		return minf(BLADE + car.pushes, 1.0) * clampf(car.speed / Ploughs.TOP, 0.0, 1.0)
+	return minf((TRAFFIC * _pace(car.speed) + 0.5 * sliding(car)) * car.stirs, 1.0)
 
 
 ## Spinning or sideways wheels dig up far more than rolling ones, 0 to 1.

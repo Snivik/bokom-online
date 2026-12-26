@@ -10,6 +10,7 @@ var plan: TownPlan
 var cars: Array[FreeCar] = [] # everything with a driver
 var drivers: Array[Rival] = [] # the computer's drivers among them
 var traffic: Traffic
+var snow: Snow # on the roads: it changes under everybody's wheels
 var autopilot: Traffic.Car # drives the first car, when you let it
 var friends: Array[Friend] = [] # those whose cars are driven on other computers
 var shared := 0.0 # the time all computers in one game agree on
@@ -22,6 +23,9 @@ var _steps := 0
 func _init(on: TownPlan, with: Traffic = null) -> void:
 	plan = on
 	traffic = with
+	snow = Snow.new(plan)
+	if traffic:
+		traffic.snow = snow
 
 
 func advance(delta: float) -> void:
@@ -48,6 +52,7 @@ func step() -> void:
 		if driver.lost_for > PATIENCE:
 			driver.put_back(cars)
 	for car in cars:
+		car.snow = snow
 		car.tick(TICK)
 	for i in cars.size():
 		for j in range(i + 1, cars.size()):
@@ -67,6 +72,12 @@ func step() -> void:
 		friend.tally()
 	if traffic:
 		traffic.tick(TICK, cars, eye)
+	snow.tick(shared, _eyes())
+
+
+## Where somebody could see it snow.
+func _eyes() -> Array:
+	return traffic.watchers.map(func(one: Array) -> Vector2: return one[0]) if traffic and traffic.watchers else [eye]
 
 
 ## How far drawing is between the last two steps, 0 to 1.

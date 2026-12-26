@@ -88,6 +88,8 @@ func _heard(_who: int, packet: PackedByteArray) -> void:
 				others[hit[0]].hit_me(hit[1], hit[2], car)
 		Wire.PONG:
 			time.answer(packet)
+		Wire.SNOW:
+			SharedSnow.hear(sim.snow, packet)
 		Wire.WORLD:
 			var found := Wire.read_world(packet)
 			for s: Wire.State in found[1]:

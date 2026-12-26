@@ -1,6 +1,6 @@
 extends Check
 ## Playing together: messages, guessing where others are, the server and the real game.
-##   godot --headless --path game -s res://tests/net_test.gd -- wire guess hits host game web
+##   godot --headless --path game -s res://tests/net_test.gd -- wire guess hits host snow game web
 
 const FRAME := 1.0 / 60.0
 
@@ -11,7 +11,7 @@ var _at := Time.get_ticks_usec()
 func _init() -> void:
 	var wanted := OS.get_cmdline_user_args()
 	port = 25000 + OS.get_process_id() % 20000
-	for part: String in ["wire", "guess", "hits", "host", "game", "web"]:
+	for part: String in ["wire", "guess", "hits", "host", "snow", "game", "web"]:
 		if wanted.is_empty() or part in wanted:
 			await call("_" + part)
 	done()
@@ -53,7 +53,18 @@ func _wire() -> void:
 			taken += int(not it.at.is_finite() or it.at.length() > 90000.0 or it.velocity.length() > Wire.FASTEST)
 		Wire.read_world(junk)
 		Wire.heard(junk)
+		for cells: PackedByteArray in Wire.read_snow(junk).values():
+			taken += int(cells.size() != Snow.ACROSS)
 	check(taken == 0, "nonsense does no harm")
+	var rows := {5: PackedByteArray(), 70000: PackedByteArray()}
+	for c in Snow.ACROSS:
+		rows[5].append(int(c > 20) * 130) # long runs
+		rows[70000].append(dice.randi() & 255) # none
+	var fallen := PackedByteArray([Wire.SNOW])
+	for row: int in rows:
+		Wire.add_snow(fallen, row, rows[row])
+	check(Wire.read_snow(fallen) == rows and fallen.size() == 1 + 8 + 68, "rows of snow survive the trip, in %d bytes" % fallen.size())
+	check(Wire.read_snow(fallen.slice(0, 40)).is_empty() and Wire.read_snow(PackedByteArray([Wire.SNOW, 1, 0, 0, 1, 65, 9])).is_empty(), "broken ones are left out")
 	var hit := Wire.read_hit(Wire.hit(200, Vector2(-9000.5, 120.25), -4000.0))
 	check(hit == [200, Vector2(-9000.5, 120.25), -4000.0] and Wire.read_hit(Wire.hit(1, Vector2(NAN, 0), 0)).is_empty() and Wire.read_hit(Wire.hit(1, Vector2(1e9, 0), 0)).is_empty(), "hits are passed on, impossible ones are not")
 	check(Wire.line("  Серёга\n\u202e\u200b!  ") == "Серёга!" and Wire.line("x".repeat(99)).length() == 20 and Wire.line(5) == "", "names are cleaned")
@@ -305,6 +316,63 @@ func _host() -> void:
 	await process_frame
 
 
+## Two who drive around together and one who comes later: all have the snow that the server has.
+## Bots do not see the traffic press it, so here the server has to tell all of that.
+func _snow() -> void:
+	port += 2
+	var host := await _open_host("cats")
+	var start := GameMap.spot(host.plan.map.data.start.at)
+	var bots: Array[Bot] = [Bot.new(host.plan, "One", start, 1), Bot.new(host.plan, "Two", start, 2)]
+	for bot in bots:
+		bot.link.call_up("127.0.0.1", port)
+	await _pass_time(host, bots, 12.0)
+	var snow := host.sim.snow
+	for r in host.plan.roads.size(): # ploughs have been here before he comes
+		for i in snow.usual.rows[r]:
+			if host.plan.roads[r].track.points[i].distance_to(start) < 200.0:
+				snow.plough(r, snow.usual.first[r] + i, 0.2, host.plan.roads[r].half - 2.0)
+	await _pass_time(host, bots, 8.0)
+	bots.append(Bot.new(host.plan, "Late", start, 3))
+	bots[2].link.call_up("127.0.0.1", port)
+	var words := []
+	for part in 2:
+		await _pass_time(host, bots, 4.0 if part == 0 else 12.0)
+		for bot in bots:
+			words.append(_snow_apart(snow, bot.sim.snow, bot.car.at()))
+	var usual := _snow_apart(snow, Snow.new(host.plan), start)
+	check(words.max() < 0.02 and usual > 0.1, "three computers have the same snow: at most %.1f%% of it lies differently, and it were %.0f%% if nobody told them" % [words.max() * 100.0, usual * 100.0])
+	var told := SharedSnow.new()
+	var bytes := 0
+	var longest := 0
+	var worst := 0
+	for i in 60 * 30: # somebody races along there for a minute
+		var at := bots[0].car.at() + Vector2(i * 0.7, 0)
+		var from := Time.get_ticks_usec()
+		var packet := told.news(snow, at, 100.0 + i / 30.0)
+		worst = maxi(worst, Time.get_ticks_usec() - from)
+		bytes += packet.size()
+		longest = maxi(longest, packet.size())
+	check(bytes / 60.0 < 3000.0 and longest < 1250, "that takes %.1f KB/s for each, in packets of at most %d bytes, and at most %.1f ms of the server" % [bytes / 60.0 / 1024.0, longest, worst / 1000.0])
+	for bot in bots:
+		bot.leave()
+	host.link.hang_up()
+	host.queue_free()
+	await process_frame
+
+
+## Which share of the snow that has changed near a place lies clearly differently.
+func _snow_apart(one: Snow, other: Snow, at: Vector2) -> float:
+	var different := 0
+	var cells := 0
+	for row: int in one.own_rows(at, 60.0):
+		var a := one.line(row)
+		var b := other.line(row)
+		for c in range(0, a.size(), 4):
+			different += int(maxi(maxi(absi(a[c] - b[c]), absi(a[c + 1] - b[c + 1])), absi(a[c + 2] - b[c + 2])) > 40)
+			cells += 1
+	return different / maxf(cells, 1.0)
+
+
 ## The real game without a window joins the same server as two bots.
 func _game() -> void:
 	port += 1
@@ -326,6 +394,7 @@ func _game() -> void:
 		off = maxf(off, _apart(game.online.friends[bot.id], game.sim, bot))
 	check(off < 0.4, "they are where they should be (%.2f m off)" % off)
 	check(game.traffic.cars.filter(func(car: Traffic.Car) -> bool: return car.out).size() >= 4, "with the server's traffic")
+	await _ploughs(host, bots, game)
 	check(bots[0].others[game.online.me].name == "Я" and bots[0].others[game.online.me].car.at().distance_to(game.player.at()) < 0.5, "and the others see it")
 	# Drive into somebody who stands still.
 	var victim := bots[0]
@@ -361,6 +430,34 @@ func _game() -> void:
 		bot.leave()
 	host.queue_free()
 	await close_game(game)
+
+
+## The server's ploughs clear the same road in the game of whoever has them around.
+func _ploughs(host: Host, bots: Array, game: Node3D) -> void:
+	var pack: Ploughs = host.traffic.convoys.filter(func(one: Convoy) -> bool: return one is Ploughs)[0]
+	var u := -1.0
+	for way: Ploughs.Round in pack.ways:
+		if u < 0.0:
+			pack.way = way
+			u = Convoy.nearest_on(way, game.player.at())
+	for snow: Snow in [host.sim.snow, game.sim.snow]: # deep everywhere
+		var place := Snow.Place.new()
+		for gone in range(0, 160, 2):
+			snow.find(pack.way.track.at(u + gone), 0, place)
+			var cells := snow._touch(snow.row_at(place.road, place.u))
+			for c in Snow.ACROSS:
+				cells[c * 4] = 150
+	pack._start(u + 60.0)
+	await _pass_time(host, bots, 5.0, game)
+	var here: Array = game.traffic.cars.filter(func(car: Traffic.Car) -> bool: return car.blade > 0.0 and car.out)
+	var apart := 0.0
+	for k in here.size():
+		apart = maxf(apart, here[k].where.distance_to(pack.cars[k].where))
+	var truck := pack.cars[0]
+	var behind := truck.where - truck.forward() * 14.0
+	var there: Vector3 = host.sim.snow.look(behind)
+	var mine: Vector3 = game.sim.snow.look(behind)
+	check(here.size() == pack._many and apart < 1.5 and there.x < 0.05 and mine.x < 0.05 and game.sim.snow.look(truck.where + truck.forward() * 14.0).x > 0.3, "%d snow ploughs of the server drive here too (%.1f m off) and leave the road clean in both (loose %.2f and %.2f)" % [here.size(), apart, there.x, mine.x])
 
 
 ## Somebody whose provider cuts UDP.

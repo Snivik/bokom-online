@@ -22,7 +22,8 @@ const SIZES := {
 	"van": {"length": 5.95, "width": 2.05, "height": 2.68, "wheelbase": 3.66, "wheel": 0.345, "tyre": 0.21, "front_axle": -2.02, "head": Vector3(0.80, 0.98, -2.84), "tail": Vector3(0.94, 1.05, 2.96)},
 	"van_parcel": {"length": 5.95, "width": 2.05, "height": 2.68, "wheelbase": 3.66, "wheel": 0.345, "tyre": 0.21, "front_axle": -2.02, "head": Vector3(0.80, 0.98, -2.84), "tail": Vector3(0.94, 1.05, 2.96)},
 	"electrobus": {"length": 12.0, "width": 2.55, "height": 3.38, "wheelbase": 5.98, "wheel": 0.480, "tyre": 0.29, "front_axle": -3.28, "head": Vector3(0.93, 0.72, -5.94), "tail": Vector3(1.08, 1.10, 5.98)},
-	"truck": {"length": 8.70, "width": 2.50, "height": 3.18, "wheelbase": 5.00, "wheel": 0.500, "tyre": 0.30, "front_axle": -2.42, "head": Vector3(0.88, 0.93, -3.32), "tail": Vector3(1.00, 0.95, 4.22)},
+	"truck": {"length": 8.70, "width": 2.50, "height": 3.18, "wheelbase": 5.00, "wheel": 0.500, "tyre": 0.30, "front_axle": -2.42, "head": Vector3(0.72, 1.60, -3.46), "tail": Vector3(1.00, 0.95, 4.22),
+		"flash": [Vector3(-0.48, 3.09, -2.62), Vector3(0.48, 3.09, -2.62), Vector3(-1.10, 2.80, 3.90)]},
 	"skip_lorry": {"length": 7.60, "width": 2.50, "height": 3.18, "wheelbase": 5.00, "wheel": 0.500, "tyre": 0.30, "front_axle": -2.42, "head": Vector3(0.88, 0.93, -3.32), "tail": Vector3(1.00, 0.95, 4.22)},
 }
 
@@ -205,8 +206,8 @@ func _lights(shape: Shape, places: Array, parent: Node3D = null) -> void:
 		var flashes := []
 		for at: Vector3 in shape.beacons():
 			flashes.append(place * Transform3D(Basis.IDENTITY, at))
-		if flashes:
-			town.halo(flashes, Color(1.0, 0.45, 0.06), 2.6, 1.6, parent if parent else town.home(place.origin), 1.4)
+		if flashes and not parent: # on one that drives CarLook makes them flash
+			town.halo(flashes, Color(1.0, 0.45, 0.06), 2.6, 1.6, town.home(place.origin), 1.4)
 		if shape.form.face == "bus":
 			var glow := town.omni(place * Vector3(0, 2.6, 1.0), Color(1.0, 0.84, 0.60), 5.0, 8.0, 60.0)
 			glow.light_specular = 0.0
@@ -970,29 +971,34 @@ class Shape:
 
 	## Lamps that flash on top of the snow plough.
 	func beacons() -> Array:
-		return [Vector3(-0.48, 3.09, -2.62), Vector3(0.48, 3.09, -2.62), Vector3(-1.10, 2.80, 3.90)] if kind == "truck" else []
+		return SIZES.get(kind, {}).get("flash", [])
 
 	func _blade(skin: Hull, fine: bool) -> void:
-		var turned := Transform3D(Basis(Vector3.UP, 0.16), Vector3(0, 0, -3.95))
+		# Its right end is further back, so the snow goes to that side.
+		var turned := Transform3D(Basis(Vector3.UP, -0.27), Vector3(0, 0, -3.92))
 		var rows := [Vector2(0.07, -0.10), Vector2(0.22, 0.03), Vector2(0.45, 0.10), Vector2(0.72, 0.08), Vector2(0.95, -0.03), Vector2(1.06, -0.16)]
 		var points := []
 		for i in 9 if fine else 3:
-			var x := lerpf(1.55, -1.55, i / (8.0 if fine else 2.0))
+			var x := lerpf(1.75, -1.75, i / (8.0 if fine else 2.0))
 			var line := PackedVector3Array()
 			for p: Vector2 in rows:
-				line.append(turned * Vector3(x, p.x * (1.0 + 0.10 * absf(x) / 1.55), p.y))
+				line.append(turned * Vector3(x, p.x * (1.0 + 0.10 * absf(x) / 1.75), p.y))
 			points.append(line)
 		points.reverse()
 		var from: Vector2 = corner.blade
+		var first := skin.at.size()
 		skin.grid(points, func(p: Vector3, _way: Vector3, _r: int) -> Vector3:
 			var flat_p := turned.affine_inverse() * p
-			var at := (from + Vector2((flat_p.x + 1.6) * 100.0, 120.0 - flat_p.y * 100.0)) / Vector2(pixels)
+			var at := (from + Vector2((flat_p.x + 1.8) * 88.8, 120.0 - flat_p.y * 100.0)) / Vector2(pixels)
 			return Vector3(at.x, at.y, 0))
+		for i in range(first, skin.at.size()): # the stripes throw back any light that falls on them
+			if skin.at[i].y > 0.9:
+				skin.extra[i].x = 0.35
 		for i in 5:
-			skin.block(Vector3(0.05, 0.86, 0.16), turned * Transform3D(Basis.IDENTITY, Vector3(-1.3 + i * 0.65, 0.55, 0.15)), swatch("deep"), Vector2(1, 0.4))
+			skin.block(Vector3(0.05, 0.86, 0.16), turned * Transform3D(Basis.IDENTITY, Vector3(-1.4 + i * 0.70, 0.55, 0.15)), swatch("deep"), Vector2(1, 0.4))
 		for side: float in [-1.0, 1.0]:
 			skin.block(Vector3(0.12, 0.14, 0.75), Transform3D(Basis(Vector3.RIGHT, -0.12), Vector3(side * 0.42, 0.58, -3.55)), swatch("blue"))
-			skin.block(Vector3(0.02, 0.55, 0.02), turned * Transform3D(Basis.IDENTITY, Vector3(side * 1.52, 1.35, -0.02)), swatch("red"))
+			skin.block(Vector3(0.02, 0.55, 0.02), turned * Transform3D(Basis.IDENTITY, Vector3(side * 1.72, 1.35, -0.02)), swatch("red"))
 
 	func _brush(skin: Hull, fine: bool) -> void:
 		var turned := Transform3D(Basis(Vector3.UP, 0.42), Vector3(0, 0.44, 0.42))
@@ -1642,16 +1648,15 @@ class Picture:
 			line(REAR, [Vector2(0.34, 1.55 + i * 0.22), Vector2(0.72, 1.55 + i * 0.22)], STEEL, 0.03)
 		var red := [Color(0.80, 0.06, 0.04), Color(0, 0.6, 0)]
 		_stripes(Rect2(shape.corner.stripes, Vector2(96, 60)), 24.0, red)
-		# Blade: orange, scraped to bare steel at the foot, striped at the ends.
+		# Blade: black, scraped to bare steel at the foot, with stripes along its upper edge.
 		var from: Vector2 = shape.corner.blade
-		draw_rect(Rect2(from, Vector2(320, 124)), _ink(SWATCHES.deep))
-		_stripes(Rect2(from, Vector2(46, 124)), 30.0, red)
-		_stripes(Rect2(from + Vector2(274, 0), Vector2(46, 124)), 30.0, red)
-		draw_rect(Rect2(from + Vector2(0, 86), Vector2(320, 38)), _ink(STEEL))
+		draw_rect(Rect2(from, Vector2(320, 124)), _ink(DARK))
+		_stripes(Rect2(from, Vector2(320, 30)), 40.0, red)
+		draw_rect(Rect2(from + Vector2(0, 104), Vector2(320, 20)), _ink(STEEL))
 		var dice := RandomNumberGenerator.new()
 		dice.seed = 5
 		for i in 40:
-			var at := from + Vector2(dice.randf_range(4, 300), dice.randf_range(30, 86))
+			var at := from + Vector2(dice.randf_range(4, 300), dice.randf_range(62, 104))
 			draw_line(at, at + Vector2(dice.randf_range(6, 40), dice.randf_range(-2, 3)), _ink(STEEL), dice.randf_range(0.8, 3.0))
 		from = shape.corner.brush
 		draw_rect(Rect2(from, Vector2(150, 60)), _ink([Color(0.10, 0.16, 0.30), Color(0, 0, 0)]))

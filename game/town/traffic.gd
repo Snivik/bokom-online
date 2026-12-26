@@ -43,11 +43,17 @@ class Car:
 	var ahead := 0.0 # metres in front of the player at the last look
 	var level := 0 # as in FreeCar
 	var aside := 0.0 # where it would like to be: like `d`
-	var convoy: Convoy # it belongs to a motorcade, which drives it
+	var convoy: Convoy # it belongs to a motorcade or a pack of ploughs, which drives it
+	var blade := 0.0 # of a plough: metres from its middle to either end of the blade
+	var pushes := 0.0 # and how much snow it has before it, 0 to 1
 	var flashing := false # has blue lights on
 	var sway := 0.0 # of a motorcade: metres per second to the right
 	var life := 0 # goes up whenever it starts afresh somewhere
 	var high := 0.0
+	var place := Snow.Place.new() # on the roads, when it last pressed a track
+	var stirs := 1.0 # powder its wheels throw up here, 1 on a usual packed road, see Surfaces.SPRAY
+	var _marked := Vector2.INF
+	var _cleared := Vector2i(-1, -1) # road and row that its blade was over
 
 	func at() -> Vector2:
 		return where
@@ -102,6 +108,7 @@ class Car:
 
 
 var plan: TownPlan
+var snow: Snow # where its cars leave their tracks
 var cars: Array[Car] = []
 var convoys: Array[Convoy] = [] # their cars are the last ones of `cars`
 var awake := 9: # how many of the others may be out; events can clear the streets
@@ -154,6 +161,7 @@ func setup(on: TownPlan, count := 9, eye := Vector2.ZERO, dice := 5, groups := 1
 					u += 25.0
 	var told: Dictionary = plan.map.data.get("convoys", {})
 	var both := Convoy.ways_of(plan)
+	var rounds := Ploughs.rounds_of(plan)
 	for group in groups:
 		for i in count:
 			var car := Car.new()
@@ -161,10 +169,14 @@ func setup(on: TownPlan, count := 9, eye := Vector2.ZERO, dice := 5, groups := 1
 			var kinds: Array = plan.map.data.get("traffic", KINDS)
 			dress_car(car, kinds[i % kinds.size()])
 			cars.append(car)
+		var here: Array[Convoy] = []
 		for i in told.get("groups", []).size():
-			var convoy := Convoy.new(self, both, told.groups[i], told, dice * 31 + group * 7 + i)
-			convoys.append(convoy)
-			cars.append_array(convoy.cars)
+			here.append(Convoy.new(self, both, told.groups[i], told, dice * 31 + group * 7 + i))
+		for many: int in plan.map.data.get("snow", {}).get("packs", [2]):
+			here.append(Ploughs.new(self, rounds, many, dice * 31 + group * 7 + here.size()))
+		for one in here:
+			convoys.append(one)
+			cars.append_array(one.cars)
 	if groups > 1 or on_server:
 		slots = cars.size() / groups
 	awake = cars.size()
@@ -330,7 +342,11 @@ func _start_afresh(car: Car, eye: Vector2, nearest := NEAREST, unseen := true) -
 	for attempt in mini(near.size(), 14):
 		var spot: Array = near[rng.randi() % near.size()]
 		var away: float = eye.distance_to(spot[4])
-		if minf(away, _nearest(spot[4], eye)) < nearest or away > far or _is_seen_by_any(spot[4], eye, Vector2.INF if unseen else eye):
+		var but := Vector2.INF if unseen else eye
+		if minf(away, _nearest(spot[4], eye)) < nearest or away > far or _is_seen_by_any(spot[4], eye, but):
+			continue
+		var lane: Track = plan.edges[spot[0]].lanes[spot[1]][spot[2]]
+		if _is_seen_by_any(lane.at(spot[3] + 4.0), eye, but): # nor a moment later
 			continue
 		if cars.any(func(other: Car) -> bool: return other.out and other != car and other.where.distance_squared_to(spot[4]) < 900.0) or _others.any(func(other: FreeCar) -> bool: return other.at().distance_squared_to(spot[4]) < 3600.0):
 			continue
@@ -418,12 +434,54 @@ func tick(dt: float, others: Array, eye: Vector2) -> void:
 			here.append(cars[i])
 	for i in here.size():
 		var car := here[i]
+		if snow:
+			mark(car)
 		for j in range(i + 1, here.size()):
 			if car.where.distance_squared_to(here[j].where) < 100.0 and absf(car.high - here[j].high) < 2.5:
-				Bump.touch(car, here[j])
+				# Who only creeps past another is let through, or two that got caught would never part.
+				if car.velocity.distance_squared_to(here[j].velocity) > 1.5:
+					Bump.touch(car, here[j])
 		for other: FreeCar in others:
 			if car.where.distance_squared_to(other.at()) < 100.0 and absf(car.high - other.high) < 2.5:
 				Bump.touch(car, other)
+
+
+## Its wheels press the snow, once for every two metres. The rear ones follow the front ones.
+func mark(car: Car) -> void:
+	if car.where.distance_squared_to(car._marked) < 4.0:
+		return
+	car._marked = car.where
+	if car.blade > 0.0:
+		_clear(car)
+	snow.find(car.where, car.level, car.place)
+	if car.place.road < 0:
+		return
+	var row := snow.row_at(car.place.road, car.place.u)
+	var heavy := car.MASS > 5000.0
+	var side := Track.right_of(car.place.ahead).dot(car.right()) * (car.half.y - 0.25 if heavy else Snow.TRACK)
+	var most := 0.0
+	for d: float in [car.place.d - side, car.place.d + side]:
+		most = maxf(most, Surfaces.SPRAY.dot(Surfaces.mix_of(snow.under(car.place.road, row, d))))
+		snow.press(car.place.road, row, d, 0.75 if heavy else 0.5)
+	car.stirs = lerpf(car.stirs, most, 0.4)
+
+
+## The blade of a plough has moved on: over every row since the last one, or a strip would be left.
+func _clear(car: Car) -> void:
+	snow.find(car.where + car.forward() * car.half.x, car.level, car.place)
+	var along := car.place.ahead.dot(car.forward())
+	if car.place.road < 0 or absf(along) < 0.8: # crosses a wider road
+		car._cleared.x = -1
+		return
+	var row := snow.row_at(car.place.road, car.place.u)
+	var from := row
+	if car._cleared.x == car.place.road and absi(car._cleared.y - row) < 6:
+		from = car._cleared.y + signi(row - car._cleared.y)
+	car._cleared = Vector2i(car.place.road, row)
+	car.pushes = lerpf(car.pushes, smoothstep(0.0, 0.12, snow.under(car.place.road, row, car.place.d + signf(along) * 0.6).x), 0.25)
+	var side := signf(along) * car.blade
+	for one in range(mini(from, row), maxi(from, row) + 1):
+		snow.plough(car.place.road, one, car.place.d - side, car.place.d + side)
 
 
 func splash(car: Car) -> void:
@@ -478,7 +536,8 @@ func _think(car: Car) -> void:
 				if left < 14.0 + car.speed * car.speed / 8.0:
 					var junction: int = plan.edges[car.lane[0]].b if car.lane[1] == 0 else plan.edges[car.lane[0]].a
 					var holder: Car = _held.get(junction)
-					if not holder or holder == car or holder.where.distance_to(plan.junctions[junction].at) > 45.0:
+					var behind := holder and not holder.joining and holder.lane == car.lane and holder.u < car.u # it can only go after this one
+					if not holder or holder == car or behind or holder.where.distance_to(plan.junctions[junction].at) > 45.0:
 						_held[junction] = car
 					else:
 						target = minf(target, sqrt(7.0 * maxf(left - 2.5, 0.0)))
@@ -572,12 +631,13 @@ func glide(car: Car, dt: float) -> void:
 
 func _slide(car: Car, dt: float, eye: Vector2) -> void:
 	glide(car, dt)
-	if car.rest > 5.0 and car.rest - dt <= 5.0:
+	var again := car.rest > 9.0 and car.rest - dt <= 9.0 # it turns round on the spot rather than block the road
+	if again or (car.rest > 5.0 and car.rest - dt <= 5.0):
 		var spot := plan.lane_at(car.where, car.forward(), car.level)
 		if spot and absf(spot[4]) < 6.0 and plan.edges[spot[0]].road.kind.traffic:
 			var lane: Track = plan.edges[spot[0]].lanes[spot[1]][spot[2]]
 			var f := lane.heading(spot[3])
-			if absf(wrapf(car.yaw - atan2(f.x, -f.y), -PI, PI)) < 1.0 and spot[3] < lane.length - 1.0: # gathers its wits and drives on
+			if absf(wrapf(car.yaw - atan2(f.x, -f.y), -PI, PI)) < (1.8 if again else 1.0) and spot[3] < lane.length - 1.0: # gathers its wits and drives on
 				_release(car)
 				join(car, spot)
 				car.speed = 0.0

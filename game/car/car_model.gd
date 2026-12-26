@@ -54,8 +54,10 @@ static func engine_torque(at_rpm: float) -> float:
 
 
 ## steering: -1 to 1. gas and brakes: 0 to 1.
-## grip: 0.76 to 0.82 on Bokom's snowy roads, times 0.82 off the road.
-func step(steering: float, gas: float, brakes: float, handbrake: bool, reverse: bool, grip: float, dt: float) -> void:
+## grip: 0.76 to 0.82 on Bokom's snowy roads; here it is that of the front tyres, and the rear ones may have another.
+func step(steering: float, gas: float, brakes: float, handbrake: bool, reverse: bool, grip: float, dt: float, grip_rear := -1.0) -> void:
+	if grip_rear < 0.0:
+		grip_rear = grip
 	const WHEELBASE := FRONT_AXLE + REAR_AXLE
 	var steps := maxi(1, ceili(dt * SUBSTEP_HZ))
 	var h := dt / steps
@@ -101,11 +103,11 @@ func step(steering: float, gas: float, brakes: float, handbrake: bool, reverse: 
 		var slip_long := (wheel_speed - vx) / roll_speed
 		var slip_side := (vy - REAR_AXLE * yaw_rate) / roll_speed
 		var slip_total := sqrt(slip_long * slip_long + slip_side * slip_side) + 1e-5
-		var rear_grip := grip * load_rear * tyre(slip_total)
+		var rear_grip := grip_rear * load_rear * tyre(slip_total)
 		var rear_long := (rear_grip * slip_long) / slip_total
 		var rear_side := (-rear_grip * slip_side) / slip_total
 
-		var rear_brake := (0.0 if reverse else brake * grip * load_rear * 0.45) + (11000.0 if handbrake else 0.0)
+		var rear_brake := (0.0 if reverse else brake * grip_rear * load_rear * 0.45) + (11000.0 if handbrake else 0.0)
 		wheel_speed += ((drive - rear_long) / WHEEL_INERTIA) * h
 		var brake_step := (rear_brake / WHEEL_INERTIA) * h
 		wheel_speed = 0.0 if absf(wheel_speed) < brake_step else wheel_speed - signf(wheel_speed) * brake_step

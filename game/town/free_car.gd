@@ -12,6 +12,8 @@ const BANK_DEEP := 1.5 # how far a car can dig into a snowbank of the usual widt
 
 var plan: TownPlan
 var model := CarModel.new()
+var snow: Snow # what lies on the roads; without it there is the same packed snow everywhere
+var tread := Tread.new()
 
 var steer := 0.0 # -1 left to 1 right
 var gas := 0.0
@@ -80,12 +82,19 @@ func tick(dt: float) -> void:
 		model.rpm = lerpf(model.rpm, 900.0 + 4200.0 * gas, dt * 5.0)
 		return
 	rolled += model.vx * dt
-	model.step(steering, gas, brakes, handbrake, reversing, plan.grip(at(), level), dt)
+	_tread()
+	model.step(steering, gas, brakes, handbrake, reversing, tread.front, dt, tread.rear)
+	tread.pull(model, dt)
 	_climb()
 	if plan.relief:
 		model.push(-plan.climb(at(), level) * CarModel.MASS * 9.81 * dt, 0.0, 0.0) # rolls downhill
 	_banks(dt)
 	_puddles(dt)
+
+
+func _tread() -> void:
+	if snow:
+		tread.roll(self, snow)
 
 
 func _climb() -> void:
@@ -118,6 +127,7 @@ func tow(to: Vector2, forward_to: Vector2, speed: float, dt: float) -> void:
 	bank_force = 0.0
 	bank_side = 0.0
 	_climb()
+	_tread()
 	_puddles(dt)
 
 
@@ -144,6 +154,7 @@ func mirror(to: Vector2, yaw: float, velocity: Vector2, turning: float, news: Wi
 	handbrake = news.handbrake
 	rolled += ahead * dt
 	_climb()
+	_tread()
 
 
 ## Where to draw the car, `t` of the way from the last tick to this one.

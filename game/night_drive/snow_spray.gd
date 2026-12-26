@@ -71,6 +71,17 @@ func build(town: Town) -> void:
 	bank = _emitter(130, 1.1, Vector2(0.6, 1.8), 42.0, Vector2(1.5, 6.0), 0.55)
 
 
+## The snow that rolls along the blade of a plough and flies off at its right end.
+func _wave() -> GPUParticles3D:
+	var wave := _emitter(420, 1.0, Vector2(0.5, 1.7), 16.0, Vector2(3.5, 8.0), 0.34)
+	var how: ParticleProcessMaterial = wave.process_material
+	how.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	how.emission_box_extents = Vector3(1.7, 0.3, 0.15)
+	how.direction = Vector3(0.9, 0.32, -0.6)
+	how.gravity = Vector3(0.3, -5.0, 0.2)
+	return wave
+
+
 ## Slush thrown up at a spot in the world, carried along by whatever hit it.
 func splash(at: Vector3, carried: Vector3, strength: float) -> void:
 	var burst := bursts[next_burst]
@@ -97,11 +108,15 @@ func follow_traffic(others: Array, eye: Vector3) -> void:
 		var look: CarLook = pair[0]
 		var near := look.node.global_position.distance_to(eye) < 75.0
 		if near and not plumes.has(look):
-			var plume := _emitter(140, Wake.LASTS, Vector2(0.7, 2.3), 34.0, Vector2(0.8, 3.0), 0.42)
+			var plume := _wave() if pair[1].get("blade") else _emitter(140, Wake.LASTS, Vector2(0.7, 2.3), 34.0, Vector2(0.8, 3.0), 0.42)
 			plume.top_level = true
 			plumes[look] = plume
 		if plumes.has(look):
 			var plume: GPUParticles3D = plumes[look]
+			if pair[1].get("blade"):
+				plume.global_transform = look.node.global_transform * Transform3D(Basis(Vector3.UP, -0.27), Vector3(0.25, 0.4, -4.3))
+				plume.amount_ratio = Wake.thrown(pair[1]) if near else 0.0
+				continue
 			plume.global_transform = look.node.global_transform * Transform3D(Basis.IDENTITY, Vector3(0, 0.25, 2.0))
 			var sliding := Wake.sliding(pair[1])
 			var how: ParticleProcessMaterial = plume.process_material

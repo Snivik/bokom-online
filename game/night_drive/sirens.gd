@@ -8,6 +8,7 @@ const RATE := 22050
 const FAR := 430.0
 
 var traffic: Traffic
+var _convoys := []
 var _horns := [] # one player for each motorcade
 var _sound: AudioStreamWAV
 
@@ -17,10 +18,11 @@ func _init(of: Traffic) -> void:
 
 
 func _ready() -> void:
-	if traffic.convoys.is_empty():
+	_convoys = traffic.convoys.filter(func(one: Convoy) -> bool: return not one is Ploughs)
+	if _convoys.is_empty():
 		return
 	_sound = CabinSound._wav(_tune(), RATE)
-	for one in traffic.convoys:
+	for one in _convoys:
 		var horn := AudioStreamPlayer3D.new()
 		horn.stream = _sound
 		horn.bus = Volumes.bus("others")
@@ -38,7 +40,7 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	for i in _horns.size():
 		var horn: AudioStreamPlayer3D = _horns[i]
-		var first: Traffic.Car = traffic.convoys[i].cars[0]
+		var first: Traffic.Car = _convoys[i].cars[0]
 		var on := first.node != null and first.node.visible and not first.loose
 		if on:
 			horn.global_position = first.node.global_position + Vector3(0, 1.5, 0)

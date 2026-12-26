@@ -64,6 +64,8 @@ func _meet(plan: TownPlan, place: String, kind: int) -> void:
 		traffic.facing = me.forward()
 		sim.step()
 		for one in traffic.convoys:
+			if one is Ploughs:
+				continue
 			came += int(one.running and not running.get(one, false))
 			running[one] = one.running
 			for car in one.cars:

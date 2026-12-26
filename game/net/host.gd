@@ -23,6 +23,7 @@ class Player:
 	var fresh := false # moved since the last message to the others
 	var states := 0 # this second
 	var hits := 0 # this second
+	var snow := SharedSnow.new()
 
 
 var map_id := GameMap.DEFAULT
@@ -353,6 +354,10 @@ func _tell_world() -> void:
 					nearest[place] = s
 			around.assign(nearest.values())
 		link.tell(player.line, Wire.world(time, others, around, with_traffic))
+		if player.friend.is_here():
+			var fallen := player.snow.news(sim.snow, player.friend.car.at(), time)
+			if fallen:
+				link.tell(player.line, fallen)
 	for player: Player in players.values():
 		player.fresh = false
 

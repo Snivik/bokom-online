@@ -27,6 +27,7 @@ var map_id := "" # empty: the last one played
 var town: Town
 var plan: TownPlan
 var sim: Sim
+var snow_view: SnowView
 var cabin := Cabin.new()
 var sound: CabinSound
 var stereo: Stereo # plays on when the scene starts afresh; null in tests and pictures
@@ -78,6 +79,7 @@ var _useless := 0 # steps in a row that did not help
 var dazzle := 0.0 # how blinded you are by headlights, 0 to 1
 var bounce := 0.0 # body dropping into holes, in metres
 var bounce_speed := 0.0
+var climbed_at := 0.0 # when a wheel last climbed out of a track
 var spray_due := 0.0 # seconds until the car ahead throws more slush at you
 var glass_state := "" # a fixed state of the windows, for pictures
 var capture: Capture # set when this run only takes pictures or measures
@@ -161,6 +163,8 @@ func _build() -> void:
 	add_child(spray)
 	spray.build(town)
 	sim = Sim.new(plan, traffic)
+	snow_view = SnowView.new(sim.snow, town.grounds)
+	add_child(snow_view)
 	player = FreeCar.new(plan)
 	sim.cars.append(player)
 	_park()
@@ -183,6 +187,7 @@ func _build() -> void:
 		sound = CabinSound.new()
 		add_child(sound)
 		add_child(Sirens.new(traffic))
+		add_child(PloughSound.new(traffic))
 	if _somebody_plays() or "--music" in OS.get_cmdline_user_args(): # the second for benches
 		stereo = Stereo.of(get_tree())
 		stereo.changed.connect(_music_changed)
@@ -317,6 +322,8 @@ func play(what: String) -> void:
 	paused = false
 	driving = true
 	sim.autopilot = null
+	if not online:
+		sim.snow.reset() # an event finds the same snow every time
 	player.towed = false
 	event_name = what
 	menu.close()
@@ -764,6 +771,7 @@ func _step(delta: float, use := {}) -> void:
 		online.tell(delta)
 	_drive(delta)
 	town.follow(cabin.global_position)
+	snow_view.follow(player.at(), delta)
 	skyline.follow(player.at(), player.forward(), clock, delta)
 	RenderingServer.global_shader_parameter_set("now", clock)
 	mist.position = cabin.global_position
@@ -844,6 +852,7 @@ func _roadside(delta: float) -> void:
 		bounce_speed -= player.drop * 0.13
 		if sound:
 			sound.knock(1.0 + player.drop * 3.0)
+	_tracks(here, travel)
 	cabin.change.tick(delta, Vector2(-lean.x, lean.y), player.drop)
 	player.slush = 0.0
 	player.drop = 0.0
@@ -853,6 +862,27 @@ func _roadside(delta: float) -> void:
 		sound.coins(cabin.change.clink)
 		sound.windows([0.0, 0.45, 1.0][cabin.weather.heater], cabin.wiper_push, cabin.blades, cabin.weather.squirting)
 	cabin.change.clink = 0.0
+
+
+## A wheel climbed out of a track in the snow: a small jolt, and a splash of snow from it.
+func _tracks(here: Transform3D, travel: Vector3) -> void:
+	var tread := player.tread
+	if clock - climbed_at < 0.25:
+		return
+	if tread.kick > 0.15:
+		climbed_at = clock
+		bounce_speed += tread.kick * 0.07
+		if sound:
+			sound.knock(0.5 + tread.kick * 1.2)
+	if tread.splash > 0.12:
+		climbed_at = clock
+		spray.splash(here * Vector3(0.85 * tread.splash_side, 0.1, -1.0), travel * 0.8, 0.25 + 0.6 * tread.splash)
+		if tread.splash > 0.5:
+			cabin.throw_slush(clock, tread.splash * 0.3, tread.splash_side)
+		if sound:
+			sound.slush(tread.splash * 0.45)
+	tread.kick = 0.0
+	tread.splash = 0.0
 
 
 func _slush_hits(size: float, side: float) -> void:
@@ -874,9 +904,10 @@ func _drive(delta: float) -> void:
 	var head := Vector3(-lean.x * 0.0045, -absf(lean.x) * 0.0008, clampf(lean.y, -8.0, 5.0) * 0.007)
 	var sliding := clampf((car.rear_slip - 0.30) * 1.5, 0.0, 1.0) * clampf(maxf(speed, absf(car.wheel_speed)) / 5.0, 0.0, 1.0)
 	_dress(delta, pose, head, view_turn, -car.steer * 6.5, absf(car.wheel_speed) * 3.6, car.rpm, shake)
-	spray.update(pose, sliding * clampf(absf(car.wheel_speed) / 9.0 + speed / 16.0, 0.0, 1.0), player.bank_force * clampf(speed / 7.0, 0.0, 1.0), player.bank_side, Vector3(car.velocity().x, 0.0, car.velocity().y))
+	var powder := (0.12 + sliding) * clampf(absf(car.wheel_speed) / 9.0 + speed / 16.0, 0.0, 1.0) * Surfaces.SPRAY.dot(player.tread.mix)
+	spray.update(pose, powder, player.bank_force * clampf(speed / 7.0, 0.0, 1.0), player.bank_side, Vector3(car.velocity().x, 0.0, car.velocity().y))
 	if sound:
-		sound.update(speed, cabin.gauges.rpm, car.throttle, maxf(sliding, player.bank_force * clampf(speed / 6.0, 0.0, 1.0)))
+		sound.update(speed, cabin.gauges.rpm, car.throttle, maxf(sliding, player.bank_force * clampf(speed / 6.0, 0.0, 1.0)), player.tread.mix)
 	if player.bank_force > 0.5 and speed > 6.0 and clock - cabin.splash_at > 0.7:
 		cabin.throw_slush(clock, clampf(speed / 22.0, 0.35, 1.0), player.bank_side)
 	if player.hit > 5.0:

@@ -107,6 +107,9 @@ func _heard_from(_who: int, packet: PackedByteArray) -> void:
 		Wire.WORLD:
 			if inside:
 				_world(packet)
+		Wire.SNOW:
+			if inside:
+				SharedSnow.hear(game.sim.snow, packet)
 		Wire.HIT:
 			var hit := Wire.read_hit(packet)
 			if inside and hit and friends.has(hit[0]):
@@ -162,6 +165,7 @@ func _welcome(said: Dictionary) -> void:
 		game.play("online")
 	been_inside = true
 	_shared = SharedTraffic.new(game.traffic, game.sim)
+	game.sim.snow.reset()
 	var taken: Array[Vector2] = []
 	for one: Variant in said.players:
 		if one is Dictionary:

@@ -28,11 +28,17 @@ for part in text game; do
 	run "music-$part" "$GODOT" --headless --path game -s res://tests/music_test.gd -- "$part" & pids="$pids $!"
 done
 run controls "$GODOT" --headless --fixed-fps 60 --path game -s res://tests/controls_test.gd & pids="$pids $!"
-for part in roads banks traffic crashes rivals long; do
+for part in roads banks crashes rivals; do
 	run "$part" "$GODOT" --headless --path game -s res://tests/drive_test.gd -- "$part" & pids="$pids $!"
+done
+for part in maps drive; do
+	run "snow-$part" "$GODOT" --headless --path game -s res://tests/snow_test.gd -- "$part" & pids="$pids $!"
 done
 for map in game/maps/*/; do
 	map=$(basename "$map")
+	for part in rounds streets "gaps rivals"; do
+		run "ploughs-$map-${part%% *}" "$GODOT" --headless --path game -s res://tests/plough_test.gd -- "$map" $part & pids="$pids $!"
+	done
 	run "traffic-$map" "$GODOT" --headless --path game -s res://tests/traffic_test.gd -- "$map" & pids="$pids $!"
 	run "ride-$map" "$GODOT" --headless --path game -s res://tests/ride_test.gd -- "$map" & pids="$pids $!"
 	if [ -f "game/maps/$map/streets.json" ]; then # real streets
@@ -59,7 +65,11 @@ bad=0
 for pid in $pids; do wait "$pid" || bad=1; done
 # These go by the real clock, so they wait until the computer has time for them.
 pids=""
-for part in host game web; do
+for part in traffic long; do
+	run "$part" "$GODOT" --headless --path game -s res://tests/drive_test.gd -- "$part" & pids="$pids $!"
+done
+run snow-state "$GODOT" --headless --path game -s res://tests/snow_test.gd -- state & pids="$pids $!"
+for part in host snow game web; do
 	run "net-$part" "$GODOT" --headless --path game -s res://tests/net_test.gd -- "$part" & pids="$pids $!"
 done
 for part in radio stereo; do

@@ -60,6 +60,7 @@
 	"dressing": "dress.json",
 	"paint": "paint.json",
 	"zone": "city",
+	"snow": {"clean": ["Рублёво-Успенское шоссе"], "packs": [2, 2]},
 	"view": 420,
 	"mist": 0.8,
 	"traffic": [
