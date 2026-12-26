@@ -13,7 +13,6 @@ enum { RADIO, TAPE, OWN }
 
 const WORDS := ["Internet radio", "Music that comes with the game", "My own music"]
 const PLACES := ["РАДИО", "КАССЕТА", "МОЯ МУЗЫКА"]
-const TRACKS := "res://music/tracks/"
 const KINDS := ["mp3", "ogg", "wav"]
 const FILES_MOST := 3000
 const FILE_MOST := 200_000_000 # bytes
@@ -26,6 +25,7 @@ const AGAIN := 40.0 # seconds between tries to reach the radio while something e
 const FADE := 0.25
 
 static var list := "res://music/stations.json"
+static var tracks := "res://music/tracks/" # the music that comes with the game
 static var mine := "user://music" # the player's own files, and a stations.json of their own if they like
 static var file := "user://stereo.cfg"
 static var keeps := false
@@ -78,7 +78,7 @@ func _ready() -> void:
 	web.lost.connect(func(_problem: String) -> void: _next_station_after_failure())
 	level = EvenLevel.new(web.bus, LOUD)
 	stations = read_stations(list) + read_stations(mine + "/stations.json")
-	_files[TAPE] = read_tracks(TRACKS)
+	_files[TAPE] = read_tracks(tracks)
 	var saved := ConfigFile.new()
 	if keeps and saved.load(file) == OK:
 		var was: Variant = saved.get_value("stereo", "on", true)
@@ -236,11 +236,12 @@ func _next_station_after_failure() -> void:
 
 # --- Files ---------------------------------------------------------------------------------------
 
-## Which files play: the chosen ones, or if there are none, the others.
+## Which files play: the chosen ones, or if there are none, the others. When the radio is silent, the player's
+## own come before those of the game.
 func _files_of() -> int:
-	if source == OWN:
-		return OWN if _files[OWN] or _files[TAPE].is_empty() else TAPE
-	return TAPE if _files[TAPE] or _files[OWN].is_empty() else OWN
+	if source == TAPE:
+		return TAPE if _files[TAPE] or _files[OWN].is_empty() else OWN
+	return OWN if _files[OWN] or (source == OWN and _files[TAPE].is_empty()) else TAPE
 
 
 func _play_files() -> void:

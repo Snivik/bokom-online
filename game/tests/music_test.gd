@@ -309,7 +309,7 @@ func _stereo() -> void:
 
 	bad.close()
 	stereo.tune_in(1)
-	check(await until(func() -> bool: return stereo.has_no_signal() and stereo._player != null, 20.0) and stereo.place() == "МОЯ МУЗЫКА", "without any station the files play instead")
+	check(await until(func() -> bool: return stereo.has_no_signal() and stereo._player != null, 20.0) and stereo.place() == "МОЯ МУЗЫКА", "without any station the files play instead, the player's own first")
 	bad = BadStation.new(SmallMp3.make(600, 9), ["Back - Again".to_utf8_buffer()])
 	stereo.stations[1].at = PackedStringArray([bad.at("/good")])
 	stereo._wait = 0.1
@@ -397,8 +397,20 @@ func _button(which: JoyButton) -> void:
 	await process_frame
 
 
+## Those that come with the game: all there, all music, and all with their authors in the credits.
+func _songs() -> void:
+	var listed := Stereo._list_in(Stereo.tracks + "tracks.json", "tracks")
+	var songs := Stereo.read_tracks(Stereo.tracks)
+	var credits := FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join("../CREDITS.md"))
+	var long := songs.all(func(one: Dictionary) -> bool: return (load(one.file) as AudioStream).get_length() > 60.0)
+	var thanked := listed.all(func(one: Dictionary) -> bool: return credits.contains("| %s | %s | [%s]" % [one.artist, one.title, one.licence]) and credits.contains(one.source))
+	check(songs.size() == listed.size() and songs.size() > 5 and long and thanked, "%d songs come with the game, and the credits name each" % songs.size())
+
+
 func _game() -> void:
+	_songs()
 	Stereo.list = folder + "/none.json"
+	Stereo.tracks = folder + "/"
 	Stereo.mine = folder
 	var game := await open_game()
 	check(game.stereo == null and root.get_node_or_null("Stereo") == null, "no music starts by itself in tests")

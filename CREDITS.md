@@ -14,7 +14,21 @@ The cars are models by other people, changed for this game: merged into fewer pa
 
 ## Music
 
-The stereo plays internet radio stations straight from their owners. Their names and addresses are in `game/music/stations.json`; none of their music is stored in the game or passed on by it, and none of them has anything to do with the game. No music comes with the game yet. What is added will be listed here with author, licence and source, as in `game/music/tracks/tracks.json`. The short tune that plays without internet was made for the game.
+The stereo plays internet radio stations straight from their owners. Their names and addresses are in `game/music/stations.json`; none of their music is stored in the game or passed on by it, and none of them has anything to do with the game. The short tune that plays without internet was made for the game.
+
+These songs come with the game and play when there is no internet. They are unchanged; the stereo only makes them equally loud. Thank you!
+
+| Artist | Song | Licence | From |
+|---|---|---|---|
+| Ко$мон@вт | Энергия улиц | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) | [jamendo.com](https://www.jamendo.com/album/618109) |
+| Ко$мон@вт | Грязь | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | [jamendo.com](https://www.jamendo.com/album/195726) |
+| Сергей Восьмой | Мегаполисы | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | [jamendo.com](https://www.jamendo.com/album/272659) |
+| Сергей Восьмой | Va-Bank | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | [jamendo.com](https://www.jamendo.com/album/317055) |
+| Ed. GOTTI feat. Фaitah | Made in Russia (prod. by BeatBrothers) | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | [jamendo.com](https://www.jamendo.com/album/299362) |
+| Ed. GOTTI feat. ФAITAH | CA$H (prod. WakONE beats) | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | [jamendo.com](https://www.jamendo.com/album/306126) |
+| Максим Скрим, POINT, PiTCHER | GIDRA (G-Ponik prod. feat. Песочный битмейкер) | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | [jamendo.com](https://www.jamendo.com/album/306341) |
+| Sabir Grubiyan | Сабкультура (Zulu beats) | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | [jamendo.com](https://www.jamendo.com/album/223720) |
+| ФРОЛ и ДИКОЙ | Хип хоп | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | [jamendo.com](https://www.jamendo.com/album/237087) |
 
 ## Map data
 

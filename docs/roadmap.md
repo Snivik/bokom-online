@@ -17,7 +17,7 @@ On 2026-12-25 the owner asked for a larger free-roam map and events to start fro
 
 **The mechanics round** (asked for on 2026-12-26, `memory/mechanics-round.md`) is being built in the order 1, 2, 3, 5, 6, 4:
 - [x] 1. Controls: every key and gamepad button can be changed in the settings, and the heater goes up (U) and down (H)
-- [x] 2. Music and volumes: internet radio on a stereo you can see, own files, and a slider for each kind of sound. Tracks to come with the game are picked but not added yet
+- [x] 2. Music and volumes: internet radio on a stereo you can see, own files, and a slider for each kind of sound. Nine songs come with the game for when there is no internet
 - [x] 3. Living surfaces and ploughs: asphalt, loose snow, packed tracks and ice that change as people drive, and packs of ploughs that keep the main roads clean
 - [x] 5. Snowbanks that hold you: a nose gets stuck and has to be rocked out, a tail is pushed back and helped
 - [x] 6. Handbrake, engine and speed: revs that live on the handbrake, just under 150 km/h, brakes one can trust, and corners one slides through (measured with a scripted driver; the owner has not driven it yet)

@@ -64,7 +64,7 @@ The owner's rule: nose first you are stuck, dragging along sucks the front in, a
 - The effects are all worked out by code in `night_drive/sound.gd`, the horns in `horns.gd`. `engine_sound.gd` gives the three nearest rivals and friends their engines, with the same recording; for friends one byte of the network message says how fast the engine turns and whether it pulls.
 
 ## The stereo
-- `game/music/stereo.gd` plays internet radio, music that comes with the game (`game/music/tracks/`), or the player's own files (`user://music`, MP3, Ogg or WAV). If no station answers it plays files, tries the radio again every 40 seconds and goes back to it. With no file either there is `last_tune.gd`, 16 seconds worked out by code.
+- `game/music/stereo.gd` plays internet radio, music that comes with the game (`game/music/tracks/`), or the player's own files (`user://music`, MP3, Ogg or WAV). If no station answers it plays files, the player's own before those of the game, tries the radio again every 40 seconds and goes back to it. With no file either there is `last_tune.gd`, 16 seconds worked out by code.
 - It hangs on the root of the tree, so the music goes on while another map is loaded. Only `_somebody_plays()` starts it: no test, picture, bench or server makes music. `--music` starts it anyway, for benches; add `--audio-driver Dummy` before the `--` to keep them silent.
 - **Stations** are in `game/music/stations.json`. They must send MP3, because Godot cannot play AAC. A player's own `stations.json` in their music folder is added to the dial.
 - **Tracks** play if they are named in `game/music/tracks/tracks.json` and the file lies beside it. The list also holds the licences. Whatever is added goes into `CREDITS.md` too.
