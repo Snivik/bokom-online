@@ -38,6 +38,13 @@ func tick(dt: float, now: float, blades: Wipers, arriving: float, side: float, s
 		wiped[i] = here
 
 
+## A whole load of snow comes over the bonnet at once, 0 to 1. The next stroke of the blades takes it.
+func bury(much: float) -> void:
+	for i in wiped.size():
+		wiped[i] = Vector2(maxf(wiped[i].x, much * randf_range(0.8, 1.0)), -1.0)
+	edge = maxf(edge, much)
+
+
 ## The more there is, the less room for more.
 func _settle(thick: float, lands: float, keeps: float) -> float:
 	return (thick + (1.0 - thick) * minf(lands, 1.0)) * keeps

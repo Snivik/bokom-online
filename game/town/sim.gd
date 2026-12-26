@@ -28,6 +28,17 @@ func _init(on: TownPlan, with: Traffic = null) -> void:
 		traffic.snow = snow
 
 
+## Where on a track there is room to put `me` down: at `u`, or somewhat before it if somebody stands there.
+func room_on(track: Track, u: float, me: FreeCar) -> float:
+	for i in 12:
+		var there := track.at(u)
+		if not cars.any(func(other: FreeCar) -> bool: return other != me and other.at().distance_to(there) < 7.0) \
+				and not (traffic and traffic.cars.any(func(other: Traffic.Car) -> bool: return other.out and other.where.distance_to(there) < 10.0)):
+			break
+		u = fposmod(u - 6.0, track.length) if track.closed else maxf(u - 6.0, 0.0)
+	return u
+
+
 func advance(delta: float) -> void:
 	_left += delta
 	while _left >= TICK:
@@ -50,7 +61,7 @@ func step() -> void:
 		driver.traffic = traffic
 		driver.think(TICK, cars)
 		if driver.lost_for > PATIENCE:
-			driver.put_back(cars)
+			driver.put_back(self)
 	for car in cars:
 		car.snow = snow
 		car.tick(TICK)

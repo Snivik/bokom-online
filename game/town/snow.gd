@@ -43,6 +43,7 @@ var _sweep := 1000
 var _queue := PackedInt32Array()
 var _near := {} # cell -> {road: a row of it there}
 var _crossed := {} # cells where a place may belong to more than one road
+var _dice := RandomNumberGenerator.new() # its own, so that the same drive always ends the same
 
 
 static var _nearest: Array[PackedByteArray] = [] # for loose, packed and ice: the place in TOLD of every value
@@ -51,6 +52,7 @@ static var _nearest: Array[PackedByteArray] = [] # for loose, packed and ice: th
 func _init(on: TownPlan) -> void:
 	plan = on
 	usual = plan.usual_snow()
+	_dice.seed = 1
 	for r in plan.roads.size():
 		var track := plan.roads[r].track
 		var reach := plan.roads[r].half + SHOULDER + 3.0
@@ -73,6 +75,7 @@ func reset() -> void:
 	lines.clear()
 	_when.clear()
 	_queue.clear()
+	_dice.seed = 1
 
 
 # --- Finding the place ----------------------------------------------------------------
@@ -238,6 +241,26 @@ func plough(r: int, row: int, left: float, right: float) -> void:
 		if more > 0.0:
 			cells[c * 4] += int(more)
 			load_ -= more
+
+
+## A car digs into a snowbank and throws some of it on the road: up to a metre from its edge at `p`,
+## where the bank lies in the direction `out`. `much` is from 0 to 1.
+func spill(p: Vector2, out: Vector2, level: int, much: float) -> void:
+	var place := Place.new()
+	find(p - out * _dice.randf_range(0.1, 0.9), level, place)
+	if place.road < 0:
+		return
+	var step := usual.wide[place.road] / ACROSS
+	var middle := cell_at(place.road, place.d)
+	var reach := ceili(0.6 / step)
+	for along in 2: # a row and the next one, thinner there
+		var row := row_at(place.road, place.u + along * _dice.randf_range(-2.0, 2.0))
+		if usual.sorts[row] & SnowUsual.ROOFED:
+			continue
+		var cells := _touch(row)
+		for c in range(maxi(middle - reach, 0), mini(middle + reach + 1, ACROSS)):
+			var more := much * 90.0 / (1 + along) * (1.0 - absf(c - middle) / (reach + 1.0)) * _dice.randf_range(0.4, 1.0)
+			cells[c * 4] = maxi(cells[c * 4], mini(cells[c * 4] + int(more), 235))
 
 
 ## Snow falls and the usual traffic presses it, near those who could see it. `clock` is the one that

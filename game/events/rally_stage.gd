@@ -52,7 +52,7 @@ func update(_delta: float) -> void:
 		game.hud.say("%s%.1f" % ["+" if behind > 0.0 else "−", absf(behind)], ("behind " if behind > 0.0 else "ahead of ") + locals[0].name, 3.0)
 		_beep(700.0, 0.2)
 	if mine.off:
-		game.hud.say("", "Off the stage. Get back to it, or press %s (5 seconds)" % Actions.called("rescue"), 0.6)
+		game.hud.say("", "Off the stage. Get back to it, or press %s (%d seconds)" % [Actions.called("rescue"), FreeCar.DUG_OUT], 0.6)
 	call_bend(mine)
 	if share >= 1.0:
 		_results()
@@ -83,5 +83,3 @@ func leave() -> void:
 func rescue() -> void:
 	game.player.place(route.at(mine.u), route.heading(mine.u), 0.0, route.level(mine.u))
 	game.player.held = clock < 0.0
-	if clock > 0.0:
-		clock += 5.0

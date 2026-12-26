@@ -35,7 +35,13 @@ uniform float wear_of[KINDS]; // salt and traffic
 uniform float bank_of[KINDS]; // height of the snowbanks
 uniform float spread_of[KINDS]; // how wide they lie
 
+// Hollows that cars have dug into the snowbanks, see Dents.
+uniform int dents = 0;
+uniform vec4 dent_at[16]; // from, to
+uniform float dent_open[16]; // below 0: somebody is in it, and the snow is heaped up around them
+
 varying vec3 world;
+varying float pressed; // 1 at the bottom of such a hollow
 
 const float CELL = 2.0; // metres to a pixel of the relief
 
@@ -94,13 +100,34 @@ int kinds_on_map(vec2 at) {
 	return int(texelFetch(map, ivec2(q), 0).a + 0.5);
 }
 
-float rise(vec2 at) {
+// How much is left of a snowbank where cars have been in it, with what they pushed up around them.
+float dented(vec2 at) {
+	float left = 1.0;
+	float rim = 0.0;
+	float heap = 0.0;
+	for (int i = 0; i < dents; i++) {
+		vec2 along = dent_at[i].zw - dent_at[i].xy;
+		vec2 from = at - dent_at[i].xy;
+		float away = distance(from, along * clamp(dot(from, along) / max(dot(along, along), 0.0001), 0.0, 1.0));
+		float open = max(dent_open[i], 0.0);
+		left = min(left, mix(1.0, 0.22 + 0.78 * smoothstep(0.65, 1.45, away), open));
+		heap = max(heap, -dent_open[i] * (1.0 - smoothstep(0.5, 1.7, away)));
+		rim = max(rim, open * exp(-pow((away - 1.6) * 3.0, 2.0)));
+	}
+	return left + 0.22 * rim * left + 0.75 * heap;
+}
+
+// `dug`: there is such a hollow near.
+float rise(vec2 at, bool dug) {
 	float e = on_map(at).r;
 	int kind = kinds_on_map(at) % KINDS;
 	float n = textureLod(noise, at * 0.038, 0.0).r * 2.0 - 1.0;
 	float d = e / max(spread_of[kind], 0.1);
 	float bank = smoothstep(0.05, 1.25, d) * (1.0 - smoothstep(1.65, 3.05, d));
 	float h = bank * (0.62 + 0.55 * n + 0.22 * sin((at.x + at.y) * 0.13)) * bank_of[kind];
+	if (dug && bank > 0.0) {
+		h *= dented(at);
+	}
 	h += smoothstep(2.55, 3.05, d) * 0.10;
 	h += smoothstep(5.45, 7.65, e) * (0.32 + 0.35 * n);
 	return max(h, 0.0);
@@ -123,10 +150,15 @@ void vertex() {
 #endif
 	vec2 steep;
 	vec2 under = hilly > 0.5 ? soft_relief(at, steep) : vec2(0.0);
-	VERTEX.y = rise(at) * (1.0 - under.g) + under.r + skirt * (1.0 + 5.0 * hilly);
+	bool dug = false;
+	for (int i = 0; i < dents; i++) {
+		dug = dug || distance(at, dent_at[i].xy) < 6.5; // LONG in Dents, its rim, and APART
+	}
+	VERTEX.y = rise(at, dug) * (1.0 - under.g) + under.r + skirt * (1.0 + 5.0 * hilly);
 	const float APART = 0.35;
-	NORMAL = normalize(vec3(rise(at - vec2(APART, 0.0)) - rise(at + vec2(APART, 0.0)), 2.0 * APART, rise(at - vec2(0.0, APART)) - rise(at + vec2(0.0, APART))));
+	NORMAL = normalize(vec3(rise(at - vec2(APART, 0.0), dug) - rise(at + vec2(APART, 0.0), dug), 2.0 * APART, rise(at - vec2(0.0, APART), dug) - rise(at + vec2(0.0, APART), dug)));
 	world = VERTEX;
+	pressed = dug ? clamp(1.0 - dented(at), 0.0, 1.0) : 0.0;
 }
 
 float hash(vec2 p) {
@@ -263,6 +295,7 @@ void fragment() {
 	white = mix(white, vec3(0.36, 0.34, 0.33), spot.road * (0.15 + 0.55 * mid) * 0.75 * spot.wear * (1.0 - 0.7 * smoothstep(0.25, 0.8, lying.x)));
 	vec3 packed = mix(vec3(0.105, 0.105, 0.112), vec3(0.34, 0.345, 0.36), clamp(fine * 0.7 + spot.streak * 0.6 + (mid - 0.5) * 0.8 - 0.15, 0.0, 1.0));
 	white = mix(packed, white, cover.soft);
+	white = mix(white, vec3(0.30, 0.31, 0.34) * (0.55 + 0.9 * mid), pressed * smoothstep(-0.2, 0.6, e));
 	white = mix(white, vec3(0.10, 0.095, 0.09) * (0.6 + 0.8 * mid), spot.roofed);
 	ALBEDO = mix(colour, white, snow);
 	ROUGHNESS = mix(rough, mix(0.46, 0.80, cover.soft), snow);

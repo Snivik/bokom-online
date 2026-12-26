@@ -435,6 +435,13 @@ func throw_slush(time: float, size: float, side: float) -> float:
 	return clampf(hit, 0.0, 1.0)
 
 
+## The nose goes into a snowbank and the snow comes over the bonnet, `hard` from 0 to 1.
+func bury(time: float, hard: float) -> void:
+	throw_slush(time, 0.35 + 0.5 * hard, 0.0)
+	if not weather.settings.always_clear:
+		powder.bury(clampf(0.25 + hard, 0.0, 0.92))
+
+
 ## Wipers and thrown slush, every step of the game.
 func tick(dt: float, time: float) -> void:
 	drag = weather.ice_wiped

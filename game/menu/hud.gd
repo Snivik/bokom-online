@@ -18,7 +18,7 @@ var _controls := [] # lines of keys, words and gamepad buttons
 var _title := ""
 var _words := ""
 var _left := 0.0
-var _whole := 1.0
+var _shown := 0.0 # seconds that this message has been on
 var _song := ["", ""] # where the music comes from, and what it is
 var _song_left := 0.0
 
@@ -35,10 +35,11 @@ func _ready() -> void:
 
 
 func say(title: String, words := "", seconds := 3.0) -> void:
+	if _left <= 0.0 or title != _title: # said again every frame it stays, and does not fade in anew
+		_shown = 0.0
 	_title = title
 	_words = words
 	_left = seconds
-	_whole = seconds
 
 
 ## A small line about the music, for a few seconds.
@@ -67,6 +68,7 @@ func show_controls(on: bool) -> void:
 
 func _process(delta: float) -> void:
 	_left = maxf(_left - delta, 0.0)
+	_shown += delta
 	_song_left = maxf(_song_left - delta, 0.0)
 	_panel.queue_redraw()
 
@@ -88,10 +90,10 @@ func _paint() -> void:
 	if big:
 		Look.write(_panel, Vector2(wide * 0.5, 470), big, 190, Look.PALE, 0.5, true)
 	if _left > 0.0:
-		var fade := clampf(_left / 0.5, 0.0, 1.0) * clampf((_whole - _left) / 0.2, 0.0, 1.0)
+		var fade := clampf(_left / 0.5, 0.0, 1.0) * clampf(_shown / 0.2, 0.0, 1.0)
 		if _title:
 			Look.write(_panel, Vector2(wide * 0.5, 300), _title, 82, Color(Look.PALE, fade), 0.5, true)
-		Look.write(_panel, Vector2(wide * 0.5, 346), _words, 27, Color(Look.PALE, fade * 0.85), 0.5)
+		Look.write(_panel, Vector2(wide * 0.5, 350), _words, 33, Color(Look.PALE, fade), 0.5)
 	if _song_left > 0.0 and not controls_shown:
 		var fade := clampf(_song_left / 0.8, 0.0, 1.0) * clampf((SONG - _song_left) / 0.3, 0.0, 1.0)
 		Look.write(_panel, Vector2(56, 1000), _song[0], 21, Color(Look.DIM, Look.DIM.a * fade))

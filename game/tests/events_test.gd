@@ -82,7 +82,13 @@ func _rally(game: Node3D) -> void:
 	check(event.mine.off and event.mine.u < 100.0, "a shortcut does not count")
 	var before := event.clock
 	game._back_on_the_road()
-	check(game.player.at().distance_to(event.route.at(event.mine.u)) < 1.0 and event.clock >= before + 5.0, "R puts you back on the stage for 5 seconds")
+	var back: Vector2 = game.player.at()
+	while game.player.at().distance_to(back) < 0.5 and event.clock < before + 20.0:
+		game._step(FRAME, {"steer": 0.0, "gas": 1.0, "brake": 0.0, "handbrake": false, "analog": false})
+		if event.clock < before + 3.0:
+			game._back_on_the_road() # pressing it again does not help
+	var cost := event.clock - before
+	check(back.distance_to(event.route.at(event.mine.u)) < 2.0 and cost > FreeCar.DUG_OUT and cost < FreeCar.DUG_OUT + 1.5, "R puts you back on the stage, and drives on after %.1f seconds" % cost)
 
 
 func _drift(game: Node3D) -> void:
@@ -90,6 +96,7 @@ func _drift(game: Node3D) -> void:
 	var event: DriftContest = game.event
 	var i := 0
 	var bound := 0.0
+	var backing := 0.0
 	while not event.over and i < 60 * 120:
 		# Circles round the middle lamp post, on the gas, with a dab of handbrake to start.
 		var car: FreeCar = game.player
@@ -98,15 +105,23 @@ func _drift(game: Node3D) -> void:
 		var goal := from.normalized() * 15.0 + tangent * 13.0 - from
 		var angle := car.model.velocity().angle_to(goal) if car.model.speed > 3.0 else car.forward().angle_to(goal)
 		var t: float = event.clock
-		game._step(FRAME, {"steer": clampf(angle * 1.4 + 0.25, -1.0, 1.0), "gas": 0.95 if car.model.speed < 13.0 else 0.4, "brake": 0.0, "handbrake": fmod(t, 9.0) > 4.0 and fmod(t, 9.0) < 4.35, "analog": true})
+		if car.bank.held:
+			backing = 1.5
+		backing -= FRAME
+		if backing > 0.0: # out of the snow
+			game._step(FRAME, {"steer": 0.0, "gas": 0.0, "brake": 1.0, "handbrake": false, "analog": true})
+		else:
+			game._step(FRAME, {"steer": clampf(angle * 1.4 + 0.25, -1.0, 1.0), "gas": 0.95 if car.model.speed < 13.0 else 0.4, "brake": 0.0, "handbrake": fmod(t, 9.0) > 4.0 and fmod(t, 9.0) < 4.35, "analog": true})
 		bound = maxf(bound, event.pot)
 		i += 1
 	check(event.over and absf(event.clock - event.lasts) < 0.1, "the contest ends after %.0f seconds" % event.clock)
 	check(event.score > 3000.0 and bound > 500.0, "circles round a lamp post score %d, best slide %d, longest %.1f s: %s" % [event.score, bound, event.longest, game.menu.results.title])
 	event.over = false
 	event.pot = 900.0
+	event.knocked(1.5) # the tail in the snow
+	var kept := event.pot
 	event.knocked(5.0)
-	check(event.pot == 0.0, "a hard knock takes the points of the slide")
+	check(kept == 900.0 and event.pot == 0.0, "a hard knock takes the points of the slide, a touch of the tail does not")
 
 
 func _menu(game: Node3D) -> void:

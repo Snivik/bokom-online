@@ -34,7 +34,7 @@ The game opens with a menu:
 | **Free roam** | Three maps. "Спальный район": 20 km of avenue, side streets, dacha lanes, garages and a dark forest road. "Покормить Серёгиных котанов": real streets between Улица 1905 года and Белорусский вокзал. "Рублёвка": a real ring of 20 km west of Moscow, with hills, forest, hairpins and motorcades. Snow piles up, wheels press it into tracks, junctions turn to ice, and packs of snow ploughs clear the main roads: slip through between two of them |
 | **Night race** | Two laps of the estate, 2.2 km each, against five locals and ordinary traffic |
 | **Rally stage** | 4.7 km through the forest, the garages and the dachas against the clock, with every bend called out |
-| **Drift contest** | 90 seconds in the supermarket car park. Long, fast slides score, lamp posts count double, snowbanks take the points back |
+| **Drift contest** | 90 seconds in the supermarket car park. Long, fast slides score, lamp posts count double. The tail may touch the snow, a nose in it takes the points back |
 | **With friends** | Join a server and drive around together, see [docs/multiplayer.md](docs/multiplayer.md) |
 
 In an event, the phone on the dashboard shows the way. Best results are kept on your computer.
@@ -52,7 +52,7 @@ In an event, the phone on the dashboard shows the way. Best results are kept on 
 | Washer fluid | F | L1 |
 | Look around | Mouse | Right stick |
 | Map | M | Select / View |
-| Back on the road (costs 5 seconds in the rally) | R | Y |
+| Back on the road (costs 6 seconds) | R | Y |
 | Let the car drive itself, in free roam | 1, 2, 3 | |
 | Stereo: next station or track, back | N, B | X |
 | Stereo: on and off | O | B |
@@ -71,6 +71,8 @@ The stereo under the dashboard plays internet radio: Russian rap first, then pho
 - **Your own stations:** put a `stations.json` like [game/music/stations.json](game/music/stations.json) into the same folder. They must send MP3.
 - **Without internet** the stereo plays the music that comes with the game, or your own. There is none with the game yet, only a short tune.
 - The stations are run by others and see your internet address, as they do when you open their site. Their music is not part of the game.
+
+**Snowbanks:** go in nose first, or lean on one with the gas down, and you are stuck. Rock the car out: back, forward, back, with a light foot, because spinning wheels dig in. Or press R and wait until it is dug out. If a front wheel only brushes the snow, lift off and steer away at once. A tail that swings into a bank is pushed back and helps you round.
 
 In free roam the car starts frozen over, and no heater setting is right for long:
 

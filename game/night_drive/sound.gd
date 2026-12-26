@@ -19,6 +19,7 @@ var under := Surfaces.mix_of(Snow.PLAIN) # what the tyres run on, a little behin
 var fan_level := 0.0
 var last_stroke := 0
 var slap := AudioStreamPlayer.new()
+var crump := AudioStreamPlayer.new()
 var clink := AudioStreamPlayer.new()
 var fan := AudioStreamPlayer.new()
 var pump := AudioStreamPlayer.new()
@@ -167,6 +168,28 @@ static func _slap() -> AudioStreamWAV:
 	return _wav(out, RATE, false)
 
 
+## A car going into a snowbank: a dull, deep blow, and then the snow that gives way and settles.
+static func _crump() -> AudioStreamWAV:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 17
+	var count := int(RATE * 1.1)
+	var out := PackedFloat32Array()
+	out.resize(count)
+	var low := 0.0
+	var lower := 0.0
+	var crackle := 0.0
+	for i in count:
+		var t := float(i) / RATE
+		low += (rng.randf_range(-1.0, 1.0) - low) * lerpf(0.16, 0.05, minf(t * 2.5, 1.0))
+		lower += (low - lower) * 0.12
+		if rng.randf() < 0.012 * exp(-t * 3.0): # lumps that break
+			crackle = rng.randf_range(0.3, 1.0)
+		crackle *= 0.992
+		var blow := sin(TAU * (46.0 * t + 0.9 * (1.0 - exp(-t * 22.0)))) * exp(-t * 8.0)
+		out[i] = tanh((blow * 0.9 + lower * (7.0 * exp(-t * 6.5) + 1.1 * exp(-t * 2.2)) + low * crackle * 1.4 * exp(-t * 3.0)) * minf(t * 120.0, 1.0)) * minf((1.1 - t) * 8.0, 1.0)
+	return _wav(out, RATE, false)
+
+
 ## One coin touching another.
 static func _clink() -> AudioStreamWAV:
 	var count := int(RATE * 0.22)
@@ -242,7 +265,7 @@ static func _wiper() -> AudioStreamWAV:
 
 
 func _ready() -> void:
-	var kinds := {"engine": [engine, engine_high], "road": [road, scrub, crunch, swish, squeal], "knocks": [thud, slap], "inside": [wiper, clink, fan, pump]}
+	var kinds := {"engine": [engine, engine_high], "road": [road, scrub, crunch, swish, squeal], "knocks": [thud, slap, crump], "inside": [wiper, clink, fan, pump]}
 	for kind: String in kinds:
 		for player: AudioStreamPlayer in kinds[kind]:
 			player.bus = Volumes.bus(kind)
@@ -258,6 +281,7 @@ func _ready() -> void:
 	squeal.stream = _squeal()
 	thud.stream = _thud()
 	slap.stream = _slap()
+	crump.stream = _crump()
 	clink.stream = _clink()
 	fan.stream = _fan()
 	pump.stream = _pump()
@@ -279,6 +303,13 @@ func slush(strength: float) -> void:
 	slap.volume_db = linear_to_db(clampf(strength * 0.75, 0.05, 0.75))
 	slap.pitch_scale = randf_range(0.85, 1.15)
 	slap.play()
+
+
+## Into a snowbank, 0 to 1: the nose sounds deep and heavy, the tail shorter and lighter.
+func bank(strength: float, tail: bool) -> void:
+	crump.volume_db = linear_to_db(clampf(0.25 + strength * 0.75, 0.05, 1.0) * (0.7 if tail else 1.0))
+	crump.pitch_scale = randf_range(1.35, 1.6) if tail else randf_range(0.85, 1.0)
+	crump.play()
 
 
 func coins(strength: float) -> void:

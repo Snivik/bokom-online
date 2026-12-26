@@ -1,7 +1,7 @@
 class_name DriftContest
 extends TownEvent
 ## Slide round the lamp posts of an open square. Points pile up while
-## you slide and are yours once you straighten out; a snowbank takes them.
+## you slide and are yours once you straighten out. A nose in the snow takes them; the tail may touch it.
 
 const BANKED_AFTER := 1.1 # seconds without sliding
 
@@ -22,7 +22,7 @@ func prepare() -> void:
 	posts = data.get("posts", []).map(func(i: float) -> Array: return game.plan.islands[int(i)])
 	_line_up()
 	game.traffic.awake = int(data.get("traffic", 4))
-	game.hud.say(data.name, "%d seconds · lamp posts count double · snowbanks take it back" % lasts, COUNTDOWN - 1.0)
+	game.hud.say(data.name, "%d seconds · lamp posts count double · your nose in the snow takes it back" % lasts, COUNTDOWN - 1.0)
 	var ring := []
 	for island: Array in posts:
 		for k in 6:
@@ -43,6 +43,8 @@ func update(delta: float) -> void:
 	if over or clock < 0.0:
 		return
 	count(game.player, delta)
+	if game.player.bank.held:
+		_lose()
 	var left := lasts - clock
 	game.hud.rows = [["TIME LEFT", "%.1f" % maxf(left, 0.0), Look.RED if left < 10.0 else Look.PALE], ["SCORE", "%d" % score]]
 	if pot > 1.0:
@@ -73,10 +75,15 @@ func count(car: FreeCar, delta: float) -> void:
 
 
 func knocked(speed: float) -> void:
-	if speed > 2.5 and pot > 1.0:
+	if speed > 2.5:
+		_lose()
+
+
+func _lose() -> void:
+	if pot > 1.0:
 		game.hud.say("−%d" % pot, "The snowbank keeps it", 1.6)
-		pot = 0.0
-		slid = 0.0
+	pot = 0.0
+	slid = 0.0
 
 
 func _results() -> void:

@@ -1,9 +1,9 @@
 class_name Rival
 extends RefCounted
 ## Drives a FreeCar round a route as fast as its skill allows: cuts corners,
-## brakes in time, steers round slower cars, and reverses out of snowbanks.
+## brakes in time, steers round slower cars, keeps off the snowbanks and rocks itself out of them.
 
-const DEEPEST := 1.55 # keeps this far from the snowbanks
+const DEEPEST := 2.0 # keeps this far from the snowbanks
 
 
 ## The quickest line through a route, and how fast each part of it can be taken.
@@ -45,17 +45,12 @@ static func plan_line(plan: TownPlan, route: Track) -> Line:
 			var before := points[i - 1] if i > 0 else points[n - 2]
 			var after := points[i + 1]
 			var p := points[i].lerp((before + after) * 0.5, 0.9)
-			if plan.network:
-				# Islands are thin there: never step into the snow, or the line would slip through.
-				var deep := plan.edge(p, on[i]) + DEEPEST
-				if deep > 0.0:
-					p -= plan.outward(p, on[i]) * deep
-					if plan.edge(p, on[i]) + DEEPEST > 0.2 or p.distance_to(points[i]) > 1.2:
-						p = points[i]
-			elif loop % 4 == 0:
-				var e := plan.edge(p) + DEEPEST
-				if e > 0.0:
-					p -= plan.outward(p) * e
+			# Never step into the snow: islands are thin, and the line would slip through.
+			var deep := plan.edge(p, on[i]) + DEEPEST
+			if deep > 0.0:
+				p -= plan.outward(p, on[i]) * deep
+				if plan.edge(p, on[i]) + DEEPEST > 0.2 or p.distance_to(points[i]) > 1.2:
+					p = points[i]
 			points[i] = p
 		if route.closed:
 			points[n - 1] = points[0]
@@ -91,24 +86,13 @@ var done := false # has finished: rolls on and stops
 var _wait := 0.0
 var _furthest := -INF
 var _tries := 0 # to get free by backing up
+var _swing := 0.0 # seconds since it changed direction, rocking itself out of a snowbank
+var _ahead := false # which way it is rocking
 
 
 ## Set down on the line again, where nobody stands: what R does for a person.
-func put_back(others: Array[FreeCar]) -> void:
-	var to := u
-	var taken := func(there: Vector2) -> bool:
-		for other in others:
-			if other != car and other.at().distance_to(there) < 7.0:
-				return true
-		if traffic:
-			for other in traffic.cars:
-				if other.out and other.where.distance_to(there) < 10.0:
-					return true
-		return false
-	for i in 12:
-		if not taken.call(line.line.at(to)):
-			break
-		to = fposmod(to - 6.0, line.line.length) if line.line.closed else maxf(to - 6.0, 0.0)
+func put_back(sim: Sim) -> void:
+	var to := sim.room_on(line.line, u, car)
 	car.place(line.line.at(to), line.line.heading(to), 0.0, line.line.level(to))
 	aside = 0.0
 	stuck = 0.0
@@ -192,6 +176,11 @@ func think(dt: float, others: Array[FreeCar]) -> void:
 	if done:
 		allowed = 0.0 if u > 1.0 and speed < 3.0 else maxf(speed - 6.0, 0.0)
 	car.handbrake = false
+	if car.bank.held:
+		_rock(since)
+		return
+	_swing = 0.0
+	_ahead = false
 	if backing > 0.0:
 		backing -= since
 		car.gas = 0.0
@@ -203,7 +192,7 @@ func think(dt: float, others: Array[FreeCar]) -> void:
 		car.steer = signf(angle)
 	car.gas = clampf((allowed - speed) * 0.6 + 0.25, 0.0, 1.0)
 	car.brakes = clampf((speed - allowed - 0.6) * 0.45, 0.0, 1.0)
-	if car.brakes > 0.0:
+	if car.brakes > 0.0 or car.bank.ploughs > 0.1: # off the gas, or the snow pulls it in
 		car.gas = 0.0
 	if behind < 0.5:
 		car.gas = 0.0
@@ -215,6 +204,19 @@ func think(dt: float, others: Array[FreeCar]) -> void:
 		stuck = 0.0
 		backing = 1.5 + _tries
 		_tries = mini(_tries + 1, 3)
+
+
+## Out of a snowbank: back and forth with a light foot, and on backwards as soon as it is free.
+func _rock(since: float) -> void:
+	_swing += since
+	if _swing > 0.4 and absf(car.model.vx) < 0.15 or _swing > 1.6:
+		_swing = 0.0
+		_ahead = not _ahead
+	car.steer = 0.0
+	car.gas = 0.6 if _ahead else 0.0
+	car.brakes = 0.0 if _ahead else 0.6
+	stuck = 0.0
+	backing = 0.8
 
 
 ## How fast to go behind whoever is in front on a way that is too narrow to pass.

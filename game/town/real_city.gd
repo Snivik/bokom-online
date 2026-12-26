@@ -460,7 +460,7 @@ func _harden_box(on: TownPlan, ring: PackedVector2Array, always: bool) -> void:
 		for t: float in [0.0, 0.5, 1.0]:
 			near = minf(near, on.edge(from.lerp(to, t)) - thick)
 		var kind := on.kind_at((from + to) * 0.5)
-		if always or near < FreeCar.BANK_DEEP * (kind.spread if kind else 1.0) + 0.3:
+		if always or near < Snowbank.DEEPEST * (kind.spread if kind else 1.0) + 0.3:
 			_stand(on, from, to, thick)
 
 

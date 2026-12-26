@@ -23,6 +23,7 @@ Built on 2026-12-25. A server runs in Frankfurt at `45.151.74.128` (EDIS, Debian
 - What comes from others is never trusted: sizes, numbers and names are checked in `wire.gd`, and the server drops who sends too much.
 - The clock comes from the quickest answers (`net_clock.gd`). Never add up frame times instead: a slow computer would fall behind.
 - Every computer works out the snow by itself, from the same clock and the same cars. The server only sends rows of road that do not lie as usual: first those a player comes near, then all within 160 m in turn, about one a minute each. So whoever joins late sees what the ploughs did before, and small differences do not grow.
+- Snowbanks need no messages. A friend's car is where its own computer says, and yours works out from that how deep its nose is, what flies up and what hollow stays (`Snowbank.look`, `Dents`). Whoever joins late does not see hollows that were dug before. If you run into a friend who is stuck, the hit is told like any other, and their computer sets them free.
 - The line must not leave out positions after one slow moment. ENet does that by itself for several seconds; `throttle_configure` in `link.gd` stops it.
 - When news arrives, `Guess` must compare both places at the same moment. Comparing with the next one showed everybody 0.6 m behind at 72 km/h.
 

@@ -104,7 +104,7 @@ func _init() -> void:
 	await wait(0.1)
 	check(game.desk.visible and is_equal_approx(weather.settings.value.wind, 0.012) and game.desk._rows.size() == GlassSettings.LIST.size(), "Tab opens %d sliders, and turning one changes the windows at once" % game.desk._rows.size())
 	key(KEY_W, true)
-	await wait(1.0)
+	await wait(game.player.wait + 1.0) # R was pressed above, and the car is being dug out
 	key(KEY_W, false)
 	check(game.speed > 1.0 and is_equal_approx(weather.settings.value.wind, 0.012), "the car can be driven while they are open")
 	game.cabin.keep_clear(true)

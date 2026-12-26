@@ -127,6 +127,6 @@ func _results() -> void:
 
 func rescue() -> void:
 	var on := mine.lead if mine.lead else route
-	var u := mine.lead_u if mine.lead else mine.u
+	var u: float = game.sim.room_on(on, mine.lead_u if mine.lead else mine.u, game.player)
 	game.player.place(on.at(u), on.heading(u), 0.0, on.level(u))
 	game.player.held = clock < 0.0

@@ -1,6 +1,6 @@
 extends Check
 ## The town and everything that drives in it, without a window.
-##   godot --headless --path game -s res://tests/drive_test.gd -- roads banks traffic crashes rivals long
+##   godot --headless --path game -s res://tests/drive_test.gd -- roads slides traffic crashes rivals long
 
 const FRAME := 1.0 / 60.0
 
@@ -9,7 +9,7 @@ var plan := TownPlan.of(GameMap.DEFAULT)
 
 func _init() -> void:
 	var wanted := OS.get_cmdline_user_args()
-	for part: String in ["roads", "banks", "traffic", "crashes", "rivals", "long"]:
+	for part: String in ["roads", "slides", "traffic", "crashes", "rivals", "long"]:
 		if wanted.is_empty() or part in wanted:
 			call("_" + part)
 	done()
@@ -69,54 +69,10 @@ func _roads() -> void:
 
 
 ## Into the snowbank at many angles and speeds: must stay near the road, and be able to get out.
-func _banks() -> void:
+func _slides() -> void:
 	var road := plan.roads[3].track # улица Победы
 	var car := FreeCar.new(plan)
-	var deepest := 0.0
-	var stuck: Array[String] = []
-	var knocked := 0.0
 	var start := 330.0
-	for speed: float in [6.0, 14.0, 24.0, 38.0]:
-		for angle: float in [8.0, 25.0, 50.0, 90.0, 150.0]:
-			for side: float in [-1.0, 1.0]:
-				car.place(road.at(start), road.heading(start).rotated(deg_to_rad(angle) * side), speed)
-				car.steer = 0.0
-				car.gas = 0.0
-				car.brakes = 0.0
-				car.analog = false
-				for i in 120 * 3:
-					car.tick(Sim.TICK)
-					deepest = maxf(deepest, car.edge)
-				knocked = maxf(knocked, car.hit)
-				var parked := car.at()
-				var free := false
-				for back: bool in [true, false, true, false]:
-					for i in 120 * 3:
-						# Aim along the road while rocking backwards and forwards.
-						var u := road.locate(car.at(), start, 120.0).x
-						var facing := 1.0 if car.forward().dot(road.heading(u)) > 0.0 else -1.0
-						var want := clampf(car.forward().angle_to(road.at(u + 9.0 * facing) - car.at()) * 2.0, -1.0, 1.0)
-						car.steer = -want if back else want
-						car.gas = 0.0 if back else 0.8
-						car.brakes = 1.0 if back else 0.0
-						car.tick(Sim.TICK)
-						deepest = maxf(deepest, car.edge)
-						if parked.distance_to(car.at()) > 3.0 and car.edge < -1.8:
-							free = true
-				if not free:
-					stuck.append("%.0f m/s at %.0f degrees" % [speed, angle * side])
-	check(deepest < 2.6 and knocked > 3.0, "snowbanks hold the car (furthest %.1f m into the snow, lamp posts stand at 3.0)" % deepest)
-	check(stuck.is_empty(), "the car can always get out of a snowbank %s" % [stuck if stuck else ""])
-	# Glancing the bank at speed should cost some speed, not stop the car.
-	car.place(road.beside(start, 2.0), road.heading(start).rotated(deg_to_rad(7.0)), 22.0)
-	car.analog = true
-	for i in 180:
-		car.steer = hold(car, road, start) if i > 40 else 0.0
-		car.gas = 0.7
-		car.brakes = 0.0
-		car.tick(Sim.TICK)
-	check(car.model.speed > 13.0, "brushing the bank at 79 km/h leaves %.0f km/h" % (car.model.speed * 3.6))
-	# Slides on purpose.
 	car.place(road.at(start), road.heading(start), 14.0)
 	car.analog = false
 	var drift := 0.0

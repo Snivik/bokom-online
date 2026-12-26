@@ -83,6 +83,6 @@ func _results() -> void:
 
 
 func rescue() -> void:
-	var u := minf(mine.u, stop_u - 70.0) if not fed() and mine.u > stop_u else mine.u
+	var u: float = game.sim.room_on(route, minf(mine.u, stop_u - 70.0) if not fed() and mine.u > stop_u else mine.u, game.player)
 	game.player.place(route.beside(u, 1.5 if game.plan.kind_at(route.at(u), route.level(u)).half > 3.0 else 0.0), route.heading(u), 0.0, route.level(u))
 	mine = Progress.new(route, game.player.at(), false, u)

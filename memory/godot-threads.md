@@ -6,4 +6,4 @@ The first time an untyped operator runs, such as `a[0] * b[1]` with values out o
 
 In the game that is rare (about one start in a hundred while the computer is very busy), but the map loader (`town_plan.gd`, `road_marks.gd`, `kit/forest.gd`, `kit/forest_stock.gd`) and the radio's thread all have such lines.
 
-**How to apply:** in everything that runs on a thread, give every value a type before calculating with it (`var wide: float = piece[3]`), also what comes out of `range(...) if ... else []`, `Callable.call()` and lambdas' arguments. The owner likes to give things back to Godot: an issue with the small script would be welcome there, but only the owner decides to send it.
+**How to apply:** in everything that runs on a thread, give every value a type before calculating with it (`var wide: float = piece[3]`), also what comes out of `range(...) if ... else []`, `Callable.call()` and lambdas' arguments. Godot knows about it: https://github.com/godotengine/godot/issues/124010 (open on 2026-12-26). In `gdscript_vm.cpp` the types are written down before the function, and other threads read them without the lock. Once a Godot with the fix is out, this rule can go.

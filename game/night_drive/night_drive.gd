@@ -12,6 +12,7 @@ signal built
 
 const CRUISE := {"cruise_slow": 10.0, "cruise": 16.0, "cruise_fast": 24.0} # m/s when the car drives itself
 const CABIN_LAMPS := 5
+const TELL_STUCK := 3 # times that somebody is told how to get out of the snow
 const EXPOSURE := 1.15
 var types := {"errand": Errand, "race": NightRace, "rally": RallyStage, "drift": DriftContest} # kinds of event
 
@@ -28,6 +29,7 @@ var town: Town
 var plan: TownPlan
 var sim: Sim
 var snow_view: SnowView
+var dents := Dents.new()
 var cabin := Cabin.new()
 var sound: CabinSound
 var stereo: Stereo # plays on when the scene starts afresh; null in tests and pictures
@@ -80,6 +82,8 @@ var dazzle := 0.0 # how blinded you are by headlights, 0 to 1
 var bounce := 0.0 # body dropping into holes, in metres
 var bounce_speed := 0.0
 var climbed_at := 0.0 # when a wheel last climbed out of a track
+var stuck_since := 0.0 # when a snowbank began to hold your car
+var _told_stuck := false # this time
 var spray_due := 0.0 # seconds until the car ahead throws more slush at you
 var glass_state := "" # a fixed state of the windows, for pictures
 var capture: Capture # set when this run only takes pictures or measures
@@ -324,6 +328,7 @@ func play(what: String) -> void:
 	sim.autopilot = null
 	if not online:
 		sim.snow.reset() # an event finds the same snow every time
+		dents = Dents.new()
 	player.towed = false
 	event_name = what
 	menu.close()
@@ -674,7 +679,7 @@ func _show_music() -> void:
 
 
 func _back_on_the_road() -> void:
-	if paused:
+	if paused or player.wait > 0.0:
 		return
 	_take_over()
 	if event:
@@ -682,13 +687,19 @@ func _back_on_the_road() -> void:
 	else:
 		var lane := plan.lane_at(player.at(), player.forward(), player.level)
 		var track: Track = plan.edges[lane[0]].lanes[lane[1]][lane[2]]
-		player.place(track.at(lane[3]), track.heading(lane[3]), 0.0, player.level)
+		var u := sim.room_on(track, lane[3], player)
+		player.place(track.at(u), track.heading(u), 0.0, player.level)
+	if not player.held: # somebody has to dig it out first, or this would be the quickest way on
+		player.wait = FreeCar.DUG_OUT
 	last_position = player.pose(1.0).origin
 
 
 ## The car drives itself from here, easing back into its lane.
 func _let_go(cruise: float) -> void:
 	if event or paused:
+		return
+	if player.wait > 0.0 or player.bank.held:
+		hud.say("", "The car has to get out of the snow first", 2.5)
 		return
 	if driving:
 		var lane := plan.lane_at(player.at(), player.forward(), player.level)
@@ -772,6 +783,7 @@ func _step(delta: float, use := {}) -> void:
 	_drive(delta)
 	town.follow(cabin.global_position)
 	snow_view.follow(player.at(), delta)
+	dents.follow(looks.keys() + [player], player.at(), town.grounds)
 	skyline.follow(player.at(), player.forward(), clock, delta)
 	RenderingServer.global_shader_parameter_set("now", clock)
 	mist.position = cabin.global_position
@@ -896,7 +908,7 @@ func _drive(delta: float) -> void:
 	var car := player.model
 	var pose := player.pose(sim.between())
 	lean = lean.lerp(Vector2(car.ay, car.ax), 1.0 - exp(-delta * 9.0))
-	var shake := _shake() + player.bank_force * 1.5
+	var shake := _shake() + player.bank.force * 1.5
 	pose = _sway_on_springs(pose, Vector2(lean.y * 0.0045, lean.x * 0.0045), shake)
 	pose.origin.y += bounce
 	# Look where the car is really going, as you would in a slide.
@@ -905,11 +917,12 @@ func _drive(delta: float) -> void:
 	var sliding := clampf((car.rear_slip - 0.30) * 1.5, 0.0, 1.0) * clampf(maxf(speed, absf(car.wheel_speed)) / 5.0, 0.0, 1.0)
 	_dress(delta, pose, head, view_turn, -car.steer * 6.5, absf(car.wheel_speed) * 3.6, car.rpm, shake)
 	var powder := (0.12 + sliding) * clampf(absf(car.wheel_speed) / 9.0 + speed / 16.0, 0.0, 1.0) * Surfaces.SPRAY.dot(player.tread.mix)
-	spray.update(pose, powder, player.bank_force * clampf(speed / 7.0, 0.0, 1.0), player.bank_side, Vector3(car.velocity().x, 0.0, car.velocity().y))
+	spray.update(pose, powder, player.bank.force * clampf(speed / 7.0, 0.0, 1.0), player.bank, Vector3(car.velocity().x, 0.0, car.velocity().y))
 	if sound:
-		sound.update(speed, cabin.gauges.rpm, car.throttle, maxf(sliding, player.bank_force * clampf(speed / 6.0, 0.0, 1.0)), player.tread.mix)
-	if player.bank_force > 0.5 and speed > 6.0 and clock - cabin.splash_at > 0.7:
-		cabin.throw_slush(clock, clampf(speed / 22.0, 0.35, 1.0), player.bank_side)
+		sound.update(speed, cabin.gauges.rpm, car.throttle, maxf(sliding, player.bank.force * clampf(speed / 6.0, 0.0, 1.0)), player.tread.mix)
+	if player.bank.ploughs > 0.4 and clock - cabin.splash_at > 0.7:
+		cabin.throw_slush(clock, clampf(speed / 22.0, 0.35, 1.0), player.bank.side)
+	_snowbanks()
 	if player.hit > 5.0:
 		cabin.gauges.lit["engine"] = true # something under the bonnet did not like that
 	if player.hit > 1.2:
@@ -928,6 +941,51 @@ func _drive(delta: float) -> void:
 	look_idle += delta
 	if look_idle > 1.4 and speed > 3.0:
 		look_target = look_target.lerp(Vector2.ZERO, 1.0 - exp(-delta * 3.0))
+
+
+## Everybody who has just gone into a snowbank: what flies up there, and for you also what it does to you.
+func _snowbanks() -> void:
+	for car: FreeCar in looks.keys() + [player]:
+		var bank := car.bank
+		var nose := bank.buried
+		var tail := bank.thump
+		bank.buried = 0.0
+		bank.thump = 0.0
+		if nose + tail == 0.0 or car.at().distance_to(player.at()) > Wake.NEAR:
+			continue
+		var pose := car.pose(1.0)
+		var going := Vector3(car.model.velocity().x, 0.0, car.model.velocity().y)
+		if nose > 0.0:
+			spray.bury(pose, going, nose)
+		if tail > 0.0:
+			spray.thump(pose, going, bank.side, tail)
+		if car != player:
+			continue
+		if nose > 0.15:
+			cabin.bury(clock, nose)
+		lean += Vector2(bank.side * 4.0 * tail, -9.0 * nose) # thrown forward, or to the side
+		bounce_speed += 0.16 * nose - 0.06 * tail
+		if sound:
+			sound.bank(maxf(nose, tail), tail > nose)
+		for pad in Input.get_connected_joypads():
+			Input.start_joy_vibration(pad, 0.7 * tail, clampf(0.3 + nose, 0.0, 1.0) if nose > 0.0 else 0.2, 0.18 + 0.3 * nose)
+	_when_stuck()
+
+
+## The first times somebody sits in the snow they are told how to get out.
+func _when_stuck() -> void:
+	if player.wait > 0.0:
+		hud.say("", "Digging the car out … %d" % ceili(player.wait), 0.3)
+	if not player.bank.held:
+		_told_stuck = false
+		stuck_since = clock
+	if clock - stuck_since < 0.8 or _told_stuck:
+		return
+	_told_stuck = true
+	var times: int = records.remembered("stuck", 0)
+	if times < TELL_STUCK:
+		records.remember("stuck", times + 1)
+		hud.say("Stuck in the snow", "Rock it: %s, %s, %s … gently. Or %s: back on the road in %d seconds" % [Actions.called("brake"), Actions.called("gas"), Actions.called("brake"), Actions.called("rescue"), FreeCar.DUG_OUT], 6.0)
 
 
 func _shake() -> float:

@@ -97,6 +97,19 @@ func splash(at: Vector3, carried: Vector3, strength: float) -> void:
 	burst.restart()
 
 
+## A car goes into a snowbank with its nose: snow bursts up in front of it and falls on its bonnet.
+func bury(pose: Transform3D, carried: Vector3, hard: float) -> void:
+	for x: float in [-0.55, 0.55]:
+		splash(pose * Vector3(x, 0.55, -2.0), carried * 0.5, 0.5 + 1.1 * hard)
+	splash(pose * Vector3(0.0, 0.8, -1.7), carried * 0.35, 0.4 + 0.9 * hard)
+
+
+## Or with its tail: a high plume behind it, to the side of the bank.
+func thump(pose: Transform3D, carried: Vector3, side: float, hard: float) -> void:
+	for z: float in [1.5, 2.1]:
+		splash(pose * Vector3(0.9 * side, 0.4, z), carried * 0.6, 0.5 + 1.2 * hard)
+
+
 ## The cloud of powder that follows every moving car. `others` holds pairs of
 ## a CarLook and what moves it.
 func follow_traffic(others: Array, eye: Vector3) -> void:
@@ -126,13 +139,13 @@ func follow_traffic(others: Array, eye: Vector3) -> void:
 
 
 ## Call every frame. `pose` is the car's placement; amounts run from 0 to 1.
-func update(pose: Transform3D, wheel_amount: float, bank_amount: float, bank_side: float, velocity: Vector3) -> void:
+func update(pose: Transform3D, wheel_amount: float, bank_amount: float, in_bank: Snowbank, velocity: Vector3) -> void:
 	global_transform = pose
 	material.set_shader_parameter("cabin_inverse", pose.affine_inverse())
 	for wheel in wheels:
 		wheel.amount_ratio = clampf(wheel_amount, 0.0, 1.0)
 	bank.amount_ratio = clampf(bank_amount, 0.0, 1.0)
-	bank.position = Vector3(0.95 * bank_side, 0.45, -1.7)
+	bank.position = Vector3(0.95 * in_bank.side, 0.45, -1.7 if in_bank.nose >= in_bank.tail else 1.8)
 	var how: ParticleProcessMaterial = bank.process_material
-	how.direction = Vector3(-0.35 * bank_side, 0.9, 0.15)
+	how.direction = Vector3(-0.35 * in_bank.side, 0.9, 0.15)
 	how.initial_velocity_max = clampf(2.5 + velocity.length() * 0.22, 2.5, 9.0)

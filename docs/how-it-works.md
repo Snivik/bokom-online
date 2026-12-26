@@ -10,9 +10,22 @@
 - `game/car/car_model.gd` is Bokom's model and knows nothing about the game. Its yaw is positive to the right, the opposite of Godot's.
 - `town/sim.gd` moves everything 120 times a second whatever the frame rate, and the picture is drawn between two ticks. It needs no window, so a server can run it.
 - `town/free_car.gd` is a car with real handling: yours, a rival's or a friend's. It adds key smoothing, snowbanks and slush. `town/traffic.gd` holds simpler cars that follow lanes and give way at junctions. Their front axle keeps to the lane and the rear one trails behind, so they turn like cars. They appear and leave only where nobody sees it: behind houses (`town/cover.gd`), far behind you, or beyond the haze. Turns between lanes come from `TownPlan.onward()`, which leaves out hairpins and dead ends. `town/bump.gd` handles contact between any two of them.
-- `town/rival.gd` drives a FreeCar with the same controls as you. It pulls a line tight through the route, works out how fast each bend can be taken, goes round slower cars, and reverses out of snowbanks. It never cheats with extra grip.
+- `town/rival.gd` drives a FreeCar with the same controls as you. It pulls a line tight through the route, works out how fast each bend can be taken, goes round slower cars, keeps two metres off the snowbanks, and rocks itself out of them. It never cheats with extra grip.
 - Any car that hits a puddle throws slush. Slush that reaches your car covers the glass, and some of it freezes on.
-- Snowbanks hold cars before lamp posts and parked cars, so those have no collision of their own yet.
+- Snowbanks stop cars before lamp posts and parked cars, so those have no collision of their own yet.
+
+## Snowbanks
+The owner's rule: nose first you are stuck, dragging along sucks the front in, and only a tail that swings into the snow is helped.
+- **`game/town/snowbank.gd` holds all the numbers and all the forces**, one `Snowbank` for each `FreeCar`. It measures how deep each of the four corners is (`TownPlan.edge`), and pushes through `CarModel.push`, so the model itself does not know about snow.
+- **A front corner** (`_plough`) pushes the snow aside for good, so nothing springs back. It drags, and is pulled further in as long as the nose points into the bank. Off the gas the pull is a seventh and the drag a good half: whoever lifts off and steers out within about half a second gets away with a third to four fifths of the speed, whoever stays on the gas is stuck after one and a half to three.
+- **A rear corner** (`_push_back`) springs back like a cushion. The further the nose points away from the bank, the more of the push turns the car straight.
+- **Held** (`_hold`): a nose deeper than half a metre in a car that has stopped. It can only roll in the `room` its wheels have made. Every run against the end of that adds some, so rocking works. Wheels on full gas spin, polish the ground and dig in; a light foot grips. Holding reverse alone works too, more slowly. A good knock from another car sets it free.
+- Below 5 m/s the snow drags less and less (`ROLLS`). Without that a car on ice could stand in the snow on full gas without being held, and nobody would have told its driver.
+- Under roofs there is only a kerb, and low banks (`RoadKind.bank`) hold less.
+- `R` costs `FreeCar.DUG_OUT` seconds everywhere: the car stands on the road where it left it until somebody has dug it out. That is a bit worse than rocking out well.
+- **What one sees:** `Snowbank.look()` works out nose, tail, blows and lean from where a car is, also for friends' cars, so nothing about it goes over the network. `_snowbanks()` in `night_drive.gd` makes snow, sound and shaking of that. Snow thrown on the road is real (`Snow.spill`), and lies there for everybody.
+- **Hollows** in the banks (`town/dents.gd`) are worked out on each computer from the cars it sees. The ground shader lowers the bank there and shows pressed snow; as long as a car is in one it heaps the snow up around it instead. It knows the 16 nearest; 300 are kept, and an event starts without any. Cars do not feel them.
+- `snowbank_test.gd` holds the rules above. Anybody who changes grip, engine or weight should run it: its times depend on how hard the wheels can pull.
 
 ## The snow on the roads
 - **`game/town/surfaces.gd` is the table to tune.** For asphalt, loose snow, packed snow and ice it says how well tyres hold, how the car steers, what drags, how much snow flies and how it sounds; below that, how firmly tracks guide a wheel and how hard they kick it.

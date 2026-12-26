@@ -19,7 +19,7 @@ On 2026-12-25 the owner asked for a larger free-roam map and events to start fro
 - [x] 1. Controls: every key and gamepad button can be changed in the settings, and the heater goes up (U) and down (H)
 - [x] 2. Music and volumes: internet radio on a stereo you can see, own files, and a slider for each kind of sound. Tracks to come with the game are picked but not added yet
 - [x] 3. Living surfaces and ploughs: asphalt, loose snow, packed tracks and ice that change as people drive, and packs of ploughs that keep the main roads clean
-- [ ] 5. Snowbanks that hold you
+- [x] 5. Snowbanks that hold you: a nose gets stuck and has to be rocked out, a tail is pushed back and helped
 - [ ] 6. Handbrake, engine and speed
 - [ ] 4. Racers in free roam
 
