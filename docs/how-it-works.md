@@ -24,6 +24,29 @@
 - In menus the keys are fixed: arrows, Enter and Esc, or D-pad, A and B. Godot gives its menu actions no gamepad button of their own, so `actions.gd` adds A and B.
 - A page of the settings extends `SettingsPage` (`game/menu/settings_page.gd`), fills `list` in `fill()`, and is named in `sheets` in `game_menu.gd`. It then has its button, heading, scrolling and Back. `weave()` tells the arrow keys and the gamepad the way through its controls.
 
+## Sound
+- `game/music/volumes.gd` is the one table of kinds of sound. Each kind has its own audio bus, made in code. A player joins one with `player.bus = Volumes.bus("others")`; without that it only listens to "Everything". A new kind is one line in `LIST`, and Settings > Sound shows it.
+- The last number of each line is the standard level. They came from measurements, because a player could not hear the old music at all: it was at -38 LUFS (the loudness broadcasters use) and everything else at -16 when driving 120 km/h. Now the music is at -14 and the rest at -23.5 at 120 km/h, -26 at 60 and -32 standing. `music_test.gd -- stereo` fails if the music sinks into the noise again. `tests/loudness.gd` is the meter.
+- The effects are all worked out by code in `night_drive/sound.gd`.
+
+## The stereo
+- `game/music/stereo.gd` plays internet radio, music that comes with the game (`game/music/tracks/`), or the player's own files (`user://music`, MP3, Ogg or WAV). If no station answers it plays files, tries the radio again every 40 seconds and goes back to it. With no file either there is `last_tune.gd`, 16 seconds worked out by code.
+- It hangs on the root of the tree, so the music goes on while another map is loaded. Only `_somebody_plays()` starts it: no test, picture, bench or server makes music. `--music` starts it anyway, for benches; add `--audio-driver Dummy` before the `--` to keep them silent.
+- **Stations** are in `game/music/stations.json`. They must send MP3, because Godot cannot play AAC. A player's own `stations.json` in their music folder is added to the dial.
+- **Tracks** play if they are named in `game/music/tracks/tracks.json` and the file lies beside it. The list also holds the licences. Whatever is added goes into `CREDITS.md` too.
+- `even_level.gd` makes everything equally loud, since stations are up to 12 dB apart. It also gives the bars of the display.
+- The display is `night_drive/stereo_face.gd`, in a unit under the dashboard (`_mount_stereo()` in `cabin.gd`). The model's own radio is too low to be seen while driving.
+- Nothing about the music goes over the game's network. The stations see the player's internet address, as with any radio on the internet.
+
+## The radio
+`game/radio/` knows nothing about the game, so it could be given to other Godot projects. Godot has no way to play a stream from the internet.
+- `web_radio.gd` is the node to use. Each station has a thread (`radio_line.gd`) that fetches, decodes and feeds the sound card, so a slow picture or a loading map does not stop the music.
+- `mp3_pieces.gd` joins the pieces. Every MP3 frame leans on those before it, so each piece is decoded together with a few that were heard already, and their sound is thrown away. The result is the same as decoding the whole file, sample for sample.
+- When the line breaks it plays the 1.5 to 60 seconds it has, fades out, calls again after 0.3 to 15 seconds and fades in. After a break it waits for more music before it starts.
+- `http_stream.gd` is an HTTP client of its own, because Godot's reads headers without a limit. All that comes in is limited: 16 kB of headers, 5 redirects, 7 seconds for each step. A station outside may not send the game to an address in the home network.
+- `old_text.gd` reads titles in UTF-8 and in Windows-1251, which many Russian stations still use.
+- `tests/bad_station.gd` is a radio station that does everything wrong, and `tests/small_mp3.gd` makes MP3 out of nothing for it.
+
 ## Events
 - An event is a script in `game/events/` that extends `TownEvent`. It gets a countdown, called bends, arrow boards, flares and a results table. Give it a line in `events` in `night_drive.gd` and in `EVENTS` in `menu/game_menu.gd`.
 - Progress counts only near the route, so cutting across town gains nothing.
@@ -45,7 +68,7 @@ See [multiplayer.md](multiplayer.md).
 - The game draws about 1080 lines and upscales. If it cannot hold about 56 fps it draws fewer, in small steps, and undoes a step that did not help (`_keep_up` in `night_drive.gd`).
 
 ## The cabin
-- `game/night_drive/cabin.gd` is the VAZ-2105 model with live parts put into it: dials, radio, mirrors, glass, wipers, coins, the card and the tree. The model's own dials, mirror faces and wipers are left out.
+- `game/night_drive/cabin.gd` is the VAZ-2105 model with live parts put into it: dials, stereo, mirrors, glass, wipers, coins, the card and the tree. The model's own dials, mirror faces and wipers are left out.
 - The eye is 1.135 m up, 34 cm left of the middle.
 - Live dials must sit in front of the model's panel (z -0.7145). Further back, its switch frames show through them.
 - Every window is cut into tiles (`game/car/glass_pane.gd`: 26 × 10 in front, 10 × 6 at each side), and each tile has its own temperature. That alone decides what happens there: ice below −3°, slush, soft slush, warm, water that runs off, and from 30° fog. Heat comes from the vents, the cabin air and the rubbing blades; it goes to the wind, to landing and melting snow and to colder neighbours, and at the rim it is lost.

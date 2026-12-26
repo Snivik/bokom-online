@@ -1,7 +1,7 @@
 class_name Cabin
 extends Node3D
 ## The VAZ-2105 from the driver's seat: a downloaded model (see CREDITS.md) with
-## our own live dials, radio, mirrors, glass, wipers and loose things put into it.
+## our own live dials, stereo, mirrors, glass, wipers and loose things put into it.
 ## Origin is on the ground at the middle of the car, -Z forward, +X right.
 
 const INSIDE := 2 # render layer for the interior
@@ -24,7 +24,7 @@ var right_glass: ShaderMaterial
 var gauges: Control
 var weather := GlassWeather.new()
 var change := LooseChange.new()
-var radio: Control
+var stereo := StereoFace.new()
 var mirror_view := SubViewport.new()
 var mirror_camera := Camera3D.new()
 var reflect_view := SubViewport.new()
@@ -145,7 +145,7 @@ func _screen(control: Control, pixels: Vector2i) -> ViewportTexture:
 	return view.get_texture()
 
 
-func _display(texture: Texture2D, size: Vector2, energy: float, at: Vector3, tilt: float) -> void:
+func _display(texture: Texture2D, size: Vector2, energy: float, at: Vector3, tilt: float, parent: Node3D = self) -> void:
 	var quad := QuadMesh.new()
 	quad.size = size
 	var m := StandardMaterial3D.new()
@@ -159,22 +159,39 @@ func _display(texture: Texture2D, size: Vector2, energy: float, at: Vector3, til
 	m.albedo_color = Color(0.5, 0.5, 0.5)
 	m.roughness = 0.9
 	m.metallic_specular = 0.0
-	part(quad, m, at, Vector3(tilt, 0, 0))
+	part(quad, m, at, Vector3(tilt, 0, 0), parent)
 	# Clear cover: only its highlights are visible.
 	var cover := StandardMaterial3D.new()
 	cover.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	cover.albedo_color = Color(0, 0, 0, 0.10)
 	cover.roughness = 0.07
 	cover.metallic_specular = 0.7
-	var lid := part(quad, cover, at + Vector3(0, 0.002, 0.012), Vector3(tilt + 0.05, 0, 0))
+	var lid := part(quad, cover, at + Vector3(0, 0.002, 0.012), Vector3(tilt + 0.05, 0, 0), parent)
 	lid.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _instruments() -> void:
 	gauges = preload("res://night_drive/gauges.gd").new()
 	_display(_screen(gauges, gauges.SIZE), Vector2(0.322, 0.103), 1.5, Vector3(-0.334, 0.914, -0.7145), -0.112)
-	radio = preload("res://night_drive/radio.gd").new()
-	_display(_screen(radio, Vector2i(512, 200)), Vector2(0.0765, 0.030), 1.6, Vector3(0.042, 0.658, -0.756), -0.10)
+	_mount_stereo()
+
+
+## The stereo hangs under the dashboard in a frame of its own, turned to the driver, as many owners
+## had it: in the console of the model nobody would see it.
+func _mount_stereo() -> void:
+	var box := Node3D.new()
+	box.transform = Transform3D(Basis.from_euler(Vector3(-0.22, -0.34, 0.0)), Vector3(0.045, 0.822, -0.735))
+	add_child(box)
+	part(MeshKit.rounded_box(Vector3(0.186, 0.054, 0.090), 0.004), plastic, Vector3(0, 0, -0.047), Vector3.ZERO, box)
+	part(MeshKit.rounded_box(Vector3(0.178, 0.048, 0.006), 0.002), rubber, Vector3.ZERO, Vector3.ZERO, box)
+	var wide := Vector2(0.174, 0.174 * StereoFace.PIXELS.y / StereoFace.PIXELS.x)
+	_display(_screen(stereo, StereoFace.PIXELS), wide, 1.6, Vector3(0, 0, 0.0036), 0.0, box)
+	var knob := CylinderMesh.new()
+	knob.top_radius = 0.0098
+	knob.bottom_radius = 0.0108
+	knob.height = 0.006
+	knob.radial_segments = 24
+	part(knob, chrome, Vector3((StereoFace.KNOB.x / StereoFace.PIXELS.x - 0.5) * wide.x, 0, 0.006), Vector3(PI / 2, 0, 0), box)
 
 
 ## A phone in a holder on the dashboard, showing `screen`.
@@ -383,7 +400,7 @@ func _lights() -> void:
 	fill.light_specular = 0.0
 	fill.light_volumetric_fog_energy = 0.0
 	add_child(fill)
-	for spec: Array in [[Vector3(-0.334, 0.93, -0.66), Color(1.0, 0.45, 0.16), 0.010, 0.8], [Vector3(0.05, 0.67, -0.68), Color(0.25, 1.0, 0.7), 0.0035, 0.6]]:
+	for spec: Array in [[Vector3(-0.334, 0.93, -0.66), Color(1.0, 0.45, 0.16), 0.010, 0.8], [Vector3(0.02, 0.84, -0.65), Color(0.25, 1.0, 0.7), 0.0035, 0.6]]:
 		var glow := OmniLight3D.new()
 		glow.position = spec[0]
 		glow.light_color = spec[1]
@@ -489,7 +506,7 @@ func update(eye: Camera3D, time: float, sway: Vector2) -> void:
 		arm.rotation.z = blades.angle + sin(time * 71.0) * 0.012 * wiper_push
 	charm.rotation = Vector3(sway.y, 0, sway.x)
 	gauges.clock = time
-	radio.clock = time
+	stereo.clock = time
 	windscreen.set_shader_parameter("crossed", blades.crossed)
 	for i in 3:
 		var glass: ShaderMaterial = [windscreen, side_glass, right_glass][i]

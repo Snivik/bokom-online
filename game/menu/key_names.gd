@@ -4,7 +4,7 @@ class_name KeyNames
 const KEYS := {
 	KEY_ESCAPE: "Esc", KEY_UP: "Arrow up", KEY_DOWN: "Arrow down", KEY_LEFT: "Arrow left", KEY_RIGHT: "Arrow right",
 	KEY_PAGEUP: "Page up", KEY_PAGEDOWN: "Page down", KEY_CAPSLOCK: "Caps lock",
-	KEY_COMMA: "Comma", KEY_PERIOD: "Full stop", KEY_APOSTROPHE: "Apostrophe", KEY_QUOTELEFT: "Backtick", KEY_MINUS: "Minus",
+	KEY_COMMA: "Comma", KEY_PERIOD: "Full stop", KEY_APOSTROPHE: "Apostrophe", KEY_QUOTELEFT: "Backtick", KEY_MINUS: "Minus", KEY_EQUAL: "Equals",
 }
 const BUTTONS := {
 	JOY_BUTTON_X: "X", JOY_BUTTON_B: "B", JOY_BUTTON_LEFT_STICK: "L3", JOY_BUTTON_RIGHT_STICK: "R3",

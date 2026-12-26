@@ -1,16 +1,14 @@
 class_name CabinSound
 extends Node
-## Every sound here is generated from code: engine, road and wind, wipers, and
-## a quiet original tune on the car radio.
+## Every sound here is generated from code: engine, road and wind, tyres, wipers, knocks. How loud
+## each kind is belongs to Volumes; the music is in music/stereo.gd.
 
 const RATE := 22050
-const RADIO_RATE := 16000
 
 var engine := AudioStreamPlayer.new()
 var engine_high := AudioStreamPlayer.new()
 var road := AudioStreamPlayer.new()
 var wiper := AudioStreamPlayer.new()
-var radio := AudioStreamPlayer.new()
 var scrub := AudioStreamPlayer.new()
 var thud := AudioStreamPlayer.new()
 var scrub_level := 0.0
@@ -20,7 +18,6 @@ var slap := AudioStreamPlayer.new()
 var clink := AudioStreamPlayer.new()
 var fan := AudioStreamPlayer.new()
 var pump := AudioStreamPlayer.new()
-var task := -1
 
 
 static func _wav(samples: PackedFloat32Array, rate: int, loop := true) -> AudioStreamWAV:
@@ -153,7 +150,6 @@ static func _fan() -> AudioStreamWAV:
 	return _wav(out, RATE)
 
 
-## A dull knock with a rattle of trim after it.
 ## The washer pump: a small electric whine with fluid hissing onto the glass.
 static func _pump() -> AudioStreamWAV:
 	var rate := 22050
@@ -167,6 +163,7 @@ static func _pump() -> AudioStreamWAV:
 	return _wav(out, rate)
 
 
+## A dull knock with a rattle of trim after it.
 static func _thud() -> AudioStreamWAV:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4
@@ -195,55 +192,17 @@ static func _wiper() -> AudioStreamWAV:
 	return _wav(out, RATE, false)
 
 
-static func _tune() -> AudioStreamWAV:
-	# Four slow chords with a sparse melody, thin like a small door speaker.
-	var chords := [[57, 60, 64, 71], [53, 60, 64, 69], [50, 60, 65, 69], [52, 59, 62, 69]]
-	var melody := [[0.0, 76], [1.5, 74], [2.0, 72], [5.0, 71], [6.0, 72], [8.0, 77], [9.5, 76], [10.5, 74], [13.0, 71], [14.0, 68]]
-	var bar := 4.0
-	var count := int(RADIO_RATE * bar * chords.size())
-	var out := PackedFloat32Array()
-	out.resize(count)
-	for c in chords.size():
-		for note: int in chords[c]:
-			var f := 440.0 * pow(2.0, (note - 69) / 12.0)
-			var from := int(c * bar * RADIO_RATE)
-			var phase := 0.0
-			var phase2 := 1.0
-			for i in int((bar + 0.9) * RADIO_RATE):
-				var t := float(i) / RADIO_RATE
-				var env := minf(t / 0.8, 1.0) * clampf((bar + 0.9 - t) / 0.9, 0.0, 1.0)
-				phase += TAU * f / RADIO_RATE
-				phase2 += TAU * f * 1.004 / RADIO_RATE
-				out[(from + i) % count] += (sin(phase) + sin(phase2) + 0.35 * sin(phase * 2.0)) * env * 0.045
-	for m: Array in melody:
-		var f := 440.0 * pow(2.0, (int(m[1]) - 69) / 12.0)
-		for echo in 3:
-			var from := int((float(m[0]) + echo * 0.375) * RADIO_RATE)
-			var gain := 0.17 * pow(0.42, echo)
-			for i in int(1.8 * RADIO_RATE):
-				var t := float(i) / RADIO_RATE
-				out[(from + i) % count] += sin(TAU * f * t + 1.6 * sin(TAU * f * 2.0 * t) * exp(-t * 7.0)) * exp(-t * 3.0) * minf(t * 300.0, 1.0) * gain
-	# Small speaker: drop the bass.
-	var slow := 0.0
-	for i in count:
-		slow += (out[i] - slow) * 0.09
-		out[i] = tanh((out[i] - slow * 0.8) * 1.5) * 0.8
-	return _wav(out, RADIO_RATE)
-
-
 func _ready() -> void:
-	if AudioServer.get_bus_effect_count(0) == 0: # a crash on top of everything else must not distort
-		var limiter := AudioEffectHardLimiter.new()
-		limiter.ceiling_db = -1.0
-		AudioServer.add_bus_effect(0, limiter)
-	for player: AudioStreamPlayer in [engine, engine_high, road, wiper, radio, scrub, thud, slap, clink, fan, pump]:
-		add_child(player)
+	var kinds := {"engine": [engine, engine_high], "road": [road, scrub], "knocks": [thud, slap], "inside": [wiper, clink, fan, pump]}
+	for kind: String in kinds:
+		for player: AudioStreamPlayer in kinds[kind]:
+			player.bus = Volumes.bus(kind)
+			add_child(player)
 	engine.stream = _engine(20.0)
 	engine_high.stream = _engine(56.0)
 	road.stream = _road()
 	wiper.stream = _wiper()
 	wiper.volume_db = -17.0
-	radio.volume_db = -19.0
 	scrub.stream = _scrub()
 	scrub.volume_db = -80.0
 	thud.stream = _thud()
@@ -257,17 +216,6 @@ func _ready() -> void:
 	engine.play()
 	engine_high.play()
 	road.play()
-	task = WorkerThreadPool.add_task(func() -> void: _start_radio.call_deferred(_tune()))
-
-
-func _start_radio(tune: AudioStreamWAV) -> void:
-	radio.stream = tune
-	radio.play()
-
-
-func _exit_tree() -> void:
-	if task >= 0:
-		WorkerThreadPool.wait_for_task_completion(task)
 
 
 func knock(strength: float) -> void:

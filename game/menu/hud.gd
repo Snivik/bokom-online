@@ -3,6 +3,8 @@ extends CanvasLayer
 ## Words over the picture: event times, what turn comes next, the map, the keys.
 ## Free roam shows nothing for long; the night is the point.
 
+const SONG := 5.0 # seconds
+
 var map := TownMap.new()
 var rows: Array = [] # [label, value, colour], top left
 var note := {} # the next turn: way (-1 left, 1 right), grade (1 tight to 6 fast), far
@@ -17,6 +19,8 @@ var _title := ""
 var _words := ""
 var _left := 0.0
 var _whole := 1.0
+var _song := ["", ""] # where the music comes from, and what it is
+var _song_left := 0.0
 
 
 func _ready() -> void:
@@ -35,6 +39,12 @@ func say(title: String, words := "", seconds := 3.0) -> void:
 	_words = words
 	_left = seconds
 	_whole = seconds
+
+
+## A small line about the music, for a few seconds.
+func hear(place: String, title: String) -> void:
+	_song = [place, title]
+	_song_left = SONG
 
 
 func clear() -> void:
@@ -57,6 +67,7 @@ func show_controls(on: bool) -> void:
 
 func _process(delta: float) -> void:
 	_left = maxf(_left - delta, 0.0)
+	_song_left = maxf(_song_left - delta, 0.0)
 	_panel.queue_redraw()
 
 
@@ -81,6 +92,10 @@ func _paint() -> void:
 		if _title:
 			Look.write(_panel, Vector2(wide * 0.5, 300), _title, 82, Color(Look.PALE, fade), 0.5, true)
 		Look.write(_panel, Vector2(wide * 0.5, 346), _words, 27, Color(Look.PALE, fade * 0.85), 0.5)
+	if _song_left > 0.0 and not controls_shown:
+		var fade := clampf(_song_left / 0.8, 0.0, 1.0) * clampf((SONG - _song_left) / 0.3, 0.0, 1.0)
+		Look.write(_panel, Vector2(56, 1000), _song[0], 21, Color(Look.DIM, Look.DIM.a * fade))
+		Look.write(_panel, Vector2(56, 1036), _song[1], 27, Color(Look.PALE, 0.85 * fade))
 	if controls_shown:
 		var top := 1080.0 - 40.0 - _controls.size() * 41.0 - 24.0
 		_panel.draw_rect(Rect2(40, top, 860, _controls.size() * 41.0 + 24.0), Color(Look.NIGHT, 0.82))

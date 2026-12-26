@@ -54,10 +54,23 @@ In an event, the phone on the dashboard shows the way. Best results are kept on 
 | Map | M | Select / View |
 | Back on the road (costs 5 seconds in the rally) | R | Y |
 | Let the car drive itself, in free roam | 1, 2, 3 | |
+| Stereo: next station or track, back | N, B | X |
+| Stereo: on and off | O | B |
+| Stereo: radio, cassette or your own music | C | |
+| Music louder, quieter | =, - | |
 | Sliders for the windows | Tab | |
 | Menu and pause, list of keys | Esc or P, T | Start / Menu |
 
 These are the usual ones. **Settings > Controls**, in the main menu and in the pause menu, puts any of them on another key or gamepad button. Only Esc and Start always open the menu.
+
+### Music
+
+The stereo under the dashboard plays internet radio: Russian rap first, then phonk, dance, rock and synthwave. It shows the station, artist and title. **Settings > Sound** has a slider for the music and one for each kind of other sound.
+
+- **Your own music:** put MP3, Ogg or WAV files into the folder that Settings > Sound > "Folder for my own music" opens, and press C until the stereo says МОЯ МУЗЫКА. File names like `Artist - Title.mp3` read best.
+- **Your own stations:** put a `stations.json` like [game/music/stations.json](game/music/stations.json) into the same folder. They must send MP3.
+- **Without internet** the stereo plays the music that comes with the game, or your own. There is none with the game yet, only a short tune.
+- The stations are run by others and see your internet address, as they do when you open their site. Their music is not part of the game.
 
 In free roam the car starts frozen over, and no heater setting is right for long:
 

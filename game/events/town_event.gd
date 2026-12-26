@@ -97,6 +97,7 @@ static func paint_of(who: Dictionary) -> Color:
 
 func begin() -> void:
 	add_child(props)
+	_beeps.bus = Volumes.bus("inside")
 	add_child(_beeps)
 	prepare()
 	if route:

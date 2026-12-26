@@ -23,6 +23,7 @@ func _ready() -> void:
 	for one in traffic.convoys:
 		var horn := AudioStreamPlayer3D.new()
 		horn.stream = _sound
+		horn.bus = Volumes.bus("others")
 		horn.unit_size = 16.0
 		horn.max_distance = FAR
 		horn.max_db = -3.0
@@ -60,18 +61,27 @@ static func _tune() -> PackedFloat32Array:
 		var x := fmod(turn, 1.0)
 		var v := (absf(x * 4.0 - 2.0) - 1.0) * 0.7 + sin(TAU * turn * 2.0) * 0.22 + sin(TAU * turn * 3.0) * 0.12
 		out[i] = v * 0.55 * smoothstep(0.0, 0.05, t) * smoothstep(6.0, 5.8, t)
-	for k in 3: # the horn: a rough low buzz with an open, nasal colour
+	for k in 3:
 		var from := int(RATE * (6.35 + k * 0.62 + (0.25 if k == 2 else 0.0)))
-		var long := 0.34 if k < 2 else 0.7
-		var phase := 0.0
-		var low := 0.0
-		var band := 0.0
-		for i in int(RATE * long):
-			var t := float(i) / RATE
-			phase += (238.0 - 42.0 * t / long + 5.0 * sin(TAU * 31.0 * t)) / RATE
-			var saw := fmod(phase, 1.0) * 2.0 - 1.0
-			var pulse := signf(sin(TAU * phase)) * 0.4 + saw * 0.6
-			low += band * 0.28 # a resonance near 1 kHz
-			band += (pulse - low - band * 0.35) * 0.28
-			out[from + i] += tanh((band * 0.9 + pulse * 0.25) * 1.6) * 0.6 * smoothstep(0.0, 0.012, t) * smoothstep(long, long - 0.05, t)
+		var quack := _quack(0.34 if k < 2 else 0.7)
+		for i in quack.size():
+			out[from + i] += quack[i]
+	return out
+
+
+## The horn: a rough low buzz with an open, nasal colour.
+static func _quack(long: float) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(int(RATE * long))
+	var phase := 0.0
+	var low := 0.0
+	var band := 0.0
+	for i in out.size():
+		var t := float(i) / RATE
+		phase += (238.0 - 42.0 * t / long + 5.0 * sin(TAU * 31.0 * t)) / RATE
+		var saw := fmod(phase, 1.0) * 2.0 - 1.0
+		var pulse := signf(sin(TAU * phase)) * 0.4 + saw * 0.6
+		low += band * 0.28 # a resonance near 1 kHz
+		band += (pulse - low - band * 0.35) * 0.28
+		out[i] = tanh((band * 0.9 + pulse * 0.25) * 1.6) * 0.6 * smoothstep(0.0, 0.012, t) * smoothstep(long, long - 0.05, t)
 	return out

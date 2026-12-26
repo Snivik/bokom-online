@@ -24,6 +24,9 @@ run wake "$GODOT" --headless --path game -s res://tests/wake_test.gd & pids="$pi
 for part in shake hiss; do
 	run "$part" "$GODOT" --headless --fixed-fps 60 --path game -s res://tests/comfort_test.gd -- "$part" & pids="$pids $!"
 done
+for part in text game; do
+	run "music-$part" "$GODOT" --headless --path game -s res://tests/music_test.gd -- "$part" & pids="$pids $!"
+done
 run controls "$GODOT" --headless --fixed-fps 60 --path game -s res://tests/controls_test.gd & pids="$pids $!"
 for part in roads banks traffic crashes rivals long; do
 	run "$part" "$GODOT" --headless --path game -s res://tests/drive_test.gd -- "$part" & pids="$pids $!"
@@ -58,6 +61,9 @@ for pid in $pids; do wait "$pid" || bad=1; done
 pids=""
 for part in host game web; do
 	run "net-$part" "$GODOT" --headless --path game -s res://tests/net_test.gd -- "$part" & pids="$pids $!"
+done
+for part in radio stereo; do
+	run "music-$part" "$GODOT" --headless --path game -s res://tests/music_test.gd -- "$part" & pids="$pids $!"
 done
 for pid in $pids; do wait "$pid" || bad=1; done
 [ "$bad" -eq 0 ] && echo "All tests passed" || echo "Some tests failed"

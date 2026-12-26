@@ -1,0 +1,15 @@
+{
+	"about": "The stations of the car's stereo, in the order of the dial. Each has a name, one or more addresses of the same station, and what it plays. Addresses must give MP3 over http or https (AAC does not work); they are tried from left to right. Players can add their own in a file like this one: stations.json in their music folder (Settings, Sound).",
+	"stations": [
+		{"name": "Студия 21", "plays": "Русский рэп и хип-хоп", "at": ["http://icecast-studio21.cdnvideo.ru/S21cl_1r", "http://emgregion.hostingradio.ru:8064/spb.s21.mp3"]},
+		{"name": "Зайцев.FM Рэп", "plays": "Рэп без остановки", "at": ["https://abs.zaycev.fm/rap128k"]},
+		{"name": "РНР", "plays": "Русский рэп новичков", "at": ["https://listen6.myradio24.com/rnm"]},
+		{"name": "BADRADIO", "plays": "Фонк, круглые сутки", "at": ["https://s2.radio.co/s2b2b68744/listen"]},
+		{"name": "DOPEPHONK", "plays": "Фонк", "at": ["https://listen.atomic.radio/dopephonk/middlequality"]},
+		{"name": "Phonk Nation", "plays": "Фонк для ночной дороги", "at": ["https://radio.mxnticek.eu/listen/phonk/128.mp3"]},
+		{"name": "Радио Рекорд", "plays": "Танцевальная музыка", "at": ["http://radiorecord.hostingradio.ru/rr_spb", "http://icecast-record.cdnvideo.ru/record"]},
+		{"name": "DFM", "plays": "Танцевальная музыка", "at": ["https://dfm.hostingradio.ru/dfm128.mp3"]},
+		{"name": "НАШЕ Радио", "plays": "Русский рок", "at": ["https://nashe1.hostingradio.ru/nashe-128.mp3"]},
+		{"name": "Nightride FM", "plays": "Synthwave", "at": ["https://stream.nightride.fm/nightride.mp3"]}
+	]
+}

@@ -12,6 +12,10 @@ The cars are models by other people, changed for this game: merged into fewer pa
 
 **The game cannot be sold while the two models by matthew0451 are in it.** Sharing it for free is fine as long as these credits go with it.
 
+## Music
+
+The stereo plays internet radio stations straight from their owners. Their names and addresses are in `game/music/stations.json`; none of their music is stored in the game or passed on by it, and none of them has anything to do with the game. No music comes with the game yet. What is added will be listed here with author, licence and source, as in `game/music/tracks/tracks.json`. The short tune that plays without internet was made for the game.
+
 ## Map data
 
 The streets and houses of the maps "Покормить Серёгиных котанов" and "Рублёвка" come from [OpenStreetMap](https://www.openstreetmap.org/copyright): © OpenStreetMap contributors, under the Open Database Licence (ODbL). They were changed for this game.

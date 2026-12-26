@@ -29,6 +29,7 @@ var plan: TownPlan
 var sim: Sim
 var cabin := Cabin.new()
 var sound: CabinSound
+var stereo: Stereo # plays on when the scene starts afresh; null in tests and pictures
 var camera := Camera3D.new()
 var snow: MultiMeshInstance3D
 var cabin_lamps: Array[SpotLight3D] = []
@@ -58,6 +59,7 @@ var road_phase := 0.0 # runs with speed, but never faster than the springs can f
 
 var speed := 0.0
 var clock := 0.0
+var _music := [] # what the stereo played last
 var look := Vector2.ZERO
 var look_target := Vector2.ZERO
 var sway := Vector2.ZERO
@@ -169,6 +171,9 @@ func _build() -> void:
 		Actions.keeps = true
 		cabin.weather.settings.load_saved()
 		desk.keeps = true
+		Volumes.keeps = true
+		Volumes.load_saved()
+		Stereo.keeps = true
 		for arg in OS.get_cmdline_user_args():
 			if arg == "--clear-glass":
 				cabin.weather.settings.always_clear = true
@@ -178,6 +183,9 @@ func _build() -> void:
 		sound = CabinSound.new()
 		add_child(sound)
 		add_child(Sirens.new(traffic))
+	if _somebody_plays() or "--music" in OS.get_cmdline_user_args(): # the second for benches
+		stereo = Stereo.of(get_tree())
+		stereo.changed.connect(_music_changed)
 	_step(1.0 / 60.0, NOTHING)
 	ready_to_play = true
 	menu.loaded()
@@ -616,6 +624,46 @@ func _do(action: String) -> void:
 			cabin.weather.turn_heater(1)
 		"rescue":
 			_back_on_the_road()
+		"music_next", "music_back", "music_source", "music_on", "music_louder", "music_quieter":
+			_use_stereo(action)
+
+
+func _use_stereo(action: String) -> void:
+	if action in ["music_louder", "music_quieter"]:
+		Volumes.put(Volumes.MUSIC, Volumes.now(Volumes.MUSIC) + Volumes.STEP * (1 if action == "music_louder" else -1))
+		Volumes.save()
+		cabin.stereo.turn_to(Volumes.now(Volumes.MUSIC))
+	if not stereo:
+		return
+	match action:
+		"music_next":
+			stereo.skip()
+		"music_back":
+			stereo.skip(-1)
+		"music_source":
+			stereo.choose(stereo.source + 1 if stereo.on else stereo.source)
+		"music_on":
+			stereo.switch(not stereo.on)
+
+
+## Something else plays: tell the player for a moment, if there is something to tell.
+func _music_changed() -> void:
+	var now := [stereo.place(), stereo.title()]
+	if now != _music and stereo.on and not in_menu and not stereo.is_searching():
+		hud.hear(now[0], now[1])
+	_music = now
+
+
+func _show_music() -> void:
+	if not stereo:
+		return
+	var face := cabin.stereo
+	face.on = stereo.on
+	face.place = stereo.place()
+	face.number = stereo.number()
+	face.title = stereo.title()
+	face.bars = stereo.level.bars()
+	face.volume = Volumes.now(Volumes.MUSIC)
 
 
 func _back_on_the_road() -> void:
@@ -679,6 +727,8 @@ func _controls() -> Dictionary:
 # --- Every frame ------------------------------------------------------------------
 
 func _process(delta: float) -> void:
+	if ready_to_play:
+		_show_music()
 	if not ready_to_play or capture:
 		return
 	_keep_up(delta, DisplayServer.window_is_focused())

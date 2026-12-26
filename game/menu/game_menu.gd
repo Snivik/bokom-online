@@ -7,7 +7,7 @@ var game: Node3D
 var page := ""
 var results := {} # title, line, rows of [place, name, result, mine]
 
-var sheets := {"Controls": ControlsPage} # the pages of the settings, each a SettingsPage
+var sheets := {"Controls": ControlsPage, "Sound": SoundPage} # the pages of the settings, each a SettingsPage
 
 var note := "" # why you are back here, on the page about servers
 
@@ -88,7 +88,7 @@ func open(which: String, again := false) -> void:
 				_button(event.name, func() -> void: _start(event.id), event.get("about", "") + known)
 			_button("With friends", func() -> void: open("online"), "Join a server and drive together.")
 			_button("Map: " + map.data.name, func() -> void: open("maps"), "Drive somewhere else.")
-			_button("Settings", func() -> void: open("settings"), "Keys and gamepad buttons.")
+			_button("Settings", func() -> void: open("settings"), "Music, volumes, keys and gamepad buttons.")
 			_button("Quit", func() -> void: game.quit(), "")
 		"maps":
 			for id in GameMap.ids():

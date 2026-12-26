@@ -18,12 +18,18 @@ U H  Heater: warmer, cooler            E  Q    Wipers: faster, slower
 F    Washer fluid                      R       Back on the road
 M    Map                               Mouse   Look around
 Esc  Menu: races and the other map     Tab     Sliders for the windows
+N B  Stereo: next station, back        O       Stereo on and off
+C    Radio, cassette or your own music =  -    Music louder, quieter
 A gamepad works too. Put anything on another key or button in the menu, under
 Settings, Controls.
 
 WITH FRIENDS
 Esc, Main menu, With friends. Type your name, then choose a server from the list.
 You see where the others are and can bump into them. All need the same version.
+
+MUSIC
+The stereo plays internet radio. Too loud or too quiet? Esc, Settings, Sound. There
+you also find the folder for your own music.
 
 THE GLASS
 You start with clear windows. Without heat they freeze over from the edges, and
