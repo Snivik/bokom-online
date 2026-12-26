@@ -8,7 +8,7 @@ Told by the owner on 2026-12-24, from driving Ladas in Russian winters:
 
 They also asked for puddles and ditches whose slush traffic sprays over you, oncoming headlights that blind up close, a hanging Elochka air freshener, and spare change that slides around.
 
-After the next build they asked for the heater on **H**, with a low and a high mode.
+After the next build they asked for the heater on **H**, with a low and a high mode. Since 2026-12-26: **U** warmer, **H** cooler, no longer round and round.
 
 After driving that, they set the rules (2026-12-24): "The idea is to constantly force player into switching it on and off."
 - Off: freezes up pretty quickly.

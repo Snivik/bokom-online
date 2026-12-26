@@ -46,14 +46,18 @@ In an event, the phone on the dashboard shows the way. Best results are kept on 
 | Do | Keyboard | Gamepad |
 |---|---|---|
 | Drive, brake, reverse | W A S D or arrows | Triggers and left stick |
-| Handbrake | Space | A or right bumper |
-| Heater: off, low, high | H | X |
-| Wipers slower, faster | Q, E | D-pad down, up |
+| Handbrake | Space | A or R1 |
+| Heater warmer, cooler (off, low, high) | U, H | D-pad right, left |
+| Wipers faster, slower | E, Q | D-pad up, down |
+| Washer fluid | F | L1 |
 | Look around | Mouse | Right stick |
-| Map | M | View / Select |
+| Map | M | Select / View |
 | Back on the road (costs 5 seconds in the rally) | R | Y |
 | Let the car drive itself, in free roam | 1, 2, 3 | |
-| Menu and pause, list of keys | Esc or P, T | Menu / Start |
+| Sliders for the windows | Tab | |
+| Menu and pause, list of keys | Esc or P, T | Start / Menu |
+
+These are the usual ones. **Settings > Controls**, in the main menu and in the pause menu, puts any of them on another key or gamepad button. Only Esc and Start always open the menu.
 
 In free roam the car starts frozen over, and no heater setting is right for long:
 

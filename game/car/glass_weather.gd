@@ -109,9 +109,9 @@ func fill_fog(much: float) -> void:
 			window.air[i * 4 + 1] = clampf(much * 0.45 + much * window._blown[4][i], 0.0, 1.0)
 
 
-## The switch goes off, low, high and round again.
-func next_heater() -> void:
-	heater = (heater + 1) % 3
+## One step warmer or cooler: off, low, high.
+func turn_heater(by: int) -> void:
+	heater = clampi(heater + by, OFF, HIGH)
 
 
 ## Air from the vents, °C.

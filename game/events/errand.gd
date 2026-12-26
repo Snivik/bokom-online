@@ -66,7 +66,7 @@ func update(delta: float) -> void:
 				there_at = clock
 				game.hud.say(data.place.get("done", ""), data.get("hint", "Now home the same evening."), 5.0)
 		elif mine.u > stop_u + 60.0 and not mine.off:
-			game.hud.say("You drove past the cats", "Turn round, or press R to go back to them", 0.6)
+			game.hud.say("You drove past the cats", "Turn round, or press %s to go back to them" % Actions.called("rescue"), 0.6)
 	elif mine.laps > 0 or mine.u > route.length - (5.0 if data.get("grid", "") == "file" else 25.0):
 		_results()
 	call_bend(mine)

@@ -12,6 +12,7 @@ var controls_shown := false
 var map_shown := false
 
 var _panel := Control.new()
+var _controls := [] # lines of keys, words and gamepad buttons
 var _title := ""
 var _words := ""
 var _left := 0.0
@@ -51,15 +52,12 @@ func show_map(on: bool) -> void:
 
 func show_controls(on: bool) -> void:
 	controls_shown = on
+	_controls = Actions.page()
 
 
 func _process(delta: float) -> void:
 	_left = maxf(_left - delta, 0.0)
 	_panel.queue_redraw()
-
-
-const KEYS := [["W A S D, arrows", "Drive", "Triggers, left stick"], ["Space", "Handbrake", "A"], ["H", "Heater: off, low, high", "X"], ["Q  E", "Wipers slower, faster", "D-pad"], ["F", "Washer fluid", "L1"],
-	["R", "Back on the road", "Y"], ["M", "Map", "View / Select"], ["Mouse", "Look around", "Right stick"], ["1  2  3", "Let the car drive itself", ""], ["Tab", "Sliders for the windows", ""], ["T", "Hide this", ""], ["Esc", "Menu", "Menu / Start"]]
 
 
 func _paint() -> void:
@@ -84,12 +82,13 @@ func _paint() -> void:
 			Look.write(_panel, Vector2(wide * 0.5, 300), _title, 82, Color(Look.PALE, fade), 0.5, true)
 		Look.write(_panel, Vector2(wide * 0.5, 346), _words, 27, Color(Look.PALE, fade * 0.85), 0.5)
 	if controls_shown:
-		_panel.draw_rect(Rect2(40, 1080 - 562, 690, 522), Color(Look.NIGHT, 0.82))
-		for i in KEYS.size():
-			var at := Vector2(68, 1080 - 518 + i * 41)
-			Look.write(_panel, at, KEYS[i][0], 25, Look.LAMP)
-			Look.write(_panel, at + Vector2(210, 0), KEYS[i][1], 25, Look.PALE)
-			Look.write(_panel, at + Vector2(640, 0), KEYS[i][2], 21, Look.DIM, 1.0)
+		var top := 1080.0 - 40.0 - _controls.size() * 41.0 - 24.0
+		_panel.draw_rect(Rect2(40, top, 860, _controls.size() * 41.0 + 24.0), Color(Look.NIGHT, 0.82))
+		for i in _controls.size():
+			var at := Vector2(68, top + 42 + i * 41)
+			Look.write(_panel, at, _controls[i][0], 23, Look.LAMP)
+			Look.write(_panel, at + Vector2(270, 0), _controls[i][1], 25, Look.PALE)
+			Look.write(_panel, at + Vector2(804, 0), _controls[i][2], 21, Look.DIM, 1.0)
 
 
 ## A bent arrow like the ones a co-driver would draw, with how tight it is.

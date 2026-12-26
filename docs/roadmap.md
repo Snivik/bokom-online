@@ -15,6 +15,14 @@ Each milestone is playable and answers one risky question. Everything from miles
 
 On 2026-12-25 the owner asked for a larger free-roam map and events to start from a menu, including a race against computer drivers. Parts of milestones 2, 4 and 5 therefore came early: an invented town with about 20 km of road, traffic that turns at junctions, a night race, a rally stage and a drift contest. See [decision 0003](decisions/0003-town-from-code.md). The cars, traffic and events run without a window, ready for a server.
 
+**The mechanics round** (asked for on 2026-12-26, `memory/mechanics-round.md`) is being built in the order 1, 2, 3, 5, 6, 4:
+- [x] 1. Controls: every key and gamepad button can be changed in the settings, and the heater goes up (U) and down (H)
+- [ ] 2. Music and volumes
+- [ ] 3. Living surfaces and ploughs
+- [ ] 5. Snowbanks that hold you
+- [ ] 6. Handbrake, engine and speed
+- [ ] 4. Racers in free roam
+
 **Next:** friends try the server in Frankfurt (`docs/multiplayer.md`), then races together: the owner wants to race with family (2026-12-25), and online there is only free roam so far.
 
 **New maps** are made with the skill `.claude/skills/build-map`: the user draws a route, the agent walks it in street view, catalogues what is missing, has it built, and checks the result. The first one made for the owner with it is "Рублёвка" (`docs/maps/rublevka/`): 20 km of real hills, forest and villages, built and first driven by them on 2026-12-25. To play it online the server and everybody's copy of the game need the new version.

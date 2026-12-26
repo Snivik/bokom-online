@@ -36,3 +36,28 @@ static func write(on: CanvasItem, at: Vector2, text: String, size: int, colour: 
 	on.draw_string_outline(font, from, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, maxi(2, size / 9), Color(0, 0, 0, colour.a * 0.55))
 	on.draw_string(font, from, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, colour)
 	return wide
+
+
+## A line of the menu: grey words that light up, with an amber bar when chosen.
+static func button(text: String, size := 50, heavy := true) -> Button:
+	var made := Button.new()
+	made.text = text
+	made.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	made.add_theme_font_override("font", face(heavy))
+	made.add_theme_font_size_override("font_size", size)
+	for state: String in ["font_color", "font_pressed_color", "font_hover_pressed_color"]:
+		made.add_theme_color_override(state, DIM)
+	for state: String in ["font_focus_color", "font_hover_color"]:
+		made.add_theme_color_override(state, PALE)
+	for state: String in ["normal", "pressed", "hover", "disabled"]:
+		var box := StyleBoxEmpty.new()
+		box.content_margin_left = 26
+		made.add_theme_stylebox_override(state, box)
+	var chosen := StyleBoxFlat.new()
+	chosen.draw_center = false
+	chosen.border_color = LAMP
+	chosen.border_width_left = 6
+	chosen.content_margin_left = 26
+	made.add_theme_stylebox_override("focus", chosen)
+	made.mouse_entered.connect(made.grab_focus)
+	return made

@@ -110,7 +110,7 @@ func _drift(game: Node3D) -> void:
 
 
 func _menu(game: Node3D) -> void:
-	check(game.in_menu and game.menu.page == "main" and game.menu._list.get_child_count() == 7, "the game opens with a menu of seven")
+	check(game.in_menu and game.menu.page == "main" and game.menu._list.get_child_count() == 8, "the game opens with a menu of eight")
 	var at: Vector2 = game.player.at()
 	for i in 60:
 		game._step(FRAME)

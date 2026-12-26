@@ -15,6 +15,15 @@
 - Any car that hits a puddle throws slush. Slush that reaches your car covers the glass, and some of it freezes on.
 - Snowbanks hold cars before lamp posts and parked cars, so those have no collision of their own yet.
 
+## Controls and settings
+- `game/menu/actions.gd` is the one table of everything the player can do, with its usual keys and gamepad inputs. Nothing else in the game names a key. It puts them into Godot's own `InputMap`, so the rest asks `Input.is_action_pressed("washer")` or, for things that happen once, gets a line in `_do()` in `night_drive.gd`.
+- **A new action is one line in `LIST`.** The settings page, the page of all controls (T) and the file with the player's keys follow from it. Words before a colon are shared, so "Heater: warmer" and "Heater: cooler" stand on one line of the T page. For words on the screen use `Actions.called("map")` or `Actions.hint([...])`: they name the player's own key, or the button if a gamepad was used last. `controls_test.gd` fails if two actions start on the same key.
+- Keys count by their place on the keyboard, so they work with a Russian layout. `key_names.gd` says what is printed there.
+- Two actions never share a key. In the settings they change places, and an action's last key is not given away. Esc and Start always open the menu and cannot be moved.
+- The player's changes are in `user://controls.cfg`, only what differs from the usual. If a later version wants a key the player uses for something else, the player keeps it and the new action gets any free one. Tests and pictures always use the usual keys (`_somebody_plays()`).
+- In menus the keys are fixed: arrows, Enter and Esc, or D-pad, A and B. Godot gives its menu actions no gamepad button of their own, so `actions.gd` adds A and B.
+- A page of the settings extends `SettingsPage` (`game/menu/settings_page.gd`), fills `list` in `fill()`, and is named in `sheets` in `game_menu.gd`. It then has its button, heading, scrolling and Back. `weave()` tells the arrow keys and the gamepad the way through its controls.
+
 ## Events
 - An event is a script in `game/events/` that extends `TownEvent`. It gets a countdown, called bends, arrow boards, flares and a results table. Give it a line in `events` in `night_drive.gd` and in `EVENTS` in `menu/game_menu.gd`.
 - Progress counts only near the route, so cutting across town gains nothing.
@@ -42,7 +51,7 @@ See [multiplayer.md](multiplayer.md).
 - Every window is cut into tiles (`game/car/glass_pane.gd`: 26 × 10 in front, 10 × 6 at each side), and each tile has its own temperature. That alone decides what happens there: ice below −3°, slush, soft slush, warm, water that runs off, and from 30° fog. Heat comes from the vents, the cabin air and the rubbing blades; it goes to the wind, to landing and melting snow and to colder neighbours, and at the rim it is lost.
 - `game/car/glass_weather.gd` holds the three windows, the cabin temperature, the vents (`fans` in `_init`) and the washer. It is only numbers, about 80 µs a frame, so it can be tested. One of four parts is stepped each frame. `tests/glass_test.gd` holds the owner's rules, and `tests/glass_look.gd` prints how the windows develop.
 - `windscreen.gdshader` gets the tiles as small pictures, four numbers a dot. Under the blades there are two of them, the state now and before the last stroke, so every pixel changes exactly when the blade passes it.
-- All the numbers are in `game/car/glass_settings.gd`. **Tab** in the game opens a slider for each. Changes are kept in `user://glass_settings.cfg`, only those that differ. To make somebody's values the standard, copy them from that file into `LIST`. Tests and pictures always use the standard values.
+- All the numbers are in `game/car/glass_settings.gd`. **Tab** in the game opens a slider for each (keys here are the usual ones). Changes are kept in `user://glass_settings.cfg`, only those that differ. To make somebody's values the standard, copy them from that file into `LIST`. Tests and pictures always use the standard values.
 - "Always clear" in that panel, or `--clear-glass`, keeps every window clean, for looking at the town.
 - For pictures, `glass/ready/1/25/60/2` as a shot means: a ready car, heater on 1, 25 m/s for 60 s, the last 2 s with the washer.
 - All warning lights are on for the first 2.2 seconds, like a real bulb check. Pictures start at 5 seconds for that reason.

@@ -234,4 +234,4 @@ func _paint() -> void:
 	for i in 6:
 		_panel.draw_rect(Rect2(28 + i * 95, 200, 12, 12), STATES[i])
 		Look.write(_panel, Vector2(45 + i * 95, 212), names[i], 16, Look.DIM)
-	Look.write(_panel, Vector2(28, 1012), "Click a number for its usual value.  1 2 3: the car drives itself.  Tab: close", 17, Look.DIM)
+	Look.write(_panel, Vector2(28, 1012), "Click a number for its usual value.  %s %s %s: the car drives itself.  %s: close" % ["cruise_slow", "cruise", "cruise_fast", "windows"].map(Actions.called), 17, Look.DIM)

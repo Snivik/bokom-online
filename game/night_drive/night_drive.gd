@@ -10,7 +10,7 @@ extends Node3D
 
 signal built
 
-const CRUISE := [10.0, 16.0, 24.0] # keys 1, 2 and 3
+const CRUISE := {"cruise_slow": 10.0, "cruise": 16.0, "cruise_fast": 24.0} # m/s when the car drives itself
 const CABIN_LAMPS := 5
 const EXPOSURE := 1.15
 var types := {"errand": Errand, "race": NightRace, "rally": RallyStage, "drift": DriftContest} # kinds of event
@@ -113,6 +113,11 @@ func _pick_map() -> void:
 		map_id = GameMap.DEFAULT
 
 
+## Tests and pictures use the usual keys and values, whatever the player has changed.
+func _somebody_plays() -> bool:
+	return not capture and DisplayServer.get_name() != "headless" and get_tree().get_script() == null
+
+
 ## Only right after the program starts: once somebody has picked a map in the menu, that counts.
 func _straight_in() -> bool:
 	return _next.is_empty() and OS.has_feature("free_roam")
@@ -159,7 +164,9 @@ func _build() -> void:
 	_park()
 	desk.use(cabin)
 	add_child(desk)
-	if not capture and DisplayServer.get_name() != "headless":
+	if _somebody_plays():
+		Actions.load_saved()
+		Actions.keeps = true
 		cabin.weather.settings.load_saved()
 		desk.keeps = true
 		for arg in OS.get_cmdline_user_args():
@@ -315,7 +322,7 @@ func play(what: String) -> void:
 		event.begin()
 		last_position = player.pose(1.0).origin
 	elif not online:
-		hud.say("Free roam", "M: map     T: all controls     Esc: menu", 6.0)
+		hud.say("Free roam", Actions.hint(["map", "controls", "menu"]), 6.0)
 
 
 func leave_event() -> void:
@@ -356,6 +363,7 @@ func pause(on: bool) -> void:
 		menu.open("pause")
 	else:
 		menu.close()
+		hud.show_controls(hud.controls_shown) # they may have been changed
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
@@ -560,53 +568,54 @@ func _lights() -> void:
 const NOTHING := {"steer": 0.0, "gas": 0.0, "brake": 0.0, "handbrake": false, "washer": false, "analog": false}
 
 
+func _input(event_in: InputEvent) -> void:
+	Actions.notice(event_in)
+
+
 func _unhandled_input(event_in: InputEvent) -> void:
 	if not ready_to_play or in_menu or capture:
 		return
-	if event_in is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		look_target -= event_in.relative * 0.0022
-		look_target.x = clampf(look_target.x, -2.3, 2.3)
-		look_target.y = clampf(look_target.y, -0.9, 0.7)
-		look_idle = 0.0
-	elif event_in is InputEventMouseButton and event_in.pressed and not paused and not desk.visible:
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	elif event_in is InputEventKey and event_in.pressed and not event_in.echo:
-		match event_in.physical_keycode:
-			KEY_1, KEY_2, KEY_3:
-				_let_go(CRUISE[event_in.physical_keycode - KEY_1])
-			KEY_P, KEY_ESCAPE:
-				if desk.visible:
-					desk.toggle()
-				else:
-					pause(not paused)
-			KEY_TAB:
-				if not paused:
-					desk.toggle()
-			KEY_T:
-				hud.show_controls(not hud.controls_shown)
-			KEY_M:
-				hud.show_map(not hud.map_shown)
-			KEY_Q:
-				cabin.blades.change(-1)
-			KEY_E:
-				cabin.blades.change(1)
-			KEY_H:
-				cabin.weather.next_heater()
-			KEY_R:
-				_back_on_the_road()
-	elif event_in is InputEventJoypadButton and event_in.pressed:
-		match event_in.button_index:
-			JOY_BUTTON_START:
-				pause(not paused)
-			JOY_BUTTON_BACK:
-				hud.show_map(not hud.map_shown)
-			JOY_BUTTON_Y:
-				_back_on_the_road()
-			JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN:
-				if not paused:
-					cabin.blades.change(1 if event_in.button_index == JOY_BUTTON_DPAD_UP else -1)
-			JOY_BUTTON_X:
-				cabin.weather.next_heater()
+	if event_in is InputEventMouseMotion:
+		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+			look_target -= event_in.relative * 0.0022
+			look_target.x = clampf(look_target.x, -2.3, 2.3)
+			look_target.y = clampf(look_target.y, -0.9, 0.7)
+			look_idle = 0.0
+	elif event_in is InputEventMouseButton:
+		if event_in.pressed and not paused and not desk.visible:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	else:
+		_do(Actions.pressed_by(event_in))
+
+
+## Everything that happens once when its key goes down. What is held is in `_controls`.
+func _do(action: String) -> void:
+	if action == Actions.MENU:
+		if desk.visible:
+			desk.toggle()
+		else:
+			pause(not paused)
+	if paused:
+		return
+	match action:
+		"cruise_slow", "cruise", "cruise_fast":
+			_let_go(CRUISE[action])
+		"windows":
+			desk.toggle()
+		"controls":
+			hud.show_controls(not hud.controls_shown)
+		"map":
+			hud.show_map(not hud.map_shown)
+		"wipers_slower":
+			cabin.blades.change(-1)
+		"wipers_faster":
+			cabin.blades.change(1)
+		"cooler":
+			cabin.weather.turn_heater(-1)
+		"warmer":
+			cabin.weather.turn_heater(1)
+		"rescue":
+			_back_on_the_road()
 
 
 func _back_on_the_road() -> void:
@@ -652,31 +661,19 @@ func _take_over() -> void:
 	last_position = player.pose(1.0).origin
 
 
-## Keyboard and every connected gamepad: steer, gas, brake, handbrake, analog.
+## What the keys and every connected gamepad hold down: steer, gas, brake, handbrake, analog.
 func _controls() -> Dictionary:
-	var down := func(keys: Array) -> bool: return keys.any(func(k: Key) -> bool: return Input.is_physical_key_pressed(k))
-	var use := {
-		"steer": float(down.call([KEY_D, KEY_RIGHT])) - float(down.call([KEY_A, KEY_LEFT])),
-		"gas": float(down.call([KEY_W, KEY_UP])), "brake": float(down.call([KEY_S, KEY_DOWN])),
-		"handbrake": down.call([KEY_SPACE]), "washer": down.call([KEY_F]), "analog": false}
-	for pad in Input.get_connected_joypads():
-		var stick := Input.get_joy_axis(pad, JOY_AXIS_LEFT_X)
-		if absf(stick) > 0.12:
-			use.steer = signf(stick) * pow((absf(stick) - 0.12) / 0.88, 1.3)
-			use.analog = true
-		use.gas = maxf(use.gas, _past_rest(Input.get_joy_axis(pad, JOY_AXIS_TRIGGER_RIGHT)))
-		use.brake = maxf(use.brake, _past_rest(Input.get_joy_axis(pad, JOY_AXIS_TRIGGER_LEFT)))
-		use.handbrake = use.handbrake or Input.is_joy_button_pressed(pad, JOY_BUTTON_A) or Input.is_joy_button_pressed(pad, JOY_BUTTON_RIGHT_SHOULDER)
-		use.washer = use.washer or Input.is_joy_button_pressed(pad, JOY_BUTTON_LEFT_SHOULDER)
-		var turn := Vector2(Input.get_joy_axis(pad, JOY_AXIS_RIGHT_X), Input.get_joy_axis(pad, JOY_AXIS_RIGHT_Y))
-		if turn.length() > 0.2:
-			look_target = Vector2(-turn.x * 1.9, -turn.y * 0.5)
-			look_idle = 1.2
-	return use
-
-
-func _past_rest(trigger: float) -> float:
-	return clampf((trigger - 0.06) / 0.94, 0.0, 1.0)
+	var side := Input.get_axis("left", "right")
+	var turn := Vector2(Input.get_action_raw_strength("look_right") - Input.get_action_raw_strength("look_left"),
+		Input.get_action_raw_strength("look_down") - Input.get_action_raw_strength("look_up"))
+	if turn.length() > 0.2:
+		look_target = Vector2(-turn.x * 1.9, -turn.y * 0.5)
+		look_idle = 1.2
+	return {
+		"steer": signf(side) * pow(absf(side), 1.3),
+		"gas": Input.get_action_strength("gas"), "brake": Input.get_action_strength("brake"),
+		"handbrake": Input.is_action_pressed("handbrake"), "washer": Input.is_action_pressed("washer"),
+		"analog": Actions.is_pulled("left") or Actions.is_pulled("right")}
 
 
 # --- Every frame ------------------------------------------------------------------

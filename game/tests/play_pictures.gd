@@ -1,6 +1,6 @@
 extends SceneTree
 ## Pictures of the real game being played, with a computer driver at the wheel.
-##   tools/pictures.sh play menu:0,map:0,race:-2,race:44,rally:15
+##   tools/pictures.sh play menu:0,keys:0,settings:0,Controls:0,map:0,race:-2,race:44,rally:15
 ## Each item is what:second, and :yaw:pitch in degrees if you want to look around.
 const F := 1.0 / 60.0
 func _init() -> void:
@@ -19,6 +19,8 @@ func _init() -> void:
 			elif now == "pause": game.play("roam"); game.pause(true)
 			elif now == "map": game.play("race"); game.hud.show_map(true); 
 			elif now == "menu": game.to_main_menu()
+			elif now == "keys": game.play("roam"); game.hud.show_controls(true)
+			elif now in ["settings", "Controls"]: game.play("roam"); game.pause(true); game.menu.open(now) # a page of the menu
 		var want := p[1].to_float(); var clock := func() -> float: return game.event.clock if game.event else 0.0
 		var left := 45
 		while left > 0:
@@ -34,7 +36,7 @@ func _init() -> void:
 			var w: GlassWeather = game.cabin.weather
 			w.heater = 0 if w.fog > 0.3 else 2 if w.ice_wiped > 0.15 else w.heater
 			if p.size() > 2: game.look_target = Vector2(deg_to_rad(p[2].to_float()), deg_to_rad(p[3].to_float())); game.look = game.look_target
-			if not game.event or game.event.over or clock.call() >= want or now in ["menu", "pause", "map"]: left -= 1; await RenderingServer.frame_post_draw
+			if not game.event or game.event.over or clock.call() >= want or now in ["menu", "pause", "map", "keys", "settings", "Controls"]: left -= 1; await RenderingServer.frame_post_draw
 			elif clock.call() > want - 1.2 or int(clock.call() * 60) % 60 == 0: await RenderingServer.frame_post_draw
 		var image := root.get_viewport().get_texture().get_image(); image.convert(Image.FORMAT_RGB8)
 		image.save_png("%s/play_%02d.png" % [OS.get_cmdline_user_args()[1], i]); i += 1

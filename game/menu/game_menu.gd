@@ -7,12 +7,16 @@ var game: Node3D
 var page := ""
 var results := {} # title, line, rows of [place, name, result, mine]
 
+var sheets := {"Controls": ControlsPage} # the pages of the settings, each a SettingsPage
+
 var note := "" # why you are back here, on the page about servers
 
 var _lobby := Lobby.new()
 var _root := Control.new()
 var _list := VBoxContainer.new()
 var _picture := Control.new()
+var _sheet: SettingsPage # open in place of the list
+var _back := Callable() # one page back
 var _about := ""
 var _share := 0.0
 var _dark := 1.0
@@ -41,7 +45,10 @@ func _fit() -> void:
 	_root.scale = Vector2.ONE * by
 	_root.size = view / by
 	_picture.size = _root.size
-	_list.position = Vector2(110, 730 if page == "results" else 300 if page in ["online", "host", "address"] else 410)
+	if _sheet:
+		_sheet.position = Vector2(110, 270)
+		_sheet.size = _root.size - Vector2(220, 300)
+	_list.position = Vector2(110, 730 if page == "results" else 300 if page in ["online", "host", "address"] else 380 if page in ["main", "maps"] else 410)
 
 
 func loading(share: float) -> void:
@@ -65,7 +72,12 @@ func open(which: String, again := false) -> void:
 	for old in _list.get_children():
 		_list.remove_child(old)
 		old.queue_free()
+	_put_away()
 	_about = ""
+	_back = Callable()
+	if sheets.has(which):
+		_open_sheet(which)
+		return
 	match which:
 		"main":
 			var map: GameMap = game.plan.map
@@ -76,13 +88,14 @@ func open(which: String, again := false) -> void:
 				_button(event.name, func() -> void: _start(event.id), event.get("about", "") + known)
 			_button("With friends", func() -> void: open("online"), "Join a server and drive together.")
 			_button("Map: " + map.data.name, func() -> void: open("maps"), "Drive somewhere else.")
+			_button("Settings", func() -> void: open("settings"), "Keys and gamepad buttons.")
 			_button("Quit", func() -> void: game.quit(), "")
 		"maps":
 			for id in GameMap.ids():
 				var other := GameMap.open(id)
 				if other:
 					_button(other.data.name, func() -> void: _go_to(id), other.data.get("about", ""))
-			_button("Back", func() -> void: open("main"), "")
+			_way_back("Back", func() -> void: open("main"))
 		"online":
 			_field("Your name", Wire.line(game.records.remembered("name", "")), func(text: String) -> void: game.records.remember("name", Wire.line(text)))
 			for one in _lobby.servers:
@@ -91,33 +104,38 @@ func open(which: String, again := false) -> void:
 				_button("%s     %d / %d" % [one.name, one.players, one.max], func() -> void: _join(one.address, one.port, one.map), about)
 			_button("Type an address", func() -> void: open("address"), "For a server that is not in the list.")
 			_button("Open one here", func() -> void: open("host"), "A server on this computer, for friends in the same network.")
-			_button("Back", func() -> void: _back_to_main(), "")
+			_way_back("Back", func() -> void: _back_to_main())
 		"address":
 			_field("Address", str(game.records.remembered("address", "")), func(text: String) -> void: game.records.remember("address", text.strip_edges()))
 			_button("Join", func() -> void: _join_typed(), "Like 203.0.113.7 or name.example:%d" % Wire.PORT)
-			_button("Back", func() -> void: open("online"), "")
+			_way_back("Back", func() -> void: open("online"))
 		"host":
 			for id in GameMap.ids():
 				var other := GameMap.open(id)
 				if other:
 					_button(other.data.name, func() -> void: game.host_here(id), _here())
-			_button("Back", func() -> void: open("online"), "")
+			_way_back("Back", func() -> void: open("online"))
 		"calling":
-			_button("Stop", func() -> void: _hang_up(), "")
+			_way_back("Stop", func() -> void: _hang_up())
 		"pick":
 			for id in GameMap.ids():
 				var other := GameMap.open(id)
 				if other and id != game.plan.map.id:
 					_button(other.data.name, func() -> void: _pick(id), "Everybody goes there with you.")
-			_button("Back", func() -> void: open("pause"), "")
+			_way_back("Back", func() -> void: open("pause"))
 		"pause":
-			_button("Carry on", func() -> void: game.pause(false), "")
+			_way_back("Carry on", func() -> void: game.pause(false))
 			if game.online and game.online.inside and game.online.chooser == game.online.me:
 				_button("Another map", func() -> void: open("pick"), "")
 			if game.event:
 				_button("Start again", func() -> void: _start(game.event_name), "")
+			_button("Settings", func() -> void: open("settings"), "")
 			_button("Main menu", func() -> void: game.to_main_menu(), "")
 			_button("Quit", func() -> void: game.quit(), "")
+		"settings":
+			for name: String in sheets:
+				_button(name, func() -> void: open(name), sheets[name].ABOUT)
+			_way_back("Back", func() -> void: open("main" if game.in_menu else "pause"))
 		"results":
 			_button("Again", func() -> void: _start(game.event_name), "")
 			_button("Free roam from here", func() -> void: game.play("roam"), "")
@@ -173,8 +191,28 @@ func _here() -> String:
 	return "Friends in your network can join."
 
 
+func _open_sheet(which: String) -> void:
+	_list.visible = false
+	_back = func() -> void: open("settings")
+	_sheet = sheets[which].new()
+	_sheet.leave = _back
+	_root.add_child(_sheet)
+	game.hud.visible = false # its words would shine through
+	_fit()
+	_sheet.first().grab_focus()
+
+
+func _put_away() -> void:
+	if _sheet:
+		_root.remove_child(_sheet)
+		_sheet.queue_free()
+		_sheet = null
+		game.hud.visible = true
+
+
 func close() -> void:
 	page = ""
+	_put_away()
 	_lobby.asking = false
 	_list.visible = false
 
@@ -215,35 +253,23 @@ func _field(what: String, text: String, changed: Callable) -> void:
 
 
 func _button(text: String, action: Callable, about: String) -> void:
-	var button := Button.new()
-	button.text = text
-	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	var button := Look.button(text)
 	button.custom_minimum_size = Vector2(520, 66)
-	button.add_theme_font_override("font", Look.face(true))
-	button.add_theme_font_size_override("font_size", 50)
-	for state: String in ["font_color", "font_pressed_color", "font_hover_pressed_color"]:
-		button.add_theme_color_override(state, Look.DIM)
-	for state: String in ["font_focus_color", "font_hover_color"]:
-		button.add_theme_color_override(state, Look.PALE)
-	for state: String in ["normal", "pressed", "hover", "disabled"]:
-		var box := StyleBoxEmpty.new()
-		box.content_margin_left = 26
-		button.add_theme_stylebox_override(state, box)
-	var chosen := StyleBoxFlat.new()
-	chosen.draw_center = false
-	chosen.border_color = Look.LAMP
-	chosen.border_width_left = 6
-	chosen.content_margin_left = 26
-	button.add_theme_stylebox_override("focus", chosen)
 	button.pressed.connect(action)
-	button.mouse_entered.connect(button.grab_focus)
 	button.focus_entered.connect(func() -> void: _about = about)
 	_list.add_child(button)
 
 
+## The button that Esc, and B on a gamepad, also press.
+func _way_back(text: String, action: Callable) -> void:
+	_back = action
+	_button(text, action, "")
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if page == "pause" and event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_B:
-		game.pause(false)
+	if page and _back.is_valid() and event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled() # before the game takes it for "pause"
+		_back.call()
 
 
 func _process(delta: float) -> void:
@@ -265,16 +291,18 @@ func _paint() -> void:
 		var dark := Color(0.01, 0.01, 0.015, 0.88)
 		_picture.draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(size.x * 0.75, 0), Vector2(size.x * 0.75, size.y), Vector2(0, size.y)]),
 			PackedColorArray([dark, Color(dark, 0.0), Color(dark, 0.0), dark]))
+	if _sheet: # a page full of words needs more dark behind it
+		_picture.draw_rect(Rect2(Vector2.ZERO, size), Color(0.01, 0.01, 0.015, 0.6))
+		Look.write(_picture, Vector2(110, 190), page.to_upper(), 120, Look.PALE, 0.0, true)
+		Look.write(_picture, Vector2(114, 242), _sheet.said, 30, Look.LAMP)
 	match page:
 		"main", "maps":
 			Look.write(_picture, Vector2(110, 290), "BOKOM ONLINE", 150, Look.PALE, 0.0, true)
 			Look.write(_picture, Vector2(114, 340), "Sideways through a Moscow night", 30, Look.DIM)
-			for pass_by in 2: # dark edge first, then the words
-				var where := Vector2(136, _list.position.y + _list.get_child_count() * 70.0 + 38.0)
-				if pass_by == 0:
-					_picture.draw_multiline_string_outline(Look.face(), where, _about, HORIZONTAL_ALIGNMENT_LEFT, 500, 26, -1, 5, Color(0, 0, 0, 0.6))
-				else:
-					_picture.draw_multiline_string(Look.face(), where, _about, HORIZONTAL_ALIGNMENT_LEFT, 500, 26, -1, Look.PALE)
+			_paint_about()
+		"settings":
+			Look.write(_picture, Vector2(110, 330), "SETTINGS", 120, Look.PALE, 0.0, true)
+			_paint_about()
 		"online", "address", "host", "pick", "calling":
 			var words: String = {"online": "WITH FRIENDS", "address": "AN ADDRESS", "host": "OPEN A SERVER", "pick": "ANOTHER MAP", "calling": "CALLING"}[page]
 			Look.write(_picture, Vector2(110, 190), words, 120, Look.PALE, 0.0, true)
@@ -297,3 +325,10 @@ func _paint() -> void:
 				Look.write(_picture, Vector2(720, 350 + i * 52), row[2], 38, colour, 1.0, true)
 	if _dark > 0.0:
 		_picture.draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, clampf(_dark, 0.0, 1.0)))
+
+
+## A few words on the chosen button, below the list.
+func _paint_about() -> void:
+	var where := Vector2(136, _list.position.y + _list.get_child_count() * 70.0 + 38.0)
+	_picture.draw_multiline_string_outline(Look.face(), where, _about, HORIZONTAL_ALIGNMENT_LEFT, 500, 26, -1, 5, Color(0, 0, 0, 0.6)) # dark edge first
+	_picture.draw_multiline_string(Look.face(), where, _about, HORIZONTAL_ALIGNMENT_LEFT, 500, 26, -1, Look.PALE)

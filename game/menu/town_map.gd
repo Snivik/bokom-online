@@ -1,6 +1,6 @@
 class_name TownMap
 extends Control
-## The town drawn from above, for the map on the M key and the phone in the car.
+## The town drawn from above, for the big map and the phone in the car.
 
 const BIG := Color(0.46, 0.44, 0.40)
 const SMALL := Color(0.30, 0.33, 0.38)

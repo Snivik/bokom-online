@@ -14,11 +14,12 @@ NEEDS
 
 KEYS (press T in the game to see them)
 W A S D or arrows    Drive             Space   Handbrake
-H    Heater: off, low, high            Q  E    Wipers slower, faster
+U H  Heater: warmer, cooler            E  Q    Wipers: faster, slower
 F    Washer fluid                      R       Back on the road
 M    Map                               Mouse   Look around
 Esc  Menu: races and the other map     Tab     Sliders for the windows
-A gamepad works too.
+A gamepad works too. Put anything on another key or button in the menu, under
+Settings, Controls.
 
 WITH FRIENDS
 Esc, Main menu, With friends. Type your name, then choose a server from the list.

@@ -172,7 +172,7 @@ func _welcome(said: Dictionary) -> void:
 	if not game.has_place:
 		game.has_place = true
 		_find_place(taken)
-	game.hud.say(title, "M: map     T: all controls     Esc: menu" if friends.is_empty() else "Here already: " + ", ".join(friends.values().map(func(one: Friend) -> String: return one.name)), 6.0)
+	game.hud.say(title, Actions.hint(["map", "controls", "menu"]) if friends.is_empty() else "Here already: " + ", ".join(friends.values().map(func(one: Friend) -> String: return one.name)), 6.0)
 
 
 ## The start of the map, or the nearest place to it where nobody stands.
