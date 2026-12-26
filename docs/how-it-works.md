@@ -61,7 +61,7 @@ The owner's rule: nose first you are stuck, dragging along sucks the front in, a
 ## Sound
 - `game/music/volumes.gd` is the one table of kinds of sound. Each kind has its own audio bus, made in code. A player joins one with `player.bus = Volumes.bus("others")`; without that it only listens to "Everything". A new kind is one line in `LIST`, and Settings > Sound shows it.
 - The last number of each line is the standard level. They came from measurements, because a player could not hear the old music at all: it was at -38 LUFS (the loudness broadcasters use) and everything else at -16 when driving 120 km/h. Now the music is at -14 and the rest at -23.5 at 120 km/h, -26 at 60 and -32 standing. `music_test.gd -- stereo` fails if the music sinks into the noise again. `tests/loudness.gd` is the meter.
-- The effects are all worked out by code in `night_drive/sound.gd`. `engine_sound.gd` gives the three nearest rivals and friends their engines, with the same recording; for friends one byte of the network message says how fast the engine turns and whether it pulls.
+- The effects are all worked out by code in `night_drive/sound.gd`, the horns in `horns.gd`. `engine_sound.gd` gives the three nearest rivals and friends their engines, with the same recording; for friends one byte of the network message says how fast the engine turns and whether it pulls.
 
 ## The stereo
 - `game/music/stereo.gd` plays internet radio, music that comes with the game (`game/music/tracks/`), or the player's own files (`user://music`, MP3, Ogg or WAV). If no station answers it plays files, tries the radio again every 40 seconds and goes back to it. With no file either there is `last_tune.gd`, 16 seconds worked out by code.
@@ -87,6 +87,17 @@ The owner's rule: nose first you are stuck, dragging along sucks the front in, a
 - The race stays close on purpose. Rivals far ahead ease off and rivals behind push a little (`pace` in `night_race.gd`).
 - In the drift contest a slide counts more the longer it lasts, up to ×3, and half a step more each time the car is thrown over to the other side without straightening, so eights beat endless circles. A scripted slider makes 2000 to 7000 points when it is clumsy and 46000 at best.
 - The rally times to beat come from `par` in the event, the time of a computer driver at the limit. If the route or the grip changes, `tests/drive_test.gd` fails and prints the new time.
+
+## Street racers
+A few locals race through every map in free roam. Honk near one and they take it up: catch them, pass them and stay in front for 3 seconds, or get 30 m ahead, and they honk with respect.
+- **Who they are** is `CAST` in `game/town/racer.gd`: name, car, how fast they take bends, their top speed, how often a bend goes wrong for them. Tune them there. They have the grip and engine of every other car, so never help them with more of either.
+- **`racer.gd` drives.** A racer has no route. It picks the next streets as it goes (`racing_roads.gd`, which knows how wide and how straight every street is), and pulls a line through them a little in each step (`line_maker.gd`, the same code that makes the lines of the rivals). It looks far ahead for traffic, passes when nobody comes, and shows with indicators where it will turn.
+- **`racers.gd` decides who is out.** Each player meets one every 2 to 3 minutes. It starts out of sight, on a street that leads to where the player is or soon will be, and goes home when nobody has it around any more. Now and then two race each other. It also hears the horns. With nobody to take it up, somebody in the traffic may honk back.
+- **`pursuit.gd` holds the rules of a chase**, all as numbers at the top. If you are ahead when you honk, they have to come past first; keep them behind for 30 s at speed and that counts too. The chase is over 250 m away, after 13 s out of sight, or when somebody else has passed them. Knocking a racer aside stops the count for 7 s. They wait a little for somebody who falls behind, but not for ever, and after 70 s they tire. They make more mistakes with somebody on their bumper.
+- **To tune:** `tests/feel.gd -- chases cats 3 good 10` lets a scripted driver chase number 3 of the cast ten times. The aim: `good` wins 6 to 8, `average` 2 to 4. `good` and `average` are in `tests/pursuer.gd`.
+- How often a player has passed each of them is kept with the best times (`beaten` in the records), and is shown under Free roam and in the pause menu. Whoever has been beaten tries a little harder next time.
+- `night_drive/racers_view.gd` shows it all: stickers, extra lamps, the line about who is in, the distance. `night_drive/horns.gd` makes the horns, two notes worked out by code. `menu/name_tags.gd` writes the names over racers and friends.
+- Racers are out only in free roam. `sim.racers.on = false` sends them home, as every event does.
 
 ## Playing together
 See [multiplayer.md](multiplayer.md).

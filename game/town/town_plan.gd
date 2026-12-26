@@ -593,16 +593,16 @@ func _holds(p: Vector2) -> bool:
 
 
 ## Note on which level each point of a line is, if it starts on the upper one.
-func trace(line: Track) -> Track:
-	line.levels = trace_points(line.points)
+func trace(line: Track, begins_on := 0) -> Track:
+	line.levels = trace_points(line.points, begins_on)
 	return line
 
 
-func trace_points(points: PackedVector2Array) -> PackedByteArray:
+func trace_points(points: PackedVector2Array, begins_on := 0) -> PackedByteArray:
 	var found := PackedByteArray()
 	if lower.is_empty():
 		return found
-	var y := height(points[0])
+	var y := height(points[0], begins_on)
 	for p in points:
 		found.append(level_at(p, y))
 		y = height(p, found[-1])

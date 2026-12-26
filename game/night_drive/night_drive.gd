@@ -46,6 +46,8 @@ var hud := Hud.new()
 var desk := GlassDesk.new()
 var navigator: Navigator
 var records := Records.new()
+var racers: RacersView
+var names := NameTags.new()
 
 var ready_to_play := false
 var online: Online # a game with others; null when alone
@@ -84,6 +86,7 @@ var bounce_speed := 0.0
 var climbed_at := 0.0 # when a wheel last climbed out of a track
 var stuck_since := 0.0 # when a snowbank began to hold your car
 var _told_stuck := false # this time
+var _honks := 0.0 # seconds that the horn still sounds
 var spray_due := 0.0 # seconds until the car ahead throws more slush at you
 var glass_state := "" # a fixed state of the windows, for pictures
 var capture: Capture # set when this run only takes pictures or measures
@@ -172,6 +175,10 @@ func _build() -> void:
 	player = FreeCar.new(plan)
 	sim.cars.append(player)
 	_park()
+	sim.racers = Racers.new(sim, randi())
+	racers = RacersView.new(self)
+	add_child(racers)
+	racers.build(_beam_pattern())
 	desk.use(cabin)
 	add_child(desk)
 	if _somebody_plays():
@@ -193,6 +200,7 @@ func _build() -> void:
 		add_child(Sirens.new(traffic))
 		add_child(PloughSound.new(traffic))
 		add_child(EngineSound.new(self))
+		add_child(Horns.new(self))
 	if _somebody_plays() or "--music" in OS.get_cmdline_user_args(): # the second for benches
 		stereo = Stereo.of(get_tree())
 		stereo.changed.connect(_music_changed)
@@ -343,6 +351,7 @@ func play(what: String) -> void:
 		event.begin()
 		last_position = player.pose(1.0).origin
 	elif not online:
+		sim.racers.on = true
 		hud.say("Free roam", Actions.hint(["map", "controls", "menu"]), 6.0)
 
 
@@ -352,6 +361,7 @@ func leave_event() -> void:
 		event.leave()
 		event.queue_free()
 		event = null
+	racers.put_away()
 	sim.drivers.clear()
 	for car: FreeCar in looks:
 		looks[car].node.queue_free()
@@ -586,6 +596,7 @@ func _lights() -> void:
 
 # --- Controls ---------------------------------------------------------------------
 
+const HONKS := 0.15 # seconds at least, or a short one would get lost on its way to the others
 const NOTHING := {"steer": 0.0, "gas": 0.0, "brake": 0.0, "handbrake": false, "washer": false, "analog": false}
 
 
@@ -739,7 +750,7 @@ func _controls() -> Dictionary:
 	return {
 		"steer": signf(side) * pow(absf(side), 1.3),
 		"gas": Input.get_action_strength("gas"), "brake": Input.get_action_strength("brake"),
-		"handbrake": Input.is_action_pressed("handbrake"), "washer": Input.is_action_pressed("washer"),
+		"handbrake": Input.is_action_pressed("handbrake"), "horn": Input.is_action_pressed("horn"), "washer": Input.is_action_pressed("washer"),
 		"analog": Actions.is_pulled("left") or Actions.is_pulled("right")}
 
 
@@ -769,6 +780,8 @@ func _step(delta: float, use := {}) -> void:
 	player.brakes = use.brake
 	player.handbrake = use.handbrake
 	player.analog = use.analog
+	_honks = HONKS if use.get("horn", false) else _honks - delta
+	player.signals = FreeCar.HORN if _honks > 0.0 else 0
 	cabin.gauges.lit["parking"] = use.handbrake or in_menu
 	if online:
 		online.tick(delta)
@@ -791,8 +804,11 @@ func _step(delta: float, use := {}) -> void:
 	mist.material.set_shader_parameter("ground", cabin.global_position.y)
 	KitEscort.clock = sim.shared # all who play together see the same blue flash
 	traffic.draw()
+	racers.tick(delta)
 	for car: FreeCar in looks:
-		looks[car].show_at(car.pose(sim.between()), 2.4 if car.brakes > 0.1 or car.held else 1.0, car.rolled)
+		var body: CarLook = looks[car]
+		body.flashes = car.signals & FreeCar.FLASH != 0
+		body.show_at(car.pose(sim.between()), 2.4 if car.brakes > 0.1 or car.held or body.flashes else 1.0, car.rolled, _blinkers(car))
 	cabin.wash(use.get("washer", false), delta)
 	if glass_state.is_empty() and menu.page != "main":
 		cabin.weather.tick(delta, speed, plan.sheltered(player.at(), player.level))
@@ -801,8 +817,15 @@ func _step(delta: float, use := {}) -> void:
 	_roadside(delta)
 	_light_cabin(delta)
 	_guide(delta)
-	if online:
-		online.show_names(camera)
+	names.show(racers.names() + (online.names() if online else []), hud, plan.cover, camera, delta)
+
+
+func _blinkers(car: FreeCar) -> float:
+	if car.signals & FreeCar.FLASH:
+		return CarLook.BOTH
+	if fmod(clock, 0.7) > 0.36:
+		return 0.0
+	return CarLook.LEFT if car.signals & FreeCar.LEFT else CarLook.RIGHT if car.signals & FreeCar.RIGHT else 0.0
 
 
 ## Tell the navigator and the map where everybody is.

@@ -18,6 +18,9 @@ var bold := 1.0 # how much faster into bends than the car can take on packed sno
 var flicks := true # uses the handbrake
 var holds := 8.0 # m/s² that they have learned the car can do in bends
 var stops := 6.0 # and under braking
+var late := LATE
+var aside := 0.0 # metres off the line that they want to be, to get round somebody
+var most := INF # and how fast at most, behind whoever cannot be passed
 var stuck := 0 # times in a snowbank
 var lost := 0 # times put back on the road
 
@@ -61,7 +64,16 @@ func learn() -> void:
 	holds = absf(way.angle_to(tried.model.velocity())) * 2.0 * tried.model.speed
 
 
+## Another way from here on.
+func take(along: Track, about := -1.0) -> void:
+	track = along
+	u = track.locate(car.at(), about, 60.0).x
+	_best = -INF
+	look_ahead()
+
+
 func look_ahead() -> void:
+	_bends.clear()
 	for i in int(track.length) + 1:
 		_bends.append(sqrt(holds * bold / maxf(absf(track.bend(i, 9.0)), 0.0005)))
 
@@ -77,7 +89,7 @@ func drive(dt: float) -> void:
 		_due += EVERY
 		if _bends.is_empty():
 			look_ahead()
-		_plans.append([_clock + LATE] + _decide())
+		_plans.append([_clock + late] + _decide())
 	while _plans and _plans[0][0] <= _clock:
 		var now: Array = _plans.pop_front()
 		car.steer = now[1]
@@ -116,10 +128,10 @@ func _decide() -> Array:
 	var sliding := absf(m.drift_angle) > 0.14
 	var off := (going if sliding else car.forward()).angle_to(goal) - (m.ay / maxf(speed, 4.0) * 0.35 if sliding else m.yaw_rate * 0.16) # where it will be going in a moment
 	# How fast may it be here, so that it can still slow down for all that is in sight?
-	var brakes := false
+	var brakes := speed > most
 	var s := 0.0
 	while s < SEES: # they know that they are late, and do not count on the last bit of the brakes
-		if speed > sqrt(pow(_at(_bends, u + s), 2.0) + 2.0 * stops * 0.8 * maxf(s - speed * LATE, 0.0)):
+		if speed > sqrt(pow(_at(_bends, u + s), 2.0) + 2.0 * stops * 0.8 * maxf(s - speed * late, 0.0)):
 			brakes = true
 			break
 		s += 3.0
@@ -127,7 +139,7 @@ func _decide() -> Array:
 	var steer := clampf(off * 3.0, -1.0, 1.0) if stick else signf(off) * float(absf(off) > 0.03 and absf(off) * 5.0 > tap)
 	var gas := not brakes
 	# Tight ones: the handbrake, once, with the wheel turned in.
-	var now := u + speed * LATE
+	var now := u + speed * late
 	var turn := track.heading(now).angle_to(track.heading(now + 16.0))
 	if flicks and absf(turn) > 0.75 and absf(track.heading(now).angle_to(track.heading(now + 5.0))) > 0.3 and speed > 7.0 and not sliding and _clock - _pulled > 2.5:
 		_pulled = _clock
@@ -155,14 +167,14 @@ func _goal(speed: float) -> Vector2:
 	var from := car.at()
 	var far := 7.0 + speed * 0.55
 	while far > 7.0:
-		var to := track.at(u + far)
+		var to := track.beside(u + far, aside) if aside else track.at(u + far)
 		var free := true
 		for i in range(1, 4):
 			free = free and car.plan.edge(from.lerp(to, i * 0.25), car.level) < -1.2
 		if free:
 			break
 		far -= 2.0
-	return track.at(u + far) - from
+	return (track.beside(u + far, aside) if aside else track.at(u + far)) - from
 
 
 ## Back and forth out of a snowbank, as the game tells people to.

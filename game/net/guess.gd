@@ -55,7 +55,7 @@ func _forget() -> void:
 
 
 func _ahead(now: float) -> float:
-	var age := maxf(now - last.time, 0.0)
+	var age := maxf(now - last.time, -0.1) # below 0 if the server is so near that its news is ahead of the last step here
 	return age if age < FURTHEST else FURTHEST + 0.25 * (1.0 - exp(-(age - FURTHEST) * 4.0)) # then it rolls to a stop
 
 

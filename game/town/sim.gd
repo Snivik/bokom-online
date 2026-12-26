@@ -11,6 +11,7 @@ var cars: Array[FreeCar] = [] # everything with a driver
 var drivers: Array[Rival] = [] # the computer's drivers among them
 var traffic: Traffic
 var snow: Snow # on the roads: it changes under everybody's wheels
+var racers: Racers # who race about the town at night; null where somebody else's computer drives them
 var autopilot: Traffic.Car # drives the first car, when you let it
 var friends: Array[Friend] = [] # those whose cars are driven on other computers
 var shared := 0.0 # the time all computers in one game agree on
@@ -57,6 +58,8 @@ func step() -> void:
 			traffic.think_for(autopilot, cars[0])
 		traffic.move(autopilot, TICK)
 		cars[0].tow(autopilot.where, autopilot.forward(), autopilot.speed, TICK)
+	if racers:
+		racers.tick(TICK)
 	for driver in drivers:
 		driver.traffic = traffic
 		driver.think(TICK, cars)

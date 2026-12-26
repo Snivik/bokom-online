@@ -37,6 +37,8 @@ The game opens with a menu:
 | **Drift contest** | 90 seconds in the supermarket car park. Long, fast slides score, lamp posts count double, and changing sides without straightening counts more. The tail may touch the snow, a nose in it takes the points back |
 | **With friends** | Join a server and drive around together, see [docs/multiplayer.md](docs/multiplayer.md) |
 
+**Street racers:** in free roam a few locals race about, with their names above their cars. Honk near one and they take it up. Catch them, pass them and stay in front for 3 seconds, and they honk with respect. If they get away, it is over, until you meet them again.
+
 In an event, the phone on the dashboard shows the way. Best results are kept on your computer.
 
 ![A bend on the rally stage, lit by a flare](docs/images/rally-stage.jpg)
@@ -50,6 +52,7 @@ In an event, the phone on the dashboard shows the way. Best results are kept on 
 | Heater warmer, cooler (off, low, high) | U, H | D-pad right, left |
 | Wipers faster, slower | E, Q | D-pad up, down |
 | Washer fluid | F | L1 |
+| Horn | G | L3 |
 | Look around | Mouse | Right stick |
 | Map | M | Select / View |
 | Back on the road (costs 6 seconds) | R | Y |

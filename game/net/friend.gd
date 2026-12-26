@@ -13,7 +13,6 @@ var kind := "2105"
 var paint := 0
 var car: FreeCar
 var guess := Guess.new()
-var far := 0.0 # metres to me, for the name above the car
 var _put := Vector2.ZERO # where the last step left the car
 var _going := Vector2.ZERO
 var _spin := 0.0
@@ -126,4 +125,5 @@ static func state_of(it: FreeCar, now: float) -> Wire.State:
 	s.level = it.level
 	s.braking = it.brakes > 0.1
 	s.handbrake = it.handbrake
+	s.signals = it.signals
 	return s

@@ -8,6 +8,10 @@ const MASS := CarModel.MASS
 const INERTIA := CarModel.YAW_INERTIA
 const HALF_LONG := 2.15
 const HALF_WIDE := 0.85
+const HORN := 1 # what `signals` is made of
+const FLASH := 2
+const LEFT := 4
+const RIGHT := 8
 const DUG_OUT := 6.0 # seconds it costs to be put back on the road, a bit more than rocking out well
 
 var plan: TownPlan
@@ -20,6 +24,7 @@ var steer := 0.0 # -1 left to 1 right
 var gas := 0.0
 var brakes := 0.0
 var handbrake := false
+var signals := 0 # horn, flashing headlamps and indicators, as long as each is on
 var analog := false # true for a stick or a computer, which need no smoothing
 
 var reversing := false
@@ -157,6 +162,7 @@ func mirror(to: Vector2, yaw: float, velocity: Vector2, turning: float, news: Wi
 	steer = news.steer
 	brakes = float(news.braking)
 	handbrake = news.handbrake
+	signals = news.signals
 	rolled += ahead * dt
 	_climb()
 	_tread()

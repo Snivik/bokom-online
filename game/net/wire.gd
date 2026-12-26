@@ -9,9 +9,9 @@ const PORT := 24640 # UDP, and TCP for those whose provider cuts UDP
 const LOBBY_PORT := 24650
 
 enum {HELLO = 1, STATE, PING, PICK_MAP, HIT, # from a game; HIT also from a server
-	WELCOME = 10, REFUSED, JOINED, LEFT, WORLD, PONG, MOVING, CHOOSER, SNOW} # from a server
+	WELCOME = 10, REFUSED, JOINED, LEFT, WORLD, PONG, MOVING, CHOOSER, SNOW, CHASE} # from a server
 
-const CAR := 23 # bytes of a player's car
+const CAR := 24 # bytes of a player's car, or a street racer's
 const TRAFFIC := 20
 const LONGEST := 4096 # no message is longer
 const REACH := 60000.0 # metres from the middle of a map: further away is nonsense
@@ -33,6 +33,7 @@ class State:
 	var level := 0
 	var braking := false
 	var handbrake := false
+	var signals := 0 # of FreeCar: horn, lamps and indicators
 	var loose := false # a car of the traffic that was knocked out of its lane
 	var life := 0 # traffic: changes when the car starts again somewhere else, so that nobody sees it fly there
 
@@ -142,6 +143,7 @@ static func _car(out: PackedByteArray, from: int, s: State) -> void:
 	out.encode_u16(from + 19, _clock(s.time))
 	out[from + 21] = s.id
 	out[from + 22] = clampi(roundi(s.revs / 56.0), 0, 127) | int(s.pulls) << 7
+	out[from + 23] = s.signals & 15
 
 
 static func _read_car(from: PackedByteArray, i: int, about: float) -> State:
@@ -153,6 +155,7 @@ static func _read_car(from: PackedByteArray, i: int, about: float) -> State:
 	s.id = from[i + 21]
 	s.revs = (from[i + 22] & 127) * 56.0
 	s.pulls = from[i + 22] & 128 != 0
+	s.signals = from[i + 23] & 15
 	return s
 
 
@@ -188,7 +191,7 @@ static func world(time: float, players: Array[State], traffic: Array[State], wit
 	for s in traffic:
 		_pack(out, i, s)
 		out.encode_u16(i + 17, s.id)
-		out[i + 19] = 0
+		out[i + 19] = s.signals
 		i += TRAFFIC
 	return out
 
@@ -214,6 +217,7 @@ static func read_world(packet: PackedByteArray) -> Array:
 		var s := State.new()
 		_unpack(packet, i, s)
 		s.id = packet.decode_u16(i + 17)
+		s.signals = packet[i + 19] & 15
 		s.time = time
 		traffic.append(s)
 		i += TRAFFIC
@@ -293,6 +297,21 @@ static func read_hit(packet: PackedByteArray) -> Array:
 	if not impulse.is_finite() or not is_finite(spin) or impulse.length() > 1e6 or absf(spin) > 1e7:
 		return []
 	return [packet[1], impulse, spin]
+
+
+## How the chase after a street racer goes: who, a state of Pursuit, metres that they are ahead, and how far it
+## is settled, from 0 to 1.
+static func chase(who: int, state_now: int, gap: float, progress: float) -> PackedByteArray:
+	var out := PackedByteArray([CHASE, who, state_now, 0, 0, roundi(clampf(progress, 0.0, 1.0) * 255.0)])
+	out.encode_s16(3, clampi(roundi(gap * 10.0), -32767, 32767))
+	return out
+
+
+## The same as a list, or nothing if it makes no sense.
+static func read_chase(packet: PackedByteArray) -> Array:
+	if packet.size() != 6 or packet[1] >= Racer.CAST.size() or packet[2] > Pursuit.OFF:
+		return []
+	return [packet[1], packet[2], packet.decode_s16(3) / 10.0, packet[5] / 255.0]
 
 
 static func pong(theirs: int, time: float) -> PackedByteArray:

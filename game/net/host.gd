@@ -10,6 +10,9 @@ extends Node
 const WORLDS := 30.0 # messages a second to each player
 const TRAFFIC_EVERY := 3 # only every so many of them has the traffic
 const SILENCE := 8.0 # seconds without a word until somebody is gone
+const CHASES := 6 # how often somebody who chases a racer hears how it goes: in every so many of them
+const NEAR := 150.0 # metres: racers further away are told as rarely as the traffic
+const FAR_OFF := 18.0 # metres further that they hear a horn from: who honks sees things a moment late
 const GROUPS := 4 # streets can be full around this many places at once
 
 
@@ -24,6 +27,8 @@ class Player:
 	var states := 0 # this second
 	var hits := 0 # this second
 	var snow := SharedSnow.new()
+	var person: Racers.Person # for the street racers, once they are on a street
+	var beaten: PackedInt32Array
 
 
 var map_id := GameMap.DEFAULT
@@ -118,6 +123,9 @@ func _open(which: String) -> bool:
 	traffic.clear()
 	_yaws.resize(traffic.cars.size())
 	sim = Sim.new(plan, traffic)
+	sim.racers = Racers.new(sim, randi())
+	sim.racers.on = true
+	sim.racers.news.connect(_chase_news)
 	ready_to_play = true
 	return true
 
@@ -255,6 +263,7 @@ func _hello(who: int, said: Dictionary) -> void:
 	player.heard = time
 	link.tell(who, Wire.talk(Wire.WELCOME, {"id": player.id, "name": title, "you": player.name, "map": map_id, "max": most, "slots": traffic.slots, "time": time,
 		"players": players.values().map(_about), "keep_map": keep_map}), true)
+	player.beaten = Racers.tallies(said.get("beaten"))
 	_tell_all(Wire.talk(Wire.JOINED, _about(player)))
 	players[who] = player
 	sim.friends.append(player.friend)
@@ -282,6 +291,10 @@ func _moved(player: Player, packet: PackedByteArray) -> void:
 	var first := not player.friend.is_here()
 	player.friend.news(s, time)
 	player.fresh = true
+	if first:
+		player.person = sim.racers.add(player.friend.car)
+		player.person.beaten = player.beaten
+		player.person.far_off = FAR_OFF
 	if first or player.friend.guess.jumped:
 		traffic.watchers = [[s.at, player.friend.car.forward()]] if traffic.watchers.is_empty() else traffic.watchers
 		traffic.arrive(s.at)
@@ -295,6 +308,8 @@ func _gone(who: int) -> void:
 	players.erase(who)
 	sim.friends.erase(player.friend)
 	sim.cars.erase(player.friend.car)
+	if player.person:
+		sim.racers.remove(player.person)
 	_tell_all(Wire.talk(Wire.LEFT, {"id": player.id}))
 	_tell_chooser()
 	if players.is_empty():
@@ -321,6 +336,11 @@ func _hit(player: Player, packet: PackedByteArray) -> void:
 	var said := Wire.read_hit(packet)
 	if not said or player.hits > 60 or not player.friend.is_here():
 		return
+	if SharedRacers.is_one(said[0]):
+		var racer := sim.racers.cast[said[0] - SharedRacers.FIRST]
+		if racer.out:
+			player.friend.hit_me(said[1], said[2], racer.car)
+		return
 	for who: int in players:
 		var other: Player = players[who]
 		if other.id == said[0] and other != player and other.friend.is_here() and other.friend.car.at().distance_to(player.friend.car.at()) < Friend.NEAR * 1.5:
@@ -332,8 +352,40 @@ func _tell_all(packet: PackedByteArray) -> void:
 		link.tell(who, packet, true)
 
 
+## A chase began or ended.
+func _chase_news(person: Racers.Person, chase: Pursuit) -> void:
+	for player: Player in players.values():
+		if player.person == person:
+			link.tell(player.line, Wire.chase(chase.racer.who, chase.state, chase.gap, chase.progress()), true)
+
+
+## The street racers, as cars like those of the players.
+func _racing() -> Array[Wire.State]:
+	var found: Array[Wire.State] = []
+	for racer in sim.racers.cast:
+		if racer.out:
+			var s := Friend.state_of(racer.car, sim.shared)
+			s.id = SharedRacers.FIRST + racer.who
+			found.append(s)
+	return found
+
+
+## What the car of a player gave a racer, and the other way round, is worked out here as well as over there.
+func _tell_hits(player: Player) -> void:
+	var dealt := player.friend.dealt()
+	if dealt.is_empty():
+		return
+	var nearest: Racer
+	for racer in sim.racers.cast:
+		if racer.out and (not nearest or racer.car.at().distance_to(player.friend.car.at()) < nearest.car.at().distance_to(player.friend.car.at())):
+			nearest = racer
+	if nearest:
+		link.tell(player.line, Wire.hit(SharedRacers.FIRST + nearest.who, dealt[0], dealt[1]), true)
+
+
 func _tell_world() -> void:
 	_worlds += 1
+	var racing := _racing()
 	var with_traffic := _worlds % TRAFFIC_EVERY == 0
 	var streets: Array[Wire.State] = []
 	if with_traffic:
@@ -343,6 +395,14 @@ func _tell_world() -> void:
 		for other: Player in players.values():
 			if other != player and other.fresh:
 				others.append(other.friend.guess.last)
+		for s in racing:
+			var far := s.at.distance_to(player.friend.car.at())
+			if far < NEAR or (with_traffic and far < traffic.reach + 80.0):
+				others.append(s)
+		_tell_hits(player)
+		if _worlds % CHASES == 0 and player.person and player.person.chase:
+			var chase := player.person.chase
+			link.tell(player.line, Wire.chase(chase.racer.who, chase.state, chase.gap, chase.progress()))
 		var around: Array[Wire.State] = []
 		if with_traffic and player.friend.is_here():
 			var here := player.friend.car.at()
@@ -381,6 +441,7 @@ func _streets() -> Array[Wire.State]:
 		s.braking = car.braking
 		s.loose = car.loose
 		s.life = car.life
+		s.signals = FreeCar.HORN if car.is_honking() else 0
 		found.append(s)
 	return found
 

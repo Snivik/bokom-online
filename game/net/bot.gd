@@ -11,6 +11,7 @@ var sim: Sim
 var traffic: Traffic
 var car: FreeCar
 var others := {} # id -> Friend
+var racers: SharedRacers
 var id := 0
 var refused := ""
 var welcome := {}
@@ -31,6 +32,7 @@ func _init(on: TownPlan, called: String, start: Vector2, dice := 1) -> void:
 	traffic.setup(plan, 1, start, dice)
 	traffic.awake = 0
 	sim = Sim.new(plan, traffic)
+	racers = SharedRacers.new(sim)
 	car = FreeCar.new(plan)
 	sim.cars.append(car)
 	var places := [] # where on the streets a car can begin
@@ -86,6 +88,8 @@ func _heard(_who: int, packet: PackedByteArray) -> void:
 			var hit := Wire.read_hit(packet)
 			if hit and others.has(hit[0]):
 				others[hit[0]].hit_me(hit[1], hit[2], car)
+			elif hit:
+				racers.hit(hit[0], hit[1], hit[2], car)
 		Wire.PONG:
 			time.answer(packet)
 		Wire.SNOW:
@@ -95,6 +99,8 @@ func _heard(_who: int, packet: PackedByteArray) -> void:
 			for s: Wire.State in found[1]:
 				if others.has(s.id):
 					others[s.id].news(s, time.now())
+				elif SharedRacers.is_one(s.id):
+					racers.news(s, time.now())
 			if found[2] != null:
 				cars.clear()
 				for s: Wire.State in found[2]:
@@ -107,6 +113,7 @@ func tick(delta: float) -> void:
 	if question:
 		link.tell(1, question)
 	sim.shared = time.now() - (sim._left + delta)
+	racers.sweep(time.now())
 	var before := {}
 	for one: Friend in others.values():
 		if one.is_here():

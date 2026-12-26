@@ -3,7 +3,7 @@
 Built on 2026-12-25. A server runs in Frankfurt at `45.151.74.128` (EDIS, Debian 13, one core, 4 GB), rented by the owner, called "Котаны". Tested there with 8 pretend players from the owner's Mac. Not yet tried between real people.
 
 ## What a player does
-**With friends** in the menu lists the open servers. Choose one, type an address, or open a server on your own computer for friends in the same network. Whoever has been on a server longest can pick another map from the pause menu, and everybody comes along. Only cars are shared: where they are, how they move and how their engines turn. Glass, heater, radio and weather stay on each computer.
+**With friends** in the menu lists the open servers. Choose one, type an address, or open a server on your own computer for friends in the same network. Whoever has been on a server longest can pick another map from the pause menu, and everybody comes along. Only cars are shared: where they are, how they move, how their engines turn, and their horns and indicators. Glass, heater, radio and weather stay on each computer.
 
 ## The parts
 | Part | Where | Does |
@@ -13,6 +13,7 @@ Built on 2026-12-25. A server runs in Frankfurt at `45.151.74.128` (EDIS, Debian
 | Player | `game/net/online.gd` | Joins, keeps the server's clock, sends the own car 30 times a second |
 | Others | `game/net/friend.gd`, `guess.gd` | Shows friends where they are *now*, worked out from news that is a little old |
 | Traffic | `game/net/shared_traffic.gd` | Shows the server's cars in place of the own ones, motorcades and snow ploughs too |
+| Street racers | `game/net/shared_racers.gd` | Shows the server's racers as if they were friends, with ids from 240 on |
 | Snow | `game/net/shared_snow.gd` | Tells each player how the snow lies around him |
 | Line | `game/net/link.gd` | UDP first. If nothing comes through in 4 s, a web socket on the same port number, and so on in turn |
 | Words | `game/net/wire.gd` | Every message as bytes. Raise `PROTOCOL` when one changes |
@@ -23,6 +24,7 @@ Built on 2026-12-25. A server runs in Frankfurt at `45.151.74.128` (EDIS, Debian
 - What comes from others is never trusted: sizes, numbers and names are checked in `wire.gd`, and the server drops who sends too much.
 - The clock comes from the quickest answers (`net_clock.gd`). Never add up frame times instead: a slow computer would fall behind.
 - Every computer works out the snow by itself, from the same clock and the same cars. The server only sends rows of road that do not lie as usual: first those a player comes near, then all within 160 m in turn, about one a minute each. So whoever joins late sees what the ploughs did before, and small differences do not grow.
+- The street racers live on the server, with the same code as in single player (`town/racers.gd`), so everybody meets the same ones. The horn is one bit in the news of a car. The server hears it, decides that a chase begins, who is ahead and how it ends, and tells that player six times a second (`CHASE`, 6 bytes). It judges by where it guesses the player is *now*, just as the player sees the racer now, so 200 ms of delay make no difference: both show the same gap to within about 2 m. Several players can chase the same racer. Whoever passes first gets the respect. How often somebody has beaten whom stays on their own computer, and the server takes their word for it.
 - Snowbanks need no messages. A friend's car is where its own computer says, and yours works out from that how deep its nose is, what flies up and what hollow stays (`Snowbank.look`, `Dents`). Whoever joins late does not see hollows that were dug before. If you run into a friend who is stuck, the hit is told like any other, and their computer sets them free.
 - The line must not leave out positions after one slow moment. ENet does that by itself for several seconds; `throttle_configure` in `link.gd` stops it.
 - When news arrives, `Guess` must compare both places at the same moment. Comparing with the next one showed everybody 0.6 m behind at 72 km/h.

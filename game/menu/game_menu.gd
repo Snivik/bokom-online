@@ -81,7 +81,7 @@ func open(which: String, again := false) -> void:
 	match which:
 		"main":
 			var map: GameMap = game.plan.map
-			_button("Free roam", func() -> void: _start("roam"), map.data.get("about", ""))
+			_button("Free roam", func() -> void: _start("roam"), map.data.get("about", "") + ("     Raced and passed: " + game.racers.respect() if game.racers.respect() else ""))
 			for event in map.events:
 				var best: float = game.records.best(Records.key(map.id, event.id))
 				var known := "" if is_nan(best) else ("     Best: %s" % (("%d points" % best) if event.type == "drift" else Look.time(best)))
@@ -314,6 +314,8 @@ func _paint() -> void:
 			Look.write(_picture, Vector2(110, 330), online.title if online and online.inside else "PAUSED", 120 if not online else 84, Look.PALE, 0.0, true)
 			if online and online.inside:
 				Look.write(_picture, Vector2(114, 382), "%d of %d here     %d ms by %s" % [online.friends.size() + 1, online.most, roundi(online.time.delay * 1000.0), online.link.way], 30, Look.LAMP)
+			elif game.racers.respect():
+				Look.write(_picture, Vector2(114, 382), "Raced and passed: " + game.racers.respect(), 30, Look.LAMP)
 		"results":
 			Look.write(_picture, Vector2(110, 230), results.title, 120, Look.PALE, 0.0, true)
 			Look.write(_picture, Vector2(114, 282), results.line, 30, Look.LAMP)

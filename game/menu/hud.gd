@@ -9,7 +9,8 @@ var map := TownMap.new()
 var rows: Array = [] # [label, value, colour], top left
 var note := {} # the next turn: way (-1 left, 1 right), grade (1 tight to 6 fast), far
 var big := ""
-var tags: Array = [] # names over the cars of others: [place on the window, name, strength, paint]
+var tags: Array = [] # names over the cars of others: [place on the window, name, strength, colour, a few small words]
+var chase := {} # after a street racer: name, gap in metres (below 0 they are behind), state of Pursuit, progress
 var controls_shown := false
 var map_shown := false
 
@@ -51,6 +52,7 @@ func hear(place: String, title: String) -> void:
 func clear() -> void:
 	rows = []
 	note = {}
+	chase = {}
 	big = ""
 	_left = 0.0
 	show_map(false)
@@ -80,11 +82,15 @@ func _paint() -> void:
 	for tag: Array in tags:
 		var over: Vector2 = tag[0] / scale_by
 		Look.write(_panel, over, tag[1], 22, Color(Look.PALE, tag[2]), 0.5)
+		if tag[4]:
+			Look.write(_panel, over + Vector2(0, -26), tag[4], 18, Color(Look.LAMP, tag[2]), 0.5)
 	var y := 92.0
 	for row: Array in rows:
 		Look.write(_panel, Vector2(56, y - 34), row[0], 21, Look.DIM)
 		Look.write(_panel, Vector2(56, y + 14), row[1], 50, row[2] if row.size() > 2 else Look.PALE, 0.0, true)
 		y += 92.0
+	if chase:
+		_paint_chase(Vector2(wide * 0.5, 74))
 	if note:
 		_paint_note(Vector2(wide * 0.5, 128))
 	if big:
@@ -106,6 +112,19 @@ func _paint() -> void:
 			Look.write(_panel, at, _controls[i][0], 23, Look.LAMP)
 			Look.write(_panel, at + Vector2(270, 0), _controls[i][1], 25, Look.PALE)
 			Look.write(_panel, at + Vector2(804, 0), _controls[i][2], 21, Look.DIM, 1.0)
+
+
+## Who, how far, and a line that fills up while the player is ahead.
+func _paint_chase(at: Vector2) -> void:
+	var ahead: bool = chase.gap < -1.5
+	Look.write(_panel, at, chase.name, 24, Look.DIM, 0.5)
+	var words := "%d m" % roundi(absf(chase.gap))
+	Look.write(_panel, at + Vector2(0, 42), words, 42, Look.LAMP if ahead and chase.state == Pursuit.ON else Look.PALE, 0.5, true)
+	if ahead or chase.state == Pursuit.COMES:
+		Look.write(_panel, at + Vector2(0, 68), "behind you", 20, Look.DIM, 0.5)
+	if chase.progress > 0.0:
+		_panel.draw_rect(Rect2(at.x - 80.0, at.y + 80.0, 160.0, 4.0), Color(Look.PALE, 0.18))
+		_panel.draw_rect(Rect2(at.x - 80.0, at.y + 80.0, 160.0 * chase.progress, 4.0), Look.LAMP)
 
 
 ## A bent arrow like the ones a co-driver would draw, with how tight it is.

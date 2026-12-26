@@ -23,54 +23,10 @@ class Line:
 
 
 static func plan_line(plan: TownPlan, route: Track) -> Line:
-	var made := Line.new()
-	made.track = route
-	# Pull the line tight like a rubber band, but keep it off the snowbanks.
-	var points := Track.even(route.points, route.closed, 4.0).points
-	var n := points.size()
-	var on := plan.trace_points(points)
-	on.resize(n) # all 0 where no road runs over another
-	var along := PackedFloat32Array() # where on the route each point is, on real streets
-	for i in n:
-		along.append(i * 4.0)
-	for loop in 261:
-		if plan.network and loop % 10 == 0:
-			# The oncoming half of a wide road may be open at a junction, but it is not a short cut.
-			for i in n - 1:
-				var spot := route.locate(points[i], along[i], 24.0)
-				along[i] = spot.x
-				var room := maxf(plan.kind_at(route.at(spot.x), on[i]).half, 4.5) - 1.4
-				if absf(spot.y) > room and absf(spot.y) < room + 6.0:
-					points[i] = route.beside(spot.x, clampf(spot.y, -room, room))
-			if route.closed:
-				points[n - 1] = points[0]
-		for i in (n - 1 if route.closed else n):
-			if not route.closed and (i == 0 or i == n - 1):
-				continue
-			var before := points[i - 1] if i > 0 else points[n - 2]
-			var after := points[i + 1]
-			var p := points[i].lerp((before + after) * 0.5, 0.9)
-			# Never step into the snow: islands are thin, and the line would slip through.
-			var deep := plan.edge(p, on[i]) + DEEPEST
-			if deep > 0.0:
-				p -= plan.outward(p, on[i]) * deep
-				if plan.edge(p, on[i]) + DEEPEST > 0.2 or p.distance_to(points[i]) > 1.2:
-					p = points[i]
-			points[i] = p
-		if route.closed:
-			points[n - 1] = points[0]
-	made.line = plan.trace(Track.even(points, route.closed, 3.0))
-	var line := made.line
-	var count := line.points.size() - 1
-	made.speeds.resize(count)
-	var ground := Snow.new(plan)
-	for i in count:
-		made.speeds[i] = minf(TOP, sqrt(ground.grip(line.points[i], line.level(i * line.step)) * 9.81 * HOLDS / maxf(absf(line.bend(i * line.step, 9.0)), 0.0004)))
-	# Slow down early enough: work backwards from every bend.
-	for i in range(count * (2 if route.closed else 1) - 2, -1, -1):
-		var next := made.speeds[(i + 1) % count]
-		made.speeds[i % count] = minf(made.speeds[i % count], sqrt(next * next + 2.0 * STOPS * line.step))
-	return made
+	var maker := LineMaker.new(plan, route)
+	while not maker.work(100000):
+		pass
+	return maker.made
 
 
 var car: FreeCar
@@ -114,7 +70,8 @@ func _init(drives: FreeCar, along: Line, how_good := 1.0, out: Line = null) -> v
 	then = along if out else null
 	skill = how_good
 	car.analog = true
-	u = line.line.locate(car.at()).x
+	if line:
+		u = line.line.locate(car.at()).x
 
 
 ## Metres driven since the start, for comparing cars.
@@ -150,30 +107,16 @@ func think(dt: float, others: Array[FreeCar]) -> void:
 	if car.held:
 		car.gas = 0.35 + 0.35 * sin(u + Time.get_ticks_msec() * 0.006 * skill)
 		return
-	# Somebody slower in the way? Go round on the side with more room.
-	var want := 0.0
-	for other in others:
-		if other != car and absf(other.high - car.high) < 3.0:
-			want = _round(other.at(), other.model.velocity(), Vector2(Bump.HALF_LONG, Bump.HALF_WIDE), want)
-	if traffic:
-		for other in traffic.cars:
-			if other.out and absf(other.high - car.high) < 3.0:
-				want = _round(other.where, other.velocity, other.half, want)
-	var behind := INF
-	if traffic and _is_behind_ploughs():
-		var found := _slip(others)
-		want = found.x
-		behind = found.y
-	if then: # in single file: wait for the one in front instead
-		want = 0.0
-		behind = _behind(others)
+	var clear := _look_out(others)
+	var want := clear.x
+	var behind := clear.y
 	aside = move_toward(aside, want, since * (4.0 if want != 0.0 else 1.5))
 	var goal := _goal(5.5 + speed * 0.52) - car.at()
 	var sliding := absf(car.model.drift_angle) > 0.14
 	var angle := car.forward().angle_to(goal)
 	if sliding: # what counts now is where the car goes, not where it points
 		angle = car.model.velocity().angle_to(goal) - car.model.ay / maxf(speed, 4.0) * 0.2
-	var allowed := line.speed_at(u + speed * 0.12) * skill * pace
+	var allowed := _allowed(speed)
 	if absf(aside) > 0.5:
 		allowed = minf(allowed, line.speed_at(u) * skill)
 	if behind < allowed:
@@ -213,6 +156,29 @@ func think(dt: float, others: Array[FreeCar]) -> void:
 		stuck = 0.0
 		backing = 1.5 + _tries
 		_tries = mini(_tries + 1, 3)
+
+
+## How fast the road and its own courage let it go.
+func _allowed(speed: float) -> float:
+	return line.speed_at(u + speed * 0.12) * skill * pace
+
+
+## Somebody in the way? How many metres off the line to drive, and how fast behind whoever cannot be passed.
+func _look_out(others: Array[FreeCar]) -> Vector2:
+	if then: # in single file: wait for the one in front
+		return Vector2(0.0, _behind(others))
+	if traffic and _is_behind_ploughs():
+		return _slip(others)
+	# Go round on the side with more room.
+	var want := 0.0
+	for other in others:
+		if other != car and absf(other.high - car.high) < 3.0:
+			want = _round(other.at(), other.model.velocity(), Vector2(Bump.HALF_LONG, Bump.HALF_WIDE), want)
+	if traffic:
+		for other in traffic.cars:
+			if other.out and absf(other.high - car.high) < 3.0:
+				want = _round(other.where, other.velocity, other.half, want)
+	return Vector2(want, INF)
 
 
 ## The furthest point of the line that it can head for without cutting through the snow on the inside.
@@ -287,10 +253,15 @@ func _round(there: Vector2, moving: Vector2, half: Vector2, otherwise: float) ->
 	return spot.y + (-gap if plan_room(spot.x, spot.y - gap) > plan_room(spot.x, spot.y + gap) else gap)
 
 
+## Is somebody on a road that this one could get to, and not on a bridge over it or under it?
+func _is_level(_there: Vector2, high: float) -> bool:
+	return absf(high - car.high) < 3.0
+
+
 ## Is there a snow plough ahead that will have to be passed?
 func _is_behind_ploughs() -> bool:
 	return traffic.cars.any(func(other: Traffic.Car) -> bool:
-		if other.blade == 0.0 or not other.out or absf(other.high - car.high) > 3.0:
+		if other.blade == 0.0 or not other.out or not _is_level(other.where, other.high):
 			return false
 		var ahead := (other.where - car.at()).dot(car.forward())
 		return ahead > -9.0 and ahead < 75.0 and other.where.distance_to(car.at()) < 90.0)
@@ -306,10 +277,10 @@ func _slip(others: Array[FreeCar]) -> Vector2:
 	var mine := track.locate(car.at(), u, 20.0).y
 	var blocks := [] # each: metres on, metres off the line, its speed, how near it may be along and across
 	for other in traffic.cars:
-		if other.out and absf(other.high - car.high) < 3.0 and other.where.distance_to(car.at()) < 90.0:
+		if other.out and other.where.distance_to(car.at()) < 90.0 and _is_level(other.where, other.high):
 			_mark(blocks, other.where, other.velocity, other.half + Vector2(LONG, WIDE))
 	for other in others:
-		if other != car and absf(other.high - car.high) < 3.0 and other.at().distance_to(car.at()) < 40.0:
+		if other != car and other.at().distance_to(car.at()) < 40.0 and _is_level(other.at(), other.high):
 			_mark(blocks, other.at(), other.model.velocity(), Vector2(Bump.HALF_LONG, Bump.HALF_WIDE + WIDE))
 	var here := INF # how fast it may go as long as it is still behind somebody
 	for block: Array in blocks:

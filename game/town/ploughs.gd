@@ -202,6 +202,7 @@ func _go_on() -> void:
 	if next.track.length - spots[0].x < 200.0:
 		return
 	way = next
+	_trail.resize(way.liked.size())
 	for k in _many:
 		cars[k].u = spots[k].x
 		cars[k].d = spots[k].y

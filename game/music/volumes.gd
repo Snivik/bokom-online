@@ -17,7 +17,7 @@ const LIST := [
 	["engine", "Engine", "Your own.", -9.0],
 	["road", "Tyres and road", "Rolling, wind, and tyres going sideways.", -6.0],
 	["knocks", "Knocks and slush", "Walls, holes in the road, and slush against the car.", -7.0],
-	["inside", "Inside the car", "Heater, wipers, coins, and the signals before a race.", -6.0],
+	["inside", "Inside the car", "Your horn, heater, wipers, coins, and the signals before a race.", -6.0],
 	["others", "Other cars", "Engines, sirens, horns and snow ploughs.", -6.0],
 ]
 

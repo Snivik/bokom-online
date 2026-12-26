@@ -24,9 +24,7 @@ run wake "$GODOT" --headless --path game -s res://tests/wake_test.gd & pids="$pi
 for part in shake hiss; do
 	run "$part" "$GODOT" --headless --fixed-fps 60 --path game -s res://tests/comfort_test.gd -- "$part" & pids="$pids $!"
 done
-for part in text game; do
-	run "music-$part" "$GODOT" --headless --path game -s res://tests/music_test.gd -- "$part" & pids="$pids $!"
-done
+run music-text "$GODOT" --headless --path game -s res://tests/music_test.gd -- text & pids="$pids $!"
 run controls "$GODOT" --headless --fixed-fps 60 --path game -s res://tests/controls_test.gd & pids="$pids $!"
 for part in roads slides keen crashes rivals; do
 	run "$part" "$GODOT" --headless --path game -s res://tests/drive_test.gd -- "$part" & pids="$pids $!"
@@ -43,6 +41,7 @@ for map in game/maps/*/; do
 		run "ploughs-$map-${part%% *}" "$GODOT" --headless --path game -s res://tests/plough_test.gd -- "$map" $part & pids="$pids $!"
 	done
 	run "traffic-$map" "$GODOT" --headless --path game -s res://tests/traffic_test.gd -- "$map" & pids="$pids $!"
+	run "racers-$map" "$GODOT" --headless --path game -s res://tests/racers_test.gd -- roam "$map" & pids="$pids $!"
 	run "ride-$map" "$GODOT" --headless --path game -s res://tests/ride_test.gd -- "$map" & pids="$pids $!"
 	if [ -f "game/maps/$map/streets.json" ]; then # real streets
 		run "places-$map" "$GODOT" --headless --path game -s res://tests/places_test.gd -- "$map" & pids="$pids $!"
@@ -58,6 +57,9 @@ for map in game/maps/*/; do
 done
 for part in race rally drift menu; do
 	run "$part" "$GODOT" --headless --path game -s res://tests/events_test.gd -- "$part" & pids="$pids $!"
+done
+for part in rules chases meet game; do
+	run "racers-$part" "$GODOT" --headless --path game -s res://tests/racers_test.gd -- "$part" & pids="$pids $!"
 done
 run lobby node --test lobby/lobby.test.mjs & pids="$pids $!"
 run maps tools/map/same.sh & pids="$pids $!"
@@ -75,7 +77,8 @@ run snow-state "$GODOT" --headless --path game -s res://tests/snow_test.gd -- st
 for part in host snow game web; do
 	run "net-$part" "$GODOT" --headless --path game -s res://tests/net_test.gd -- "$part" & pids="$pids $!"
 done
-for part in radio stereo; do
+run racers-net "$GODOT" --headless --path game -s res://tests/racers_test.gd -- net & pids="$pids $!"
+for part in game radio stereo; do
 	run "music-$part" "$GODOT" --headless --path game -s res://tests/music_test.gd -- "$part" & pids="$pids $!"
 done
 for pid in $pids; do wait "$pid" || bad=1; done

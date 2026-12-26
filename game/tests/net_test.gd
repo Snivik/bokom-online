@@ -334,6 +334,7 @@ func _host() -> void:
 func _snow() -> void:
 	port += 2
 	var host := await _open_host("cats")
+	host.sim.racers.on = false # they come when they like; racers_test.gd looks at their tracks
 	var start := GameMap.spot(host.plan.map.data.start.at)
 	var bots: Array[Bot] = [Bot.new(host.plan, "One", start, 1), Bot.new(host.plan, "Two", start, 2)]
 	for bot in bots:
@@ -351,8 +352,8 @@ func _snow() -> void:
 	for part in 2:
 		await _pass_time(host, bots, 4.0 if part == 0 else 12.0)
 		for bot in bots:
-			words.append(_snow_apart(snow, bot.sim.snow, bot.car.at()))
-	var usual := _snow_apart(snow, Snow.new(host.plan), start)
+			words.append(snow_apart(snow, bot.sim.snow, bot.car.at()))
+	var usual := snow_apart(snow, Snow.new(host.plan), start)
 	check(words.max() < 0.02 and usual > 0.1, "three computers have the same snow: at most %.1f%% of it lies differently, and it were %.0f%% if nobody told them" % [words.max() * 100.0, usual * 100.0])
 	var told := SharedSnow.new()
 	var bytes := 0
@@ -373,23 +374,11 @@ func _snow() -> void:
 	await process_frame
 
 
-## Which share of the snow that has changed near a place lies clearly differently.
-func _snow_apart(one: Snow, other: Snow, at: Vector2) -> float:
-	var different := 0
-	var cells := 0
-	for row: int in one.own_rows(at, 60.0):
-		var a := one.line(row)
-		var b := other.line(row)
-		for c in range(0, a.size(), 4):
-			different += int(maxi(maxi(absi(a[c] - b[c]), absi(a[c + 1] - b[c + 1])), absi(a[c + 2] - b[c + 2])) > 40)
-			cells += 1
-	return different / maxf(cells, 1.0)
-
-
 ## The real game without a window joins the same server as two bots.
 func _game() -> void:
 	port += 1
 	var host := await _open_host("estate")
+	host.sim.racers.on = false # the cars are counted here; racers_test.gd has the racers
 	var game := await open_game("estate")
 	game.set_process(false)
 	var start := GameMap.spot(host.plan.map.data.start.at)

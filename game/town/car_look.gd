@@ -2,10 +2,18 @@ class_name CarLook
 extends RefCounted
 ## Body, lamps and turning wheels of a car seen from outside.
 
+## Which indicators flash, and how bright. See car_lamps.gdshader.
+const BOTH := 9.0
+const LEFT := -9.0
+const RIGHT := 59.0
+
 var node := Node3D.new()
 var lamp := Vector3(0.5, 0.66, -2.0) # right-hand headlamp
 
+var flashes := false # its high beams are on
 var _tail := OmniLight3D.new()
+var _high: Node3D # what one sees of those, if it has any
+var _front := [] # where its headlamps are
 var _flash: Node3D # amber lamps on the roof of a plough, with the light they throw
 var _beat := 0.0
 var _glasses: Array # lamp glasses, brightened by `own_lamps`
@@ -47,6 +55,7 @@ func _init(town: Town, parent: Node3D, kind: String, paint: Color, plate: float,
 	town.halo(back, Color(1.0, 0.05, 0.02), 1.3, 0.8, node)
 	var working: bool = about.has("flash") # its blade and the snow before it are to be seen, not only lamps
 	town.halo(front, Color(1.0, 0.86, 0.66), 1.3 if working else 2.4, 0.8 if working else 1.5, node)
+	_front = front
 	if working:
 		_flashing(town, about.flash)
 	var beam := SpotLight3D.new()
@@ -71,6 +80,8 @@ func _init(town: Town, parent: Node3D, kind: String, paint: Color, plate: float,
 ## `level` is how bright the tail lamps are (1 driving, 2.4 braking), `rolled` metres driven.
 func show_at(place: Transform3D, level: float, rolled: float, blinkers := 0.0) -> void:
 	node.transform = place
+	if _high:
+		_high.visible = flashes
 	_tail.light_energy = (1.0 if _flash else 3.0) * level # or a whole tank of orange paint turns red
 	for glass: MeshInstance3D in _glasses:
 		glass.set_instance_shader_parameter("own_lamps", Vector3(18.0, 5.0 * level, blinkers))
@@ -78,6 +89,12 @@ func show_at(place: Transform3D, level: float, rolled: float, blinkers := 0.0) -
 		_flash.visible = fposmod(KitEscort.clock * 1.3 + _beat, 1.0) < 0.42
 	for wheel in _wheels:
 		wheel.rotation.x = fposmod(-rolled / _wheel_size, TAU)
+
+
+func add_high_beams(town: Town) -> void:
+	_high = Node3D.new()
+	node.add_child(_high)
+	town.halo(_front, Color(0.95, 0.93, 1.0), 6.0, 2.6, _high)
 
 
 func _flashing(town: Town, lamps: Array) -> void:

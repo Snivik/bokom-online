@@ -48,6 +48,7 @@ class Car:
 	var pushes := 0.0 # and how much snow it has before it, 0 to 1
 	var flashing := false # has blue lights on
 	var sway := 0.0 # of a motorcade: metres per second to the right
+	var honks := 0.0 # seconds until it is done with its horn
 	var life := 0 # goes up whenever it starts afresh somewhere
 	var high := 0.0
 	var place := Snow.Place.new() # on the roads, when it last pressed a track
@@ -86,6 +87,9 @@ class Car:
 	## From its middle to either axle.
 	func axle() -> float:
 		return half.x * 0.6
+
+	func is_honking() -> bool:
+		return honks > 0.0 and honks < 0.45
 
 	func ends() -> float: # where along its track the next one begins
 		return track.length if joining or next.is_empty() else next[4]
@@ -418,6 +422,7 @@ func tick(dt: float, others: Array, eye: Vector2) -> void:
 				_start_afresh(car, eye)
 		if not car.out:
 			continue
+		car.honks = maxf(car.honks - dt, 0.0)
 		if car.loose:
 			_slide(car, dt, eye)
 			_climb(car)

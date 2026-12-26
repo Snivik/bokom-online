@@ -46,7 +46,11 @@ func _process(_delta: float) -> void:
 			player.play(i * 0.31)
 
 
-## Higher while it comes nearer and lower once it is past.
 static func pitch(car: FreeCar, me: FreeCar) -> float:
-	var away := (car.model.velocity() - me.model.velocity()).dot((car.at() - me.at()).normalized())
-	return clampf(car.model.rpm / 3360.0 * SOUND / (SOUND + clampf(away, -90.0, 90.0)), 0.2, 2.6)
+	return clampf(car.model.rpm / 3360.0 * shift(car.at(), car.model.velocity(), me), 0.2, 2.6)
+
+
+## Higher while it comes nearer and lower once it is past.
+static func shift(there: Vector2, moving: Vector2, me: FreeCar) -> float:
+	var away := (moving - me.model.velocity()).dot((there - me.at()).normalized())
+	return SOUND / (SOUND + clampf(away, -90.0, 90.0))

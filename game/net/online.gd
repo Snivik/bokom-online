@@ -23,6 +23,7 @@ var my_name := ""
 var most := 0
 var chooser := 0 # who may pick the map
 var friends := {} # id -> Friend
+var racers: SharedRacers
 var inside := false
 var been_inside := false
 var time := NetClock.new()
@@ -40,6 +41,7 @@ static func paint_of(name: String) -> int:
 
 func join(on: Node3D, to: String, at_port: int) -> void:
 	game = on
+	racers = SharedRacers.new(game.sim)
 	address = to
 	port = at_port
 	if _key.is_empty():
@@ -58,7 +60,7 @@ func now() -> float:
 func _hello(_who: int) -> void:
 	_heard = 0.0
 	time.start_again()
-	link.tell(1, Wire.talk(Wire.HELLO, {"protocol": Wire.PROTOCOL, "name": my_name, "paint": paint_of(my_name), "map": game.plan.map.id, "chart": Wire.chart_of(game.plan.map), "key": _key}), true)
+	link.tell(1, Wire.talk(Wire.HELLO, {"protocol": Wire.PROTOCOL, "name": my_name, "paint": paint_of(my_name), "map": game.plan.map.id, "chart": Wire.chart_of(game.plan.map), "key": _key, "beaten": Array(game.racers.beaten)}), true)
 
 
 ## Before the cars move, every frame, by `moved` seconds. A slow computer moves them by less than has
@@ -86,6 +88,7 @@ func tick(moved: float) -> void:
 		if question:
 			link.tell(1, question)
 	if inside:
+		racers.sweep(now())
 		game.sim.shared = now() - (game.sim._left + moved) # so that it is right after the last step
 
 
@@ -95,7 +98,7 @@ func tell(delta: float) -> void:
 	if inside and _state_due <= 0.0:
 		_state_due = maxf(_state_due + 1.0 / STATES, 0.0)
 		link.tell(1, Wire.state(Friend.state_of(game.player, game.sim.shared)))
-		for friend: Friend in friends.values():
+		for friend: Friend in friends.values() + racers.out.values():
 			var dealt := friend.dealt()
 			if dealt:
 				link.tell(1, Wire.hit(friend.id, dealt[0], dealt[1]), true)
@@ -112,8 +115,14 @@ func _heard_from(_who: int, packet: PackedByteArray) -> void:
 				SharedSnow.hear(game.sim.snow, packet)
 		Wire.HIT:
 			var hit := Wire.read_hit(packet)
-			if inside and hit and friends.has(hit[0]):
+			if inside and hit and SharedRacers.is_one(hit[0]):
+				racers.hit(hit[0], hit[1], hit[2], game.player)
+			elif inside and hit and friends.has(hit[0]):
 				friends[hit[0]].hit_me(hit[1], hit[2], game.player)
+		Wire.CHASE:
+			var goes := Wire.read_chase(packet)
+			if inside and goes:
+				game.racers.tell(goes[0], goes[1], goes[2], goes[3])
 		Wire.PONG:
 			time.answer(packet)
 		Wire.WELCOME:
@@ -209,7 +218,7 @@ func _find_place(taken: Array[Vector2]) -> void:
 
 func _add(said: Dictionary) -> Friend:
 	var id := Wire.whole(said, "id")
-	if id < 1 or id > 255 or id == me or friends.has(id) or friends.size() > 64:
+	if id < 1 or id >= SharedRacers.FIRST or id == me or friends.has(id) or friends.size() > 64:
 		return null
 	var one := Friend.new(game.plan, id)
 	one.name = Wire.line(said.get("name"))
@@ -237,6 +246,8 @@ func _world(packet: PackedByteArray) -> void:
 	for s: Wire.State in found[1]:
 		if friends.has(s.id):
 			friends[s.id].news(s, now())
+		elif SharedRacers.is_one(s.id):
+			racers.news(s, now())
 	if found[2] != null:
 		_shared.news(found[2], now())
 
@@ -244,6 +255,8 @@ func _world(packet: PackedByteArray) -> void:
 func _clear() -> void:
 	for id: int in friends.keys():
 		_remove(id)
+	racers.leave()
+	game.racers.chase = {}
 	if _shared:
 		_shared.leave()
 		_shared = null
@@ -283,22 +296,10 @@ func pick_map(which: String) -> void:
 	link.tell(1, Wire.talk(Wire.PICK_MAP, {"map": which}), true)
 
 
-## Names above the cars of the others, for the display and the map.
-func show_names(camera: Camera3D) -> void:
-	var tags: Array = game.hud.tags
-	tags.clear()
-	game.hud.map.named.clear()
-	var eye := Vector2(camera.global_position.x, camera.global_position.z)
-	for one: Friend in friends.values():
-		if not one.is_here():
-			continue
-		game.hud.map.named.append([one.car.at(), one.name])
-		one.far = one.car.at().distance_to(eye)
-		if one.far > 180.0 or one.far < 3.0 or game.plan.cover.hides(one.car.at(), eye):
-			continue
-		var over: Vector3 = game.looks[one.car].node.global_position + Vector3(0, 1.95, 0)
-		if not camera.is_position_behind(over):
-			tags.append([camera.unproject_position(over), one.name, clampf(1.6 - one.far / 120.0, 0.25, 0.9), CarKit.PAINTS[one.paint]])
+## For the names above the cars.
+func names() -> Array:
+	return friends.values().filter(func(one: Friend) -> bool: return one.is_here()).map(func(one: Friend) -> Array:
+		return [one.car, game.looks[one.car].node, one.name, CarKit.PAINTS[one.paint], ""])
 
 
 func _exit_tree() -> void:

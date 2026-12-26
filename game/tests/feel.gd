@@ -5,6 +5,7 @@ extends SceneTree
 ##   godot --headless --path game -s res://tests/feel.gd -- pull
 ##   godot --headless --path game -s res://tests/feel.gd -- corners [stick]
 ##   godot --headless --path game -s res://tests/feel.gd -- laps cats ring [stick]
+##   godot --headless --path game -s res://tests/feel.gd -- chases cats 3 good 10 [2]     after number 3 of Racer.CAST; or average; beaten twice before
 
 const T := Sim.TICK
 const CORNERS := {"right angle": ["cats", "ring", 2502.0], "hairpin": ["rublevka", "route", 852.0], "fast bend": ["rublevka", "route", 1558.0]} # map, event, and where on the good line
@@ -198,3 +199,17 @@ func _tell(title: String, sums: Dictionary) -> void:
 	var sum := func(what: String) -> float: return sums[what].reduce(func(a: float, b: float) -> float: return a + b, 0.0)
 	print("%-28s %6.1f s, %3.0f km/h at most, slides to %3.0f° and for %5.1f s, %5.2f touches, %5.2f of them hard (up to %4.1f m/s), stuck %.2f, spun %.2f" % [title, sum.call("time") / n, sums.fastest.max(),
 		sum.call("slide") / n, sum.call("sideways") / n, sum.call("touches") / n, sum.call("hard") / n, sums.hardest.max(), sum.call("stuck") / n, sum.call("spins") / n])
+
+
+# --- After street racers ----------------------------------------------------------------
+
+func _chases(args: PackedStringArray) -> void:
+	var plan := TownPlan.of(args[0])
+	var how: Dictionary = Pursuer.GOOD if args[2] == "good" else Pursuer.AVERAGE
+	var won := 0
+	var ends := []
+	for dice in int(args[3]):
+		var chase := Pursuer.go(plan, int(args[1]), how, dice, int(args[4]) if args.size() > 4 else 0)
+		won += int(chase.state == Pursuit.PASSED)
+		ends.append("%s %d s" % [["comes", "goes on", "PASSED", "lost", "taken", "off"][chase.state], chase.time])
+	print("%-9s %-8s %-8s %2d of %s   %s" % [args[0], Racer.CAST[int(args[1])].name, args[2], won, args[3], ", ".join(ends)])
