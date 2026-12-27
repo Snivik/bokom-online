@@ -10,6 +10,7 @@ varying vec2 shift;
 void vertex() {
 	vec3 centre = MODEL_MATRIX[3].xyz;
 	float size = length(MODEL_MATRIX[0].xyz);
+	size *= step(1.0, -(VIEW_MATRIX * vec4(centre, 1.0)).z); // right at the camera it would cost much and show nothing
 	float a = INSTANCE_CUSTOM.x + float(INSTANCE_ID) * 2.4;
 	vec2 q = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * VERTEX.xy * size;
 	world = centre + INV_VIEW_MATRIX[0].xyz * q.x + INV_VIEW_MATRIX[1].xyz * q.y;
@@ -35,5 +36,6 @@ void fragment() {
 
 void light() {
 	float through = max(0.0, -dot(LIGHT, VIEW));
-	DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * (0.20 + 0.45 * pow(through, 4.0));
+	vec3 lit = LIGHT_COLOR * ATTENUATION * (0.20 + 0.45 * pow(through, 4.0));
+	DIFFUSE_LIGHT += lit / (1.0 + max(lit.r, max(lit.g, lit.b)) * 0.8); // a headlamp in the middle of a cloud does not burn a hole into the picture
 }

@@ -14,4 +14,6 @@ Their words, shortened only where they repeat:
    Added the same day: "for the part 6 I'd like it feel more like a rally but still a race game. Right now it feels a bit too icey and I hit walls a lot. Instead I should be able to slide through corners. Again, not sim-like but also not just ice rink if possible and surface types should make it more entertaining."
 7. **Last, as a bonus: flicker and stutter.** "I also had some light/texture flickering on the Rublevka map and microstutters, especially in multiplayer. Not sure how to diagnose that. The flickering feels like "all textures" or "all lights", not just one object at the time."
 
+After the first drive (2026-12-27): "I'd make enemy spray much worse and I'd also make it slow you down a bit so you have to get out of the way and pass in the next lane or using a different lane. The idea is to make racing harder." So where racing and comfort pull in different directions, harder wins.
+
 **How to apply:** these are the measure for the work. Where they leave something open, choose what is most fun, and note the choice. The list of map fixes for Рублёвка comes after this round.

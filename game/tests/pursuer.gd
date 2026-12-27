@@ -78,7 +78,7 @@ static func any_leg(roads: RacingRoads, dice: int) -> int:
 
 
 ## One whole chase in the traffic of a town: a horn from 25 m behind a racer, and then as fast as they can.
-static func go(plan: TownPlan, who: int, how: Dictionary, dice: int, beaten := 0) -> Pursuit:
+static func go(plan: TownPlan, who: int, how: Dictionary, dice: int, beaten := 0, in_snow := true) -> Pursuit:
 	var traffic := Traffic.new()
 	traffic.setup(plan, 9, Vector2.ZERO, dice + 5)
 	var sim := Sim.new(plan, traffic)
@@ -98,10 +98,14 @@ static func go(plan: TownPlan, who: int, how: Dictionary, dice: int, beaten := 0
 	racer.car.place(racer.car.at(), racer.car.forward(), 10.0, racer.car.level)
 	var driver := Pursuer.new(me, racer, how, dice)
 	var goes: Pursuit
+	var wake := Wake.new() # the snow behind the racers, which holds a chaser back
 	for i in 120 * 300:
 		sim.eye = me.at()
 		traffic.facing = me.forward()
 		me.signals = FreeCar.HORN if i > 60 and i < 100 else 0
+		if in_snow and i % 2 == 0:
+			wake.tick(Sim.TICK * 2.0, sim.cars.filter(func(car: FreeCar) -> bool: return car.races).map(func(car: FreeCar) -> Array: return [null, car]), me.pose(1.0), me.model.speed)
+			me.through = wake.holds
 		driver.drive(Sim.TICK, sim.cars)
 		sim.step()
 		goes = person.chase if person.chase else goes

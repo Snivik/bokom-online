@@ -82,6 +82,18 @@ func _wave() -> GPUParticles3D:
 	return wave
 
 
+## What a racer throws up: a white wall as high as its roof that hides it from whoever is right behind.
+func _wall() -> GPUParticles3D:
+	var wall := _emitter(160, Wake.LASTS, Vector2(1.3, 2.7), 24.0, Vector2(0.8, 3.0), 0.80)
+	var how: ParticleProcessMaterial = wall.process_material
+	how.inherit_velocity_ratio = 0.5 # the car pulls it along, or at speed it would lie on the road behind you
+	var grow := Curve.new()
+	grow.add_point(Vector2(0, 0.45))
+	grow.add_point(Vector2(1, 1.0))
+	(how.scale_curve as CurveTexture).curve = grow
+	return wall
+
+
 ## Slush thrown up at a spot in the world, carried along by whatever hit it.
 func splash(at: Vector3, carried: Vector3, strength: float) -> void:
 	var burst := bursts[next_burst]
@@ -121,7 +133,7 @@ func follow_traffic(others: Array, eye: Vector3) -> void:
 		var look: CarLook = pair[0]
 		var near := look.node.global_position.distance_to(eye) < 75.0
 		if near and not plumes.has(look):
-			var plume := _wave() if pair[1].get("blade") else _emitter(140, Wake.LASTS, Vector2(0.7, 2.3), 34.0, Vector2(0.8, 3.0), 0.42)
+			var plume := _wave() if pair[1].get("blade") else _wall() if pair[1].get("races") else _emitter(140, Wake.LASTS, Vector2(0.7, 2.3), 34.0, Vector2(0.8, 3.0), 0.42)
 			plume.top_level = true
 			plumes[look] = plume
 		if plumes.has(look):
@@ -135,7 +147,7 @@ func follow_traffic(others: Array, eye: Vector3) -> void:
 			var how: ParticleProcessMaterial = plume.process_material
 			how.emission_sphere_radius = 0.6 + 0.3 * sliding
 			how.initial_velocity_max = 3.0 + 3.5 * sliding
-			plume.amount_ratio = Wake.thrown(pair[1]) if near else 0.0 # what lands on your glass comes from the same number
+			plume.amount_ratio = Wake.thrown(pair[1]) / (Wake.MOST if pair[1].get("races") else 1.0) if near else 0.0 # what lands on your glass comes from the same number
 
 
 ## Call every frame. `pose` is the car's placement; amounts run from 0 to 1.

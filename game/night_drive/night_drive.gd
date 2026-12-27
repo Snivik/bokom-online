@@ -881,6 +881,7 @@ func _roadside(delta: float) -> void:
 	var others := _others()
 	spray.follow_traffic(others, here.origin)
 	wake.tick(delta, others, here, speed)
+	player.through = wake.holds
 	cabin.dust(delta, clock, wake, speed)
 
 	if player.slush > 0.0 and driving:

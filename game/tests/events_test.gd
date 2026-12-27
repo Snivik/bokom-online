@@ -59,7 +59,7 @@ func _race(game: Node3D) -> void:
 	var times := event.theirs.map(func(rival: Array) -> float: return rival[1].distance())
 	check(event.over and event.mine.laps == event.laps and rows.size() == 6 and game.menu.page == "results", "a race of %d laps ends with a table of six (%s, %s)" % [event.laps, game.menu.results.title, Look.time(event.clock)])
 	var mine: Array = rows.filter(func(row: Array) -> bool: return row[3])[0]
-	check(best_place <= 3, "a good driver can fight from 6th up to place %d (finished %d; traffic decides a lot)" % [best_place, mine[0]])
+	check(best_place <= 4, "a good driver can fight from 6th up to place %d (finished %d; traffic decides a lot)" % [best_place, mine[0]])
 	check(times.min() > event.laps * event.route.length * 0.72, "and nobody was left behind (last one %.0f m from the finish)" % (event.laps * event.route.length - times.min()))
 	check(not is_nan(game.records.best("race")), "the best time is remembered")
 	game.to_main_menu()

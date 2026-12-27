@@ -12,6 +12,7 @@ const HORN := 1 # what `signals` is made of
 const FLASH := 2
 const LEFT := 4
 const RIGHT := 8
+const WADES := 2.2 # metres per second squared that the snow behind a racer costs whoever sits in it
 const DUG_OUT := 6.0 # seconds it costs to be put back on the road, a bit more than rocking out well
 
 var plan: TownPlan
@@ -39,6 +40,8 @@ var wait := 0.0 # seconds until it may drive on after it was put back on the roa
 var towed := false # something else moves it, see `tow`
 var given := Vector2.ZERO # impulse a mirrored car got here from others, for its own computer to know
 var given_spin := 0.0
+var races := false # one of the computer's racers, whose wheels throw up far more snow than others, see Wake
+var through := 0.0 # how thick the snow is that a racer in front throws at it, set from outside; it holds the car back
 var mirrored := false # somebody drives it on another computer, see `mirror`
 var rolled := 0.0 # metres driven, for the wheels
 var level := 0 # which of the roads above each other it is on, see TownPlan.level_at
@@ -70,6 +73,7 @@ func place(at: Vector2, forward: Vector2, speed := 0.0, on_level := 0) -> void:
 	bank.clear()
 	hit = 0.0
 	wait = 0.0
+	through = 0.0
 
 
 func tick(dt: float) -> void:
@@ -95,6 +99,8 @@ func tick(dt: float) -> void:
 	tread.carry(model, bank)
 	model.step(steering, gas, brakes, handbrake, reversing, dt)
 	tread.pull(model, dt)
+	if through > 0.0:
+		model.push(-model.velocity().normalized() * MASS * WADES * through * clampf(model.speed / 18.0, 0.0, 1.2) * dt, 0.0, 0.0)
 	_climb()
 	if plan.relief:
 		model.push(-plan.climb(at(), level) * CarModel.MASS * 9.81 * dt, 0.0, 0.0) # rolls downhill

@@ -3,12 +3,17 @@ extends RefCounted
 ## The powder snow that moving cars leave hanging behind them, and how much of
 ## it flies at your windscreen. A trail follows the path a car really took, so it
 ## bends with the road, and moving out of it helps. Only numbers, no pictures:
-## SnowSpray draws the same cloud, from the same `thrown`.
+## SnowSpray draws the same cloud, from the same `thrown`. Racers throw up so much that it also holds back
+## whoever sits in it: to pass one you have to get out of its snow, into another lane.
 
 const LASTS := 1.3 # seconds the powder hangs in the air; the plumes live as long
 const REACH := 26.0 # metres behind a car where nothing is left of it
 const WIDE := 1.15 # metres from the middle of a trail to where it gets thin
 const ROLLING := 0.50 # share a racer throws up just by driving fast; the rest takes a slide
+const WORSE := 3.2 # times as much from a racer, to make passing one harder
+const CLEARED := 0.6 # and at least so much of it even where the road is clean, see Surfaces.SPRAY
+const MOST := 2.6 # that a racer can throw up; everybody else 1
+const HEAVY := 1.4 # more than that does not hold anybody back any harder
 const TRAFFIC := 0.24 # the same for ordinary cars, which keep to the beaten tracks
 const BLADE := 0.55 # and the blade of a plough that has little to push
 const TAIL := 1.9 # metres from the middle of a car back to the wheels that throw it
@@ -21,15 +26,18 @@ class Trail:
 
 
 var arriving := 0.0 # powder flying at the windscreen, about 1 behind a car in a slide
+var holds := 0.0 # how much of it comes from racers, without the gusts: what slows you down, see FreeCar.through
 var side := 0.0 # which side of you the cloud is on, -1 left to 1 right
 var _trails := {} # car -> Trail
 var _clock := 0.0
 
 
-## How much powder a car throws up now, 0 to 1: a lot in loose snow, little on a cleared road.
+## How much powder a car throws up now, 0 to 1, or to MOST for a racer: a lot in loose snow, little on a cleared road.
 static func thrown(car: Variant) -> float:
 	if car is FreeCar:
-		return minf((ROLLING * _pace(car.model.speed) + sliding(car)) * Surfaces.SPRAY.dot(car.tread.mix), 1.0)
+		var stirs := Surfaces.SPRAY.dot(car.tread.mix)
+		var much := ROLLING * _pace(car.model.speed) + sliding(car)
+		return minf(much * WORSE * maxf(stirs, CLEARED), MOST) if car.races else minf(much * stirs, 1.0)
 	if car.blade > 0.0:
 		return minf(BLADE + car.pushes, 1.0) * clampf(car.speed / Ploughs.TOP, 0.0, 1.0)
 	return minf((TRAFFIC * _pace(car.speed) + 0.5 * sliding(car)) * car.stirs, 1.0)
@@ -56,6 +64,7 @@ func tick(dt: float, others: Array, me: Transform3D, speed: float) -> void:
 	var right := Vector2(me.basis.x.x, me.basis.x.z)
 	var cloud := 0.0
 	var pull := 0.0
+	var racers := 0.0
 	for pair: Array in others:
 		var car: Variant = pair[1]
 		if car.at().distance_squared_to(glass) > NEAR * NEAR:
@@ -68,14 +77,17 @@ func tick(dt: float, others: Array, me: Transform3D, speed: float) -> void:
 		var here := _thickest(trail.points, glass, right)
 		cloud += here.x
 		pull += here.x * here.y
+		if car.get("races"):
+			racers += here.x
 	for car: Variant in _trails.keys():
 		var points: PackedVector4Array = _trails[car].points
 		if points.is_empty() or _clock - points[-1].z > LASTS:
 			_trails.erase(car) # it left the game
 	# You drive into it, so it hits harder at speed. It comes in gusts.
 	var gust := 1.0 + 0.45 * sin(_clock * 2.3) * sin(_clock * 5.1)
-	var hitting := minf(cloud, 1.4) * (0.25 + 0.75 * clampf(speed / 18.0, 0.0, 1.2)) * gust
+	var hitting := minf(cloud, MOST) * (0.25 + 0.75 * clampf(speed / 18.0, 0.0, 1.2)) * gust
 	arriving = lerpf(arriving, hitting, 1.0 - exp(-dt * 6.0))
+	holds = lerpf(holds, minf(racers, HEAVY), 1.0 - exp(-dt * 6.0))
 	side = lerpf(side, pull / cloud if cloud > 0.01 else 0.0, 1.0 - exp(-dt * 6.0))
 
 
@@ -105,7 +117,7 @@ func _thickest(points: PackedVector4Array, glass: Vector2, right: Vector2) -> Ve
 		var age := _clock - lerpf(points[i - 1].z, points[i].z, t)
 		var much := lerpf(points[i - 1].w, points[i].w, t)
 		var gone := maxf(age / LASTS, near.distance_to(tail) / REACH)
-		var wide := WIDE * (0.8 + 0.6 * age + 0.3 * much) # it spreads, and a slide throws it wider
+		var wide := WIDE * (0.8 + 0.6 * age + 0.3 * minf(much, 1.0)) # it spreads, and a slide throws it wider, but the next lane stays clear
 		var off := glass.distance_to(near) / wide
 		var thick := much * maxf(1.0 - gone, 0.0) * exp(-off * off)
 		if thick > best.x:

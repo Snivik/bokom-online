@@ -24,6 +24,7 @@ func news(s: Wire.State, now: float) -> void:
 	var who := s.id - FIRST
 	if not out.has(who):
 		var one := Friend.new(plan, s.id)
+		one.car.races = true
 		out[who] = one
 		sim.friends.append(one)
 		sim.cars.append(one.car)

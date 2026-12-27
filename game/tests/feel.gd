@@ -5,7 +5,7 @@ extends SceneTree
 ##   godot --headless --path game -s res://tests/feel.gd -- pull
 ##   godot --headless --path game -s res://tests/feel.gd -- corners [stick]
 ##   godot --headless --path game -s res://tests/feel.gd -- laps cats ring [stick]
-##   godot --headless --path game -s res://tests/feel.gd -- chases cats 3 good 10 [2]     after number 3 of Racer.CAST; or average; beaten twice before
+##   godot --headless --path game -s res://tests/feel.gd -- chases cats 3 good 10 [2]     after number 3 of Racer.CAST; or average; beaten twice before; `clear` at the end: without the snow that holds one back
 
 const T := Sim.TICK
 const CORNERS := {"right angle": ["cats", "ring", 2502.0], "hairpin": ["rublevka", "route", 852.0], "fast bend": ["rublevka", "route", 1558.0]} # map, event, and where on the good line
@@ -209,7 +209,7 @@ func _chases(args: PackedStringArray) -> void:
 	var won := 0
 	var ends := []
 	for dice in int(args[3]):
-		var chase := Pursuer.go(plan, int(args[1]), how, dice, int(args[4]) if args.size() > 4 else 0)
+		var chase := Pursuer.go(plan, int(args[1]), how, dice, int(args[4]) if args.size() > 4 else 0, not "clear" in args)
 		won += int(chase.state == Pursuit.PASSED)
 		ends.append("%s %d s" % [["comes", "goes on", "PASSED", "lost", "taken", "off"][chase.state], chase.time])
 	print("%-9s %-8s %-8s %2d of %s   %s" % [args[0], Racer.CAST[int(args[1])].name, args[2], won, args[3], ", ".join(ends)])

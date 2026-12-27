@@ -24,6 +24,8 @@ On 2026-12-25 the owner asked for a larger free-roam map and events to start fro
 - [x] 4. Racers in free roam: five locals with names who race about, take up a chase when you honk, and honk with respect when passed (measured with scripted drivers; the owner has not driven it yet)
 - [x] 7. Flicker and stutter: brake and hazard lamps of the traffic flashed the whole picture, and 70 pictures a second did not fit a screen of 120. Lamps now behave like lamps, the game holds an even 60, and L records what happened when something is still seen (measured on the owner's Mac; the owner has not driven it yet)
 
+After their first drive with all this (2026-12-27) the owner asked for much worse snow behind opponents that also slows you down, so that you have to pass in another lane: "The idea is to make racing harder". Built the same day; they have not driven it yet.
+
 On 2026-12-27 a rare crash was mended: the game could vanish while a map loaded or the radio changed station, when several threads were the first to run the same line (`memory/godot-threads.md`). Copies given out before that still have it.
 
 **Next:** friends try the server in Frankfurt (`docs/multiplayer.md`), then races together: the owner wants to race with family (2026-12-25), and online there is only free roam so far.

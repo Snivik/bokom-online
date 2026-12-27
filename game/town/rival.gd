@@ -66,6 +66,7 @@ func put_back(sim: Sim) -> void:
 
 func _init(drives: FreeCar, along: Line, how_good := 1.0, out: Line = null) -> void:
 	car = drives
+	car.races = true
 	line = out if out else along
 	then = along if out else null
 	skill = how_good

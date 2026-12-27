@@ -470,7 +470,7 @@ func dust(dt: float, time: float, wake: Wake, speed: float) -> void:
 	if weather.settings.always_clear:
 		return
 	powder.tick(dt, time, blades, wake.arriving, wake.side, speed, weather.glass_heat)
-	weather.splash(wake.arriving * dt * 0.03, 0.0)
+	weather.splash(minf(wake.arriving, 1.0) * dt * 0.03, 0.0)
 
 
 ## The washer: fluid on the glass while `on`, and a few sweeps to go with it.
