@@ -10,7 +10,7 @@ var _at := Time.get_ticks_usec()
 
 func _init() -> void:
 	var wanted := OS.get_cmdline_user_args()
-	port = 25000 + OS.get_process_id() % 20000
+	port = 25000 + OS.get_process_id() * 3 % 20000 # each part adds 0 to 2, so tests side by side never meet
 	for part: String in ["wire", "guess", "hits", "host", "snow", "game", "web"]:
 		if wanted.is_empty() or part in wanted:
 			await call("_" + part)
@@ -335,6 +335,7 @@ func _snow() -> void:
 	port += 2
 	var host := await _open_host("cats")
 	host.sim.racers.on = false # they come when they like; racers_test.gd looks at their tracks
+	host.traffic.awake = 0 # nor do pretend players know what the server's traffic and ploughs do; _game() looks at that
 	var start := GameMap.spot(host.plan.map.data.start.at)
 	var bots: Array[Bot] = [Bot.new(host.plan, "One", start, 1), Bot.new(host.plan, "Two", start, 2)]
 	for bot in bots:
@@ -398,11 +399,16 @@ func _game() -> void:
 	check(game.traffic.cars.filter(func(car: Traffic.Car) -> bool: return car.out).size() >= 4, "with the server's traffic")
 	await _ploughs(host, bots, game)
 	check(bots[0].others[game.online.me].name == "Я" and bots[0].others[game.online.me].car.at().distance_to(game.player.at()) < 0.5, "and the others see it")
+	var unlike := snow_apart(host.sim.snow, game.sim.snow, game.player.at())
+	check(unlike < 0.03, "after traffic and ploughs the snow lies as on the server (%.1f%% differs)" % (unlike * 100.0))
 	# Drive into somebody who stands still.
 	var victim := bots[0]
 	victim.sim.autopilot = null
 	victim.car.towed = false
-	victim.car.place(start, GameMap.spot(host.plan.map.data.start.facing).normalized())
+	var towards := GameMap.spot(host.plan.map.data.start.facing).normalized()
+	game.player.place(start - towards * 30.0, towards) # or the two would stand in one another and still be pushed apart later
+	await _pass_time(host, bots, 0.3, game)
+	victim.car.place(start, towards)
 	await _pass_time(host, bots, 0.5, game)
 	game.player.place(start - victim.car.forward() * 9.0, victim.car.forward(), 11.0)
 	await _pass_time(host, bots, 1.2, game)

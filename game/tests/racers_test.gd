@@ -266,7 +266,7 @@ func _game() -> void:
 
 ## Two real players on a server: they have the same racer, and the server says how a chase goes.
 func _net() -> void:
-	var port := 25000 + OS.get_process_id() % 20000
+	var port := 25000 + OS.get_process_id() * 3 % 20000 # as in net_test.gd
 	var host := Host.new()
 	host.map_id = "cats"
 	host.port = port
