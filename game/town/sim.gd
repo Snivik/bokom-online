@@ -44,7 +44,9 @@ func advance(delta: float) -> void:
 	_left += delta
 	while _left >= TICK:
 		_left -= TICK
+		var from := Time.get_ticks_usec() if Recorder.on else 0
 		step()
+		Recorder.stepped(from)
 
 
 func step() -> void:

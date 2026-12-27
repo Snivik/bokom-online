@@ -110,8 +110,25 @@ See [multiplayer.md](multiplayer.md).
 - A Mac cannot run the Windows build, but it can come close: `--rendering-driver vulkan` uses the graphics path Windows uses, and `--export-pack` makes the same game contents, which `--main-pack` then runs.
 - Fonts come from the computer, so each list of names needs one that Windows has (Bahnschrift, Arial, Consolas) and one for Linux (DejaVu).
 
-## Frame rate
-- The game draws about 1080 lines and upscales. If it cannot hold about 56 fps it draws fewer, in small steps, and undoes a step that did not help (`_keep_up` in `night_drive.gd`).
+## Frame rate and an even picture
+- **An even pace counts more than a high number.** On a 120 Hz screen 71 pictures a second showed 64 % of the pictures for a different time than the one before, and that is the stutter one feels. `game/night_drive/pace.gd` holds an even share of what the screen can show: 60 of 120, 72 of 144, all 60 of 60. A computer that is fast enough gets a larger share.
+- It sets `Engine.max_fps`. With v-sync on, Godot's Metal driver also tells the screen to show each picture for at least that long. In nine drives of 30 seconds on the real screen, alone and online, fewer than 1 % of the pictures then stayed for another time than the one before (17 to 84 % without it).
+- The game draws about 1080 lines and upscales. When the graphics card needs nearly all the time that a picture has, it draws fewer, in one step of the right size, and stays there: a change is seen as a small blink. If something else is slow, or fewer lines are not enough, the share gets smaller. Later it tries the larger share again, less often each time that fails. Lines and share are kept when another map is loaded.
+- **What shines on everything must not jump.** Lamps close to the driver light the whole picture, so what they do from one picture to the next is seen everywhere. That was the flicker, and these rules came of it:
+  - Brake lamps go through `Traffic.Car.press()`. Cars in a line keep wanting to brake for a moment: of 160 times that lamps lit up in three minutes, 154 were shorter than a quarter of a second.
+  - Lamps of other cars take 0.14 s to change (`CarLook.WARMS`), like bulbs.
+  - Hazard lamps are the amber ones. The red ones stay as they are.
+  - The glow round a blue lamp fades out right beside you, or it lies over your whole cabin. The light it throws is weaker close to your eyes.
+- Small things fade in within 20 m (`Town.FADES`). Half transparent things are expensive: one long fence took 3 ms.
+- The mirror has the same night without reflections, ambient occlusion and glow.
+- `--profile=<metres>` says what each effect costs, `--bench=<seconds>` how fast it runs without v-sync.
+
+### The recorder
+- **L** starts it (*Recorder, for flicker and stutter* in the settings). Press it again right after you saw something: it writes the last half minute to a table in `user://recordings` (on a Mac `~/Library/Application Support/Godot/app_userdata/Bokom Online/recordings`), one line for each picture. The first lines of the file explain the columns. It stays on until the game is closed, also on another map, and costs nothing before the first press.
+- In the table look for `ms` far above its neighbours (a hitch) and `blink` over 4 with small ones around it (a flicker), then at what else happened in that line.
+- For something new that may take time or that everybody sees, add a column to `Recorder.COLUMNS` and a `Recorder.note("name")` where it happens.
+- `game/tests/evenness.gd` lets a computer driver take the same stretch every time and records it, alone, on a server, or with a motorcade. Its head lists the options. Run it with nothing else going on, and compare only runs in a window of the same size. A lower frame rate makes each step of brightness larger, so compare `blink` for the same length of time. To see for how long pictures were really on the screen, set `MTL_HUD_ENABLED=1 MTL_HUD_LOG_ENABLED=1 MTL_HUD_LOGGING_ENABLED=1`: Metal then writes it to the log.
+- `even_test.gd` holds the rules above.
 
 ## The cabin
 - `game/night_drive/cabin.gd` is the VAZ-2105 model with live parts put into it: dials, stereo, mirrors, glass, wipers, coins, the card and the tree. The model's own dials, mirror faces and wipers are left out.
@@ -140,7 +157,7 @@ See [multiplayer.md](multiplayer.md).
 - `reference/ladas_by_hand/` holds the cars built in code before the models came. The game does not use them.
 
 ## Lights
-- Oncoming headlights dazzle: the picture darkens around them quickly and recovers slowly (`dazzle` in `night_drive.gd`).
+- Oncoming headlights dazzle: the picture darkens around them and recovers slowly (`game/night_drive/eyes.gd`). A line of cars is one long dazzle. It takes at most 40 % of the light and never more than 3 % from one picture to the next, or it looks like a flicker of everything.
 - Headlights fade more gently with distance than real ones. With real falloff, a snowbank two metres away blinds the driver.
 
 ## Traps already met

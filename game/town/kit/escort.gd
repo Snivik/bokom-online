@@ -221,7 +221,10 @@ class Flashes:
 			var most := maxf(now.x, now.y)
 			light.visible = most > 0.0
 			light.light_color = Color(0.06, 0.20, 1.0) if now.x >= now.y else Color(1.0, 0.05, 0.05)
-			light.light_energy = most * THROWN * (1.0 if now.x >= now.y else 0.62) # the eye sees the blue less
+			var eyes := get_viewport().get_camera_3d()
+			var away := eyes.global_position.distance_to(light.global_position) if eyes else INF
+			# The eye sees the blue less. And beside you it is the only light there is: the whole picture would jump eight times a second.
+			light.light_energy = most * THROWN * (1.0 if now.x >= now.y else 0.62) * (0.35 + 0.65 * smoothstep(3.0, 14.0, away))
 
 
 ## Body, wheels and lamps of a driven car: a CarLook whose headlamps are whiter and reach further.

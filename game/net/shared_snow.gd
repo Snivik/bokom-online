@@ -56,5 +56,6 @@ func _sort(snow: Snow, at: Vector2, now: float) -> void:
 ## With a player: a message has come.
 static func hear(snow: Snow, packet: PackedByteArray) -> void:
 	var rows := Wire.read_snow(packet)
+	Recorder.note("rows", rows.size())
 	for row: int in rows:
 		snow.correct(row, rows[row])

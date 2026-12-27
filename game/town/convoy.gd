@@ -279,7 +279,7 @@ func _back_in_line(k: int, askew := 1.2) -> void:
 # --- Driving ------------------------------------------------------------------------
 
 func _drive(car: Traffic.Car, dt: float) -> void:
-	car.braking = car.target < car.speed - 0.6
+	car.press(car.target < car.speed - 0.6, dt)
 	car.speed = move_toward(car.speed, car.target, (brakes if car.target < car.speed else gathers) * dt)
 	car.u = fposmod(car.u + car.speed * dt, way.track.length)
 	car.rolled += car.speed * dt

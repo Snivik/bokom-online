@@ -57,4 +57,6 @@ func answer(packet: PackedByteArray) -> void:
 			best = sample
 	delay = sum / _samples.size()
 	var apart: float = best[1] - offset
-	offset += apart if absf(apart) > FAR or _samples.size() < 6 else clampf(apart, -0.004, 0.004)
+	var by: float = apart if absf(apart) > FAR or _samples.size() < 6 else clampf(apart, -0.004, 0.004)
+	offset += by
+	Recorder.note("clock", by * 1000.0)

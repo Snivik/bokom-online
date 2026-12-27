@@ -106,6 +106,7 @@ func tell(delta: float) -> void:
 
 func _heard_from(_who: int, packet: PackedByteArray) -> void:
 	_heard = 0.0
+	Recorder.note("news")
 	match packet[0]:
 		Wire.WORLD:
 			if inside:

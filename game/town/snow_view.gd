@@ -119,6 +119,7 @@ func follow(eye: Vector2, delta: float) -> void:
 		if given == MOST:
 			break
 		_rows.update_layer(_sheet(i), i)
+		Recorder.note("sheets")
 		snow.changed.erase(i)
 		_stale = true
 		given += 1

@@ -6,6 +6,7 @@ extends Node3D
 const SODIUM := Color(1.0, 0.54, 0.19)
 const WHITE_LED := Color(0.74, 0.86, 1.0)
 const LAMP_ENERGY := 150.0
+const FADES := 10.0 # metres before and after its distance in which a small thing fades in
 const CELL := 64.0 # scattered things are grouped by this, so far ones can be skipped
 const FINEST := 16.0 # size of the smallest ground tiles, metres
 const LARGEST := 256.0
@@ -228,6 +229,7 @@ func follow(eye: Vector3) -> void:
 	for key: Vector3 in wanted:
 		if _tiles.has(key):
 			continue
+		Recorder.note("tiles")
 		var node: MeshInstance3D
 		if _spare.is_empty():
 			node = MeshInstance3D.new()
@@ -274,8 +276,10 @@ func _divide(corner: Vector2, size: float, here: Vector2, wanted: Dictionary) ->
 # --- The view distance --------------------------------------------------------
 
 ## Nothing may pop up in front of the driver. Large things are drawn from beyond the
-## haze; small ones, which would cost too much out there, fade in over a quarter of
-## the way. Things that set a margin of their own are left alone.
+## haze; small ones, which would cost too much out there, fade in. They do so within
+## 20 m: what is half transparent costs the graphics card many times more, and one long
+## fence that faded over 60 m took 3 of the 16 ms. Things that set a margin of their
+## own are left alone.
 func _veil() -> void:
 	for cell: Node3D in _cells.values():
 		for node: GeometryInstance3D in cell.find_children("*", "GeometryInstance3D", true, false):
@@ -284,13 +288,15 @@ func _veil() -> void:
 			var size := node.get_aabb().size * node.basis.get_scale()
 			var half := Vector2(size.x, size.z).length() * 0.5
 			var end := node.visibility_range_end
+			var margin := FADES
 			if end <= 0.0 or end > reach:
 				node.visibility_range_end = reach + half
 				if size.y < 25.0: # taller ones stand out against the sky, even when the haze has them
 					continue
 				end = reach + half + 40.0
+				margin = 45.0
 			node.visibility_range_end = end
-			node.visibility_range_end_margin = minf(end * 0.25, 45.0)
+			node.visibility_range_end_margin = minf(end * 0.25, margin)
 			node.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 
 

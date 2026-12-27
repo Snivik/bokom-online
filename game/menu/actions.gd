@@ -54,6 +54,7 @@ const LIST := [
 	["The game", "map", "Map", [KEY_M], [JOY_BUTTON_BACK], PRESSED],
 	["The game", "windows", "Sliders for the windows", [KEY_TAB], [], PRESSED],
 	["The game", "controls", "All controls", [KEY_T], [], PRESSED],
+	["The game", "recorder", "Recorder, for flicker and stutter", [KEY_L], [], PRESSED],
 	["The game", MENU, "Menu", [KEY_ESCAPE, KEY_P], [JOY_BUTTON_START], PRESSED],
 ]
 

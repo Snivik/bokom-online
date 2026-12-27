@@ -62,6 +62,7 @@ In an event, the phone on the dashboard shows the way. Best results are kept on 
 | Stereo: radio, cassette or your own music | C | |
 | Music louder, quieter | =, - | |
 | Sliders for the windows | Tab | |
+| Recorder: if something flickers or stutters, once to start it and again right after you saw it | L | |
 | Menu and pause, list of keys | Esc or P, T | Start / Menu |
 
 These are the usual ones. **Settings > Controls**, in the main menu and in the pause menu, puts any of them on another key or gamepad button. Only Esc and Start always open the menu.

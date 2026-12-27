@@ -22,6 +22,7 @@ void vertex() {
 		// These carry further through the haze than anything else on the road.
 		shine *= exp(-away * 0.0024) * (1.0 - smoothstep(haze_end * 1.05, haze_end * 1.3, away));
 		shine *= 0.35 + 0.65 * smoothstep(3.0, 14.0, away);
+		shine *= smoothstep(1.0, 5.0, -at.z); // beside your window it would lie over your own cabin like a veil
 		at *= 1.0 - min(0.7 / max(away, 1.4), 0.5); // before its own roof
 		at.xy += (UV * 2.0 - 1.0) * UV2.x * 0.5 * (1.0 + away * 0.011);
 	}

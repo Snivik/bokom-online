@@ -25,7 +25,8 @@ class Car:
 	var cruise := 12.0
 	var target := 12.0
 	var speed := 0.0
-	var braking := false
+	var braking := false # its brake lamps are lit
+	var foot := 0.0 # how firmly it is on the brake pedal: they go on at 1 and off at 0
 	var waited := 0.0
 	var loose := false # knocked out of its lane
 	var rest := 0.0 # seconds since it came to a stop after a knock
@@ -70,6 +71,12 @@ class Car:
 
 	func velocity_at(arm: Vector2) -> Vector2:
 		return velocity + Vector2(-arm.y, arm.x) * yaw_rate
+
+	## Whoever follows another car keeps wanting to brake, mostly for less than a tenth of a second.
+	## Nobody's foot does that, and lamps that did would make everything behind them flicker.
+	func press(brakes: bool, dt: float) -> void:
+		foot = clampf(foot + (dt / 0.15 if brakes else -dt / 0.35), 0.0, 1.0)
+		braking = foot >= 1.0 or braking and foot > 0.0
 
 	func shove(impulse: Vector2, arm: Vector2) -> void:
 		velocity += impulse / MASS
@@ -585,7 +592,7 @@ func _room(car: Car, there: Vector2, moving: Vector2, long: float, along: Vector
 
 
 func move(car: Car, dt: float) -> void:
-	car.braking = car.target < car.speed - 0.4 or car.speed < 0.3
+	car.press(car.target < car.speed - 0.4 or car.speed < 0.3, dt)
 	car.speed = move_toward(car.speed, car.target, (6.0 if car.target < car.speed else 2.0) * dt)
 	car.waited = car.waited + dt if car.speed < 0.3 else 0.0
 	if car.waited > 9.0: # everybody is waiting for everybody
@@ -672,7 +679,6 @@ func draw() -> void:
 			continue
 		var bright := 2.4 if car.braking else 1.0
 		var blinkers := 0.0
-		if car.loose:
-			bright = 2.4 if fmod(car.blink, 0.8) < 0.4 else 0.35 # hazard lights
-			blinkers = 9.0 if fmod(car.blink, 0.8) < 0.4 else 0.0
+		if car.loose: # the amber ones only: were the red ones to flash too, so would your whole cabin when you are right behind
+			blinkers = CarLook.BOTH if fmod(car.blink, 0.8) < 0.4 else 0.0
 		car.look.show_at(plan.settle(Transform3D(Basis(Vector3.UP, -car.yaw), Vector3(car.where.x, 0.0, car.where.y)), car.level), bright, car.rolled, blinkers)

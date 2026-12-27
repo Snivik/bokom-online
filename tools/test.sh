@@ -24,6 +24,9 @@ run wake "$GODOT" --headless --path game -s res://tests/wake_test.gd & pids="$pi
 for part in shake hiss; do
 	run "$part" "$GODOT" --headless --fixed-fps 60 --path game -s res://tests/comfort_test.gd -- "$part" & pids="$pids $!"
 done
+for part in pace eyes lamps recorder; do
+	run "even-$part" "$GODOT" --headless --path game -s res://tests/even_test.gd -- "$part" & pids="$pids $!"
+done
 run music-text "$GODOT" --headless --path game -s res://tests/music_test.gd -- text & pids="$pids $!"
 run controls "$GODOT" --headless --fixed-fps 60 --path game -s res://tests/controls_test.gd & pids="$pids $!"
 for part in roads slides keen crashes rivals; do

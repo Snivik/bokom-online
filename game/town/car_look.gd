@@ -6,12 +6,14 @@ extends RefCounted
 const BOTH := 9.0
 const LEFT := -9.0
 const RIGHT := 59.0
+const WARMS := 10.0 # by so much a second a bulb becomes brighter or darker: a brake lamp is there in 0.14 s, not in one picture
 
 var node := Node3D.new()
 var lamp := Vector3(0.5, 0.66, -2.0) # right-hand headlamp
 
 var flashes := false # its high beams are on
 var _tail := OmniLight3D.new()
+var _level := 1.0 # how bright the tail lamps are just now
 var _high: Node3D # what one sees of those, if it has any
 var _front := [] # where its headlamps are
 var _flash: Node3D # amber lamps on the roof of a plough, with the light they throw
@@ -82,9 +84,10 @@ func show_at(place: Transform3D, level: float, rolled: float, blinkers := 0.0) -
 	node.transform = place
 	if _high:
 		_high.visible = flashes
-	_tail.light_energy = (1.0 if _flash else 3.0) * level # or a whole tank of orange paint turns red
+	_level = move_toward(_level, level, WARMS * node.get_process_delta_time())
+	_tail.light_energy = (1.0 if _flash else 3.0) * _level # or a whole tank of orange paint turns red
 	for glass: MeshInstance3D in _glasses:
-		glass.set_instance_shader_parameter("own_lamps", Vector3(18.0, 5.0 * level, blinkers))
+		glass.set_instance_shader_parameter("own_lamps", Vector3(18.0, 5.0 * _level, blinkers))
 	if _flash:
 		_flash.visible = fposmod(KitEscort.clock * 1.3 + _beat, 1.0) < 0.42
 	for wheel in _wheels:

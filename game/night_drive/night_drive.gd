@@ -75,12 +75,10 @@ var paused := false
 var env := Environment.new()
 var skyline: Skyline
 var mist := FogVolume.new() # drifting banks of it around the car
-var _lines := 1080.0 # drawn, before upscaling
-var _pace := 1.0 / 60.0 # seconds per frame lately
-var _slow := 0.0 # seconds it has been too slow
-var _pace_before := 0.0 # when the lines were last cut
-var _useless := 0 # steps in a row that did not help
-var dazzle := 0.0 # how blinded you are by headlights, 0 to 1
+var pace := Pace.new()
+var _began := 0 # microseconds, of the last picture
+var eyes := Eyes.new()
+var recorder: Recorder # only once somebody has asked for it
 var bounce := 0.0 # body dropping into holes, in metres
 var bounce_speed := 0.0
 var climbed_at := 0.0 # when a wheel last climbed out of a track
@@ -156,6 +154,9 @@ func _build() -> void:
 	await town.build(func(share: float) -> void: await breathe.call(0.05 + share * 0.8))
 	add_child(cabin)
 	cabin.build(town.noise, town.plates)
+	cabin.share_air(env)
+	for view in cabin.views(): # for the pace; costs nothing that could be measured
+		RenderingServer.viewport_set_measure_render_time(view, true)
 	navigator = Navigator.new()
 	navigator.plan = plan
 	cabin.mount_phone(navigator)
@@ -205,6 +206,9 @@ func _build() -> void:
 		stereo = Stereo.of(get_tree())
 		stereo.changed.connect(_music_changed)
 	_step(1.0 / 60.0, NOTHING)
+	if Recorder.wanted: # since before the map was changed
+		recorder = Recorder.new(self)
+		add_child(recorder)
 	ready_to_play = true
 	menu.loaded()
 	built.emit()
@@ -416,42 +420,29 @@ func _others() -> Array:
 	return found
 
 
-## Fewer lines when the computer cannot keep up: smooth matters more than sharp
-## at speed. Goes down in small steps and stays there, because every change is
-## itself a short hitch. A step that does not help is undone, and after three of
-## those it stops trying: then it is not the picture that is slow.
-func _keep_up(delta: float, in_front: bool) -> void:
-	if delta > 0.2 or not in_front or _useless >= 3: # loading, or in the background
-		_slow = 0.0
+## Hold an even pace, see Pace.
+func _keep_up(in_front: bool) -> void:
+	var now := Time.get_ticks_usec()
+	var ms := (now - _began) / 1000.0
+	_began = now
+	if not in_front or DisplayServer.window_get_vsync_mode() == DisplayServer.VSYNC_DISABLED:
+		pace.rest()
 		return
-	var refresh := DisplayServer.screen_get_refresh_rate() # a 40 Hz screen is not a slow computer
-	var enough := minf(56.0, refresh * 0.93) if refresh > 0.0 else 56.0
-	_pace = lerpf(_pace, delta, 0.05)
-	_slow += delta
-	if _pace_before > 0.0: # did the last step help?
-		if _slow > 1.2:
-			if _pace > _pace_before * 0.97:
-				_lines /= 0.9
-				_useless += 1
-				_sharpness()
-			else:
-				_useless = 0
-			_pace_before = 0.0
-			_slow = 0.0
-	elif _pace < 1.0 / enough:
-		_slow = 0.0
-	elif _slow > 2.0 and _lines > 640.0:
-		_pace_before = _pace
-		_slow = 0.0
-		_lines *= 0.9
+	var busy := 0.0
+	for view in cabin.views():
+		busy += RenderingServer.viewport_get_measured_render_time_gpu(view)
+	if pace.tick(ms, busy, roundf(DisplayServer.screen_get_refresh_rate())):
 		_sharpness()
+	# Rounded up: a hair too fast is for v-sync to hold back, a hair too slow would miss a beat now and then.
+	# With a share of 1 v-sync does it alone.
+	Engine.max_fps = ceili(Pace.aim()) if Pace.share > 1 else 0
 
 
 ## Draw at about 1080 lines and upscale, so high-density screens stay smooth.
 func _sharpness() -> void:
 	var view := get_viewport()
 	var tall := float(DisplayServer.window_get_size().y)
-	view.scaling_3d_scale = clampf(_lines / tall, 0.4, 1.0)
+	view.scaling_3d_scale = clampf(Pace.lines / tall, 0.4, 1.0)
 	view.scaling_3d_mode = Viewport.SCALING_3D_MODE_METALFX_SPATIAL if OS.get_name() == "macOS" else Viewport.SCALING_3D_MODE_FSR
 
 
@@ -648,8 +639,21 @@ func _do(action: String) -> void:
 			cabin.weather.turn_heater(1)
 		"rescue":
 			_back_on_the_road()
+		"recorder":
+			_record()
 		"music_next", "music_back", "music_source", "music_on", "music_louder", "music_quieter":
 			_use_stereo(action)
+
+
+## The first press starts the recorder. Every later one writes down what it saw in the last half minute.
+func _record() -> void:
+	if not recorder:
+		recorder = Recorder.new(self)
+		add_child(recorder)
+		hud.say("Recorder on", "Press %s again right after you saw something" % Actions.called("recorder"), 5.0)
+		return
+	var sum := Recorder.in_words(recorder.summary())
+	hud.say("Written down" if recorder.save() else "Could not write it down", sum, 6.0)
 
 
 func _use_stereo(action: String) -> void:
@@ -761,7 +765,7 @@ func _process(delta: float) -> void:
 		_show_music()
 	if not ready_to_play or capture:
 		return
-	_keep_up(delta, DisplayServer.window_is_focused())
+	_keep_up(DisplayServer.window_is_focused())
 	if not paused or online: # nobody can stop the time for all
 		_step(minf(delta, 0.05))
 
@@ -1118,9 +1122,9 @@ func _light_cabin(delta: float) -> void:
 			oncoming.look_at_from_position(origin, heart)
 			oncoming.spot_angle = rad_to_deg(atan(1.75 / maxf(away.length(), 2.0)))
 			oncoming.light_energy = 60.0 * pow(facing, 14.0)
-	# Eyes shut down quickly and take their time to open up again.
-	dazzle = lerpf(dazzle, blinded, 1.0 - exp(-delta * (7.0 if blinded > dazzle else 0.75)))
-	env.tonemap_exposure = EXPOSURE * (1.0 - 0.55 * dazzle)
+	eyes.look(blinded, delta)
+	env.tonemap_exposure = EXPOSURE * eyes.open()
+	cabin.mirror_camera.environment.tonemap_exposure = env.tonemap_exposure
 	var used := at.size()
 	at.resize(16)
 	colours.resize(16)
