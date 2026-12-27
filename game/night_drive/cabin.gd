@@ -10,7 +10,7 @@ const EYE := Vector3(-0.336, 1.135, -0.02)
 ## Wiper hubs and reach, in metres on the glass. The shader gets the same numbers.
 const HUBS := GlassWeather.HUBS
 const BLADE := GlassWeather.BLADE
-const CARD_WORDS := "res://night_drive/card.txt" # builds only get it because export_presets.cfg includes it
+const CARD_WORDS := "res://night_drive/card.txt" # not in the repository; builds get it, where it is there, through export_presets.cfg
 const CARD := Vector3(0.37, 0.9575, -0.850)
 const TRAY := Vector3(0.165, 0.9505, -0.800)
 const DASH_SLOPE := 0.112 # the top of the dashboard rises towards the windscreen

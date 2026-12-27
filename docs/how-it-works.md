@@ -104,7 +104,7 @@ See [multiplayer.md](multiplayer.md).
 
 ## Builds
 - Packages open straight in free roam on `SHARED_MAP` (`night_drive.gd`), because both presets have the custom feature `free_roam`. Take it out of `custom_features` to start in the menu.
-- `tools/build.sh windows|mac` makes the zips; `game/export_presets.cfg` describes both builds. Tests are left out. `night_drive/card.txt` is included on purpose (see `memory/dashboard-note.md`).
+- `tools/build.sh windows|mac` makes the zips; `game/export_presets.cfg` describes both builds. Tests are left out. `night_drive/card.txt` is included on purpose, but it is not in the repository (see `memory/dashboard-note.md`). Without it the card on the dashboard says only "Скоро вернусь".
 - The Mac build is for Apple silicon only and carries every texture in two formats. Godot refuses to export it unless `import_etc2_astc` is on in the project settings, even though the game does not need it.
 - The Mac app is signed "ad hoc", without a paid Apple account, so players must allow it once in System Settings.
 - A Mac cannot run the Windows build, but it can come close: `--rendering-driver vulkan` uses the graphics path Windows uses, and `--export-pack` makes the same game contents, which `--main-pack` then runs.

@@ -7,6 +7,9 @@
 /captures/
 /builds/
 
+# Words for the card on the dashboard, with a phone number: only on the owner's computer
+/game/night_drive/card.txt
+
 # Claude Code: only the skills belong to the project
 /.claude/*
 !/.claude/skills/

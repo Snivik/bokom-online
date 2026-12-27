@@ -17,6 +17,7 @@ out="$PWD/builds/$name"
 # Start clean, so that nothing from an older build is shared by accident.
 rm -rf "$out" "builds/$name.zip" "builds/$name.tar.gz"
 mkdir -p "$out/licences" || exit 1
+[ "$1" = server ] || [ -s game/night_drive/card.txt ] || echo "Note: no game/night_drive/card.txt here, so the card on the dashboard has no phone number (memory/dashboard-note.md)"
 "$GODOT" --headless --path game --import >/dev/null 2>&1
 "$GODOT" --headless --path game --export-release "$preset" "$out/$made" 2>&1 | grep -E 'ERROR|WARNING|rror:'
 if [ "$1" = mac ]; then

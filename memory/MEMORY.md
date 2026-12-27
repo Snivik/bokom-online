@@ -7,7 +7,7 @@ One line per memory. Details are in the linked file.
 - [Owner's priorities](owner-priorities.md): fun over realism, multiplayer first, Mac and SteamOS before Windows
 - [How the owner likes to work](working-style.md): wants current industry facts and a clear recommendation
 - [Where Bokom came from](bokom-origin.md): made with Claude on another account, and only a minified build is here
-- [Dashboard note](dashboard-note.md): holds the owner's old phone number on purpose, ask again before publishing
+- [Dashboard note](dashboard-note.md): the card shows the owner's old phone number on purpose, but the repository is public, so the number is only in a file on their computer
 - [Real Ladas, not blobs](real-ladas.md): VAZ-2105 to drive, downloaded models around it, friends only and never sold
 - [The windscreen story](windscreen-story.md): freeze, perfect moment, fog, refreeze, as real Lada drivers know it
 - [First drive feedback](first-drive-feedback.md): what bothered the owner in the first build
