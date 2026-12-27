@@ -3,6 +3,9 @@ extends RefCounted
 ## One radio station on a thread of its own: fetches, takes the titles out, decodes, and keeps the
 ## sound card supplied, whatever the rest of the program is doing. When the line breaks it plays what
 ## it has, fades out, tries again and fades in. Used by WebRadio, which owns the players.
+##
+## While a station changes two of these run at once. That is why every value on the thread says what it is
+## before anybody calculates with it: memory/godot-threads.md.
 
 enum { CALLING, PLAYING, WAITING, LOST }
 
@@ -100,7 +103,7 @@ func _run() -> void:
 	var failed := 0
 	while not _over:
 		var before := _pieces.taken
-		_listen(_ways[failed % _ways.size()])
+		_listen(_ways[posmod(failed, _ways.size())])
 		if _pieces.taken > before + 20.0:
 			failed = 0
 		failed += 1
@@ -202,7 +205,7 @@ func _play_on() -> void:
 		if _pieces.waiting() < _enough or Time.get_ticks_msec() < _quiet_at:
 			return
 		wanted_rate = rate
-		if not card:
+		if not is_instance_valid(card):
 			return
 		_playing = true
 		state = PLAYING
@@ -227,7 +230,7 @@ func _play_on() -> void:
 		state = WAITING
 		breaks += 1
 		_enough = minf(_enough * 2.0, AT_MOST)
-	while _titles and _titles[0][0] <= _pieces.taken - ahead:
+	while _titles and float(_titles[0][0]) <= _pieces.taken - ahead:
 		_say(_titles.pop_front()[1], "")
 
 

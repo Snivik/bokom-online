@@ -2,7 +2,8 @@ class_name ForestStock
 extends RefCounted
 ## The trees that KitForest strews, grown from code: their meshes, the pictures of
 ## needles and twigs on their cards, and the pictures of far tree lines. Everything
-## is drawn once with fixed seeds, on several threads while the forest is being laid out.
+## is drawn once with fixed seeds, on several threads while the forest is being laid out. That is why values
+## out of lists say here what they are, and whole numbers are never divided: memory/godot-threads.md.
 ##
 ## All of a tree is one mesh with one material, so a kind of tree costs one draw call.
 ## In a mesh: COLOR.rgb paint, COLOR.a how readily snow stays; UV a place in the picture,
@@ -278,7 +279,7 @@ func _pine(variant: int, cheap: bool) -> Heap:
 	var from: float = [0.66, 0.70, 0.60, 0.63][variant] # share of its height where the crown begins
 	var wide: float = [2.7, 3.3, 2.2, 3.0][variant]
 	var lean: Vector3 = [Vector3(0.5, 0, 0.2), Vector3(-0.3, 0, 0.7), Vector3(1.3, 0, -0.4), Vector3(-0.9, 0, -0.6)][variant]
-	var bow: Vector3 = _around(dice.randf() * TAU) * [0.10, 0.14, 0.20, 0.26][variant]
+	var bow: Vector3 = _around(dice.randf() * TAU) * float([0.10, 0.14, 0.20, 0.26][variant])
 	var bark := Color(1, 1, 1, 0.75)
 	var fine := _trunk(tall, thick, [-0.04, 0.0, 0.015, 0.05, 0.16, 0.30, 0.45, 0.60, 0.74, 0.87, 0.97], lean, bow)
 	if cheap:
@@ -307,12 +308,12 @@ func _pine(variant: int, cheap: bool) -> Heap:
 		var paint := Color(PINE_NEEDLES, 0.75)
 		var shaded := lerpf(0.62, 1.0, s)
 		if cheap:
-			if i % 2:
+			if i & 1:
 				heap.tube(PackedVector3Array([path[0], path[2]]), PackedFloat32Array([0.045, 0.012]), 3, PINE_BARK, bark, Vector2(0.7, 0.8))
 			var at := path[1].lerp(path[2], 0.40)
 			var size := Vector2(maxf(long * 1.25, 2.2), maxf(long * 0.72, 1.55)) * dice.randf_range(0.95, 1.1)
 			for k in 2:
-				_cloud(heap, at, turn + 0.5 + k * PI * 0.5, size, PADS[(i + k) % 2], paint, shaded, out)
+				_cloud(heap, at, turn + 0.5 + k * PI * 0.5, size, PADS[(i + k) & 1], paint, shaded, out)
 			dice.randf()
 			continue
 		heap.tube(path, PackedFloat32Array([0.05, 0.032, 0.012]), 3, PINE_BARK, bark, Vector2(0.7, 0.9))
@@ -321,10 +322,10 @@ func _pine(variant: int, cheap: bool) -> Heap:
 			var size := Vector2(dice.randf_range(1.5, 2.1), dice.randf_range(1.05, 1.45)) * (1.0 if k else 1.1)
 			var spin := dice.randf() * PI
 			for m in 2:
-				_cloud(heap, at, spin + m * PI * 0.5, size, PADS[(i + k + m) % 2], paint, shaded, out)
+				_cloud(heap, at, spin + m * PI * 0.5, size, PADS[(i + k + m) & 1], paint, shaded, out)
 			var x := _around(spin + 0.7, dice.randf_range(-0.2, 0.2)) * size.x
 			var z := x.cross(Vector3.UP).normalized() * size.x * 0.9 + Vector3(0, dice.randf_range(-0.25, 0.25), 0)
-			heap.card(at - z * 0.5 + Vector3(0, size.y * 0.12, 0), x, z, PADS[k % 2], Vector3(0, 1, 0), paint, Vector2.ONE * shaded * 0.8)
+			heap.card(at - z * 0.5 + Vector3(0, size.y * 0.12, 0), x, z, PADS[k & 1], Vector3(0, 1, 0), paint, Vector2.ONE * shaded * 0.8)
 	return heap
 
 
@@ -359,8 +360,8 @@ func _spruce(tall: float, wide: float, number: int, young := false) -> Heap:
 			var first := heap.points.size()
 			for r in 3:
 				var along: float = [0.05, 0.56, 1.0][r]
-				var at := out * long * along + Vector3(0, low + lift * [1.0, 0.40, 0.0][r], 0)
-				var w: float = half * [0.7, 1.0, 0.75][r]
+				var at := out * long * along + Vector3(0, low + lift * float([1.0, 0.40, 0.0][r]), 0)
+				var w := half * float([0.7, 1.0, 0.75][r])
 				var light: float = [0.22, 0.72, 1.0][r]
 				for c in (3 if three else 2):
 					var v := float(c) / (2 if three else 1)
@@ -411,16 +412,18 @@ func _birch(variant: int, cheap: bool) -> Heap:
 	var dice := _dice(400 + variant)
 	var stems: int = [1, 2, 1][variant]
 	for stem in stems:
-		var tall: float = [16.0, 13.5, 18.0][variant] * (1.0 if stem == 0 else 0.86)
+		var tall := float([16.0, 13.5, 18.0][variant]) * (1.0 if stem == 0 else 0.86)
 		var thick: float = [0.115, 0.09, 0.14][variant]
 		var way := dice.randf() * TAU
-		var lean: Vector3 = _around(way) * [0.8, 1.5, 0.5][variant] * (1.0 if stem == 0 else -1.0)
-		var bow: Vector3 = _around(way + 1.3) * [0.16, 0.12, 0.22][variant]
+		var lean := _around(way) * float([0.8, 1.5, 0.5][variant]) * (1.0 if stem == 0 else -1.0)
+		var bow := _around(way + 1.3) * float([0.16, 0.12, 0.22][variant])
 		var white := Color(1, 1, 1, 0.45)
 		var fine := _trunk(tall, thick, [-0.05, 0.0, 0.03, 0.12, 0.25, 0.40, 0.56, 0.72, 0.88, 0.99], lean, bow, 0.10)
 		if stem:
-			for i in fine[0].size():
-				fine[0][i] += _around(way) * -0.16
+			var beside: PackedVector3Array = fine[0]
+			for i in beside.size():
+				beside[i] += _around(way) * -0.16
+			fine[0] = beside
 		if cheap:
 			var rough: Array = [PackedVector3Array(), PackedFloat32Array()]
 			for i: int in [0, 2, 5, 7]:
@@ -439,13 +442,13 @@ func _birch(variant: int, cheap: bool) -> Heap:
 			var out := _around(turn)
 			var path := PackedVector3Array([foot])
 			for k in 3:
-				path.append(foot + out * long * [0.26, 0.58, 0.95][k] + Vector3(0, long * [0.40, 0.72, 0.80][k], 0))
+				path.append(foot + out * long * float([0.26, 0.58, 0.95][k]) + Vector3(0, long * float([0.40, 0.72, 0.80][k]), 0))
 			var twigs := Color(BIRCH_TWIG, 0.35)
 			if cheap:
-				if i % 2:
+				if i & 1:
 					heap.tube(PackedVector3Array([path[0], path[3]]), PackedFloat32Array([0.026, 0.008]), 3, GREY_BARK, Color(0.7, 0.6, 0.55, 0.4))
 				for k in 2:
-					heap.card(path[1], _around(turn + [0.35, 1.7][k]) * long * 1.25, Vector3(0, long * 1.05, 0) + out * long * 0.55, HANGING, Vector3(0, 1, 0) + out * 0.4, twigs, Vector2.ONE, TWIGS)
+					heap.card(path[1], _around(turn + float([0.35, 1.7][k])) * long * 1.25, Vector3(0, long * 1.05, 0) + out * long * 0.55, HANGING, Vector3(0, 1, 0) + out * 0.4, twigs, Vector2.ONE, TWIGS)
 				continue
 			heap.tube(path, PackedFloat32Array([0.030, 0.021, 0.013, 0.005]), 3, GREY_BARK, Color(0.75, 0.66, 0.62, 0.5))
 			for k in 6:
@@ -477,11 +480,11 @@ func _broadleaf(variant: int, cheap: bool) -> Heap:
 		var turn := TAU * i / leaders + dice.randf_range(-0.35, 0.35)
 		var long := tall * (1.0 - fork) * dice.randf_range(0.82, 1.0)
 		var wide := 0.15 if i == 0 else dice.randf_range(0.34, 0.55)
-		var foot := _on(trunk, tall, fork - 0.05 * (i % 3))
+		var foot := _on(trunk, tall, fork - 0.05 * posmod(i, 3))
 		var out := _around(turn)
 		var path := PackedVector3Array([foot])
 		for k in 3:
-			path.append(foot + out * long * wide * [0.42, 0.72, 0.95][k] + Vector3(0, long * [0.30, 0.64, 0.98][k], 0) + _around(dice.randf() * TAU) * 0.14)
+			path.append(foot + out * long * wide * float([0.42, 0.72, 0.95][k]) + Vector3(0, long * float([0.30, 0.64, 0.98][k]), 0) + _around(dice.randf() * TAU) * 0.14)
 		if cheap:
 			heap.tube(PackedVector3Array([path[0], path[1], path[3]]), PackedFloat32Array([0.09, 0.06, 0.012]), 3, GREY_BARK, bark)
 		else:
@@ -494,7 +497,7 @@ func _broadleaf(variant: int, cheap: bool) -> Heap:
 			var tip := at + aside * arm + Vector3(0, arm * 0.75, 0)
 			var size := lerpf(2.6, 1.9, s) * dice.randf_range(0.85, 1.1)
 			if cheap:
-				if k % 2 == 0:
+				if k & 1 == 0:
 					for m in 2:
 						heap.card(at.lerp(tip, 0.3) - Vector3(0, size * 0.25, 0), _around(turn + k + m * 1.5) * size * 1.6, Vector3(0, size * 1.45, 0) + aside * size * 0.4, RISING, Vector3(0, 1, 0) + aside * 0.4, twigs, Vector2.ONE, TWIGS)
 				continue
@@ -515,7 +518,7 @@ func _shrub(variant: int) -> Heap:
 		var turn := i * 0.9 + dice.randf_range(-0.2, 0.2)
 		var off := _around(dice.randf() * TAU) * dice.randf_range(0.0, 0.55)
 		var tall := size.y * dice.randf_range(0.65, 1.1)
-		heap.card(off - Vector3(0, 0.12, 0), _around(turn) * size.x * dice.randf_range(0.7, 1.1), Vector3(0, tall, 0) + off * 0.5, STEMS, Vector3(0, 1, 0), Color(GREY_TWIG * [1.0, 0.8][variant], 0.4), Vector2(0.75, 1.0), LOOSE)
+		heap.card(off - Vector3(0, 0.12, 0), _around(turn) * size.x * dice.randf_range(0.7, 1.1), Vector3(0, tall, 0) + off * 0.5, STEMS, Vector3(0, 1, 0), Color(GREY_TWIG * float([1.0, 0.8][variant]), 0.4), Vector2(0.75, 1.0), LOOSE)
 	return heap
 
 
@@ -550,7 +553,7 @@ func _fallen() -> Heap:
 		var rim := Vector3(cos(a), sin(a), 0) * 0.13
 		heap.tube(PackedVector3Array([path[0] + rim + Vector3(0, 0, 0.1), path[0] + rim * 1.1 - Vector3(0, 0, dice.randf_range(0.12, 0.55))]), PackedFloat32Array([0.075, 0.012]), 4, GREY_BARK, Color(1.5, 1.2, 0.9, 0.3))
 	for i in 9:
-		var foot := path[2 + i % 6]
+		var foot := path[2 + posmod(i, 6)]
 		var tip := Vector3(dice.randf_range(-1, 1), dice.randf_range(0.2, 1.0), dice.randf_range(0.0, 0.8)).normalized() * dice.randf_range(0.5, 1.7)
 		heap.tube(PackedVector3Array([foot, foot + tip]), PackedFloat32Array([0.035, 0.008]), 3, GREY_BARK, bark)
 	for k in 3:
@@ -583,10 +586,10 @@ func _shade(what: int) -> Heap:
 			var first := heap.points.size()
 			heap.corner(tip, Vector3.UP, none, Vector2.ZERO, Vector2.ZERO)
 			for i in many * 2:
-				var r := 2.6 * pow(1.0 - t, 0.82) * (dice.randf_range(0.95, 1.1) if i % 2 else 0.62)
+				var r := 2.6 * pow(1.0 - t, 0.82) * (dice.randf_range(0.95, 1.1) if i & 1 else 0.62)
 				heap.corner(_around(PI * i / many + k) * r + Vector3(0, 0.25 + t * 17.0, 0), Vector3.UP, none, Vector2.ZERO, Vector2.ZERO)
 			for i in many * 2:
-				heap.order.append_array([first, first + 1 + (i + 1) % (many * 2), first + 1 + i])
+				heap.order.append_array([first, first + 1 + posmod(i + 1, many * 2), first + 1 + i])
 		return heap
 	var thick := 0.17 if what == 0 else 0.09
 	heap.tube(PackedVector3Array([Vector3(0, -0.5, 0), Vector3(0, 0.6, 0), Vector3(0, 13.0, 0)]), PackedFloat32Array([thick * 1.2, thick, thick * 0.6]), 5, GREY_BARK, none)
@@ -693,7 +696,7 @@ func _draw_bough() -> Image:
 		s.blob(at, Vector2(dice.randf_range(13.0, 24.0), lerpf(15.0, 5.0, t) * dice.randf_range(0.7, 1.3)), Color(1.0, 1.0, 0.0), 0.3)
 	for i in 26:
 		var x := dice.randf_range(30.0, 330.0)
-		var side := -1.0 if i % 2 else 1.0
+		var side := -1.0 if i & 1 else 1.0
 		var far := dice.randf_range(25.0, 78.0)
 		for k in 4:
 			s.blob(Vector2(x + far * 0.65 + k * 5.0, 128.0 + side * (far + k * 6.0)), Vector2(8.0, 5.0) * dice.randf_range(0.7, 1.2), Color(0.95, 0.95, 0.0), 0.4)
@@ -722,7 +725,7 @@ func _draw_pad(number: int) -> Image:
 			var dir := (Vector2.from_angle(dice.randf() * TAU) + out * 0.75).normalized()
 			var long := dice.randf_range(13.0, 25.0)
 			var snow := clampf(0.55 - dir.y * 0.6 + dice.randf_range(-0.3, 0.2), 0.0, 1.0)
-			s.line(at + dir * 2.0, at + dir * long, Color(bright * dice.randf_range(0.6, 1.2), snow, 0.0), 2 if i % 3 == 0 else 1)
+			s.line(at + dir * 2.0, at + dir * long, Color(bright * dice.randf_range(0.6, 1.2), snow, 0.0), 2 if posmod(i, 3) == 0 else 1)
 		if dice.randf() < 0.65:
 			s.blob(at + Vector2(0, -7), Vector2(dice.randf_range(8.0, 16.0), dice.randf_range(3.0, 7.0)), Color(1.0, 1.0, 0.0), 0.35)
 	return s.image
@@ -746,7 +749,7 @@ func _draw_hanging() -> Image:
 			if i < 4:
 				continue
 			var p := at
-			var arm := way.rotated((0.7 if i % 2 else -0.7) * dice.randf_range(0.6, 1.3))
+			var arm := way.rotated((0.7 if i & 1 else -0.7) * dice.randf_range(0.6, 1.3))
 			for k in dice.randi_range(3, 9):
 				arm = (arm + Vector2(dice.randf_range(-0.12, 0.12), 0.10 + 0.10 * t)).normalized()
 				var q := p + arm * 13.0
@@ -772,11 +775,11 @@ func _fork(s: Sketch, from: Vector2, way: Vector2, long: float, wide: int, deep:
 	var at := from
 	for i in 3:
 		var next := at + way * long / 3.0
-		s.line(at, next, Color(0.7 - deep * 0.05, 0.6, 1.0), maxi(wide - i / 2, 1))
+		s.line(at, next, Color(0.7 - deep * 0.05, 0.6, 1.0), maxi(wide - (i >> 1), 1))
 		way = way.rotated(dice.randf_range(-0.16, 0.16))
 		at = next
 		if deep < 5 and i < 2:
-			_fork(s, at, way.rotated((0.75 if (i + deep) % 2 else -0.75) * dice.randf_range(0.7, 1.25)), long * dice.randf_range(0.5, 0.72), maxi(wide - 2, 1), deep + 1)
+			_fork(s, at, way.rotated((0.75 if (i + deep) & 1 else -0.75) * dice.randf_range(0.7, 1.25)), long * dice.randf_range(0.5, 0.72), maxi(wide - 2, 1), deep + 1)
 	if deep < 5:
 		for side: float in [-1.0, 1.0]:
 			_fork(s, at, way.rotated(side * dice.randf_range(0.18, 0.5)), long * dice.randf_range(0.6, 0.8), maxi(wide - 1, 1), deep + 1)
@@ -786,7 +789,7 @@ func _draw_stems() -> Image:
 	var s := Sketch.new(Vector2i(512, 256), 43)
 	for i in 20:
 		var t := s.dice.randf_range(-1.0, 1.0)
-		_fork(s, Vector2(256.0 + t * 70.0, 253), Vector2(t * 0.95 + s.dice.randf_range(-0.2, 0.2), -1.0).normalized(), s.dice.randf_range(70.0, 118.0), 2, 3 if i % 3 == 0 else 4)
+		_fork(s, Vector2(256.0 + t * 70.0, 253), Vector2(t * 0.95 + s.dice.randf_range(-0.2, 0.2), -1.0).normalized(), s.dice.randf_range(70.0, 118.0), 2, 3 if posmod(i, 3) == 0 else 4)
 	return s.image
 
 
@@ -816,13 +819,13 @@ func _draw_plumes() -> Image:
 		var at := Vector2(lerpf(x, 128.0, dice.randf_range(0.1, 0.5)), 254.0)
 		var tip := Vector2(x + dice.randf_range(-10.0, 10.0), dice.randf_range(58.0, 140.0))
 		var bright := dice.randf_range(0.45, 0.9)
-		s.line(at, tip, Color(bright, 0.1, 0.0), 2 if i % 2 else 1)
-		if i % 4: # leaves
+		s.line(at, tip, Color(bright, 0.1, 0.0), 2 if i & 1 else 1)
+		if i & 3: # leaves
 			var p := at.lerp(tip, dice.randf_range(0.25, 0.65))
-			var side := 1.0 if i % 2 else -1.0
+			var side := 1.0 if i & 1 else -1.0
 			s.line(p, p + Vector2(side * 16.0, -26.0), Color(bright * 0.9, 0.1, 0.0), 2)
 			s.line(p + Vector2(side * 16.0, -26.0), p + Vector2(side * 34.0, -18.0), Color(bright * 0.9, 0.2, 0.0), 1)
-		if i % 3: # and the plume, a spindle that nods to one side
+		if posmod(i, 3): # and the plume, a spindle that nods to one side
 			var p := tip
 			var way := Vector2(dice.randf_range(0.25, 0.6), -1.0).normalized()
 			var long := dice.randi_range(30, 44)
@@ -852,8 +855,8 @@ func _draw_pines() -> Image:
 			var x := (i + dice.randf_range(0.1, 0.9)) * 1024.0 / 11.0
 			var tall := dice.randf_range([19.0, 18.0, 16.5][deep], [24.3, 23.5, 22.5][deep])
 			var top := 512.0 - tall * PER_M.y
-			var bright: float = [0.10, 0.20, 0.42][deep] * dice.randf_range(0.75, 1.2)
-			var wide: float = [5.0, 7.0, 10.0][deep] * dice.randf_range(0.75, 1.2)
+			var bright := float([0.10, 0.20, 0.42][deep]) * dice.randf_range(0.75, 1.2)
+			var wide := float([5.0, 7.0, 10.0][deep]) * dice.randf_range(0.75, 1.2)
 			var lean := dice.randf_range(-20.0, 20.0)
 			for y in range(int(top) + 26, 512, 6):
 				var t := (512.0 - y) / (512.0 - top)
@@ -926,7 +929,7 @@ func _draw_spruces() -> Image:
 	for deep in 3:
 		var many: int = [13, 11, 8][deep]
 		for i in many:
-			_one_spruce(s, (i + dice.randf_range(0.1, 0.9)) * 1024.0 / many, dice.randf_range([15.0, 13.0, 9.0][deep], [24.0, 21.0, 18.0][deep]), dice.randf_range(1.9, 2.7), [0.16, 0.32, 0.6][deep] * dice.randf_range(0.8, 1.15))
+			_one_spruce(s, (i + dice.randf_range(0.1, 0.9)) * 1024.0 / many, dice.randf_range([15.0, 13.0, 9.0][deep], [24.0, 21.0, 18.0][deep]), dice.randf_range(1.9, 2.7), float([0.16, 0.32, 0.6][deep]) * dice.randf_range(0.8, 1.15))
 	return s.image
 
 
@@ -937,7 +940,7 @@ func _draw_bare() -> Image:
 	for deep in 3:
 		for i in 12:
 			var x := (i + dice.randf_range(0.1, 0.9)) * 1024.0 / 12.0
-			var bright: float = [0.16, 0.30, 0.55][deep] * dice.randf_range(0.8, 1.2)
+			var bright := float([0.16, 0.30, 0.55][deep]) * dice.randf_range(0.8, 1.2)
 			var tall := dice.randf_range(14.0, 22.5) * PER_M.y
 			var at := Vector2(x, 512.0)
 			var way := Vector2(dice.randf_range(-0.06, 0.06), -1.0)
@@ -945,12 +948,12 @@ func _draw_bare() -> Image:
 			for k in steps:
 				var t := float(k) / steps
 				var next := at + way * tall / steps
-				_line(s, at, next, Color(bright * (2.0 if i % 3 == 0 and t < 0.6 else 1.0), 0.0, 1.0), maxi(int(lerpf(7.0, 1.0, t)), 1))
+				_line(s, at, next, Color(bright * (2.0 if posmod(i, 3) == 0 and t < 0.6 else 1.0), 0.0, 1.0), maxi(int(lerpf(7.0, 1.0, t)), 1))
 				way.x += dice.randf_range(-0.05, 0.05)
 				at = next
 				if k < 3:
 					continue
-				for side: float in [-1.0, 1.0, 1.0 if k % 2 else -1.0]:
+				for side: float in [-1.0, 1.0, 1.0 if k & 1 else -1.0]:
 					var p := at
 					var arm := Vector2(side * dice.randf_range(0.45, 0.9), -1.0).normalized()
 					var long := lerpf(105.0, 28.0, t) * dice.randf_range(0.6, 1.15)

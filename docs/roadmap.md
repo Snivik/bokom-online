@@ -24,6 +24,8 @@ On 2026-12-25 the owner asked for a larger free-roam map and events to start fro
 - [x] 4. Racers in free roam: five locals with names who race about, take up a chase when you honk, and honk with respect when passed (measured with scripted drivers; the owner has not driven it yet)
 - [x] 7. Flicker and stutter: brake and hazard lamps of the traffic flashed the whole picture, and 70 pictures a second did not fit a screen of 120. Lamps now behave like lamps, the game holds an even 60, and L records what happened when something is still seen (measured on the owner's Mac; the owner has not driven it yet)
 
+On 2026-12-27 a rare crash was mended: the game could vanish while a map loaded or the radio changed station, when several threads were the first to run the same line (`memory/godot-threads.md`). Copies given out before that still have it.
+
 **Next:** friends try the server in Frankfurt (`docs/multiplayer.md`), then races together: the owner wants to race with family (2026-12-25), and online there is only free roam so far.
 
 **New maps** are made with the skill `.claude/skills/build-map`: the user draws a route, the agent walks it in street view, catalogues what is missing, has it built, and checks the result. The first one made for the owner with it is "Рублёвка" (`docs/maps/rublevka/`): 20 km of real hills, forest and villages, built and first driven by them on 2026-12-25. To play it online the server and everybody's copy of the game need the new version.

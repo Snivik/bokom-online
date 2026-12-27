@@ -169,6 +169,7 @@ See [multiplayer.md](multiplayer.md).
 - Headlights graze the ground, so they exaggerate every bump in the snow. A little too much relief looks like cobblestones.
 - A mesh joined from parts with and without an index loses the parts without one. Call `index()` on the surface first.
 - Godot ends with code 0 when a test script fails to load. `tools/test.sh` checks for that itself.
+- Godot can crash when several threads are the first to run the same line of maths. The map loader and the radio run on threads, so there every value has a type, whole numbers are never divided with `/` or `%`, and objects are not compared. `tests/threads_test.gd` finds lines that break this by reading the code; `memory/godot-threads.md` says what to write instead.
 
 ## View distance
 

@@ -89,7 +89,7 @@ static func parts(address: String) -> Array:
 		return []
 	var form := RegEx.create_from_string("^(?i)(https?)://([a-z0-9._-]+|\\[[0-9a-f:.]+\\])(?::([0-9]{1,5}))?([/?][^\\s#\\x00-\\x1f]*)?(?:#.*)?$")
 	var found := form.search(address)
-	if not found:
+	if not is_instance_valid(found):
 		return []
 	var secure := found.get_string(1).to_lower() == "https"
 	var port := found.get_string(3).to_int() if found.get_string(3) else 443 if secure else 80
@@ -119,7 +119,7 @@ func _go(address: String) -> void:
 	if to.is_empty():
 		_fail("that is not an address")
 		return
-	_secure = to[0] == "https"
+	_secure = str(to[0]) == "https"
 	_host = to[1]
 	_port = to[2]
 	_path = to[3]
@@ -226,7 +226,7 @@ func _receive() -> PackedByteArray:
 		if many <= 0:
 			break
 		var part := _line().get_partial_data(many)
-		if part[0] != OK or part[1].is_empty():
+		if int(part[0]) != OK or part[1].is_empty():
 			break
 		got.append_array(part[1])
 	if got:

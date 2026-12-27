@@ -11,7 +11,8 @@ const FAR := 30.0 # the map does not look further than this from a road
 const CORNER := 9.0 # how generously junction corners are rounded
 const RIDGE := 1.3 # half the width of a ridge of snow between two halves of a road
 const PUDDLE_CELL := 16.0
-const PAGE := 64 # big maps keep the ground in squares of this many metres, and only those near a road
+const PAGE_BITS := 6
+const PAGE := 1 << PAGE_BITS # big maps keep the ground in squares of this many metres, and only those near a road
 const BIG := 12000000 # square metres from which on a map does that
 
 
@@ -448,7 +449,7 @@ func _find_pages(blocks: Array[Rect2i]) -> void:
 	for i in _page_of.size():
 		var at := Vector2i(i % _pages_wide, i / _pages_wide) * PAGE
 		var middle := corner + Vector2(at) + Vector2.ONE * PAGE * 0.5
-		var near := lots.any(func(lot: Array) -> bool: return Rect2(lot[0] - lot[1], lot[1] * 2.0).grow(FAR + PAGE * 0.75).has_point(middle))
+		var near := lots.any(func(lot: Array) -> bool: return _comes_near(lot, middle, FAR + PAGE * 0.75))
 		for y in range(floori((middle.y - PAGE * 0.5) / 64.0), floori((middle.y + PAGE * 0.5) / 64.0) + 1):
 			for x in range(floori((middle.x - PAGE * 0.5) / 64.0), floori((middle.x + PAGE * 0.5) / 64.0) + 1):
 				for s: int in _near.get(Vector2i(x, y), []) if not near else []:
@@ -458,12 +459,20 @@ func _find_pages(blocks: Array[Rect2i]) -> void:
 			blocks.append(Rect2i(at - Vector2i.ONE, Vector2i.ONE * (PAGE + 2)))
 
 
+## Does open ground come this close to a place?
+static func _comes_near(lot: Array, p: Vector2, metres: float) -> bool:
+	var middle: Vector2 = lot[0]
+	var half: Vector2 = lot[1]
+	return Rect2(middle - half, half * 2.0).grow(metres).has_point(p)
+
+
 ## Where a metre of the map, counted from its corner, lies in the lists of a big map, or -1.
 func _in_page(x: int, y: int) -> int:
-	var page := _page_of[y / PAGE * _pages_wide + x / PAGE]
-	return -1 if page < 0 else (page * (PAGE + 2) + y % PAGE + 1) * (PAGE + 2) + x % PAGE + 1
+	var page := _page_of[(y >> PAGE_BITS) * _pages_wide + (x >> PAGE_BITS)]
+	return -1 if page < 0 else (page * (PAGE + 2) + (y & (PAGE - 1)) + 1) * (PAGE + 2) + (x & (PAGE - 1)) + 1
 
 
+## Runs on many threads at once, so every value in it has a type: memory/godot-threads.md says why.
 func _bake_block(block: Rect2i) -> Array:
 	const TILE := 16
 	var wide := block.size.x
@@ -484,8 +493,8 @@ func _bake_block(block: Rect2i) -> Array:
 		for tx in range(0, wide, TILE):
 			var middle := Vector2(block.position.x + tx + TILE * 0.5, block.position.y + ty + TILE * 0.5) - Vector2(size) * 0.5 + centre
 			# Which pieces of road can be nearest to anything in this tile?
-			var closest := {}
-			var reach := {}
+			var closest: Dictionary[int, float] = {}
+			var reach: Dictionary[int, float] = {}
 			for i: int in _near.get(Vector2i((middle / 64.0).floor()), []):
 				var piece: Array = _segments[i]
 				var away := Geometry2D.get_closest_point_to_segment(middle, piece[0], piece[1]).distance_to(middle)
@@ -494,9 +503,9 @@ func _bake_block(block: Rect2i) -> Array:
 			var groups := {}
 			for i: int in reach:
 				var piece: Array = _segments[i]
-				if reach[i] < closest[piece[2]] + 23.0 and reach[i] - piece[3] < FAR + 12.0:
+				if reach[i] < closest[piece[2]] + 23.0 and reach[i] - float(piece[3]) < FAR + 12.0:
 					groups.get_or_add(piece[2], []).append(i)
-			var open := lots.filter(func(lot: Array) -> bool: return Rect2(lot[0] - lot[1], lot[1] * 2.0).grow(FAR + 12.0).has_point(middle))
+			var open := lots.filter(func(lot: Array) -> bool: return _comes_near(lot, middle, FAR + 12.0))
 			if groups.is_empty() and open.is_empty():
 				continue
 			var walls: Array = _ridges_in.get(Vector2i((middle / float(TILE)).floor()), [])
@@ -514,7 +523,8 @@ func _bake_block(block: Rect2i) -> Array:
 			for r: int in groups:
 				for i: int in groups[r]:
 					var from: Vector2 = _segments[i][0]
-					var along: Vector2 = _segments[i][1] - from
+					var to: Vector2 = _segments[i][1]
+					var along := to - from
 					a.append(from)
 					ab.append(along)
 					inverse.append(1.0 / maxf(along.length_squared(), 1e-6))
@@ -546,11 +556,14 @@ func _bake_block(block: Rect2i) -> Array:
 							k2 = sorts[g]
 					var edge := _blend(e1, e2, CORNER)
 					for lot: Array in open:
-						var q: Vector2 = (p - lot[0]).abs() - lot[1] + Vector2.ONE * lot[2]
-						edge = _blend(edge, q.max(Vector2.ZERO).length() + minf(maxf(q.x, q.y), 0.0) - lot[2], CORNER)
+						var its_middle: Vector2 = lot[0]
+						var its_half: Vector2 = lot[1]
+						var its_corner: float = lot[2]
+						var q := (p - its_middle).abs() - its_half + Vector2.ONE * its_corner
+						edge = _blend(edge, q.max(Vector2.ZERO).length() + minf(maxf(q.x, q.y), 0.0) - its_corner, CORNER)
 					if edge < 0.0:
 						for island: Array in islands:
-							edge = maxf(edge, island[1] - p.distance_to(Geometry2D.get_closest_point_to_segment(p, island[0], island[2])))
+							edge = maxf(edge, float(island[1]) - p.distance_to(Geometry2D.get_closest_point_to_segment(p, island[0], island[2])))
 						for wall: Array in walls:
 							edge = maxf(edge, RIDGE - Geometry2D.get_closest_point_to_segment(p, wall[0], wall[1]).distance_to(p))
 					var at := y * wide + x
@@ -1119,21 +1132,22 @@ func _level_roads(rows: int) -> void:
 	made.resize(across * ceili(rows / float(BLOCK)))
 	var corner := centre - Vector2(size) * 0.5
 	var level := func(which: int) -> void:
-		var first := Vector2i(which % across, which / across) * BLOCK
+		var first := Vector2i(posmod(which, across), floori(which / float(across))) * BLOCK
 		var middle := corner + (Vector2(first) + Vector2.ONE * BLOCK * 0.5) * RELIEF_CELL
 		var groups := {}
 		for i: int in _near.get(Vector2i((middle / 64.0).floor()), []):
 			var piece: Array = _segments[i]
-			if Geometry2D.get_closest_point_to_segment(middle, piece[0], piece[1]).distance_to(middle) < piece[3] + SHELF + BLOCK * RELIEF_CELL * 0.75:
+			if Geometry2D.get_closest_point_to_segment(middle, piece[0], piece[1]).distance_to(middle) < float(piece[3]) + SHELF + BLOCK * RELIEF_CELL * 0.75:
 				groups.get_or_add(piece[2], []).append(piece)
 		var out := {}
-		var gaps := bridges.filter(func(one: Array) -> bool: return middle.distance_to(one[0]) < one[1] + 60.0)
-		for y in range(first.y, mini(first.y + BLOCK, rows)) if groups else []:
+		var gaps := bridges.filter(func(one: Array) -> bool: return middle.distance_to(one[0]) < float(one[1]) + 60.0)
+		for y: int in range(first.y, mini(first.y + BLOCK, rows)) if groups else []:
 			for x in range(first.x, mini(first.x + BLOCK, _wide)):
 				var p := corner + Vector2(x + 0.5, y + 0.5) * RELIEF_CELL
 				var shelf := SHELF
 				for gap: Array in gaps:
-					shelf = minf(shelf, lerpf(BRINK, SHELF, smoothstep(gap[1], gap[1] + 14.0, p.distance_to(gap[0]))))
+					var long: float = gap[1]
+					shelf = minf(shelf, lerpf(BRINK, SHELF, smoothstep(long, long + 14.0, p.distance_to(gap[0]))))
 				var most := 0.0
 				var sum := 0.0
 				var weights := 0.0
@@ -1207,7 +1221,6 @@ func _raise(ground: Array, rows: int) -> void:
 			one.get("sheer", [false, false]).map(func(sheer: bool) -> float: return RELIEF_CELL if sheer else RELIEF_EASE)])
 	var bands := []
 	bands.resize(rows)
-	_relief_row(0, shapes) # once alone: a crash was seen when all threads were the first to run it
 	var work := WorkerThreadPool.add_group_task(func(row: int) -> void: bands[row] = _relief_row(row, shapes), rows, -1, true)
 	WorkerThreadPool.wait_for_group_task_completion(work)
 	_heights.clear()
@@ -1254,6 +1267,11 @@ func _relief_row(row: int, shapes: Array) -> PackedFloat32Array:
 			continue
 		var points: PackedVector2Array = shape[0]
 		var tall: PackedFloat32Array = shape[1]
+		var wide: float = shape[2]
+		var slope: float = shape[3]
+		var is_area: bool = shape[5]
+		var steep: PackedFloat32Array = shape[6]
+		var ease_at: Array = shape[7]
 		for x in range(maxi(int((box.position.x + west) / RELIEF_CELL), 0), mini(int((box.end.x + west) / RELIEF_CELL) + 1, _wide)):
 			var p := Vector2((x + 0.5) * RELIEF_CELL - west, z)
 			var away := INF
@@ -1262,37 +1280,37 @@ func _relief_row(row: int, shapes: Array) -> PackedFloat32Array:
 			# Past a square end only the last piece counts, or the pieces before it would round it off.
 			var before := false
 			var past := false
-			if not shape[5]:
-				var near: float = shape[2] + shape[3] + RELIEF_EASE
+			if not is_area:
+				var near := wide + slope + RELIEF_EASE
 				before = (p - points[0]).dot(points[1] - points[0]) < 0.0 and p.distance_to(points[0]) < near
 				past = (p - points[-1]).dot(points[-1] - points[-2]) > 0.0 and p.distance_to(points[-1]) < near
-			for i in (count if shape[5] else count - 1):
-				if before and i > 0 and points[i].distance_to(points[0]) < shape[2] * 1.5:
+			for i in (count if is_area else count - 1):
+				if before and i > 0 and points[i].distance_to(points[0]) < wide * 1.5:
 					continue
-				if past and i < count - 2 and points[i + 1].distance_to(points[-1]) < shape[2] * 1.5:
+				if past and i < count - 2 and points[i + 1].distance_to(points[-1]) < wide * 1.5:
 					continue
 				var a := points[i]
-				var ab := points[(i + 1) % count] - a
+				var ab := points[posmod(i + 1, count)] - a
 				var raw := (p - a).dot(ab) / maxf(ab.length_squared(), 0.001)
 				var t := clampf(raw, 0.0, 1.0)
 				var d := p.distance_to(a + ab * t)
-				if not shape[5] and (i == 0 and raw < 0.0 or i == count - 2 and raw > 1.0):
+				if not is_area and (i == 0 and raw < 0.0 or i == count - 2 and raw > 1.0):
 					# It ends square, and eases into what comes next.
 					var over := (absf(raw - t)) * ab.length()
-					d = maxf(p.distance_to(a + ab * raw), shape[2] + over * shape[3] / shape[7][0 if raw < 0.0 else 1])
+					d = maxf(p.distance_to(a + ab * raw), wide + over * slope / float(ease_at[0 if raw < 0.0 else 1]))
 				if d < away:
 					away = d
-					if shape[5]:
-						height = lerpf(tall[i], tall[(i + 1) % count], t)
+					if is_area:
+						height = lerpf(tall[i], tall[posmod(i + 1, count)], t)
 					else:
 						var long := ab.length()
-						height = tall[i] * (1.0 + 2.0 * t) * (1.0 - t) * (1.0 - t) + tall[i + 1] * t * t * (3.0 - 2.0 * t) + long * t * (1.0 - t) * (shape[6][i] * (1.0 - t) - shape[6][i + 1] * t)
-			if shape[5]:
+						height = tall[i] * (1.0 + 2.0 * t) * (1.0 - t) * (1.0 - t) + tall[i + 1] * t * t * (3.0 - 2.0 * t) + long * t * (1.0 - t) * (steep[i] * (1.0 - t) - steep[i + 1] * t)
+			if is_area:
 				if Geometry2D.is_point_in_polygon(p, points):
 					away = 0.0
-			away -= shape[2]
-			if away < shape[3]:
-				out[x] = lerpf(height + (base[row * _wide + x] if _land else 0.0), out[x], smoothstep(0.0, shape[3], away))
+			away -= wide
+			if away < slope:
+				out[x] = lerpf(height + (base[row * _wide + x] if _land else 0.0), out[x], smoothstep(0.0, slope, away))
 	return out
 
 
@@ -1315,7 +1333,7 @@ func open_at(p: Vector2) -> bool:
 ## Does something that runs this way go under the others here, or into the cutting right before?
 func dives(p: Vector2, along: Vector2) -> bool:
 	for under in lower:
-		if absf(along.normalized().dot(under.mouths[0][1])) > 0.7 and under.mouths.all(func(mouth: Array) -> bool: return (p - mouth[0]).dot(mouth[1]) < mouth[3] and absf((p - mouth[0]).cross(mouth[1])) < mouth[2] + 2.0):
+		if absf(along.normalized().dot(under.mouths[0][1])) > 0.7 and under.mouths.all(func(mouth: Array) -> bool: return (p - (mouth[0] as Vector2)).dot(mouth[1]) < float(mouth[3]) and absf((p - (mouth[0] as Vector2)).cross(mouth[1])) < float(mouth[2]) + 2.0):
 			return true
 	return false
 
@@ -1324,9 +1342,7 @@ func dives(p: Vector2, along: Vector2) -> bool:
 func height(p: Vector2, level := 0) -> float:
 	if level > 0:
 		return lower[level - 1].height(p)
-	if not relief:
-		return 0.0
-	return _soft(_heights, p)
+	return _soft(_heights, p) if relief else 0.0
 
 
 func _soft(from: PackedFloat32Array, p: Vector2) -> float:

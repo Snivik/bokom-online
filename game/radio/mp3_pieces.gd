@@ -81,7 +81,7 @@ func feed(bytes: PackedByteArray) -> void:
 				break
 			var next := _frame(_raw, at + frame[1])
 			if next and next[0] == frame[0]:
-				if not run or run.kind:
+				if not is_instance_valid(run) or run.kind:
 					run = Run.new()
 					_runs.append(run)
 				run.kind = frame[0]
@@ -98,7 +98,7 @@ func feed(bytes: PackedByteArray) -> void:
 	_look_ahead()
 
 
-func _keep(run: Run, at: int, frame: Array) -> void:
+func _keep(run: Run, at: int, frame: PackedInt32Array) -> void:
 	run.data.append_array(_raw.slice(at, at + frame[1]))
 	run.ends.append(run.data.size())
 	fed += float(run.long) / run.rate
@@ -154,7 +154,7 @@ func _forget(run: Run) -> void:
 
 static func _decode(bytes: PackedByteArray, per_second: int, samples: int) -> PackedVector2Array:
 	var stream := AudioStreamMP3.load_from_buffer(bytes)
-	if not stream:
+	if not is_instance_valid(stream):
 		return PackedVector2Array()
 	var playback := stream.instantiate_playback()
 	playback.start()
@@ -164,16 +164,16 @@ static func _decode(bytes: PackedByteArray, per_second: int, samples: int) -> Pa
 
 
 ## What kind of music, bytes, samples per second and samples. Empty if there is no frame of MP3.
-static func _frame(bytes: PackedByteArray, at: int) -> Array:
+static func _frame(bytes: PackedByteArray, at: int) -> PackedInt32Array:
 	if bytes[at] != 0xff or bytes[at + 1] & 0xe6 != 0xe2: # eleven bits set, then layer III
-		return []
+		return PackedInt32Array()
 	var version := bytes[at + 1] >> 3 & 3 # 3 is MPEG 1, 2 is MPEG 2, 0 is "2.5"
 	var speed := bytes[at + 2] >> 4
 	var tone := bytes[at + 2] >> 2 & 3
 	if version == 1 or speed == 0 or speed == 15 or tone == 3 or bytes[at + 3] & 3 == 2:
-		return []
-	var per_second: int = [44100, 48000, 32000][tone] >> (0 if version == 3 else 1 if version == 2 else 2)
+		return PackedInt32Array()
+	var per_second := int([44100, 48000, 32000][tone]) >> (0 if version == 3 else 1 if version == 2 else 2)
 	var kbit: int = (FAST if version == 3 else SLOW)[speed]
 	var long := 1152 if version == 3 else 576
 	var mono := int(bytes[at + 3] >> 6 == 3)
-	return [1 + version * 8 + tone * 2 + mono, long / 8 * kbit * 1000 / per_second + (bytes[at + 2] >> 1 & 1), per_second, long]
+	return PackedInt32Array([1 + version * 8 + tone * 2 + mono, int((long >> 3) * kbit * 1000 / float(per_second)) + (bytes[at + 2] >> 1 & 1), per_second, long])

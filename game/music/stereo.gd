@@ -269,7 +269,7 @@ func _load() -> void:
 
 func _open(path: String) -> AudioStream:
 	if path.is_empty():
-		if not _tune:
+		if not is_instance_valid(_tune):
 			_tune = LastTune.make()
 		return _tune
 	return load(path) as AudioStream if path.begins_with("res://") else open_file(path)

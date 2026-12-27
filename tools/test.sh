@@ -20,6 +20,7 @@ run bokom node --test reference/bokom/car-model.test.mjs & pids="$pids $!"
 run model "$GODOT" --headless --path game -s res://tests/car_model_test.gd & pids="$pids $!"
 run glass "$GODOT" --headless --path game -s res://tests/glass_test.gd & pids="$pids $!"
 run marks "$GODOT" --headless --path game -s res://tests/road_marks_test.gd & pids="$pids $!"
+run threads "$GODOT" --headless --path game -s res://tests/threads_test.gd & pids="$pids $!"
 run wake "$GODOT" --headless --path game -s res://tests/wake_test.gd & pids="$pids $!"
 for part in shake hiss; do
 	run "$part" "$GODOT" --headless --fixed-fps 60 --path game -s res://tests/comfort_test.gd -- "$part" & pids="$pids $!"

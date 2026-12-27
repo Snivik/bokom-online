@@ -29,16 +29,16 @@ const USUAL := {"side": 0, "from": 5.0, "deep": 36.0, "mix": {"pine": 0.4, "spru
 ## Its first mesh, how many there are, metres its crown needs around the trunk, which shadow it throws.
 const TREES := {"pine": [ForestStock.PINE, 4, 1.2, 0], "spruce": [ForestStock.SPRUCE, 3, 2.3, 1], "birch": [ForestStock.BIRCH, 3, 1.0, 2], "broadleaf": [ForestStock.LEAF, 2, 1.4, 2]}
 const PLANTS := {"young_spruce": [ForestStock.YOUNG, 2, 1.0], "shrub": [ForestStock.SHRUB, 2, 1.0], "grass": [ForestStock.GRASS, 1, 0.6], "reeds": [ForestStock.REEDS, 1, 0.6], "fallen_trunk": [ForestStock.FALLEN, 1, 2.0]}
-# The same by number, for the threads
-const TREE_MESH := [ForestStock.PINE, ForestStock.SPRUCE, ForestStock.BIRCH, ForestStock.LEAF]
-const TREE_MANY := [4, 3, 3, 2]
-const TREE_ROOM := [1.2, 2.3, 1.0, 1.4]
-const TREE_SHADE := [0, 1, 2, 2]
-const TREE_HAZE := [0.95, 0.88, 0.78, 0.76] # how much of the height of a tree line
-const PICTURES := [0, 1, 2, 2] # in ForestStock.lines
-const PLANT_MESH := [ForestStock.YOUNG, ForestStock.SHRUB, ForestStock.GRASS, ForestStock.REEDS, ForestStock.FALLEN]
-const PLANT_MANY := [2, 2, 1, 1, 1]
-const PLANT_ROOM := [1.0, 1.0, 0.6, 0.6, 2.0]
+# The same by number, for the threads, which need to know the type of every value (memory/godot-threads.md)
+const TREE_MESH: Array[int] = [ForestStock.PINE, ForestStock.SPRUCE, ForestStock.BIRCH, ForestStock.LEAF]
+const TREE_MANY: Array[int] = [4, 3, 3, 2]
+const TREE_ROOM: Array[float] = [1.2, 2.3, 1.0, 1.4]
+const TREE_SHADE: Array[int] = [0, 1, 2, 2]
+const TREE_HAZE: Array[float] = [0.95, 0.88, 0.78, 0.76] # how much of the height of a tree line
+const PICTURES: Array[int] = [0, 1, 2, 2] # in ForestStock.lines
+const PLANT_MESH: Array[int] = [ForestStock.YOUNG, ForestStock.SHRUB, ForestStock.GRASS, ForestStock.REEDS, ForestStock.FALLEN]
+const PLANT_MANY: Array[int] = [2, 2, 1, 1, 1]
+const PLANT_ROOM: Array[float] = [1.0, 1.0, 0.6, 0.6, 2.0]
 const GROUND := {"pine": Vector3(5.0, 5.0, 22.0), "spruce": Vector3(5.6, 5.6, 18.0), "birch": Vector3(5.0, 5.0, 16.0), "broadleaf": Vector3(8.0, 8.0, 15.5), "young_spruce": Vector3(2.0, 2.0, 3.0), "shrub": Vector3(2.6, 2.6, 2.0),
 	"grass": Vector3(2.6, 2.6, 1.0), "reeds": Vector3(2.4, 2.4, 2.1), "fallen_trunk": Vector3(1.6, 12.0, 0.8)}
 
@@ -394,7 +394,7 @@ func _depths(belt: Belt, pieces: PackedInt32Array, corner: Vector2, spots: Packe
 		var near := PackedVector3Array()
 		var first := Vector2i((corner / PART).floor())
 		for k in 16:
-			near.append(_roads.get(first + Vector2i(k % 4, k / 4), Vector3.INF))
+			near.append(_roads.get(first + Vector2i(k & 3, k >> 2), Vector3.INF))
 		for i in spots.size():
 			var spot := spots[i]
 			var road := near[int(spot.x / PART) + int(spot.y / PART) * 4]
@@ -420,7 +420,7 @@ func _depths(belt: Belt, pieces: PackedInt32Array, corner: Vector2, spots: Packe
 		long.append(along[-1].length_squared())
 	var close: Array[PackedInt32Array] = [] # the pieces that may be the nearest one for a square of the cell
 	for k in 16:
-		var middle := Vector2(k % 4 + 0.5, k / 4 + 0.5) * PART
+		var middle := Vector2((k & 3) + 0.5, (k >> 2) + 0.5) * PART
 		var away := PackedFloat32Array()
 		var least := far + HALF
 		for n in from.size():
@@ -472,7 +472,7 @@ func _strew(cell: Vector2i, grown: Grown, belts: Array[Belt], wanted: Dictionary
 	var stands: Array[Stand] = []
 	var first := Vector2i((corner / PART).floor())
 	for k in 16:
-		var stand: Stand = _stands.get(first + Vector2i(k % 4, k / 4))
+		var stand: Stand = _stands.get(first + Vector2i(k & 3, k >> 2))
 		var mine: Stand = null
 		if stand:
 			mine = Stand.new()
@@ -488,8 +488,8 @@ func _strew(cell: Vector2i, grown: Grown, belts: Array[Belt], wanted: Dictionary
 	var shape := PackedInt32Array()
 	var other := PackedInt32Array()
 	for kind in TREE_MANY.size():
-		shape.append(TREE_MESH[kind] + dice.randi() % TREE_MANY[kind])
-		other.append(TREE_MESH[kind] + (shape[kind] - TREE_MESH[kind] + 1 + dice.randi() % (TREE_MANY[kind] - 1)) % TREE_MANY[kind])
+		shape.append(TREE_MESH[kind] + posmod(dice.randi(), TREE_MANY[kind]))
+		other.append(TREE_MESH[kind] + posmod(shape[kind] - TREE_MESH[kind] + 1 + posmod(dice.randi(), TREE_MANY[kind] - 1), TREE_MANY[kind]))
 
 	var spots := stock.spots.duplicate()
 	var many := spots.size()
@@ -518,7 +518,7 @@ func _strew(cell: Vector2i, grown: Grown, belts: Array[Belt], wanted: Dictionary
 				break
 			var kind := _pick(belt.kinds, belt.shares, belt.waves, clumps.get_noise_2d(p.x * 0.6 + 900.0, p.y * 0.6), dice)
 			var size := belt.tall * dice.randf_range(0.80, 1.14) * (dice.randf_range(0.5, 0.75) if dice.randf() < 0.13 else 1.0)
-			var room: float = TREE_ROOM[kind] * size
+			var room := TREE_ROOM[kind] * size
 			if edge < 1.9 + room:
 				continue
 			var stand := stands[int(spots[i].x / PART) + int(spots[i].y / PART) * 4]
@@ -574,7 +574,7 @@ func _strew(cell: Vector2i, grown: Grown, belts: Array[Belt], wanted: Dictionary
 			if edge < KEEP:
 				break
 			var kind := _pick(belt.low_kinds, belt.low_shares, belt.low_waves, clump, dice)
-			var room: float = PLANT_ROOM[kind]
+			var room := PLANT_ROOM[kind]
 			if edge < 2.6 + room:
 				continue
 			var stand := stands[int(spots[i].x / PART) + int(spots[i].y / PART) * 4]
@@ -586,7 +586,7 @@ func _strew(cell: Vector2i, grown: Grown, belts: Array[Belt], wanted: Dictionary
 			var tall := 0.0 if belt.plain else land.height(p)
 			low = low.min(Vector3(p.x, tall, p.y))
 			high = high.max(Vector3(p.x, tall, p.y))
-			var mesh: int = PLANT_MESH[kind] + dice.randi() % PLANT_MANY[kind]
+			var mesh := PLANT_MESH[kind] + posmod(dice.randi(), PLANT_MANY[kind])
 			if mesh == ForestStock.FALLEN:
 				if d < belt.from + 3.0: # not on the shoulder
 					break
@@ -674,7 +674,7 @@ func _line_up(belt: Belt, from: int, to: int, side: float) -> Dictionary:
 	var first := clampf(belt.deep * 0.62, 15.0, 27.0) if belt.deep >= 20.0 else belt.deep + 1.0
 	var second := maxf(belt.deep + 2.0, first + 8.0)
 	for layer in 2:
-		var off: float = belt.from + [first, second][layer]
+		var off := belt.from + (first if layer == 0 else second)
 		var keep := minf(off - 3.0, 13.0)
 		var before := Vector2.INF
 		var before_top := 0.0
@@ -696,8 +696,8 @@ func _line_looks(belt: Belt) -> Array:
 		return [1, 1]
 	var order := range(belt.kinds.size())
 	order.sort_custom(func(a: int, b: int) -> bool: return belt.shares[a] > belt.shares[b])
-	var one: int = PICTURES[belt.kinds[order[0]]]
-	var other: int = PICTURES[belt.kinds[order[1]]] if order.size() > 1 and belt.shares[order[1]] > belt.shares[order[0]] * 0.3 else one
+	var one := PICTURES[belt.kinds[order[0]]]
+	var other := PICTURES[belt.kinds[order[1]]] if order.size() > 1 and belt.shares[order[1]] > belt.shares[order[0]] * 0.3 else one
 	return [one, other if other < 2 else 1] # bare trees alone would not close the view
 
 
@@ -715,12 +715,12 @@ func _piece(made: Dictionary, belt: Belt, a: Vector2, b: Vector2, top_a: float, 
 	var first := strip.points.size()
 	var wide := a.distance_to(b) / ForestStock.LINE_WIDE
 	for k in 4:
-		var p := b if k % 2 else a
+		var p := b if k & 1 else a
 		var foot := (0.0 if belt.plain else plan.height(p)) - 0.8
-		strip.points.append(Vector3(p.x, foot + ((top_b if k % 2 else top_a) + 0.8 if k > 1 else 0.0), p.y))
+		strip.points.append(Vector3(p.x, foot + ((top_b if k & 1 else top_a) + 0.8 if k > 1 else 0.0), p.y))
 		strip.normals.append(Vector3(face.x, 0.35, face.y).normalized())
 		strip.colours.append(Color(0.9 if look == 2 else 0.2, layer, 0.0))
-		strip.uvs.append(Vector2(u + (wide if k % 2 else 0.0), (look + (0.004 if k > 1 else 0.996)) / ForestStock.LINES))
+		strip.uvs.append(Vector2(u + (wide if k & 1 else 0.0), (look + (0.004 if k > 1 else 0.996)) / ForestStock.LINES))
 	for k: int in [0, 1, 2, 1, 3, 2]:
 		strip.order.append(first + k)
 
@@ -750,7 +750,7 @@ func _line_far(parts: Array) -> Dictionary:
 		var looks := _line_looks(belt)
 		var u := dice.randf()
 		var middle := top * dice.randf_range(0.95, 1.05)
-		_piece(made, belt, p - along, p, top * 0.9, middle, u, looks[dice.randi() % 2], -way, 0)
+		_piece(made, belt, p - along, p, top * 0.9, middle, u, looks[dice.randi() & 1], -way, 0)
 		_piece(made, belt, p, p + along, middle, top * 0.9, u + along.length() / ForestStock.LINE_WIDE, looks[0], -way, 0)
 	return made
 

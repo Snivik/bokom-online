@@ -87,7 +87,8 @@ func _init(on: TownPlan) -> void:
 	var stretches := _stretches()
 	var done := []
 	done.resize(stretches.size() + plan.roads.size() + 1)
-	# Reading the plan is safe from many threads at once; each writes its own sheets.
+	# Reading the plan is safe from many threads at once; each writes its own sheets. All they calculate with
+	# has a type: memory/godot-threads.md says why.
 	var work := WorkerThreadPool.add_group_task(func(i: int) -> void:
 		var out := _Sheets.new(self)
 		if i < stretches.size():
@@ -364,18 +365,20 @@ func _paint(out: _Sheets, one: Stretch) -> void:
 		else:
 			_centre_line(out, one, from, to)
 	for way in 2:
-		var lanes: Array = kind.ways[way]
+		var lanes := PackedFloat64Array(kind.ways[way])
 		var side := 1.0 if way == 0 else -1.0
 		for i in lanes.size() - 1:
-			var d: float = side * (lanes[i] + lanes[i + 1]) * 0.5
+			var d := side * (lanes[i] + lanes[i + 1]) * 0.5
 			var at := from
 			if i == lanes.size() - 2 and way == 0:
 				for bus: Array in one.bus: # 1.1 along the bus lane, and «А» in it
-					_lane_line(out, one, at, bus[0], d, thick, way)
-					out.line(one, bus[0], bus[1], d, thick, SOLID)
-					at = bus[1]
-					var u: float = bus[0] + 8.0
-					while u < bus[1] - 4.0:
+					var starts: float = bus[0]
+					var ends: float = bus[1]
+					_lane_line(out, one, at, starts, d, thick, way)
+					out.line(one, starts, ends, d, thick, SOLID)
+					at = ends
+					var u := starts + 8.0
+					while u < ends - 4.0:
 						if one.ends[1].signs.is_empty() or [9.0, 34.0].all(func(back: float) -> bool: return absf(to - back - u) > 6.0):
 							out.sign(one, u, side * lanes[-1], Vector2(0.85, 2.1), BUS, side)
 						u += 75.0
@@ -386,8 +389,9 @@ func _paint(out: _Sheets, one: Stretch) -> void:
 			for back: float in [9.0, 34.0]:
 				if to - from > back + 12.0:
 					for i in lanes.size():
-						if signs[i] >= 0:
-							out.sign(one, last - side * back, side * lanes[i], Vector2(0.8, 2.6), signs[i], side)
+						var arrow: int = signs[i]
+						if arrow >= 0:
+							out.sign(one, last - side * back, side * lanes[i], Vector2(0.8, 2.6), arrow, side)
 	if wide or kind.one_way or kind.name == "forest": # 1.2
 		for side: float in [-1.0, 1.0]:
 			out.line(one, from, to, side * (kind.half - VERGE), thick, SOLID, true)
@@ -416,9 +420,8 @@ func _lane_line(out: _Sheets, one: Stretch, from: float, to: float, d: float, th
 
 ## Down the middle of a two-lane road: broken, but solid before junctions, in sharp bends and under bridges.
 func _centre_line(out: _Sheets, one: Stretch, from: float, to: float) -> void:
-	var ways := [] # one to a metre: 0 broken, 1 long dashes, 2 solid
 	var many := int(to - from) + 1
-	var strict := PackedByteArray()
+	var strict := PackedByteArray() # one to a metre: 0 broken, 1 long dashes, 2 solid
 	strict.resize(many)
 	for i in many:
 		var u := from + i
@@ -431,12 +434,10 @@ func _centre_line(out: _Sheets, one: Stretch, from: float, to: float) -> void:
 			near = 0 if strict[i] == 2 else near + 1
 			if strict[i] == 0 and near < 24:
 				strict[i] = 1
-	for i in many:
-		ways.append(strict[i])
 	var start := 0
 	for i in range(1, many + 1):
-		if i == many or ways[i] != ways[start]:
-			out.line(one, from + start, minf(from + i, to), 0.0, THIN, [BROKEN, APPROACH, SOLID][ways[start]])
+		if i == many or strict[i] != strict[start]:
+			out.line(one, from + start, minf(from + i, to), 0.0, THIN, [BROKEN, APPROACH, SOLID][strict[start]])
 			start = i
 
 
@@ -450,7 +451,7 @@ func _wedges(out: _Sheets) -> void:
 			for two: Array in arms:
 				var a := plan.edges[one[0]]
 				var b := plan.edges[two[0]]
-				if one == two or a.road.kind.name in PLAIN or b.road.kind.name in PLAIN or not a.road.kind.one_way or not b.road.kind.one_way or one[1] != two[1]:
+				if one == two or a.road.kind.name in PLAIN or b.road.kind.name in PLAIN or not a.road.kind.one_way or not b.road.kind.one_way or int(one[1]) != int(two[1]):
 					continue
 				var turn := _leaving(a, one[1]).angle_to(_leaving(b, two[1]))
 				if turn > 0.0 and turn < 0.8: # b leaves to the right of a
@@ -464,7 +465,8 @@ func _wedge(out: _Sheets, a: TownPlan.Edge, ka: int, b: TownPlan.Edge, kb: int) 
 	var sb := 1.0 if kb == 0 else -1.0
 	var ua := a.from if ka == 0 else a.to
 	var ub := b.from if kb == 0 else b.to
-	var rows := [] # [left line, right line], half a metre apart
+	var lefts := PackedVector2Array() # the left and the right line, each with a point every half a metre
+	var rights := PackedVector2Array()
 	var s := 0.0
 	while s < minf(300.0, minf(a.length(), b.length())):
 		var p := left.beside(ua + sa * s, sa * (a.road.half - VERGE))
@@ -475,28 +477,29 @@ func _wedge(out: _Sheets, a: TownPlan.Edge, ka: int, b: TownPlan.Edge, kb: int) 
 		var room := (q - p).dot(over)
 		s += 0.5
 		if room < 0.25 or spot.x < 1.0 or spot.x > b.road.track.length - 1.0:
-			if rows:
+			if lefts:
 				break
 			continue
 		if room > 9.0 or plan.edge((p + q) * 0.5) > -0.35 or a.road.is_low(ua + sa * s):
 			break
-		rows.append([p, p + over * room])
-	if rows.size() < 10:
+		lefts.append(p)
+		rights.append(p + over * room)
+	if lefts.size() < 10:
 		return
 	# Broken in the middle, pointing at whoever comes: against the traffic where roads part and where they meet.
 	var lean := 1.0 if ka == 0 else -1.0
 	var k := 2
-	while k < rows.size():
-		var middle: Vector2 = (rows[k][0] + rows[k][1]) * 0.5
+	while k < lefts.size():
+		var middle := (lefts[k] + rights[k]) * 0.5
 		for side in 2:
 			var tip := middle
 			for reach in range(1, 24): # half a metre of road at a time, at 45 degrees
-				var row: int = k + int(lean * reach)
-				if row < 0 or row >= rows.size():
+				var row := k + int(lean * reach)
+				if row < 0 or row >= lefts.size():
 					break
-				var half: float = rows[row][0].distance_to(rows[row][1]) * 0.5
-				var centre: Vector2 = (rows[row][0] + rows[row][1]) * 0.5
-				tip = centre.move_toward(rows[row][side], reach * 0.5)
+				var half := lefts[row].distance_to(rights[row]) * 0.5
+				var centre := (lefts[row] + rights[row]) * 0.5
+				tip = centre.move_toward(lefts[row] if side == 0 else rights[row], reach * 0.5)
 				if reach * 0.5 >= half:
 					break
 			if tip.distance_to(middle) > 0.3:
@@ -518,10 +521,10 @@ func _wear(out: _Sheets, road: TownPlan.Road, number: int) -> void:
 	one.line = _rail(road)
 	var long := road.track.length
 	for way in 2:
-		var lanes: Array = kind.ways[way]
+		var lanes := PackedFloat64Array(kind.ways[way])
 		var side := 1.0 if way == 0 else -1.0
 		for i in range(-1 if way == 0 and not kind.one_way else 0, lanes.size() - 1):
-			var d: float = 0.0 if i < 0 else side * (lanes[i] + lanes[i + 1]) * 0.5
+			var d := 0.0 if i < 0 else side * (lanes[i] + lanes[i + 1]) * 0.5
 			var u := dice.randf_range(0.0, 60.0)
 			while u < long:
 				var to := minf(u + dice.randf_range(30.0, 150.0), long)
@@ -558,8 +561,9 @@ func _wear(out: _Sheets, road: TownPlan.Road, number: int) -> void:
 
 
 static func _some_lane(kind: RoadKind, dice: RandomNumberGenerator) -> float:
-	var way := dice.randi() % (1 if kind.one_way else 2)
-	return kind.ways[way][dice.randi() % kind.ways[way].size()] * (1.0 if way == 0 else -1.0)
+	var way := posmod(dice.randi(), 1 if kind.one_way else 2)
+	var lanes := PackedFloat64Array(kind.ways[way])
+	return lanes[posmod(dice.randi(), lanes.size())] * (1.0 if way == 0 else -1.0)
 
 
 # --- Putting things down ----------------------------------------------------------------------
@@ -673,11 +677,13 @@ class _Sheets:
 	func _inside(p: Vector2, others: Array, rim: bool) -> int:
 		for other: Array in others:
 			var track: Track = other[0]
+			var half: float = other[1]
+			var slants: bool = other[3]
 			var spot := track.locate(p, other[2], 90.0)
-			if spot.x < 0.05 or spot.x > track.length - 0.05 or absf(spot.y) > other[1] - VERGE - 0.05:
+			if spot.x < 0.05 or spot.x > track.length - 0.05 or absf(spot.y) > half - VERGE - 0.05:
 				continue
 			if rim:
-				return 1 if not other[3] or other[4] else 2
+				return 1 if not slants or other[4] else 2
 			if other[4]:
 				return 1
 		return 0
