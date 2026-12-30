@@ -67,7 +67,7 @@ func _slider(id: String, name: String, about: String) -> HSlider:
 		slider.add_theme_stylebox_override(state, box)
 	slider.focus_entered.connect(_light_up.bind(slider, true))
 	slider.focus_exited.connect(_light_up.bind(slider, false))
-	slider.mouse_entered.connect(slider.grab_focus)
+	Look.follow_mouse(slider)
 	slider.value_changed.connect(_set_level.bind(id))
 	line.add_child(slider)
 	var number := words("")

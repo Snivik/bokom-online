@@ -73,7 +73,9 @@ To see how it is doing (who joined, players, load):
 ssh root@45.151.74.128 journalctl -u bokom-game -n 40 --no-pager -o cat
 ```
 
-**With living snow and ploughs (2026-12-26, protocol 3, on the owner's Mac):** the server needs 9 to 12% of one core with 8 players and up to 35 cars, and each player gets 9.6 KB/s, 1.8 of them for the snow. Not yet tried on the server in Frankfurt.
+**With living snow and ploughs (2026-12-26, protocol 3, on the owner's Mac):** the server needs 9 to 12% of one core with 8 players and up to 35 cars, and each player gets 9.6 KB/s, 1.8 of them for the snow. In Frankfurt since 2026-12-30.
+
+**Changing the map:** the old one leaves the memory (it did not before 2026-12-30: 180 to 310 MB stayed each time). The server in Frankfurt needs at most 800 MB of its 4 GB with Rublyovka, but 17 s to load it, where the owner's Mac needs 2 s. Meanwhile it answers nobody, so the games call for up to a minute (`Online.LOADING`).
 
 ## Not there yet
 Races together, damage, police, voice. Voice chat would be a problem of its own in the UAE, which restricts internet calls.

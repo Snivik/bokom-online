@@ -227,6 +227,8 @@ func _build() -> void:
 				_next = {"join": to}
 	if _next.has("join"):
 		go_online(_next.join[0], _next.join[1])
+		if _next.get("follows", false):
+			online.patience = Online.LOADING
 	elif first:
 		play(first)
 	_next = {}
@@ -275,10 +277,11 @@ func _main_menu() -> void:
 
 ## Join a server. If it is known to have another map, that is loaded first.
 func go_online(address: String, port: int, on_map := "") -> void:
+	var follows := online != null # the server went there, and may still be loading
 	leave_online()
 	if on_map and on_map != plan.map.id:
 		records.remember("map", on_map)
-		_next = {"map": on_map, "join": [address, port]}
+		_next = {"map": on_map, "join": [address, port], "follows": follows}
 		TownPlan.forget()
 		get_tree().reload_current_scene()
 		return

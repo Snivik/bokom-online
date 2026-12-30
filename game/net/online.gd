@@ -7,6 +7,7 @@ extends Node
 const STATES := 30.0 # how often a second the others hear where I am
 const KEEP_TRYING := 30.0 # seconds to call again after the line broke
 const FIRST_CALL := 16.0 # seconds before giving up on a server that does not answer
+const LOADING := 60.0 # and after it went to another map, which can take a small computer 20 seconds
 const SILENCE := 5.0 # seconds without a word: the line is dead, whatever it says
 const WHY := {"full": "The server is full", "old": "Your game is older than this server. Ask for the new version", "new": "This server is older than your game",
 	"chart": "Your version of this map is different. Ask for the new version", "gone": "The server does not answer", "nomap": "Your game does not have this map: %s"}
@@ -26,6 +27,7 @@ var friends := {} # id -> Friend
 var racers: SharedRacers
 var inside := false
 var been_inside := false
+var patience := FIRST_CALL
 var time := NetClock.new()
 var _shared: SharedTraffic
 var _tried := 0.0
@@ -77,7 +79,7 @@ func tick(moved: float) -> void:
 		if _moving and link.way.is_empty() and _tried > 0.5:
 			game.go_online(address, port, _moving)
 			return
-		if _tried > (KEEP_TRYING if been_inside else FIRST_CALL):
+		if _tried > (KEEP_TRYING if been_inside else patience):
 			give_up("gone")
 			return
 	elif _heard > SILENCE:

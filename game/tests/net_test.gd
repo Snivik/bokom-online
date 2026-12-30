@@ -358,6 +358,26 @@ func _server_list(game: Node3D) -> void:
 	check(menu._list.get_child(1).has_focus() and row.call(2) == "Type an address", "a chosen server that closes leaves the choice on its neighbour")
 	hear.call([])
 	check(row.call(1) == "Type an address" and menu._list.get_child(1).has_focus(), "and the last one on what comes next")
+	# A mouse that lies still while the list grows under it.
+	var point := func(at: Vector2, moved: Vector2) -> void:
+		var motion := InputEventMouseMotion.new()
+		motion.position = at
+		motion.global_position = at
+		motion.relative = moved
+		root.push_input(motion, true)
+	field = fresh.call("")
+	await process_frame
+	var spot: Vector2 = menu._list.get_child(1).get_global_transform_with_canvas() * (menu._list.get_child(1).size / 2.0)
+	point.call(spot, Vector2(3, 0))
+	var chose: bool = menu._list.get_child(1).has_focus()
+	field.grab_focus()
+	hear.call([one])
+	for i in 3:
+		await process_frame
+	point.call(spot, Vector2.ZERO) # Godot says this by itself when things move under the mouse
+	var typing := field.has_focus()
+	point.call(spot, Vector2(3, 0))
+	check(chose and typing and menu._list.get_child(1).has_focus(), "the mouse chooses when it moves, not when the list does")
 	fresh.call("Se")
 	hear.call([one])
 	check(menu._list.get_child(1).has_focus() and row.call(1).begins_with("Cats"), "with a name already there the first server is chosen at once")
@@ -468,7 +488,7 @@ func _game() -> void:
 	game.go_online("127.0.0.1", port)
 	await _pass_time(null, [], Online.FIRST_CALL + 1.0, game)
 	check(game.online == null and game.menu.page == "online" and "does not answer" in game.menu.note, "a server that is gone is given up")
-	_server_list(game)
+	await _server_list(game)
 	for bot in bots:
 		bot.leave()
 	host.queue_free()

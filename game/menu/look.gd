@@ -59,5 +59,12 @@ static func button(text: String, size := 50, heavy := true) -> Button:
 	chosen.border_width_left = 6
 	chosen.content_margin_left = 26
 	made.add_theme_stylebox_override("focus", chosen)
-	made.mouse_entered.connect(made.grab_focus)
+	follow_mouse(made)
 	return made
+
+
+## The mouse chooses what it moves over, but not what a page puts under it while it lies still.
+static func follow_mouse(one: Control) -> void:
+	one.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseMotion and event.relative and not one.has_focus():
+			one.grab_focus())
