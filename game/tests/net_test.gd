@@ -333,6 +333,36 @@ func _host() -> void:
 	await process_frame
 
 
+## The page with the servers when the lobby answers late, which it always does.
+func _server_list(game: Node3D) -> void:
+	var menu: GameMenu = game.menu
+	var one := {"name": "Cats", "map": "cats", "map_name": "Cats", "address": "203.0.113.7", "port": 24640, "players": 1, "max": 8, "protocol": Wire.PROTOCOL}
+	var hear := func(rows: Array) -> void:
+		menu._lobby.servers = Lobby.read(rows)
+		menu._lobby.changed.emit()
+	var row := func(i: int) -> String: return str(menu._list.get_child(i).text)
+	var fresh := func(called: String) -> LineEdit: # nothing known yet, as when the game was just started
+		game.records.remember("name", called)
+		menu._lobby.servers.clear()
+		menu.open("online")
+		menu._lobby.asking = false # only what this test says
+		return menu._list.get_child(0)
+	var field: LineEdit = fresh.call("")
+	field.text = "Se"
+	hear.call([one])
+	check(row.call(1).begins_with("Cats") and menu._list.get_child(0) == field and field.has_focus() and field.text == "Se", "a server shows up while somebody types their name, and does not disturb them")
+	hear.call([one.merged({"players": 2}, true), one.merged({"name": "Dogs"}, true)])
+	check("2 / 8" in row.call(1) and row.call(2).begins_with("Dogs") and row.call(3) == "Type an address", "the list follows the news")
+	menu._list.get_child(2).grab_focus()
+	hear.call([one])
+	check(menu._list.get_child(1).has_focus() and row.call(2) == "Type an address", "a chosen server that closes leaves the choice on its neighbour")
+	hear.call([])
+	check(row.call(1) == "Type an address" and menu._list.get_child(1).has_focus(), "and the last one on what comes next")
+	fresh.call("Se")
+	hear.call([one])
+	check(menu._list.get_child(1).has_focus() and row.call(1).begins_with("Cats"), "with a name already there the first server is chosen at once")
+
+
 ## Two who drive around together and one who comes later: all have the snow that the server has.
 ## Bots do not see the traffic press it, so here the server has to tell all of that.
 func _snow() -> void:
@@ -438,6 +468,7 @@ func _game() -> void:
 	game.go_online("127.0.0.1", port)
 	await _pass_time(null, [], Online.FIRST_CALL + 1.0, game)
 	check(game.online == null and game.menu.page == "online" and "does not answer" in game.menu.note, "a server that is gone is given up")
+	_server_list(game)
 	for bot in bots:
 		bot.leave()
 	host.queue_free()

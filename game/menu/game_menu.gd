@@ -14,6 +14,7 @@ var note := "" # why you are back here, on the page about servers
 var _lobby := Lobby.new()
 var _root := Control.new()
 var _list := VBoxContainer.new()
+var _servers: Array[Control] = [] # their buttons in the list
 var _picture := Control.new()
 var _sheet: SettingsPage # open in place of the list
 var _back := Callable() # one page back
@@ -33,7 +34,7 @@ func _ready() -> void:
 	add_child(_lobby)
 	_lobby.changed.connect(func() -> void:
 		if page == "online":
-			open("online", true))
+			_list_servers())
 	_list.add_theme_constant_override("separation", 4)
 	get_viewport().size_changed.connect(_fit)
 	_fit()
@@ -61,11 +62,7 @@ func loaded() -> void:
 	page = ""
 
 
-func open(which: String, again := false) -> void:
-	var chosen := _chosen() if again else 0
-	var typing := again and get_viewport().gui_get_focus_owner() is LineEdit
-	if typing: # do not take the words out of somebody's mouth
-		return
+func open(which: String) -> void:
 	page = which
 	_lobby.asking = which == "online"
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -98,10 +95,8 @@ func open(which: String, again := false) -> void:
 			_way_back("Back", func() -> void: open("main"))
 		"online":
 			_field("Your name", Wire.line(game.records.remembered("name", "")), func(text: String) -> void: game.records.remember("name", Wire.line(text)))
-			for one in _lobby.servers:
-				var about: String = "%s. " % (one.map_name if one.map_name else one.map)
-				about += "It has another version of the game." if one.protocol != Wire.PROTOCOL else "It is full." if one.players >= one.max else "Join and drive."
-				_button("%s     %d / %d" % [one.name, one.players, one.max], func() -> void: _join(one.address, one.port, one.map), about)
+			_servers.clear()
+			_list_servers()
 			_button("Type an address", func() -> void: open("address"), "For a server that is not in the list.")
 			_button("Open one here", func() -> void: open("host"), "A server on this computer, for friends in the same network.")
 			_way_back("Back", func() -> void: _back_to_main())
@@ -142,16 +137,32 @@ func open(which: String, again := false) -> void:
 			_button("Main menu", func() -> void: game.to_main_menu(), "")
 	_fit()
 	_list.visible = true
-	var first := chosen
-	if not again: # a name that is already there need not be typed
-		while first < _list.get_child_count() - 1 and _list.get_child(first) is LineEdit and (_list.get_child(first) as LineEdit).text:
-			first += 1
-	(_list.get_child(mini(first, _list.get_child_count() - 1)) as Control).grab_focus()
+	var first := 0
+	while first < _list.get_child_count() - 1 and _list.get_child(first) is LineEdit and (_list.get_child(first) as LineEdit).text:
+		first += 1 # a name that is already there need not be typed
+	(_list.get_child(first) as Control).grab_focus()
 
 
-func _chosen() -> int:
+## Puts the servers that the lobby knows below the name, whenever it has news. The rest of the page stays as it is,
+## because somebody may be typing their name just then.
+func _list_servers() -> void:
 	var on := get_viewport().gui_get_focus_owner()
-	return on.get_index() if on and on.get_parent() == _list else 0
+	var chosen := _servers.find(on)
+	if _servers.is_empty() and on and on.get_parent() == _list and on.get_index() == 1:
+		chosen = 0 # nothing chosen yet, only what came first without them
+	for old in _servers:
+		_list.remove_child(old)
+		old.queue_free()
+	_servers.clear()
+	for one in _lobby.servers:
+		var about: String = "%s. " % (one.map_name if one.map_name else one.map)
+		about += "It has another version of the game." if one.protocol != Wire.PROTOCOL else "It is full." if one.players >= one.max else "Join and drive."
+		_button("%s     %d / %d" % [one.name, one.players, one.max], func() -> void: _join(one.address, one.port, one.map), about)
+		var button: Control = _list.get_child(-1)
+		_servers.append(button)
+		_list.move_child(button, _servers.size()) # the name is above them
+	if chosen >= 0:
+		(_list.get_child(1 + clampi(chosen, 0, maxi(_servers.size() - 1, 0))) as Control).grab_focus()
 
 
 func _back_to_main() -> void:
