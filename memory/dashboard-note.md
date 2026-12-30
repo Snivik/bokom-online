@@ -13,5 +13,5 @@ On 2026-12-25 the owner was asked about the Windows build they share with people
 **How to apply:**
 - Never write the number into a commit, document, picture, test or message. Pictures for the documents must not show it readable, not even mirrored.
 - Builds made on the owner's computer still have it, through `include_filter` in `game/export_presets.cfg`. That is for friends and family; ask again before publishing a build for everybody.
-- If the file is missing, the card says only "Скоро вернусь". Ask the owner for the words, and do not look for them in old commits.
+- If the file is missing, the card says only "Скоро вернусь". Ask the owner for the words.
 - Public also means: no home addresses, and nothing that says which house or street is the owner's.
