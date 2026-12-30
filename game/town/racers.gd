@@ -41,7 +41,10 @@ class Person:
 
 
 var plan: TownPlan
-var sim: Sim
+var sim: Sim: # held loosely: it holds us, and two that hold each other would keep the whole town in memory
+	get:
+		return _sim.get_ref()
+var _sim: WeakRef
 var roads: RacingRoads
 var cast: Array[Racer] = []
 var people: Array[Person] = []
@@ -66,7 +69,7 @@ var _place := []
 
 
 func _init(for_sim: Sim, dice := 0) -> void:
-	sim = for_sim
+	_sim = weakref(for_sim)
 	plan = sim.plan
 	roads = RacingRoads.new(plan)
 	rng.seed = dice

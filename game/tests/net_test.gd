@@ -319,9 +319,13 @@ func _host() -> void:
 	await _pass_time(host, bots, 0.4)
 	check(host.map_id == "cats" and bots[0].moving.is_empty(), "nobody else does")
 	bots[0].link.tell(1, Wire.talk(Wire.PICK_MAP, {"map": "../estate"}), true)
+	var before := {"plan": weakref(host.plan), "world": weakref(host.sim), "racers": weakref(host.sim.racers), "snow": weakref(host.sim.snow)}
 	bots[0].link.tell(1, Wire.talk(Wire.PICK_MAP, {"map": "estate"}), true)
 	await _pass_time(host, bots, 1.6)
 	check(host.map_id == "estate" and bots.all(func(bot: Bot) -> bool: return bot.moving == "estate") and host.players.is_empty(), "the map changes for all")
+	var plans := bots.map(func(bot: Bot) -> TownPlan: return bot.plan)
+	var stays := before.keys().filter(func(what: String) -> bool: return before[what].get_ref() and not before[what].get_ref() in plans)
+	check(stays.is_empty(), "and the old one leaves the server's memory %s" % [stays if stays else ""])
 	for bot in all:
 		bot.leave()
 	host.link.hang_up()

@@ -17,7 +17,7 @@ W A S D or arrows    Drive             Space   Handbrake
 U H  Heater: warmer, cooler            E  Q    Wipers: faster, slower
 F    Washer fluid                      R       Back on the road
 M    Map                               Mouse   Look around
-Esc  Menu: races and the other map     Tab     Sliders for the windows
+Esc  Menu: races and other maps       Tab     Sliders for the windows
 N B  Stereo: next station, back        O       Stereo on and off
 C    Radio, cassette or your own music =  -    Music louder, quieter
 A gamepad works too. Put anything on another key or button in the menu, under
