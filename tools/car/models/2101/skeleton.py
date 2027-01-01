@@ -229,6 +229,23 @@ NUMBERS = {
     },
 }
 
+# The face of our make, drawn by the owner: each front wing grows into a pointed fin with an air intake in it, and an upright
+# lamp stands on the corner under it. docs/decisions/0008 tells why. A car wears it if these stand among its numbers.
+FRONT = {
+    # Ahead of this y the wing falls in less than the old car's, to make room for the lamp beside the headlamp.
+    "flare": [0.75, 0.032],
+    # from: y where the fin begins, far back. tip: y and how high the fin stands over the wing there. lean: how far the ridge
+    # lies inside of the wing's edge at the tip. power: how it rises. wall: how far the inner side leans. foot: the inner side ends
+    # at this x. bends: below this height the front is the plane of the headlamps, above it leans back by `back`. ridge: radius
+    # along the ridge. corner: radius of the upright corner beside the lamp. nook: radius where the inner side meets the wing.
+    "fin": {
+        "from": 0.84, "tip": [1.600, 0.155], "lean": 0.056, "power": 1.45, "wall": 0.40, "foot": 0.653, "bends": [0.800, 0.020],
+        "back": 0.95, "ridge": 0.006, "corner": 0.024, "nook": 0.012,
+    },
+    # The air intake: x and z of its corners on the slanting face of the fin, and the radius in them.
+    "intake": {"points": [[0.6765, 0.8370], [0.7325, 0.8370], [0.7070, 0.9300]], "round": 0.004},
+}
+
 MANY = 40  # places along each stretch
 
 
@@ -284,18 +301,38 @@ def swell(n, y):
 # --- The car ----------------------------------------------------------------------------------------------
 
 class Skeleton:
+    names = LINES
+
     def __init__(self, numbers=None):
         self.n = copy.deepcopy(numbers or NUMBERS)
 
     # The side of the car is one sheet hung between edge and crease, so every gap on it is given by y and z alone.
 
     def edge_x(self, y):
-        return swell(self.n["wing_edge"]["x"], y)
+        x = swell(self.n["wing_edge"]["x"], y)
+        if "flare" in self.n:
+            begins, much = self.n["flare"]
+            x = x + much * np.maximum(np.asarray(y, float) - begins, 0)**2
+        return x
+
+    def fin_rises(self, y):
+        """How high the front fin stands over the wing's edge, and how far its ridge lies inside of that edge."""
+        n = self.n["fin"]
+        t = np.clip((np.asarray(y, float) - n["from"]) / (n["tip"][0] - n["from"]), 0, 1.1)
+        return n["tip"][1] * t**n["power"], n["lean"] * t * (2 - np.minimum(t, 1))
+
+    def ridge(self, y):
+        """The line on top of the front fin."""
+        high, inside = self.fin_rises(y)
+        return np.stack([self.edge_x(y) - inside, np.asarray(y, float), self.edge_z(y) + high], -1)
 
     def edge_z(self, y):
         """Straight, then falling evenly to the nose. Behind the door it meets the line of the fin."""
         start, slope, straight_to, fall = self.n["wing_edge"]["z"]
-        return most(start + slope * y - fall * np.maximum(y - straight_to, 0)**3, fin_top(y), 0.004)
+        return most(start + slope * y - fall * np.maximum(y - straight_to, 0)**3, self.fin_top(y), 0.004)
+
+    def fin_top(self, y):
+        return fin_top(y)
 
     def crease_x(self, y):
         return swell(self.n["crease"]["x"], y)
@@ -377,7 +414,7 @@ class Skeleton:
         for group in (self.side, self.pillars, self.gaps, self.lids, self.nose):
             group(n, out)
         self.middle(n, out)
-        return {name: out[name] for name in LINES}
+        return {name: out[name] for name in self.names}
 
     def side(self, n, out):
         e = n["wing_edge"]

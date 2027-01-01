@@ -131,6 +131,8 @@ def hinges(metal, paint):
             both.append(block("hinge", (0.022, 0.026, 0.060), (x - 0.021, y - 0.014, z), paint, 0.002))
         made.append(group(name, both))
     made += [f.mirrored(one) for one in made]
+    if "boot_front" not in metal.lines:
+        return made
     line = metal.lines["boot_front"]
     line = line[np.argsort(line[:, 0])]
     both = []
@@ -146,7 +148,7 @@ def bulkhead(paint):
     y = -1.330
     low = float(floor_z(y)) - 0.5 * MM
     line = f.cornered([(0.625, low), (0.625, 0.925), (-0.625, 0.925), (-0.625, low)], 0.03)
-    return loft("bulkhead", [np.c_[line[:, 0], 0 * line[:, 0] + at, line[:, 1]] for at in (y, y + 1.2 * MM)], paint, smooth=40)
+    return [loft("bulkhead", [np.c_[line[:, 0], 0 * line[:, 0] + at, line[:, 1]] for at in (y, y + 1.2 * MM)], paint, smooth=40)]
 
 
 def make(metal, paints):
@@ -156,4 +158,4 @@ def make(metal, paints):
     flap = metal.lines["flap"]
     middle = flap.mean(0)
     dish = middle + (flap - middle) * 1.16
-    return [floor(metal, dark), bulkhead(dark), front_frame(metal, dark), *pairs, *[f.mirrored(one) for one in pairs], behind(metal, "flap_tray", dish, (1, 0, 0), 8.2 * MM, dark), *hinges(metal, dark)]
+    return [floor(metal, dark), *bulkhead(dark), front_frame(metal, dark), *pairs, *[f.mirrored(one) for one in pairs], behind(metal, "flap_tray", dish, (1, 0, 0), 8.2 * MM, dark), *hinges(metal, dark)]

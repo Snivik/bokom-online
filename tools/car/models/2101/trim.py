@@ -158,22 +158,27 @@ def windscreen(which, paints):
 
 # --- Strips on the metal ----------------------------------------------------------------------------------
 
-def strips(paints):
-    # The cover of the gutter. It lies against the metal: above it the painted fold of the gutter rises to its edge, below
-    # it hangs over the edge of the metal and leaves a thin dark line to the door. It stands out 6.5 mm (p364, p353, p020).
-    metal = surfaces.Metal()
+def gutter_cover(metal, paints):
+    """It lies against the metal: above it the painted fold of the gutter rises to its edge, below it hangs over the edge of
+    the metal and leaves a thin dark line to the door. It stands out 6.5 mm (p364, p353, p020)."""
     cover = [(1.5, -0.5), (1.5, 3.8), (0.4, 5.4), (-1.6, 6.3), (-4, 6.5), (-6.4, 6.0), (-8.2, 4.7), (-9.2, 2.6), (-9.2, -0.5)]
-    gutter = f.roll("moulding_gutter_r", f.lay(metal.house, LINES["gutter"], (1, 0, 0), 0.016), metal.house, np.array(cover) * MM, paints["chrome"], step=0.016)
-    # It stands on the fold with its lower edge, 15 mm high, and ends at the rubber of the rear screen (p364, p131).
+    return f.roll("moulding_gutter_r", f.lay(metal.house, LINES["gutter"], (1, 0, 0), 0.016), metal.house, np.array(cover) * MM, paints["chrome"], step=0.016)
+
+
+def sill_strip(paints):
+    sill = np.array([(8.5, -2), (8.3, 3.2), (6.2, 5.6), (1.2, 6.0), (0, 5.2), (-1.2, 6.0), (-6.2, 5.6), (-8.3, 3.2), (-8.5, -2)]) - [8.5, 0]
+    return f.roll("moulding_sill_r", f.dense(LINES["sill_strip"], 0.10), flank, sill * MM, paints["chrome"], step=0.10)
+
+
+def strips(paints):
+    metal = surfaces.Metal()
+    # The strip on the pillar stands on the fold with its lower edge, 15 mm high, and ends at the rubber of the rear screen (p364, p131).
     foot = f.dense(LINES["strip_c"], 0.01) + [0, 0, 9.5 * MM]
     back = LINES["back"][LINES["back"][:, 2] > 0.95]
     foot = foot[foot[:, 1] > np.interp(foot[0, 2], back[:, 2], back[:, 1]) + 3 * MM]
     foot = f.onto(metal.outside, foot, (1, 0, 0))
     foot = f.roll("moulding_pillar_r", foot, metal.outside, [(-7.5, -2), (-7.5, 1.2), (-5.5, 3.2), (5.5, 3.2), (7.5, 1.2), (7.5, -2)] * np.array([[MM, MM]]), paints["chrome"], step=0.02)
-    sill = np.array([(8.5, -2), (8.3, 3.2), (6.2, 5.6), (1.2, 6.0), (0, 5.2), (-1.2, 6.0), (-6.2, 5.6), (-8.3, 3.2), (-8.5, -2)]) - [8.5, 0]
-    line = f.dense(LINES["sill_strip"], 0.10)
-    sill = f.roll("moulding_sill_r", line, flank, sill * MM, paints["chrome"], step=0.10)
-    return [gutter, foot, sill]
+    return [gutter_cover(metal, paints), foot, sill_strip(paints)]
 
 
 def make(paints):

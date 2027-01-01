@@ -247,18 +247,34 @@ def onto(surface, places, way, limit=1.0):
     walked = np.zeros(places.shape[:-1])
     todo = np.ones(places.shape[:-1], bool)  # most are there after a few steps, and only the rest goes on
     ways = np.broadcast_to(way, places.shape)
-    for _ in range(60):
+    for turn in range(40):
         on = ways[todo]
         at = places[todo] + walked[todo][..., None] * on
         far = surface(at)
         slope = (surface(at + 1e-5 * on) - far) / 1e-5
         step = np.clip(-far / np.where(np.abs(slope) < 0.05, np.copysign(0.05, slope + 1e-12), slope), -0.05, 0.05)
+        step *= 1 if turn < 10 else 0.5  # those that jump to and fro across an edge come to rest this way
         walked[todo] += step
-        todo[todo] = np.abs(step) >= 1e-7
+        todo[todo] = np.abs(step) >= (1e-7 if turn < 25 else 2e-6)
         if not todo.any():
             break
-    if np.abs(surface(places + walked[..., None] * way)).max() > 0.2 * MM or np.abs(walked).max() > limit:
-        raise Cannot("the press does not reach the surface everywhere: wrong direction, or the outline leaves it")
+    off = np.abs(surface(places + walked[..., None] * way))
+    lost = (off > 0.2 * MM) | (np.abs(walked) > limit)
+    if lost.any() and lost.sum() < 4000:  # beside a sharp edge the steps may jump to and fro. Those few look along their whole way and halve
+        from_, on, along = places[lost], ways[lost], np.linspace(-min(limit, 0.60), min(limit, 0.60), 241)
+        far = surface(from_[:, None] + along[None, :, None] * on[:, None])
+        turns = np.sign(far[:, 1:]) != np.sign(far[:, :-1])
+        nearest = np.where(turns, np.abs(along[1:] + along[:-1]), 9).argmin(1)
+        low, high, one = along[nearest], along[nearest + 1], far[np.arange(len(far)), nearest]
+        for _ in range(30):
+            half = (low + high) / 2
+            same = np.sign(surface(from_ + half[:, None] * on)) == np.sign(one)
+            low, high = np.where(same, half, low), np.where(same, high, half)
+        walked[lost] = np.where(turns.any(1), (low + high) / 2, walked[lost])
+        off = np.abs(surface(places + walked[..., None] * way))
+    if off.max() > 0.2 * MM or np.abs(walked).max() > limit:
+        worst = np.unravel_index(off.argmax() if off.max() > 0.2 * MM else np.abs(walked).argmax(), off.shape)
+        raise Cannot(f"the press does not reach the surface everywhere, such as from {np.round(places[worst], 3)}: wrong direction, or the outline leaves it")
     return places + walked[..., None] * way
 
 
@@ -379,12 +395,14 @@ def outward(loop):
 
 # --- The press ------------------------------------------------------------------------------------------
 
-def press(name, surface, way, outline, paint, holes=(), rows=(), even=False, hem=0.012, lip=1.5 * MM, cell=0.028, fine=2.0 * MM, turn=9.0):
+def press(name, surface, way, outline, paint, holes=(), rows=(), even=False, hem=0.012, lip=1.5 * MM, cell=0.028, fine=2.0 * MM, turn=9.0, thin=False):
     """A sheet of steel. `way` points from the metal to where the press comes from. `outline` is a closed line that lies
     on the metal, `holes` more of them. Edges are folded back by `hem` round a lip: one number, or one for the outline and
     one for each hole.
     `rows` are lines along edges and creases, from `rows_of_edge` and `rows_of_crease`: without them the light frays there.
     `even` for a sheet that reaches across the car: its right half decides, the left one follows.
+
+    `thin` if the metal stands up somewhere in a blade that the press looks across: then every place is looked for from outside.
 
     `cell` is the widest triangle, `fine` the narrowest, `turn` how many degrees the light may turn across one."""
     way = unit(way)
@@ -399,7 +417,23 @@ def press(name, surface, way, outline, paint, holes=(), rows=(), even=False, hem
     up = np.cross(way, right)
     flat = lambda places: np.stack([np.asarray(places) @ right, np.asarray(places) @ up], -1)
     middle = np.asarray(outline, float).mean(0) @ way
-    lift = lambda uv: onto(surface, uv[:, :1] * right + uv[:, 1:] * up + way * middle, way)
+    def lift(uv):
+        places = onto(surface, uv[:, :1] * right + uv[:, 1:] * up + way * middle, way)
+        if not thin:
+            return places
+        behind = facing(surface, places) @ way < 0.02
+        for far in np.arange(0.004, 0.26, 0.010):
+            rest = np.flatnonzero(~behind)
+            behind[rest] = surface(places[rest] + way * far) < 0
+        if behind.any():  # those went right through the blade. They come from outside instead, never further than it is
+            there = places[behind] + way * 0.32
+            for _ in range(300):
+                far = surface(there)
+                if far.max() < 1e-6:
+                    break
+                there = there - way * np.maximum(far, 0)[:, None] * 0.95
+            places[behind] = onto(surface, there, way)
+        return places
     known, kept = {}, [np.zeros((0, 3)), np.zeros((0, 3))]
 
     def laid_on(uv):
@@ -411,7 +445,8 @@ def press(name, surface, way, outline, paint, holes=(), rows=(), even=False, hem
             for i in new:
                 first.setdefault(known[keys[i]], i)
             places = lift(uv[list(first.values())])
-            kept[0], kept[1] = np.concatenate([kept[0], places]), np.concatenate([kept[1], facing(surface, places)])
+            light = facing(surface, places)
+            kept[0], kept[1] = np.concatenate([kept[0], places]), np.concatenate([kept[1], light])
         rows = [known[key] for key in keys]
         return kept[0][rows], kept[1][rows]
 
@@ -423,7 +458,14 @@ def press(name, surface, way, outline, paint, holes=(), rows=(), even=False, hem
             where = given[np.linalg.norm(flat(given) - loop[wrong], axis=1).argmin()]
             raise Cannot(f"{name}: its outline crosses itself or runs back near {np.round(where, 3)}")
         off = outward(loop) * (1 if k == 0 else -1)  # away from the sheet
-        loops.append((loop - off * lip, off))
+        rim = loop - off * lip
+        for _ in range(12 if thin else 0):  # where the rim lies on a ridge, a place may miss it by a hair and land far behind. It comes in a little
+            missed = np.linalg.norm(lift(rim)[:, None] - given[None], axis=-1).min(1) > 0.010
+            if not missed.any():
+                break
+            missed |= np.roll(missed, 1) | np.roll(missed, -1)
+            rim = rim - off * np.where(missed, 0.4 * MM, 0)[:, None]
+        loops.append((rim, off))
     low, high = loops[0][0].min(0), loops[0][0].max(0)
     grid = np.stack(np.meshgrid(np.arange(low[0], high[0], cell), np.arange(low[1], high[1], cell * 0.9)), -1)
     grid[1::2, :, 0] += cell / 2
@@ -463,6 +505,21 @@ def press(name, surface, way, outline, paint, holes=(), rows=(), even=False, hem
         edges += [(first + i, first + (i + 1) % len(loop)) for i in range(len(loop))]
         first += len(loop)
     edges += tied
+    rim_places = lift(rims) if thin else None
+
+    def missed(uv):
+        """Places hard by the rim that nevertheless lie far from it: they have looked past the blade."""
+        away = np.linalg.norm(uv[:, None] - rims[None], axis=-1)
+        near = away.argmin(1)
+        return (away.min(1) < 0.010) & (np.linalg.norm(laid_on(uv)[0] - rim_places[near], axis=1) > 0.028)
+    if thin and len(rows_):
+        bad = missed(rows_)
+        if bad.any():  # the ties between them are counted by number
+            old = np.cumsum(~bad) - 1 + len(rims)
+            edges = edges[: len(edges) - len(tied)] + [(int(old[a - len(rims)]), int(old[b - len(rims)])) for a, b in tied if not (bad[a - len(rims)] or bad[b - len(rims)])]
+            rows_, spots = rows_[~bad], np.concatenate([rows_[~bad], grid])
+    if thin and len(grid):
+        spots = np.concatenate([rows_, grid[~missed(grid)]])
     for _ in range(9):
         all_ = np.concatenate([rims, spots])
         places, _, faces, *_ = delaunay_2d_cdt([Vector(p) for p in all_.tolist()], edges, [], 0, 1e-7)
@@ -489,6 +546,8 @@ def press(name, surface, way, outline, paint, holes=(), rows=(), even=False, hem
             break
         more = places[halves].mean(1)
         more = more[within(more, fine * 0.7)]
+        if thin and len(more):
+            more = more[~missed(more)]
         if not len(more):
             break
         spots = np.concatenate([spots, more])

@@ -18,6 +18,7 @@ from shapes import block, curve, group, lathe, loft, sweep, unit  # noqa: E402
 
 MM = 0.001
 WALL = 0.846  # y of the wall to the engine
+END = -1.42  # y of the last of the lining, by the rear screen
 
 
 def smooth(t):
@@ -245,7 +246,7 @@ def skins(metal, sheets, paints):
             p = np.array([v.co[:] for v in mesh.vertices]) + np.array(one.location[:])
             half = np.where(p[:, :1] < 0, [[-1, 1, 1]], [[1, 1, 1]])  # the metal is known for the right side
             light = metal.out(p * half) * half
-            on = (np.abs(metal.outside(p)) < 0.6e-3) & (p[:, 2] > (0.962 if name == "pillars_in" else 0.950)) & (p[:, 1] > -1.42)
+            on = (np.abs(metal.outside(p)) < 0.6e-3) & (p[:, 2] > (0.962 if name == "pillars_in" else 0.950)) & (p[:, 1] > END)
             those_ = [tuple(face.vertices) for face in mesh.polygons if on[list(face.vertices)].all()]
             used = sorted({k for face in those_ for k in face})
             index = {k: n + len(corners) for n, k in enumerate(used)}

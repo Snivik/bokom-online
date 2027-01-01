@@ -1,0 +1,78 @@
+{
+	"step": 0,
+	"groups": {
+		"name": "tvaa",
+		"tail": "factory",
+		"paint": "ochre",
+		"shape": "loved",
+		"stance": "lower",
+		"wheels": "bare",
+		"extras": [
+			"flaps",
+			"aerial",
+			"grille",
+			"rack"
+		],
+		"lamps": "dim",
+		"floor": "boards",
+		"load": [
+			"potatoes",
+			"pickles",
+			"can",
+			"shovel"
+		]
+	},
+	"photos": {
+		"chosen": [
+			"p008",
+			"p009",
+			"p019",
+			"p024",
+			"p027",
+			"p029",
+			"p038",
+			"p097",
+			"p139",
+			"p141",
+			"p144",
+			"p148",
+			"p163",
+			"p165",
+			"p169",
+			"p170",
+			"p178",
+			"p182",
+			"p183",
+			"p184",
+			"p201",
+			"p203",
+			"p208",
+			"p209"
+		],
+		"best": {
+			"side": "p009"
+		}
+	},
+	"drive": {
+		"set": "friends",
+		"power": 1,
+		"weight": 1,
+		"shift": 1
+	},
+	"sound": {
+		"id": "tired",
+		"voice": {
+			"exhaust": 1.5,
+			"depth": 1,
+			"rasp": 0.6,
+			"valves": 0.35,
+			"uneven": 0.7,
+			"bright": 1
+		}
+	},
+	"notes": {},
+	"sent": "",
+	"by": "Claude, from its own suggestions: the owner asked for a run without them on 2027-01-01. Reasons stand as notes on the options in car.json.",
+	"car": "2102",
+	"saved": "2027-01-01T18:20:00.000Z"
+}

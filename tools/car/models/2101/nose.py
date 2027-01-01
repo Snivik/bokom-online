@@ -14,6 +14,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.join(HERE, "..", "..", "blender"), HERE]
 import badge  # noqa: E402
 import factory as f  # noqa: E402
+import face as face_  # noqa: E402
 import kit  # noqa: E402
 from ends import STRIP, bar, face, number_plate  # noqa: E402
 from shapes import beside, block, group, lathe, loft, outline, solid, sweep, unit  # noqa: E402
@@ -187,6 +188,8 @@ def grille(paints):
     section = [(0, -16), (0, -1.6), (1.2, -0.2), (3, 0), (7, -0.5), (7.8, -1.4), (7.8, -6), (6, -6.5), (6, -16)]
     out = [f.framed("frame", sides, [1.5 * MM] * len(sides), chart, np.array(section) * MM, paints["chrome"], smooth=40, step=0.05)]
     within = beside(f.ring(sides, [1.5 * MM] * len(sides), 0, step=0.01))
+    if "fin" in CAR.n:
+        return [group("grille", out + face_.roof_slats(chart, within, paints, G["low"], G["top"]))]
     lean = G["plane"][2]
     slat = np.array([(-0.015, 0.0020), (-0.0060, 0.0036), (-0.0012, 0.0045), (-0.0002, 0.0041), (0.0004, 0.0010), (0.0, -0.0040), (-0.0010, -0.0045), (-0.0060, -0.0036), (-0.015, -0.0020)])
     for z in SLATS:
@@ -263,7 +266,8 @@ def front_plate(paints):
 
 
 def make(metal, paints):
-    pairs = [*headlamp(metal, paints), *turn_lamp(metal, paints), *side_lamp(metal, paints)]
+    pairs = headlamp(metal, paints)
+    pairs += [*face_.corner_lamp(metal, paints), *face_.intake(metal, paints)] if "fin" in CAR.n else [*turn_lamp(metal, paints), *side_lamp(metal, paints)]
     blade, rubber, holder = bumper(metal, paints)
     pairs.append(holder)
     return [*pairs, *[f.mirrored(one) for one in pairs], *grille(paints), *our_badge(paints), *quilt(paints), blade, rubber, *front_plate(paints)]
