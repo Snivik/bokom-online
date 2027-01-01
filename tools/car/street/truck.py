@@ -381,7 +381,7 @@ def livery(bag, name, fine=True):
                 shape(bag, ball(r), on_side(side, y, z, 1.187 + (0 if f else 0.02)), "white")
             block(bag, (0.008, 1.86, 0.36), (side * 1.233, -1.84, 2.415), "seal", fine=False)  # a board over the ribs
             if f:
-                text(bag, WORDS["service"], 0.185, on_side(side, -1.84, 2.395, 1.240), "white", 1.16)
+                text(bag, WORDS["service"], 0.185, on_side(side, -1.84, 2.395, 1.240), "stripe", 1.16)
                 text(bag, WORDS["motto"], 0.085, on_side(side, -1.84, 2.265, 1.240), "white", 1.05)
                 text(bag, WORDS["numbers"][name], 0.090, on_side(side, 1.665, 1.85, x), "white", 0.8)
         else:
@@ -392,10 +392,10 @@ def livery(bag, name, fine=True):
             block(bag, (0.004, 1.06, 0.030), (side * (HALF + 0.003), 2.55, 1.275), "stripe_yellow", fine=False)
     if name == "truck" and f:
         back = lambda z: on_back(0.27, HOP[1] - (0.006 if f else 0.014), z)
-        text(bag, WORDS["behind"][0], 0.130, back(2.485), "white", 1.0)
-        text(bag, WORDS["behind"][1], 0.130, back(2.305), "white", 0.98)
+        text(bag, WORDS["behind"][0], 0.130, back(2.485), "stripe", 1.0)
+        text(bag, WORDS["behind"][1], 0.130, back(2.305), "stripe", 0.98)
         if f:
-            text(bag, WORDS["service"] + " " + WORDS["numbers"][name], 0.085, back(2.165), "white", 1.0)
+            text(bag, WORDS["service"] + " " + WORDS["numbers"][name], 0.085, back(2.165), "stripe", 1.0)
 
 
 # --- The chassis ----------------------------------------------------------------------------------------------
