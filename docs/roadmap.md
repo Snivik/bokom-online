@@ -57,7 +57,7 @@ On 2026-12-27 a rare crash was mended: the game could vanish while a map loaded 
 - [x] The rented server and packages for friends, on the owner's yes, as 0.0.2 (2027-01-01): Frankfurt runs it with room for 16, and there are zips for Windows and for Macs with Apple silicon. The owner hands them out
 - [x] 0.1.0 (2027-01-01): free roam only, bots that fight, the fir branches and the livelier dials put together and pushed on the owner's yes, for them to drive alone on their Mac
 - [x] 0.2.0 (2027-01-01): the estate Амбар Tvåa in four versions, the new grille, and the second round for the bots put together and pushed on the owner's yes
-- [ ] **Snow ploughs of our own** (asked for on 2027-01-01, `memory/snow-ploughs.md`, [decision 0009](decisions/0009-trucks-of-gorsugrob.md)): an orange domestic truck of the city service Горсугроб with blade, brush and spreader that move, and a skip lorry and a tipper on the same chassis. In the game on a branch; the owner has seen pictures only
+- [ ] **Snow ploughs of our own** (asked for on 2027-01-01, `memory/snow-ploughs.md`, [decision 0009](decisions/0009-trucks-of-gorsugrob.md)): an orange domestic truck of the city service Горсугроб with blade, brush and spreader that move, and on the same chassis a skip lorry, and the «камазы» asked for the same evening: tipper, flatbed with a tent, concrete mixer. In the game on a branch; the owner has seen pictures only
 - [ ] The rented server and packages for friends with 0.2.0 (protocol 5), both at the same time. Waits for the owner's yes; until then Frankfurt stays on 0.0.2
 - [ ] Tried by people, over the internet, on a Mac and on a Steam Deck
 

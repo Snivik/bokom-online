@@ -1,11 +1,11 @@
 class_name PloughWork
 extends RefCounted
-## What moves on a snow plough, and the lamps it works by. The blade shudders along the road and is lifted while the truck stands,
+## Turning beacons for whoever has `flash` in its facts. On a snow plough also what moves, and the lamps it works by. The blade shudders along the road and is lifted while the truck stands,
 ## the brush and the disc for the salt turn, grit flies, and beacons sweep the street with their light. All of it follows from how far the
 ## truck has rolled, so it looks the same in everybody's game without a word over the network.
 
 const TURNS := 1.35 # times a second a beacon goes round. Each has its own beat, or a pack would flash as one
-const AMBER := Color(1.0, 0.46, 0.06)
+const AMBER := Color(1.0, 0.74, 0.26) # looks yellow here, but the haze and orange paint both swallow green
 const WAITS := 2.5 # seconds it stands before the blade comes up
 const LIFTED := 0.17 # radians: the blade is a quarter of a metre off the road then
 const NOSE := -3.3 # the light before sweeps from here: nothing casts a shadow in it, so from over the cab it would light the seats
@@ -33,10 +33,11 @@ var _full := 0.0
 
 func _init(town: Town, node: Node3D, about: Dictionary) -> void:
 	var made: Node3D = node.get_child(0)
-	_blade = made.get_node("blade")
-	_brush = made.get_node("brush")
-	_disc = made.get_node("disc")
-	_heap = made.get_node("heap")
+	if made.has_node("blade"):
+		_blade = made.get_node("blade")
+		_brush = made.get_node("brush")
+		_disc = made.get_node("disc")
+		_heap = made.get_node("heap")
 	_beat = node.get_index() * 0.37
 	var parts: Dictionary = StreetCars.model("truck").parts
 	var flash: Array = about.flash.map(func(at: Array) -> Vector3: return Vector3(at[0], at[1], at[2]))
@@ -54,11 +55,12 @@ func _init(town: Town, node: Node3D, about: Dictionary) -> void:
 		beacon.add_child(bulb)
 		town.halo([Transform3D.IDENTITY], AMBER, 3.0, 2.2, beacon).set_shader_parameter("faces", Vector3.FORWARD)
 		_beacons.append(beacon)
-	for z: float in [NOSE, flash[-1].z]:
+	var ends := [NOSE, flash[-1].z] if _blade else ([flash[0].z] if flash.size() < 3 else [flash[0].z, flash[-1].z])
+	for z: float in ends:
 		var sweep := SpotLight3D.new()
-		sweep.position = Vector3(0, 3.35, z)
+		sweep.position = Vector3(0, flash[0].y + 0.25, z)
 		sweep.light_color = AMBER
-		sweep.light_energy = 75.0
+		sweep.light_energy = 55.0
 		sweep.light_specular = 0.5
 		sweep.light_volumetric_fog_energy = 0.35
 		sweep.spot_range = 24.0
@@ -72,20 +74,23 @@ func _init(town: Town, node: Node3D, about: Dictionary) -> void:
 		sweep.distance_fade_length = 30.0
 		node.add_child(sweep)
 		_sweeps.append(sweep)
-	_light_work(node, about)
-	_throw_grit(node, about)
+	if about.has("work"):
+		_light_work(node, about)
+	if about.has("grit"):
+		_throw_grit(node, about)
 
 
-## Two lamps at the back shine down on the spreader, and on the road where the salt falls.
+## Two lamps at the back shine on the spreader, and on the road where the salt falls. The light itself hangs a little behind them and
+## looks back at the truck, so that its back can be read as well.
 func _light_work(node: Node3D, about: Dictionary) -> void:
 	var lamp := SpotLight3D.new()
-	lamp.position = about.work
-	lamp.rotation = Vector3(-0.98, PI, 0)
+	lamp.position = (about.work as Vector3) + Vector3(0, 0.45, 1.9)
+	lamp.rotation = Vector3(-0.90, 0, 0)
 	lamp.light_color = Color(1.0, 0.95, 0.86)
 	lamp.light_energy = 11.0
 	lamp.light_volumetric_fog_energy = 0.5
 	lamp.spot_range = 9.0
-	lamp.spot_angle = 44.0
+	lamp.spot_angle = 56.0
 	lamp.spot_angle_attenuation = 0.7
 	lamp.light_cull_mask = 1
 	lamp.distance_fade_enabled = true
@@ -138,6 +143,8 @@ func tick(delta: float, rolled: float, near: bool) -> void:
 		_beacons[i].rotation.y = -TAU * fposmod(KitEscort.clock * (TURNS + 0.06 * i) + _beat + i * 0.5, 1.0)
 	for i in _sweeps.size():
 		_sweeps[i].rotation = Vector3(-0.30, _beacons[i * (_beacons.size() - 1)].rotation.y, 0)
+	if not _blade:
+		return
 	if not near:
 		_grit.emitting = false
 		return

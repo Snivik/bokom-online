@@ -1,13 +1,20 @@
 class_name Trucks
 extends StreetCars
-## The heavy trucks of the city service Горсугроб: snow plough, skip lorry and tipper, all on one chassis with one cab.
+## The heavy trucks, all on one chassis with one cab: snow plough, skip lorry and tipper of the city service Горсугроб, a flatbed with a
+## tent and a concrete mixer. Tipper, flatbed and mixer have two axles at the back.
 ## Models come from tools/car/street/truck.py, where the words on them stand too. Asked for like StreetCars, which does most of the work.
 ## "truck" is the plough, as the game has always called it. What moves on it is turned by PloughWork.
 
+const ORANGE := Color(0.80, 0.24, 0.012) # with less green in it, amber light turns it red
+const FADED := Color(0.075, 0.16, 0.27) # blue once
+const KHAKI := Color(0.125, 0.125, 0.065)
+const PALE := Color(0.50, 0.50, 0.48)
 const KINDS := {
-	"truck": [Color(0.72, 0.125, 0.008)],
-	"skip_lorry": [Color(0.72, 0.125, 0.008), Color(0.72, 0.125, 0.008), Color(0.50, 0.50, 0.48)],
-	"tipper": [Color(0.72, 0.125, 0.008), Color(0.72, 0.125, 0.008), Color(0.50, 0.50, 0.48), Color(0.03, 0.08, 0.17), Color(0.05, 0.11, 0.065)],
+	"truck": [ORANGE],
+	"skip_lorry": [ORANGE, ORANGE, PALE],
+	"tipper": [ORANGE, ORANGE, ORANGE, FADED, KHAKI],
+	"flatbed": [FADED, FADED, KHAKI, ORANGE, PALE],
+	"mixer": [ORANGE, FADED, PALE],
 }
 const MUD := 1.25 # metres that the dirt of the road reaches
 const MOVES := ["blade", "brush", "disc", "heap"]
@@ -18,17 +25,34 @@ const INDOORS := ["work", "amber_lit"] # of its own materials, those that no dir
 func moving(kind: String, options := {}) -> Node3D:
 	var node := super(kind, options)
 	var made := StreetCars.model(kind)
-	for side: String in ["wheel_bl", "wheel_br"]:
-		(node.get_node(side).get_child(0) as MeshInstance3D).mesh = made.parts.wheel_back
+	for hub in node.get_children():
+		if hub.name.begins_with("wheel_") and not hub.name.begins_with("wheel_f"):
+			(hub.get_child(0) as MeshInstance3D).mesh = made.parts.wheel_back
 	var state := _state(kind, options, 1)
 	for part: String in MOVES:
 		if made.parts.has(part):
 			_put(node, part, made.parts[part], "body", state, 0.0, DRIVES).position = made.places[part + "_at"]
+	if made.parts.has("drum"):
+		var drum := Drum.new()
+		drum.position = made.places.drum_at
+		drum.rotation.x = -float(made.about.drum_raised)
+		node.add_child(drum)
+		_put(drum, "drum", made.parts.drum, "body", state, 0.0, DRIVES)
 	return node
+
+
+## The drum of a mixer never stands still while there is concrete in it.
+class Drum:
+	extends Node3D
+
+	func _process(delta: float) -> void:
+		rotate_object_local(Vector3.BACK, delta * 0.9)
 
 
 func _state(kind: String, options: Dictionary, fallback: int) -> Array:
 	var told := {"paint": KINDS[kind][absi(hash(options.get("seed", fallback))) % KINDS[kind].size()]}
+	if not options.has("dirt"): # the city washes its ploughs, nobody washes a tipper
+		told["dirt"] = (0.35 if kind == "truck" else 0.65) + 0.35 * fposmod(float(hash(options.get("seed", fallback))) * 0.0137, 1.0)
 	told.merge(options, true)
 	return super(kind, told, fallback)
 

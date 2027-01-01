@@ -38,7 +38,7 @@ var _strong := 380.0
 var _glare: ShaderMaterial
 var _glares := 1.5
 var _shines := 18.0 # its headlamp glasses
-var work: PloughWork # what moves and turns on a plough
+var work: PloughWork # beacons that turn, and what moves on a plough
 var _glasses: Array # lamp glasses, brightened by `own_lamps`
 var _wheels: Array[Node3D] = []
 var _wheel_size := 0.3
@@ -98,7 +98,7 @@ func _init(town: Town, parent: Node3D, what: String, paint: Color, plate: float,
 	_behind = town.halo(back, Color(1.0, 0.05, 0.02), 1.3, BEHIND, node)
 	_behind.set_shader_parameter("faces", Vector3.BACK)
 	_loose = about.get("loose", false)
-	var working: bool = about.has("flash") # its blade and the snow before it are to be seen, not only lamps
+	var working: bool = about.has("work") # its blade and the snow before it are to be seen, not only lamps
 	var bulbs: Dictionary = about.get("lamps", {"strength": 1.0, "colour": Color(1.0, 0.90, 0.74)})
 	if about.has("lamps"):
 		power = Electrics.new()
@@ -107,7 +107,7 @@ func _init(town: Town, parent: Node3D, what: String, paint: Color, plate: float,
 	_glare = town.halo(front, bulbs.colour * Color(1.0, 0.955, 0.89), 1.3 if working else 2.4, _glares, node)
 	_glare.set_shader_parameter("faces", Vector3.FORWARD)
 	_front = front
-	if working:
+	if about.has("flash"):
 		work = PloughWork.new(town, node, about)
 	var beam := _beam
 	_strong = (170.0 if working else 380.0) * bulbs.strength * (0.5 if dead else 1.0)
