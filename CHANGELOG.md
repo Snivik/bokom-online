@@ -12,7 +12,7 @@ Numbers go up like this: the last one for repairs and small things, the middle o
 
 ### Better
 - The light of every Öre lives: the dials flicker, slowly at idle and faster with the revs, get brighter when the engine turns fast, and clearly dimmer with the fan, the wipers and loud music. The headlamps do the same, but less.
-- The needle of its speedometer dances on its old cable: it jerks in town, trembles on the open road, and arrives a little late.
+- The needle of its speedometer dances on its old cable: it quivers with the engine at idle, jerks in town, trembles on the open road, and arrives a little late. The needles are wider and redder, so one sees it.
 
 ## 0.0.1 (2027-01-01)
 

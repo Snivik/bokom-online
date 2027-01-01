@@ -487,8 +487,27 @@ func _needle() -> void:
 	var stands: Array = watch.call(0.0, 850.0, 0.0)
 	var slow: Array = watch.call(20.0, 1800.0, 0.6)
 	var fast: Array = watch.call(120.0, 4500.0, 1.0)
-	check(stands[1] > 0.05 and stands[2] < 0.4 and watch.call(0.0, 0.0, 0.0)[2] == 0.0, "standing, the needle only shivers with the engine, by %.1f degrees" % stands[2])
-	check(slow[1] > fast[1] * 1.5 and fast[1] > 0.3 and slow[2] < 3.5 and absf(slow[0]) < 0.2 and absf(fast[0]) < 0.2, "it dances by %.1f degrees at 20 km/h and %.1f at 120, about the true speed" % [slow[2], fast[2]])
+	check(stands[1] > 0.8 and stands[2] < 4.0 and absf(stands[0]) < 0.1 and watch.call(0.0, 0.0, 0.0)[2] == 0.0, "standing, the needle quivers with the engine, by %.1f degrees, and not without it" % stands[2])
+	var blipped := CableNeedle.new()
+	var calm := 0.0
+	var hard := 0.0
+	var revs := 850.0
+	for i in 240:
+		if i >= 120:
+			revs = move_toward(revs, 4500.0 if i % 60 < 30 else 850.0, 7000.0 * DT)
+		blipped.tick(DT, 0.0, revs, 0.0, 0.0)
+		if i < 120:
+			calm = maxf(calm, absf(blipped.off))
+		else:
+			hard = maxf(hard, absf(blipped.off))
+	check(hard > calm * 1.2 and OreCabin.needle_at(20.0) - OreCabin.needle_at(0.0) > hard * 1.8, "more when somebody blips the throttle, %.1f degrees, and it never looks like 20 km/h" % hard)
+	# Is it to be seen from the seat? How far its tip goes to and fro on a screen of 1080 lines.
+	var rest: Transform3D = cabin.places.needle_speed
+	var eye: Vector3 = cabin.eye_at
+	var tip := func(degrees: float) -> Vector3: return rest * (Basis(OreCabin.TURNS, deg_to_rad(OreCabin.needle_at(0.0) + degrees)) * Vector3(0.0, 0.034, 0.0))
+	var goes: float = ((tip.call(stands[1] * 1.4) as Vector3) - eye).angle_to((tip.call(-stands[1] * 1.4) as Vector3) - eye) * 540.0 / tan(deg_to_rad(game.camera.fov) / 2.0)
+	check(goes > 2.5, "and from the seat its tip goes to and fro by %.1f pixels at idle" % goes)
+	check(slow[1] > fast[1] * 1.2 and fast[1] > 0.3 and slow[2] < Quirks.MOST and absf(slow[0]) < 0.2 and absf(fast[0]) < 0.2, "it dances by %.1f degrees at 20 km/h and %.1f at 120, about the true speed" % [slow[2], fast[2]])
 	var follows := CableNeedle.new()
 	follows.tick(DT, 0.0, 850.0, 0.0, 0.0)
 	var early := 0.0
@@ -504,7 +523,7 @@ func _needle() -> void:
 	for i in 60:
 		one.tick(DT, 0.0, 850.0, 0.0, 0.0)
 		jumps = maxf(jumps, absf(one.off))
-	check(jumps > 1.0 and jumps <= Quirks.MOST and absf(one.off) < 0.6, "a hole makes it jump by %.1f degrees, and a second later it is over" % jumps)
+	check(jumps > 1.0 and jumps <= Quirks.MOST and absf(one.off) < 4.0, "a hole makes it jump by %.1f degrees, and a second later only the engine shakes it" % jumps)
 	var other := Cabin.of("2105")
 	check(cabin.needle and not other.needle and not CarKit.facts("2105").has("lamps"), "the 2105 has a steady one, and steady lamps")
 	other.free()

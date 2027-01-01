@@ -9,6 +9,7 @@ The owner wants a short film now and then: to show the game, and to see how it c
 | [one_evening.json](one_evening.json) | the third take, a story: one evening in the life of a racer, cut to a song from the owner's friends, with №9 as the hero. The wishes and what became of them are in [one_evening.md](one_evening.md) |
 | [fir.json](fir.json) | no film to show either: number 9 with fir branches on its roof, in a slide, braking hard, and from the seat |
 | [wires.json](wires.json) | no film to show: the dials at idle, with fan, wipers and stereo on, then revving and driving off. Its stereo shows a title but plays nothing |
+| [needle.json](needle.json) | no film to show: the needle of the speedometer from close by, at idle, creeping, in town and braking hard |
 | [small_things.json](small_things.json) | no film to show, but four things to judge in motion: finger at the wiper stalk, disc, aerial, a friend's toy |
 
 ## How to make one
@@ -35,7 +36,7 @@ For a shot:
 | `clean` | `true` keeps the windscreen clean |
 | `has` | what hangs on my mirror and what is in my cup holder: `"disc/coffee"`. For another car `"toy": "dice"` in its part |
 | `wipers`, `washer` | 0 to 2, and `[[from, to], ...]` in seconds |
-| `does` | things at a moment: `[1.9, "blades", 2]`, `[2.6, "warmer"]`, `[3, "slush", size, side]`, or any key of the game |
+| `does` | things at a moment: `[1.9, "blades", 2]`, `[2.6, "warmer"]`, `[3, "slush", size, side]`, `[1, "drop", 0.8]` (a wheel falls into a hole), or any key of the game |
 | `traffic`, `buses` | kinds of car in the traffic, and those that must be there: `[[metres ahead, to the right, metres per second], ...]`. With a speed they keep it and go straight on, whoever cuts in |
 | `packs`, `ploughs`, `apart` | how many ploughs drive together, where each pack starts, in metres ahead, and metres from one truck to the next |
 | `snowed` | fresh snow on the road: `[[from, to, how much, from there, to there across], ...]`, much from 0 to 1. Put it before the ploughs, or they have nothing to do |
@@ -60,7 +61,7 @@ For each of its `cars`, the first is the one we sit in:
 | `lit` | how bright its headlamps are, 0 to 1 |
 | `eyes` | `[[from, to, car], ...]`: the driver's head follows that car, −1 is the camera |
 
-For each of its `cuts`: `for` how many seconds, `from` `"seat"`, `"car"` (hangs on car number `on`) or `"road"` (stands beside it and looks at car number `sees`), `at` and `to` as `[right, up, ahead]`, `lens` in degrees, `yaw`, `pitch`, `tilt`, `shake`, `watch` (`[[from, to, car], ...]`: from the seat the eyes follow that car), and `still` for the second of the still picture.
+For each of its `cuts`: `says` (small print in the corner, a text or `[[second, text], ...]`, with the true speed and revs below it), `for` how many seconds, `from` `"seat"`, `"car"` (hangs on car number `on`) or `"road"` (stands beside it and looks at car number `sees`), `at` and `to` as `[right, up, ahead]`, `lens` in degrees, `yaw`, `pitch`, `tilt`, `shake`, `watch` (`[[from, to, car], ...]`: from the seat the eyes follow that car), and `still` for the second of the still picture.
 
 Two more things for a cut. `"from": "round"` goes round a car: `at` is `[degrees from its nose to the right, metres away, metres up]`. `fill` is a lamp off the picture, `[car, [right, up, ahead], strength, reach]`; `lamp` is one in the roof of our own cabin. Both are for films only, so say so in the notes of the film. With `look` a camera at the road aims at a place on the road instead of a car.
 

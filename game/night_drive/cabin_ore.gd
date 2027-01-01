@@ -142,6 +142,9 @@ func _dial(from: BaseMaterial3D, at: Transform3D) -> ShaderMaterial:
 	m.set_shader_parameter("prints", from.albedo_texture)
 	m.set_shader_parameter("tone", from.albedo_color)
 	m.set_shader_parameter("printed", float(from.albedo_texture != null))
+	if from.resource_name == "needle": # as thin and orange as in the photos it cannot be seen from the seat
+		m.set_shader_parameter("tone", Color(0.86, 0.045, 0.012))
+		m.set_shader_parameter("wide", 1.7)
 	m.set_shader_parameter("in_car", Projection(at))
 	_dials.append(m)
 	return m
@@ -268,7 +271,7 @@ func dim(power: Electrics) -> void:
 
 
 func _move_things(_time: float) -> void:
-	_turn("needle_speed", maxf(needle_at(gauges.speed + needle.late) + needle.off, SPEEDS[0][1] - 0.4)) # below 0 there is a pin
+	_turn("needle_speed", maxf(needle_at(gauges.speed + needle.late) + needle.off, SPEEDS[0][1] - Quirks.PIN))
 	_turn("needle_fuel", lerpf(FUEL[0], FUEL[1], 0.34))
 	_turn("needle_water", lerpf(WATER[0], WATER[1], lerpf(0.02, 0.50, gauges.heat)), 0.05)
 	_odometer(mileage)

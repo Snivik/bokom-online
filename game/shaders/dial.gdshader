@@ -5,6 +5,7 @@ shader_type spatial;
 uniform sampler2D prints : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec4 tone : source_color = vec4(1.0); // for what has no picture: the needles
 uniform float printed = 1.0;
+uniform float wide = 1.0; // a needle this much wider than it was built
 uniform vec3 bulb : source_color = vec3(1.0, 0.60, 0.27);
 uniform float lit = 1.0;
 uniform vec3 left_at = vec3(-0.391, 0.946, -0.850); // the bulbs, in the car
@@ -14,6 +15,7 @@ uniform mat4 in_car; // from this part to the car
 varying vec3 at;
 
 void vertex() {
+	VERTEX.x *= wide;
 	at = (in_car * vec4(VERTEX, 1.0)).xyz;
 }
 
