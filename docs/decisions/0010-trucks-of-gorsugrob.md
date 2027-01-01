@@ -1,4 +1,4 @@
-# 0009: One domestic truck for the whole city service, and a service of our own
+# 0010: One domestic truck for the whole city service, and a service of our own
 
 **Status:** Proposed, 2027-01-01. The owner asked for the direction (below). Names, texts and how it is built were Claude's choice, and the owner has not judged them yet.
 
