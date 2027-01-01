@@ -58,7 +58,7 @@ blender -b --factory-startup -P tools/car/models/2101/fir_lights.py -- game/car/
 
 - 29 little bulbs, every second one warm white, on a thin green wire with four strips of tape. It starts behind the duck, goes over the hood of the dials, where only the tips of the bulbs show, over the strap of the cup holder, under the arm of the phone, and ends before the card. The places are in `WAY`. The program lays it over the finished dashboard, and a bulb that would have to stand on end is left out. **Build it again when anything on the dashboard moves**; `apart_test.gd` checks it against everything else there.
 - The bulbs only glow (`garland.gdshader`). What they throw on the dashboard are soft spots in a part of its own (`garland_pools`), and two weak lights stand for all of them. They breathe slowly and never go dark.
-- It hangs on the same wires as the headlamps (`Electrics`), so it gets dimmer at idle with the fan and the wipers on. On bumps the bulbs jump by a millimetre.
+- It hangs on the same wires as the headlamps (`Electrics`), so it flickers with them and gets dimmer at idle with the fan and the wipers on. On bumps the bulbs jump by a millimetre.
 - Its faint image in the windscreen is the real one, from the camera that makes all reflections there.
 - Others see it through the glass up to 45 m, without its light on things.
 - From the seat it costs nothing that could be measured: 8.5 ms with it and 8.3 to 8.8 without, on an RTX 3060 Ti at 1080p.

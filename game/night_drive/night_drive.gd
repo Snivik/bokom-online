@@ -1100,6 +1100,8 @@ func _roadside(delta: float) -> void:
 		spray.shed(here, travel, cabin.load)
 	if cabin.lever:
 		cabin.lever.tick(delta, player.model.rpm, player.model.pulls(), push, clampf(_shake() * Surfaces.RUMBLE.dot(player.tread.mix) * 0.6 + player.bank.force, 0.0, 1.0), player.drop, cabin.stirs and cabin.driver.holds("knob"))
+	if cabin.needle:
+		cabin.needle.tick(delta, speed * 3.6, player.model.rpm, _shake() * Surfaces.RUMBLE.dot(player.tread.mix) + player.bank.force, player.drop)
 	player.slush = 0.0
 	player.drop = 0.0
 	bounce_speed += (-bounce * 95.0 - bounce_speed * 9.0) * delta
@@ -1290,7 +1292,7 @@ func _shine(delta: float, rpm: float, shake: float) -> void:
 			clampf(shake * 0.35 * Surfaces.RUMBLE.dot(player.tread.mix) + absf(bounce_speed) * 2.5, 0.0, 1.0))
 		cabin.dim(power)
 	for i in headlights.size():
-		headlights[i].light_energy = strength * (1.0 if not power else power.left if i == 0 else power.light)
+		headlights[i].light_energy = strength * (1.0 if not power else power.left if i == 0 else power.beam)
 
 
 ## Aim the pool of cabin lights from the nearest street lamps, and tell the

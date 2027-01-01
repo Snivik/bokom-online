@@ -171,7 +171,7 @@ func show_at(place: Transform3D, level: float, rolled: float, blinkers := 0.0, s
 	_level = move_toward(_level, level, WARMS * node.get_process_delta_time())
 	var light := lit
 	if power:
-		light *= power.light
+		light *= power.beam
 		_beam.light_energy = _strong * (light + power.left * lit) * 0.5
 		_glare.set_shader_parameter("strength", _glares * light)
 	_tail.light_energy = (1.0 if _flash else 3.0) * _level * light # or a whole tank of orange paint turns red

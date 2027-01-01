@@ -40,6 +40,7 @@ var _garland: Array[ShaderMaterial] = [] # the string of lights on the dashboard
 func _init(which := "ore") -> void:
 	kind = which
 	lever = LooseLever.new()
+	needle = CableNeedle.new()
 	eye_at = Vector3(-0.330, 1.140, -0.070)
 	screen = [[0.665, 0.9915, 0.0252, -1.0218, 0.1305], [0.600, 1.356, 0.024, -0.7444, 0.1036], Vector3.ZERO]
 	panes = {"middles": [-0.422, 0.443], "split": 0.0, "foot": 0.950, "back": 0.985, "slope": 1.25}
@@ -266,10 +267,8 @@ func dim(power: Electrics) -> void:
 			bulbs[i].light_energy = glows[i][2] * _light
 
 
-func _move_things(time: float) -> void:
-	# An old cable drives the needle: it trembles a little, most of all when it goes slowly.
-	var speed: float = gauges.speed
-	_turn("needle_speed", needle_at(speed) + sin(time * 23.0) * 0.5 * smoothstep(2.0, 20.0, speed) * smoothstep(90.0, 30.0, speed))
+func _move_things(_time: float) -> void:
+	_turn("needle_speed", maxf(needle_at(gauges.speed + needle.late) + needle.off, SPEEDS[0][1] - 0.4)) # below 0 there is a pin
 	_turn("needle_fuel", lerpf(FUEL[0], FUEL[1], 0.34))
 	_turn("needle_water", lerpf(WATER[0], WATER[1], lerpf(0.02, 0.50, gauges.heat)), 0.05)
 	_odometer(mileage)

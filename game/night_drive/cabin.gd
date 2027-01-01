@@ -36,6 +36,7 @@ var wipers: Array[Node3D] = []
 var things := Trinkets.new()
 var driver: Driver # your own body
 var stirs := false # the gear lever is being moved
+var needle: CableNeedle # of a speedometer that trembles, in cars that have one
 var lever: LooseLever # shakes and rattles, in cars whose gear lever is a part of its own
 var windscreen: ShaderMaterial
 var side_glass: ShaderMaterial
