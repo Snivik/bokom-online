@@ -41,7 +41,7 @@ In the game: `town.fleet(kind)` gives the kit, `.parked(kind, place, options)` s
 
 `body` (everything one cannot see through), `body_glass`, `wheel`, `wheel_b`, `wheel_c` (three kinds of rim; `wheel_fl` to `wheel_br` say where they go), `driver`, `riders`, `stand` and `stand_glass` (the parked car in one piece, with its wheels and its snow, made by the same lines with wider triangles: `with st.eased():`), `far` (the whole car in one, about 2,500 triangles, which also casts all shadows). Each is one draw. Beside it lies `facts.json`: size, lamps, axles. A corner says with its u what it is made of: `(number + 0.5) / 64` in the table STUFF. Lamps are materials too (`led_brake`, `led_turn`), so the game lights them by number. **Picks** make a street of many faces at no cost: in `with st.picked("grille", 1):` everything built is the second of three grilles. All three are in the mesh, and the shader drops two, by the car's seed. There are `rim`, `grille` and `lamp`. New materials go at the end of the table, or every old file changes its meaning.
 
-About 33,000 triangles near by, a third of them picks that are dropped, and 22,000 for a parked one. Godot thins both further with distance. The far one must not cost more than what it replaces, for there are hundreds.
+About 31,000 to 37,000 triangles near by, a third of them picks that are dropped, and 24,000 for a parked one. Godot thins both further with distance. The far one must not cost more than what it replaces, for there are hundreds.
 
 ## What went wrong, so that it doesn't again
 
@@ -49,4 +49,5 @@ About 33,000 triangles near by, a third of them picks that are dropped, and 22,0
 - **Holes between two sheets**: both must run along the same points. Compute the line once in space and lay it into both charts.
 - **Holes at the upper rear corner**: `corner` of the wrap must reach further in than the corner of the roof, or that corner has two places on the paper.
 - **Light between body and window**: there must be something dark behind every gap and a lining under the roof.
+- A ragged line in the paint is a hard corner in the surface, and no finer mesh cures it. Print how the metal faces every centimetre across it (`facing(car.skin, ...)`) and look for the jump. Ours was the flat floor of the cabin within reach of the fillet at the doors; a wider fillet made it worse.
 - `TELLS=1` before the command says which sheets eat the triangles.
