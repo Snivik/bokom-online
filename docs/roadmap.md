@@ -68,7 +68,14 @@ On 2026-12-27 a rare crash was mended: the game could vanish while a map loaded 
 
 **New maps** are made with the skill `.claude/skills/build-map`: the user draws a route, the agent walks it in street view, catalogues what is missing, has it built, and checks the result. The first one made for the owner with it is "Рублёвка" (`docs/maps/rublevka/`): 20 km of real hills, forest and villages, built and first driven by them on 2026-12-25. To play it online the server and everybody's copy of the game need the new version.
 
-**For milestone 4:** the owner wants a police car. Its model is not here yet. A VAZ-2105 in white and blue would also be true to life.
+**No borrowed cars** (asked for on 2027-01-01, `memory/street-cars.md`, [decision 0009](decisions/0009-no-borrowed-cars.md)):
+- [x] A saloon, a crossover and a minivan of our own, driving and parked, with taxi and delivery van made from them (`docs/cars/street/design.md`)
+- [x] The five downloaded models are gone, and players, bots and the racers of the town drive our own
+- [ ] Bus, snow ploughs with the lorries, and the motorcade: each in a session of its own
+- [ ] Special cars for races, to mix with the generic ones. The owner wants them later
+- [ ] Judged by the owner
+
+**For milestone 4:** the owner wants a police car. It has to be one of our own, perhaps an Öre in white and blue.
 
 ## Milestone 0 is done when
 One street, one detailed cabin, a slow and a fast pass, no gameplay. The only milestone exempt from the multiplayer rule.

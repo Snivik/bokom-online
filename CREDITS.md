@@ -1,16 +1,6 @@
 # Credits
 
-Most cars are models by other people, changed for this game: merged into fewer parts, scaled, repainted and covered in snow. Their folders in `game/car/models/` hold the author's own `license.txt`. Those in `ore`, `ore9`, `tvaa` and `tvaa2`, with what lies on them (`fir`, `fir_estate`, `diodes`), were built for this game (`tools/car/models/2101/` and `2102/`), so they are not in this table.
-
-| Car | Author | Licence | Used for |
-|---|---|---|---|
-| [VAZ-2105](https://sketchfab.com/3d-models/vaz-2105-bce15209fa0449deb88950c5965540eb) | [matthew0451](https://sketchfab.com/matthew0451) | [CC BY-NC 4.0](http://creativecommons.org/licenses/by-nc/4.0/) | Your car, traffic, parked cars |
-| [VAZ-2108](https://sketchfab.com/3d-models/vaz-2108-c414b5e0588e425f82d3409e3266dd68) | [matthew0451](https://sketchfab.com/matthew0451) | [CC BY-NC 4.0](http://creativecommons.org/licenses/by-nc/4.0/) | Traffic, parked cars |
-| [VAZ-2101 1970-1980](https://sketchfab.com/3d-models/vaz-2101-1970-1980-0118711b3925493a9ed2f07beb79b0f0) | [zhe_kan](https://sketchfab.com/zhe_kan) | [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) | Traffic, parked cars |
-| [UAZ 452 (Classic-Bukhanochka)](https://sketchfab.com/3d-models/uaz-452-classic-bukhanochka-7d032b2a497d47e9aa3759520c76b8b9) | [zhe_kan](https://sketchfab.com/zhe_kan) | [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) | Traffic, parked cars |
-| [UAZ 469 1973 (Classic)](https://sketchfab.com/3d-models/uaz-469-1973-classic-027fa204ce25452fac61a93ccfb8f1f8) | [zhe_kan](https://sketchfab.com/zhe_kan) | [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) | Traffic, parked cars |
-
-**The game cannot be sold while the two models by matthew0451 are in it.** Sharing it for free is fine as long as these credits go with it.
+Every car in the game was built for it: those one can drive in `tools/car/models/`, those that drive around you and stand at the roadside in `tools/car/street/`. Up to version 0.2.0 there were five models by other people among them; they are gone, and `tools/build.sh` makes no build with a car that is not ours.
 
 ## People and sounds
 

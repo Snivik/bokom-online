@@ -10,7 +10,7 @@ Cars that somebody can name are built by us, "GTA style": they resemble the real
 3. **The model is a program** that an agent writes and Blender 5.2 LTS runs without a window. The program is in git, the `.blend` is not. The owner left the choice of tool to Claude on 2026-12-30: "Whatever fits you we can install on this machine." It costs the comfort of dragging points by hand. It gives changes one can read, all versions from one source, and no large files in a public repository.
 4. **One full model, and every version is cut from it**: to sit in, for traffic, parked.
 5. **A car is data.** Numbers, sound, looks and places for hands belong to the car, so that anything with a seat and a steering wheel can be driven.
-6. **The downloaded models leave one by one** as ours are finished. Two of them forbid selling the game (`CREDITS.md`).
+6. **The downloaded models leave one by one** as ours are finished. Done on 2027-01-02, all five at once: see [0009](0009-no-borrowed-cars.md).
 
 ## Why
 - The downloaded cars cannot be improved to the level the owner wants, and their licences bind the whole game.

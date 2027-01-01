@@ -30,11 +30,11 @@ What trembles or rattles needs a film with sound: `tools/film.sh` (a still hid t
 
 ### One place for what differs
 
-What makes a car different is in its entry in `CarKit.KINDS`: `drive` (its numbers, by the names in `car_model.gd`, only those that differ), `low` (how far it sits below the model), `lamps`, `age`, and `slower` for the time the rally expects. The 2105 has none of them and is the measure: after every change `feel.gd -- numbers` and `slides` must print the same for it to the last digit. `car_model_test.gd` and `snowbank_test.gd` run for each car. What went wrong with the first other car:
+What makes a car different is in its entry in `CarKit.KINDS`: `drive` (its numbers, by the names in `car_model.gd`, only those that differ), `low` (how far it sits below the model), `lamps`, `age`, and `slower` for the time the rally expects. Without a car `feel.gd` drives with CarModel's own numbers, and they are the measure: after every change `feel.gd -- numbers` and `slides` must print the same for them to the last digit. `car_model_test.gd` and `snowbank_test.gd` run for each car. What went wrong with the first other car:
 
 - Forces that were made for one weight. Snowbanks, tracks and bumps hold a lighter car too hard, so they grow with `weighs`.
 - The wizard's forecast knows no changing down. With a long first gear the car changed up and down for ever at 39 km/h on snow. `HOLDS` keeps it in the lower gear for a moment after its wheels have spun.
-- The street racers were a match for the 2105 only. They now take the engine of whoever chases them.
+- The street racers were a match for the first car only. They now take the engine of whoever chases them.
 
 Then everything about a car sits in `game/car/models/<id>/`: model, sounds (`node tools/car/voice.mjs bake <id>`; credit the measured recording in `CREDITS.md`), and one file with numbers, voice, colours and looks. Whatever has an `at_eye` and a `steering` can be driven, a bus as well. No code asks which car it is. The choice goes to the server with the player's name, and others see and hear the right car. A changed set of cars shuts out friends with the old version, so say so.
 

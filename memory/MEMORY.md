@@ -8,7 +8,7 @@ One line per memory. Details are in the linked file.
 - [How the owner likes to work](working-style.md): wants current industry facts and a clear recommendation
 - [Where Bokom came from](bokom-origin.md): made with Claude on another account, and only a minified build is here
 - [Dashboard note](dashboard-note.md): the card shows the owner's old phone number on purpose, but the repository is public, so the number is only in a file on their computer
-- [Real Ladas, not blobs](real-ladas.md): VAZ-2105 to drive, downloaded models around it, friends only and never sold
+- [Street cars of our own](street-cars.md): no model of anybody else any more; generic saloon, crossover and minivan, round wheels first, special race cars later
 - [Real cars](real-cars.md): GTA style from photos, chosen in a wizard; our brand for Lada is Амбар (Barn); what the owner wants inside, in traffic and under snow, in their words; checklists so that no pick gets lost; short upright films now and then
 - [The windscreen story](windscreen-story.md): freeze, perfect moment, fog, refreeze, as real Lada drivers know it
 - [First drive feedback](first-drive-feedback.md): what bothered the owner in the first build
