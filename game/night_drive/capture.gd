@@ -2,7 +2,7 @@ class_name Capture
 extends RefCounted
 ## Pictures and measurements for automatic checks, instead of playing.
 ##   --shots=60:0:-4:14,...      place:yaw:pitch:speed (degrees, metres per second), --out=folder.
-##   --tour=ring                 metres count along the route of this event of the map, not along the tour
+##   --tour=ring                 metres count along the route of this gathering of the map, not along the tour
 ##                               along/150/0/9000:0:-4:0 is one picture every 150 m, from there to there.
 ##                               The place is metres along TOUR (or the map's own tour), or x/z/heading in degrees
 ##                               (and /1 for the first road that runs under others, and so on).
@@ -45,7 +45,7 @@ var tour: Track
 var steers := 0.0 # the steering wheel, in radians to the left
 var stands: CarLook # put there by car/
 var lamp := OmniLight3D.new() # put there by lamp/
-var tour_of := "" # the event whose route it is
+var tour_of := "" # the gathering whose route it is
 
 
 static func from_arguments(on: Node3D) -> Capture:
@@ -90,7 +90,7 @@ func run() -> void:
 	var own: Array = game.plan.map.data.get("tour", [])
 	tour = game.plan.route(own.map(GameMap.spot), true) if own else game.plan.route(TOUR, true, ["Северная улица"])
 	if tour_of:
-		tour = TownEvent.route_of(game.plan, game.plan.map.event(tour_of))
+		tour = TownEvent.route_of(game.plan, game.plan.map.meet(tour_of))
 	game.player.towed = true
 	if fog >= 0.0:
 		game.cabin.weather.fill_fog(fog)

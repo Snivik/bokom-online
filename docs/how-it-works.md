@@ -32,7 +32,7 @@ The owner's rule: nose first you are stuck, dragging along sucks the front in, a
 - Under roofs there is only a kerb, and low banks (`RoadKind.bank`) hold less.
 - `R` costs `FreeCar.DUG_OUT` seconds everywhere: the car stands on the road where it left it until somebody has dug it out. That is a bit worse than rocking out well.
 - **What one sees:** `Snowbank.look()` works out nose, tail, blows and lean from where a car is, also for friends' cars, so nothing about it goes over the network. `_snowbanks()` in `night_drive.gd` makes snow, sound and shaking of that. Snow thrown on the road is real (`Snow.spill`), and lies there for everybody.
-- **Hollows** in the banks (`town/dents.gd`) are worked out on each computer from the cars it sees. The ground shader lowers the bank there and shows pressed snow; as long as a car is in one it heaps the snow up around it instead. It knows the 16 nearest; 300 are kept, and an event starts without any. Cars do not feel them.
+- **Hollows** in the banks (`town/dents.gd`) are worked out on each computer from the cars it sees. The ground shader lowers the bank there and shows pressed snow; as long as a car is in one it heaps the snow up around it instead. It knows the 16 nearest; 300 are kept, and a film starts without any. Cars do not feel them.
 - `snowbank_test.gd` holds the rules above. Anybody who changes grip, engine or weight should run it: its times depend on how hard the wheels can pull.
 
 ## The snow on the roads
@@ -40,7 +40,7 @@ The owner's rule: nose first you are stuck, dragging along sucks the front in, a
 - `town/snow.gd` holds what lies where: loose, packed and ice, a byte each, in 64 cells across every road and a row every 2 m. It has no picture, so the server runs it too. Rows where nothing has happened share a line that `snow_usual.gd` works out: what the usual traffic and ploughs have made of such a road. Only rows that somebody touched have cells of their own: at most 8 MB for a whole map, and 0.5 µs a tick.
 - Wheels press loose snow into packed tracks (`press`), and throw some to either side. Where roads cross, tracks turn into ice. Within 170 m of a player snow falls and the usual traffic presses it, a step every 6 seconds of the shared clock; elsewhere a row drifts back to what is usual. Patches of ice lie in the same places every time. Nothing lies in tunnels or under bridges.
 - `town/tread.gd` reads the ground under each wheel and leaves its tracks. `Tread.carry()` hands the car what its tyres stand on.
-- `Snow.reset()` lays everything as it was in the beginning. Every event starts with it.
+- `Snow.reset()` lays everything as it was in the beginning. Only films start with it now.
 - **Where two roads cross, the wider one owns the ground** (`goes_over`).
 - To draw it, `town/snow_view.gd` puts the cells into textures, only those that changed, and looks at them from above with two small cameras: one sharp picture of 256 m around the car and one of 900 m. The ground shader reads those (`living_snow.gdshaderinc`), which costs no measurable time.
 
@@ -87,12 +87,16 @@ The owner's rule: nose first you are stuck, dragging along sucks the front in, a
 - `old_text.gd` reads titles in UTF-8 and in Windows-1251, which many Russian stations still use.
 - `tests/bad_station.gd` is a radio station that does everything wrong, and `tests/small_mp3.gd` makes MP3 out of nothing for it.
 
-## Events
-- An event is a script in `game/events/` that extends `TownEvent`. It gets a countdown, called bends, arrow boards, flares and a results table. Give it a line in `events` in `night_drive.gd` and in `EVENTS` in `menu/game_menu.gd`.
+## What one can begin
+There are no modes. Everything to play is a gathering in free roam with a `kind`, see "Gatherings and races" and [decision 0006](decisions/0006-free-roam-is-the-game.md).
+- On the player's side each kind is a script in `game/events/` or `race_run.gd` that extends `TownEvent`: countdown by the server's clock, called bends, arrow boards, flares. `TownEvent.from()` picks the script. A new kind needs a line there, in `Meet.stand` (where the cars are put), in `Trial` if it counts something new, in `MeetsView.what` (its words) and in `TownMap.paint_meets` (its sign).
 - Progress counts only near the route, so cutting across town gains nothing.
-- The race stays close on purpose. Rivals far ahead ease off and rivals behind push a little (`pace` in `night_race.gd`).
+- **Who judges:** a race is judged by the server. For the others each game says how it went (`done` with milliseconds or points), and the server takes it as far as its clock allows, adds the locals and sends the table (`races/trial.gd`).
 - In the drift contest a slide counts more the longer it lasts, up to ×3, and half a step more each time the car is thrown over to the other side without straightening, so eights beat endless circles. A scripted slider makes 2000 to 7000 points when it is clumsy and 46000 at best.
-- The rally times to beat come from `par` in the event, the time of a computer driver at the limit. If the route or the grip changes, `tests/drive_test.gd` fails and prints the new time.
+- The rally times to beat come from `par` in `meets.json`, the time of a computer driver at the limit. If the route or the grip changes, `tests/drive_test.gd` fails and prints the new time.
+
+## Another car
+`change_car()` in `night_drive.gd` builds the new cabin where the old one stood, without loading the map again: about 1.3 s here, under a black picture. `stays_in_car()` says why one cannot just now. The server hears `SEAT`, turns it down during a race, and tells the others, whose games exchange the body they see.
 
 ## Street racers
 A few locals race through every map in free roam. Honk near one and they take it up. Catch them and pass them; then they hunt you, and you have to shake them off: 12 seconds more than 110 m ahead, or out of their sight from 70 m on. Only then do they honk with respect. If they get past you again, you are the one who chases.
@@ -103,7 +107,7 @@ A few locals race through every map in free roam. Honk near one and they take it
 - **It is meant to be hard** (the owner, 2027-01-01: «надо чтобы прям сложно было»). **To tune:** `tests/racers_test.gd -- chases ore good` lets a scripted driver chase through the full streets. On that night `good` won 25 of 72 and `average` 14 of 64. `good` and `average` are in `tests/pursuer.gd`.
 - How often a player has passed each of them is kept with the best times (`beaten` in the records), and is shown under Free roam and in the pause menu. Whoever has been beaten tries a little harder next time.
 - `night_drive/racers_view.gd` shows it all: stickers, extra lamps, the line about who is in, the distance. `night_drive/horns.gd` makes the horns, two notes worked out by code. `menu/name_tags.gd` writes the names over racers and friends.
-- Racers are out only in free roam. `sim.racers.on = false` sends them home, as the old events do. Whoever waits at a gathering or races from there is left alone by them.
+- `sim.racers.on = false` sends the racers home, for films. Whoever waits at a gathering or races from there is left alone by them.
 
 ## Traffic
 - `busy` in `map.json` says how many cars one has around: 20 to 32. They are moved along with you: who has driven far away from everybody is put down again out of sight, rather ahead of you than behind.
@@ -113,19 +117,19 @@ A few locals race through every map in free roam. Honk near one and they take it
 - Many cars make queues, and a queue that never dissolves is the first thing to look for after a change. `tests/traffic_test.gd` counts who stands and for how long.
 
 ## Gatherings and races
-Lads stand by a fire at the roadside (`races/lads.gd`), two or more places on each map (`meets.json`). Stop beside them and you lead. Others honk to join. The leader honks again, chooses laps and cars, and starts. Four race at least; bots fill up the rest.
-- **The server holds it all**: `meets.gd` who waits where, `meet.gd` one place with its route, `race.gd` one race with its order and its end, `race_bot.gd` a driver. Up to four races at once on one map. Each player's game only shows it: `meets_view.gd` the plans and results, `race_run.gd` flares, arrows, places and the way back onto the road.
+Lads stand by a fire at the roadside (`races/lads.gd`), two or more places on each map (`meets.json`). An errand has one lone figure and no fire. Stop beside them and you lead. Others honk to join. The leader honks again, chooses laps and cars, and starts. Four race at least; bots fill up the rest.
+- **The server holds it all**: `meets.gd` who waits where, `meet.gd` one place with its route, `race.gd` one race with its order and its end, `race_bot.gd` a driver, `trial.gd` what only people drive. Up to four races at once on one map. Each player's game only shows it: `meets_view.gd` the plans and results, `race_run.gd` flares, arrows, places and the way back onto the road.
 - **Nobody else notices a race** but the traffic, which is in the way. No roads are closed, and races may cross each other.
 - **If the leader leaves**, the next one leads, and a running race goes on. Who drives 75 m away from the lads does not wait any more.
 - **The lines of the bots** take up to 1.7 s to work out, so the server does it once after it has started, in small pieces. It hurries when somebody waits there (`Meets.WORK`), or the first race on a long route would begin a minute after "Start".
-- The route of a place is fixed. Its `stops` are chosen like those of an event.
+- The route of a place is fixed. How its `stops` are chosen is in [map-format.md](map-format.md).
 
 ## The world map
 Every map lies at its place on one picture, drawn as its roads and street lamps look from a plane at night. `menu/world_map.gd` is that picture and the flight; `menu/world_section.gd` draws one map.
 - **It outlives the scene.** It hangs on the root of the tree, so the game can load another map under it. `on_pick` is called when somebody has chosen, and it comes down once the game says `ready_to_play`.
 - **The way up**: the eye leaves the car (`WorldMap.LOW` metres up), and between `HIGH[0]` and `HIGH[1]` metres the drawing takes the place of the real town. Both must lie exactly on each other then, so the eye stays right above the car until the town is gone (`_climb`). `tests/world_test.gd -- flight` measures it.
 - **`overview.json`** holds the thinned roads and lamps of a map, so that nothing has to be loaded to draw it. **Make it again when roads or lamps change**: `godot --headless --path game -s res://tests/overview.gd`. `world_test.gd -- map <id>` fails until you have.
-- **Highways** (`town/highways.gd`): `exits` in `map.json`. Crossing the line of one starts the flight, and the car drives on by itself. Who comes from another map comes in by the highway from there, if there is one. During a race and in the old events they are just roads.
+- **Highways** (`town/highways.gd`): `exits` in `map.json`. Crossing the line of one starts the flight, and the car drives on by itself. Who comes from another map comes in by the highway from there, if there is one. During a race or anything else from the roadside they are just roads.
 - **Looking at a server** before joining: the game calls it and asks for its rooms without being a player (`Wire.ASK_ROOMS`). The server keeps `LOOKERS` lines free for that.
 
 ### Loading while somebody looks on

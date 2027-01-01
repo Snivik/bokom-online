@@ -26,7 +26,7 @@ var trees := [] # [place, size, row it comes from]
 var groves := [] # rows for KitForest.fill, which plants them when everything else stands
 var _kits := {} # name -> a kit that only some maps need
 var _claimed := {} # what -> places, so that rules add nothing where the list has something
-var _bays: Array[Vector2] = [] # where events ask you to stop: nobody may park there
+var _bays: Array[Vector2] = [] # where somebody asks you to stop: nobody may park there
 var _fenced := {} # 4 m cells that have a fence
 var _clear := [] # [place, radius] that stays free of parked cars, such as crossings
 var _openings := [] # [place, radius] where a gate stands and no fence runs on
@@ -34,8 +34,8 @@ var _street := "" # the one being dressed, for messages
 
 
 func _init(on: Scenery) -> void:
-	for event in on.plan.map.events:
-		var place: Dictionary = event.get("place", {})
+	for meet in on.plan.map.meets:
+		var place: Dictionary = meet.get("place", {})
 		if place:
 			_bays.append(GameMap.spot(place.at))
 	scenery = on

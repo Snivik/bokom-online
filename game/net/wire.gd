@@ -4,11 +4,11 @@ class_name Wire
 ## a second, are packed tightly. Whatever arrives may be broken or made up, so
 ## everything read here is checked, and nothing read can carry code.
 
-const PROTOCOL := 4 # raise it whenever old and new games would misunderstand each other
+const PROTOCOL := 5 # raise it whenever old and new games would misunderstand each other
 const PORT := 24640 # UDP, and TCP for those whose provider cuts UDP
 const LOBBY_PORT := 24650
 
-enum {HELLO = 1, STATE, PING, ASK_ROOMS, HIT, TOY, WISH, # from a game; HIT and TOY also from a server. Games that do not know a number pass over it
+enum {HELLO = 1, STATE, PING, ASK_ROOMS, HIT, TOY, WISH, SEAT, # from a game; HIT, TOY and SEAT (another car) also from a server. Games that do not know a number pass over it
 	WELCOME = 10, REFUSED, JOINED, LEFT, WORLD, PONG, ROOMS, SNOW, CHASE, MEET, START, PLACES, RESULTS} # from a server
 
 const CAR := 24 # bytes of a player's car, or a street racer's
@@ -331,8 +331,7 @@ static func pong(theirs: int, time: float) -> PackedByteArray:
 	return out
 
 
-## Tells whether two computers have the same map: a word made from its files. Events are left
-## out, because they do not matter for driving around together.
+## Tells whether two computers have the same map: a word made from its files.
 static func chart_of(map: GameMap) -> String:
 	var all := HashingContext.new()
 	all.start(HashingContext.HASH_SHA256)

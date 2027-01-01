@@ -1,7 +1,7 @@
 extends SceneTree
 ## A place from above, to find out why something stands or drives where it does: roads grey, those that
-## run below blue, lanes green and yellow, the route of an event red.
-##   godot --headless --path game -s "$PWD/tools/map/spot.gd" -- cats <x> <z> <metres to each side> out.png [event]
+## run below blue, lanes green and yellow, the route of a gathering red.
+##   godot --headless --path game -s "$PWD/tools/map/spot.gd" -- cats <x> <z> <metres to each side> out.png [gathering]
 
 const DOTS := 900
 
@@ -9,7 +9,7 @@ const DOTS := 900
 func _init() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.size() < 5:
-		print("spot.gd -- map x z metres out.png [event]")
+		print("spot.gd -- map x z metres out.png [gathering]")
 		quit(1)
 		return
 	var plan := TownPlan.of(args[0])
@@ -39,7 +39,7 @@ func _init() -> void:
 			for lane: Track in edge.lanes[way]:
 				draw.call(lane, Color(0.8, 0.6, 0.1) if way else Color(0.2, 0.8, 0.3), 0)
 	if args.size() > 5:
-		var way := TownEvent.route_of(plan, plan.map.event(args[5]))
+		var way := TownEvent.route_of(plan, plan.map.meet(args[5]))
 		draw.call(way, Color(1, 0.1, 0.1), 1)
 		var here := way.locate(middle)
 		print("the route passes %.1f m away, %.0f m from its start" % [absf(here.y), here.x])

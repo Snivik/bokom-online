@@ -29,7 +29,6 @@ var sections: Array[WorldSection] = []
 var chosen: WorldSection
 var home: WorldSection # where the car is
 var flew := false # out of the car, so one can also go back there
-var to_menu := false # one only changes the map in the main menu
 var on_pick := Callable() # takes the id of a map
 var on_back := Callable() # if somebody goes back down without having picked another one
 var title := "WHERE TO"
@@ -388,7 +387,7 @@ func _ask(delta: float) -> void:
 func pick() -> void:
 	if state != CHOOSE or not chosen or not chosen.open:
 		return
-	if chosen == home and (flew or to_menu) and not looks_at: # that is where one is
+	if chosen == home and flew and not looks_at: # that is where one is
 		back()
 		return
 	_hang_up()
@@ -438,7 +437,7 @@ func _load(delta: float) -> void:
 	_shown = maxf(_shown, lerpf(_shown, 1.0 if game.ready_to_play else game.menu.loaded_so_far(), 1.0 - exp(-delta * 6.0)))
 	if not game.ready_to_play:
 		return
-	if game.in_menu and not to_menu:
+	if game.in_menu:
 		if game.online: # it calls the server
 			said = "Calling"
 			return
@@ -469,8 +468,7 @@ func _give_back() -> void:
 func _land() -> void:
 	_step_in()
 	_hide_game(false)
-	if not to_menu:
-		game.touch_down()
+	game.touch_down()
 	game.menu.blink()
 	_end()
 	landed.emit()

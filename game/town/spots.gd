@@ -2,7 +2,7 @@ class_name Spots
 extends RefCounted
 ## What stands at an exact place. A street is told in metres along it (Dresser), but a yard
 ## that somebody knows by heart is a list of spots: this car, that lamp, those doors.
-## maps/<id>/<`places` of map.json> holds the list; docs/starting-in-a-yard.md explains its rows.
+## maps/<id>/<`places` of map.json> holds the list; docs/exact-places.md explains its rows.
 
 const GROUND := Dresser.GROUND
 

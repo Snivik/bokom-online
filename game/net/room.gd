@@ -21,7 +21,7 @@ class Player:
 	var fresh := false # moved since the last message to the others
 	var states := 0 # this second
 	var hits := 0 # this second
-	var toys := 0
+	var toys := 0 # and cars, this second
 	var wishes := 0 # about races, this second
 	var snow := SharedSnow.new()
 	var person: Racers.Person # for the street racers, once they are on a street
@@ -130,6 +130,8 @@ func heard(player: Player, packet: PackedByteArray) -> void:
 			_hit(player, packet)
 		Wire.TOY:
 			_toy(player, Wire.heard(packet).get("toy"))
+		Wire.SEAT:
+			_car(player, Wire.heard(packet).get("car"))
 		Wire.WISH:
 			meets.wish(player, Wire.heard(packet), time)
 
@@ -166,6 +168,18 @@ func _toy(player: Player, which: Variant) -> void:
 	for who: int in players:
 		if players[who] != player:
 			link.tell(who, Wire.talk(Wire.TOY, {"id": player.id, "toy": toy}), true)
+
+
+## Somebody sits in another car now. Not in the middle of a race, which would be one among equals no longer.
+func _car(player: Player, which: Variant) -> void:
+	player.toys += 1
+	var car := CarKit.driven(which)
+	if player.toys > 8 or car == player.friend.kind or meets.race_of(player):
+		return
+	player.friend.kind = car
+	for who: int in players:
+		if players[who] != player:
+			link.tell(who, Wire.talk(Wire.SEAT, {"id": player.id, "car": car}), true)
 
 
 ## Passes on what one car gave another. Only cars that are near each other can hit.

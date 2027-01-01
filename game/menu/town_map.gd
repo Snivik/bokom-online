@@ -12,7 +12,7 @@ var at := Vector2.ZERO
 var facing := Vector2.UP
 var others: Array = []
 var named: Array = [] # [place, name] of other players
-var meets: Array = [] # where races can be had: [place, name, a few words, whether somebody waits or races there]
+var meets: Array = [] # where there is something to drive: [place, name, a few words, whether somebody waits or races there, its kind]
 var highways: Highways # that lead out
 var route: Track
 var _lines := []
@@ -56,18 +56,39 @@ func paint_route(width: float, colour := Look.LAMP) -> void:
 		draw_polyline(line, colour, width)
 
 
-## A fire burns there.
+## A sign for each kind: a fire for a race, a watch for a stage, the tracks of a slide, and a bubble where somebody asks for something.
 func paint_meets(size_: float) -> void:
 	for one: Array in meets:
 		var p: Vector2 = one[0]
 		draw_set_transform_matrix(_upright(p))
 		draw_circle(Vector2.ZERO, size_ * 1.25, Color(Look.NIGHT, 0.85))
+		var colour := Look.LAMP if one[3] else Color(0.86, 0.36, 0.10)
+		match one[4]:
+			"rally":
+				draw_arc(Vector2(0, size_ * 0.12), size_ * 0.66, 0.0, TAU, 28, colour, size_ * 0.20, true)
+				draw_line(Vector2(0, size_ * 0.12), Vector2(size_ * 0.26, -size_ * 0.20), colour, size_ * 0.16)
+				draw_line(Vector2(0, -size_ * 0.60), Vector2(0, -size_ * 0.95), colour, size_ * 0.26)
+				continue
+			"drift":
+				for side: float in [-0.24, 0.24]:
+					var track := PackedVector2Array()
+					for k in 15:
+						var t := k / 14.0 * 2.0 - 1.0
+						track.append(Vector2(sin(t * 2.6) * 0.42 + side, t * 0.82) * size_)
+					draw_polyline(track, colour, size_ * 0.20, true)
+				continue
+			"errand":
+				draw_circle(Vector2(0, -size_ * 0.12), size_ * 0.72, colour)
+				draw_colored_polygon(PackedVector2Array([Vector2(-0.50, 0.28) * size_, Vector2(0.05, 0.52) * size_, Vector2(-0.58, 0.92) * size_]), colour)
+				for x: float in [-0.32, 0.0, 0.32]:
+					draw_circle(Vector2(x, -0.12) * size_, size_ * 0.11, Look.NIGHT)
+				continue
 		var flame := PackedVector2Array()
 		for k in 17: # a drop, wide below and pointed above
 			var a := k / 16.0 * TAU
 			flame.append(Vector2(sin(a) * size_ * 0.62 * (1.0 - 0.45 * maxf(cos(a), 0.0)), -cos(a) * size_ * (1.0 if cos(a) > 0.0 else 0.72)))
-		draw_colored_polygon(flame, Look.LAMP if one[3] else Color(0.86, 0.36, 0.10))
-		draw_set_transform_matrix(_as_it_was)
+		draw_colored_polygon(flame, colour)
+	draw_set_transform_matrix(_as_it_was)
 
 
 ## An arrow where a road leads out.

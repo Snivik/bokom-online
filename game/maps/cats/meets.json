@@ -2,6 +2,10 @@
 	"meets": [
 		{"id": "ring", "name": "Кольцо котов", "about": "The whole ring: Беговая, the avenue, the tunnel and back.", "at": [-524, 1046], "stops": [[-411, 1268], [-676, 1039], [-806, 910], [-713, 720], [-831, 150], [-592, -428], [-312, -794], [-69, -968], [752, -289], [857, -310], [204, -844], [230, -824], [64, -959], [11, -1235], [-373, -746], [-677, -297], [-770, 565], [-713, 720]], "closed": true, "start": -268, "laps": 1, "file": true},
 		{"id": "presnya", "name": "Пресненские переулки", "about": "Narrow streets and short straights.", "at": [471, 328], "stops": [[344, 380], [539, 350], [695, 257], [959, 576], [873, 698], [803, 812], [707, 979], [302, 921], [308, 755], [324, 593]], "closed": true, "start": 120, "laps": 2},
-		{"id": "begovaya", "name": "Беговая — Тверская", "about": "Past the racecourse, under the avenue and back along it.", "at": [-423, 168], "stops": [[-636, 186], [495, -22], [784, -260], [769, -381], [427, -672], [-25, -1033], [-595, -461], [-831, 150]], "closed": true, "start": 200, "laps": 1}
+		{"id": "begovaya", "name": "Беговая — Тверская", "about": "Past the racecourse, under the avenue and back along it.", "at": [-423, 168], "stops": [[-636, 186], [495, -22], [784, -260], [769, -381], [427, -672], [-25, -1033], [-595, -461], [-831, 150]], "closed": true, "start": 200, "laps": 1},
+		{"id": "cats", "kind": "errand", "name": "Покормить Серёгиных котанов", "about": "To Серёга and back through the real city. Squeeze into his yard and stop there long enough to feed the cats.", "line": "to Серёга, and back", "at": [-477, 1281.5],
+			"stops": [[-490, 1288.4], [-676, 1039], [-806, 910], [-713, 720], [-831, 150], [-592, -428], [-312, -794], [-69, -968], [752, -289], [857, -310], [204, -844], [230, -824], [64, -959], [11, -1235], [-373, -746], [-677, -297], [-770, 565], [-713, 720], [-411, 1268], [-490, 1288.4]],
+			"place": {"name": "CATS", "at": [284, -928], "side": 0.7, "seconds": 5, "sign": "КОТЫ ЗДЕСЬ", "doing": "Кормим котанов…", "done": "Котаны накормлены"},
+			"back": "BACK", "hint": "Now all the way back. Mind the turn under the avenue.", "ending": "Котаны накормлены, все довольны"}
 	]
 }

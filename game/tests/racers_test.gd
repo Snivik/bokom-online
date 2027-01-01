@@ -315,14 +315,12 @@ func _game() -> void:
 		if car.is_honking():
 			break
 	check(car.is_honking(), "the traffic honks back now and then")
-	game.play("race" if game.plan.map.event("race") else game.plan.map.events[0].id)
+	gather(game, "ring")
+	check(game.event is RaceRun and person.busy and person.chase == null, "in a race the street racers leave you alone")
+	game.meets.quit()
 	for i in 30:
 		game._step(FRAME, game.NOTHING)
-	check(game.online == null and not game.sim.racers.on and not (is_instance_valid(look.node) and look.node.visible) and not game.looks.has(theirs), "no racers in an event")
-	game.play("roam")
-	for i in 30:
-		game._step(FRAME, game.NOTHING)
-	check(game.online.own.rooms.cats.sim.racers.on, "and in free roam they are back")
+	check(not person.busy, "and after it they may come by again")
 	await close_game(game)
 
 

@@ -162,6 +162,7 @@ func _init() -> void:
 func open_controls(game: Node3D) -> ControlsPage:
 	await tap(KEY_ESCAPE)
 	await tap(KEY_DOWN)
+	await tap(KEY_DOWN) # past the car
 	await tap(KEY_ENTER)
 	await tap(KEY_ENTER)
 	return game.menu._sheet as ControlsPage
@@ -345,10 +346,11 @@ func with_a_gamepad(game: Node3D) -> void:
 	await wait(0.05)
 	await tap_button(JOY_BUTTON_START)
 	await tap_button(JOY_BUTTON_DPAD_DOWN)
+	await tap_button(JOY_BUTTON_DPAD_DOWN)
 	await tap_button(JOY_BUTTON_A)
 	await tap_button(JOY_BUTTON_A)
 	var page := game.menu._sheet as ControlsPage
-	check(page != null and weather.heater == 1, "Start, down, A, A: the settings open without a keyboard")
+	check(page != null and weather.heater == 1, "Start, down, down, A, A: the settings open without a keyboard")
 	for i in 5:
 		await tap_button(JOY_BUTTON_DPAD_DOWN)
 	for i in 2:

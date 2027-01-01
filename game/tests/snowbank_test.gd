@@ -234,7 +234,7 @@ func _others() -> void:
 	var free := out("reverse")
 	check(held and touched and not car.bank.held and free < 3.0, "a good knock from another car sets it free (out in %.1f s)" % free)
 	# The computer's drivers get themselves out.
-	var line := Rival.plan_line(plan, TownEvent.route_of(plan, plan.map.event("race")))
+	var line := Rival.plan_line(plan, TownEvent.route_of(plan, plan.map.meet("ring")))
 	var sim := Sim.new(plan)
 	var rival := FreeCar.new(plan)
 	sim.cars.append(rival)

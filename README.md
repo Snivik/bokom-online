@@ -4,7 +4,7 @@ A multiplayer, free-roam winter driving game set at night in a snowbound Moscow 
 
 It grows out of [Bokom](docs/reference-bokom.md), a single-player browser drift game.
 
-**Status:** three maps in one world, with races gathered at the roadside for up to 16 friends and computer drivers, street racers to chase, and a night race, a rally stage and a drift contest for one. The engine is Godot 4.8, and the game is in `game/`.
+**Status:** three maps in one world, all in one free roam, alone or with up to 16 friends: races, a rally stage, a drift contest and an errand that begin at the roadside, and street racers to chase. The engine is Godot 4.8, and the game is in `game/`.
 
 | Read | For |
 |---|---|
@@ -20,7 +20,7 @@ It grows out of [Bokom](docs/reference-bokom.md), a single-player browser drift 
 
 ## Play
 
-![Six Ladas on the start line of the night race](docs/images/race-start.jpg)
+![Six Ladas on the start line of a race](docs/images/race-start.jpg)
 
 Needs [Godot 4.8](https://godotengine.org/download). On a Mac with Godot in Applications, from this folder:
 
@@ -28,21 +28,27 @@ Needs [Godot 4.8](https://godotengine.org/download). On a Mac with Godot in Appl
 /Applications/Godot.app/Contents/MacOS/Godot --path game
 ```
 
-The game opens with a menu:
+The game opens with a short menu. Everything there is to do is out on the streets:
 
 | | |
 |---|---|
 | **Free roam** | Three maps, picked on a map of the whole world: every highway that leads out of one takes you up there, and so does "Another map" in the pause menu. "Спальный район": 20 km of avenue, side streets, dacha lanes, garages and a dark forest road. "Покормить Серёгиных котанов": real streets between Улица 1905 года and Белорусский вокзал. "Рублёвка": a real ring of 20 km west of Moscow, with hills, forest, hairpins and motorcades. Snow piles up, wheels press it into tracks, junctions turn to ice, and packs of snow ploughs clear the main roads: slip through between two of them |
-| **Night race** | Two laps of the estate, 2.2 km each, against five locals and ordinary traffic |
-| **Rally stage** | 4.7 km through the forest, the garages and the dachas against the clock, with every bend called out |
-| **Drift contest** | 90 seconds in the supermarket car park. Long, fast slides score, lamp posts count double, and changing sides without straightening counts more. The tail may touch the snow, a nose in it takes the points back |
 | **With friends** | Join a server, see who is on which map, drive around and race together, see [docs/multiplayer.md](docs/multiplayer.md) |
 
-**Races in free roam:** lads stand by a fire at the roadside, two or more places on each map (press M). Stop beside them and honk: the first one leads, others honk to join, and the leader picks laps and cars and starts. Computer drivers fill up the rest. The streets stay open and full of traffic.
+**At the roadside:** press M to see who stands where. The first time, the phone shows you the way to the nearest. Stop beside them and honk: the first one leads, others honk to join, and the leader starts. The streets stay open and full of traffic.
+
+| Sign on the map | |
+|---|---|
+| Fire | **A race**, ten of them on three maps. The leader picks laps and cars, and computer drivers fill up the rest |
+| Watch | **Rally stage** in "Спальный район": 4.7 km through the forest, the garages and the dachas against the clock, with every bend called out. With friends, one starts after the other |
+| Tyre tracks | **Drift contest** in the supermarket car park there: 90 seconds. Long, fast slides score, lamp posts count double, and changing sides without straightening counts more. The tail may touch the snow, a nose in it takes the points back |
+| Speech bubble | **Somebody asks for something**: feed Серёга's cats, 9 km there and back through real streets |
 
 **Street racers:** in free roam a few locals race about, with their names above their cars. Honk near one and they take it up. Catch them, pass them, and then shake them off, because now they hunt you. Lose them for 12 seconds and they honk with respect. If they get away, it is over, until you meet them again.
 
-In an event, the phone on the dashboard shows the way. Best results are kept on your computer.
+While you drive one of these, the phone on the dashboard shows the way. Best results are kept on your computer.
+
+**Another car:** stop, press Esc, choose "Car". Friends see it change.
 
 ![A bend on the rally stage, lit by a flare](docs/images/rally-stage.jpg)
 

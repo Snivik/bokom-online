@@ -29,6 +29,12 @@ func best(what: String) -> float:
 	return _file.get_value("best", what, NAN)
 
 
+## A time that was kept under another name counts under this one as well. The old one stays where it is.
+func adopt(was: String, now: String) -> void:
+	if not is_nan(best(was)):
+		beat(now, best(was), true)
+
+
 ## Remember a result if it beats the old one. Returns true if it does.
 func beat(what: String, value: float, lower_wins: bool) -> bool:
 	var old := best(what)

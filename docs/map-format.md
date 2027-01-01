@@ -52,33 +52,27 @@ Two kinds of map:
 | `stops` | what a bus stop looks like, `"wood_stop"` |
 | `forest` | `{"mix": {"spruce": 0.35, "pine": 0.25}, "dense": 0.8, "under": 0.4}`: the woods of the data become forest with undergrowth |
 
-## events/<id>.json
-
-| Field | What |
-|---|---|
-| `type` | `race`, `errand` (there, stop, back), `rally` or `drift` |
-| `order`, `name`, `about`, `brief` | menu and start |
-| `stops` | the route as places, each taken to the nearest junction and joined by the shortest way. Name every turn, and a junction in between where a shortcut would be shorter |
-| `metres` | how long the drive is on the street data. The road check fails if `stops` lead another way |
-| `shut` | street names the route must not use |
-| `closed`, `laps`, `start` | a ring; laps begin `start` metres after the first stop |
-| `grid: "file"`, `out` | cars start one behind another, and their way out of a yard. See [starting-in-a-yard.md](starting-in-a-yard.md) |
-| `rivals` | name, car, paint, `skill` 0.7 to 0.95 |
-| `traffic` | how many cars are about |
-| `place`, `back`, `hint`, `ending` | an errand: where to stop, for how many `seconds`, what is said |
-
 ## meets.json
 
-`{"meets": [...]}`, the places where races are gathered. At least two for each map.
+`{"meets": [...]}`, the places at the roadside where something can be begun. At least two for each map.
 
 | Field | What |
 |---|---|
-| `id`, `name`, `about` | |
-| `at` | where the lads stand, as a place near the road. They look for free ground beside it, and the grid is on the road there |
-| `stops`, `closed`, `start`, `laps` | the route, as in an event. `laps` is what the leader finds set |
+| `id`, `name`, `about` | `id` is also the name of the best time: do not change it |
+| `kind` | `race` if it is left out, `rally`, `drift` or `errand` (there, stop, back). In all but races only people take part |
+| `at` | where they stand, as a place near the road. They look for free ground beside it |
+| `line` | a few words for the display after the length of the way |
+| `stops` | the way as places, each taken to the nearest junction and joined by the shortest way. Name every turn, and a junction in between where a shortcut would be shorter. A way that is not `closed` may begin and end anywhere on a road of a real-streets map. All but `drift` need it |
+| `closed`, `start`, `laps` | a ring; the line is `start` metres after the first stop. `laps` is what the leader finds set. For a rally `start` is where the clock begins, so the lads must stand near there |
+| `metres` | how long the drive is on the street data. The road check fails if `stops` lead another way |
+| `shut` | street names that the way must not use |
 | `file` | cars start one behind another, where there is no room for two |
+| `was` | the event of before 0.1.0 whose best time counts here, because the way is the same |
+| `par`, `end`, `times` | rally: seconds of a computer driver at the limit, metres before the end where the finish stands, the locals with their `pace` (1 is `par`) |
+| `place`, `lot`, `posts`, `seconds`, `scores`, `where` | drift: the first car on the line (`at`, `facing`), which car park of `map.json`, which of its lamp posts, how long, the locals' points, a word for the display |
+| `place`, `back`, `hint`, `ending` | errand: where to stop, for how many `seconds`, what is said |
 
-`meets_test.gd -- places <id>` checks that they stand clear of the road and that the route can be driven.
+`meets_test.gd -- places <id>` checks that they stand clear of the road, that everybody has room at the start and that no two hear the same horn.
 
 ## overview.json
 
@@ -149,7 +143,7 @@ Things that cannot move are placed first, then walls, big things, posts, cars, s
 
 ## yard.json
 
-Things at exact places, for yards and key places: [starting-in-a-yard.md](starting-in-a-yard.md).
+Things at exact places, for yards and key places: [exact-places.md](exact-places.md).
 
 ## After a change
 

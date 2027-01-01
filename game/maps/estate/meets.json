@@ -1,7 +1,14 @@
 {
 	"meets": [
-		{"id": "ring", "name": "Северное кольцо", "about": "Round the blocks in the north, with the avenue in it.", "at": [135, 22], "stops": [[0, -10], [400, 25], [410, -260], [-20, -260], [-420, -280], [-400, -15]], "closed": true, "start": 150, "laps": 2},
+		{"id": "ring", "was": "race", "name": "Северное кольцо", "about": "Round the blocks in the north, with the avenue in it.", "at": [135, 22], "stops": [[0, -10], [400, 25], [410, -260], [-20, -260], [-420, -280], [-400, -15]], "closed": true, "start": 150, "laps": 2},
 		{"id": "tower", "name": "Башенный крест", "about": "Straight across the avenue and back across it again.", "at": [196, 478], "stops": [[10, -500], [-20, -260], [0, -10], [30, 230], [0, 480], [400, 500], [430, 260], [400, 30], [410, -260], [440, -520]], "closed": true, "start": 1180, "laps": 1},
-		{"id": "forest", "name": "Лесная", "about": "The dark road through the forest, from one end to the other.", "at": [-405, -713], "stops": [[-480, -690], [0, -730], [480, -760], [760, -450], [860, -60], [800, 330], [480, 740]], "shut": ["Северная улица", "Южная улица"]}
+		{"id": "forest", "name": "Лесная", "about": "The dark road through the forest, from one end to the other.", "at": [-405, -713], "stops": [[-480, -690], [0, -730], [480, -760], [760, -450], [860, -60], [800, 330], [480, 740]], "shut": ["Северная улица", "Южная улица"]},
+		{"id": "rally", "kind": "rally", "name": "Rally stage", "about": "From the forest road through the garages to the dachas, against the clock.", "line": "forest, garages, dachas", "at": [511.5, -765.5],
+			"stops": [[0, -730], [480, -760], [760, -450], [860, -60], [800, 330], [480, 740], [400, 500], [418, 362], [157, 365], [160, 470], [0, 480], [-420, 480], [-450, 640], [-540, 620], [-575, 545], [-560, 360], [-690, 400], [-775, 470]],
+			"shut": ["Северная улица", "Южная улица"], "start": 520.17, "end": 26, "par": 250,
+			"times": [{"name": "Серёга", "pace": 1.08}, {"name": "Витёк", "pace": 1.16}, {"name": "Толян", "pace": 1.26}, {"name": "Лёха", "pace": 1.4}, {"name": "Михалыч", "pace": 1.6}]},
+		{"id": "drift", "kind": "drift", "name": "Drift contest", "about": "90 seconds in the car park. Long, fast slides score, changing sides scores more; snowbanks take it back.", "where": "the car park", "at": [-250, 74.9],
+			"lot": 0, "posts": [1, 2, 3], "seconds": 90, "place": {"at": [-268, 100], "facing": [1, 0.15]},
+			"scores": [{"name": "Серёга", "score": 30000}, {"name": "Толян", "score": 20000}, {"name": "Витёк", "score": 11000}, {"name": "Лёха", "score": 6000}, {"name": "Михалыч", "score": 3000}]}
 	]
 }

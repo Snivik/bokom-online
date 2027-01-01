@@ -11,7 +11,7 @@ Multiplayer is first class. Single player is a self-hosted multiplayer game: the
 - **UDP first, web socket second,** on the same port number, because some providers cut one or the other.
 - **The lobby is a separate small service** that only keeps the list, so it can move or fail without touching a game.
 
-**Still open:** free roam alone and the events do not go through a local server yet. They use the same simulation without one. "Open one here" does start a local server.
+**Was open, done on 2027-01-01** ([0005](0005-one-server-all-maps.md), [0006](0006-free-roam-is-the-game.md)): free roam alone and the events did not go through a local server then. They used the same simulation without one. "Open one here" does start a local server.
 
 The trade-off: a modified client could cheat a little. That is fine for friends on self-hosted servers, and would need stricter checks for public ranked play.
 

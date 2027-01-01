@@ -4,7 +4,7 @@ extends RefCounted
 ## cross each other. The players hear who waits where, and those who race how they are doing.
 
 const BOTS := 30 # numbers on the wire for cars of the computer that race: so many at once
-const RACES := 4 # at once on one map
+const RACES := 4 # at once on one map, not counting what nobody but people drive
 const WORK := [400, 2000, 6000] # of LineMaker in one tick, until the lines for all bots are there: nobody waits; somebody does; they want to start
 const TELLS := 0.25 # seconds between two words about the places in a race
 const HEARS := 34.0 # metres from which the lads hear a horn
@@ -110,6 +110,11 @@ func wish(player: Room.Player, said: Dictionary, now: float) -> void:
 		return
 	var n := Wire.whole(said, "n")
 	match said.get("do"):
+		"done":
+			var race := race_of(player)
+			if race is Trial:
+				(race as Trial).hear(player, n)
+			return
 		"quit":
 			for race in races:
 				race.leave(player)
@@ -120,7 +125,7 @@ func wish(player: Room.Player, said: Dictionary, now: float) -> void:
 		return
 	match said.get("do"):
 		"laps":
-			meet.laps = clampi(n, 1, Meet.LAPS) if meet.route.closed else 1
+			meet.laps = clampi(n, 1, Meet.LAPS) if meet.route and meet.route.closed else 1
 			_tell(meet)
 		"cars":
 			meet.cars = clampi(n, Meet.LEAST, Meet.MOST)
@@ -133,7 +138,8 @@ func wish(player: Room.Player, said: Dictionary, now: float) -> void:
 
 func _start(meet: Meet, now: float) -> void:
 	meet.goes = false
-	if races.filter(func(race: Race) -> bool: return not race.over).size() >= RACES:
+	var is_race := Meet.kind_of(meet.about) == "race"
+	if is_race and races.filter(func(race: Race) -> bool: return not race.over and not race is Trial).size() >= RACES:
 		_tell(meet)
 		return
 	for player: Room.Player in meet.people.duplicate():
@@ -142,14 +148,13 @@ func _start(meet: Meet, now: float) -> void:
 	if meet.people.is_empty():
 		_tell(meet)
 		return
-	var race := Race.new(_room, meet, now, _free_ids())
+	var race := Race.new(_room, meet, now, _free_ids()) if is_race else Trial.new(_room, meet, now, [])
 	races.append(race)
 	for one in race.drivers:
 		if one.rival:
 			_room.tell_all(Wire.talk(Wire.JOINED, _about(one)))
-	var packet := Wire.talk(Wire.START, race.start_for())
 	for player: Room.Player in meet.people:
-		_room.link.tell(player.line, packet, true)
+		_room.link.tell(player.line, Wire.talk(Wire.START, race.start_for(player)), true)
 		if player.person:
 			_room.sim.racers.busy(player.person, true)
 		_gone.erase(player)
@@ -190,20 +195,18 @@ func finished(race: Race, one: Race.Entry) -> void:
 		one.player.raced = race
 	if one.rival:
 		one.rival.pace = 0.55 # home, without hurry
-	var now := race.starts + (one.took if one.took < INF else 0.0)
-	_tell_table(race, maxf(now, _room.time))
+	_tell_table(race, maxf(race.starts + (one.took if one.took < INF and not race is Trial else 0.0), _room.time))
 
 
 ## Everybody who has raced and is done gets the table, again whenever it changes.
 func _tell_table(race: Race, now: float) -> void:
-	var rows := race.table(now)
 	for one in race.drivers:
 		if one.player and _room.players.has(one.player.line) and one.player.raced == race and (one.took < INF or one.out):
-			_room.link.tell(one.player.line, Wire.talk(Wire.RESULTS, {"i": race.meet.number, "rows": rows, "end": race.over, "laps": race.laps}), true)
+			_room.link.tell(one.player.line, Wire.talk(Wire.RESULTS, race.told(one, now)), true)
 
 
 func _tell_places(race: Race, now: float) -> void:
-	if now < race.starts or race.over:
+	if now < race.starts or race.over or race is Trial:
 		return
 	var order := race.order()
 	for i in order.size():

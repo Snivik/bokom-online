@@ -23,7 +23,8 @@ class Entry:
 	var rival: Rival
 	var car: FreeCar
 	var progress: TownEvent.Progress
-	var took := INF # seconds
+	var took := INF # seconds, or points
+	var waits := 0.0 # seconds that they start after the first one
 	var out := false # gave up, or left the game
 	var still := 0.0 # seconds without getting further
 	var best := -INF
@@ -46,8 +47,12 @@ func _init(room: Room, of: Meet, now: float, ids: Array) -> void:
 	meet = of
 	laps = of.laps
 	starts = now + WAITS
-	var people := of.people.duplicate()
-	var bots := mini(maxi(of.cars, Meet.LEAST) - people.size(), ids.size())
+	_line_up(of.people.duplicate(), ids)
+
+
+## Who takes part, in the order of the grid. `ids`: numbers for bots that are free.
+func _line_up(people: Array, ids: Array) -> void:
+	var bots := mini(maxi(meet.cars, Meet.LEAST) - people.size(), ids.size())
 	var dice := RandomNumberGenerator.new()
 	dice.randomize()
 	var from := dice.randi() % CAST.size()
@@ -55,14 +60,14 @@ func _init(room: Room, of: Meet, now: float, ids: Array) -> void:
 		var one := Entry.new()
 		one.name = CAST[(from + i) % CAST.size()]
 		one.id = ids[i]
-		one.friend = Friend.new(room.plan, one.id)
+		one.friend = Friend.new(_room.plan, one.id)
 		one.friend.name = one.name
 		one.friend.kind = CARS[(from + i * 3) % CARS.size()]
 		one.friend.paint = dice.randi() % CarKit.PAINTS.size()
-		one.car = FreeCar.new(room.plan)
+		one.car = FreeCar.new(_room.plan)
 		one.car.becomes(people[i % people.size()].friend.car.model.numbers) # a race among equals: somebody's engine for each of them
 		one.car.held = true
-		one.rival = RaceBot.new(one.car, of.line, lerpf(SKILLS[0], SKILLS[1], float(i) / maxf(bots - 1, 1.0)), of.number * 20 + i)
+		one.rival = RaceBot.new(one.car, meet.line, lerpf(SKILLS[0], SKILLS[1], float(i) / maxf(bots - 1, 1.0)), meet.number * 20 + i)
 		one.rival.name = one.name
 		drivers.append(one)
 	people.reverse() # whoever leads stands at the back
@@ -75,8 +80,8 @@ func _init(room: Room, of: Meet, now: float, ids: Array) -> void:
 		drivers.append(one)
 
 
-## What those who take part have to know.
-func start_for() -> Dictionary:
+## What one of those who take part has to know.
+func start_for(_player: Room.Player) -> Dictionary:
 	return {"i": meet.number, "at": starts, "laps": laps, "grid": drivers.map(func(one: Entry) -> int: return one.id)}
 
 
@@ -107,15 +112,20 @@ func _put_up() -> void:
 		var one := drivers[i]
 		var spot := Meet.place(way, i, file)
 		var there := way.beside(spot.x, spot.y)
-		for car in _room.traffic.cars: # nobody who waits at the lights stands in the middle of it
-			if car.out and not car.convoy and car.where.distance_to(there) < 14.0:
-				_room.traffic._send_away(car)
+		_clear(there)
 		if one.rival:
 			one.car.place(there, way.heading(spot.x), 0.0, way.level(spot.x))
 			one.rival.u = one.rival.line.line.locate(there).x
 			_room.sim.cars.append(one.car)
 			_room.sim.drivers.append(one.rival)
 		one.progress = TownEvent.Progress.new(way, there, way.closed, spot.x)
+
+
+## Nobody who waits at the lights stands in the middle of the grid.
+func _clear(there: Vector2) -> void:
+	for car in _room.traffic.cars:
+		if car.out and not car.convoy and car.where.distance_to(there) < 14.0:
+			_room.traffic._send_away(car)
 
 
 func _follow(delta: float, clock: float) -> void:
@@ -186,3 +196,8 @@ func table(now: float) -> Array:
 		var seconds: float = one.took if one.took < INF else -1.0 if one.out else clock + maxf(long - driven(one), 4.0) / maxf(driven(one) / clock, 10.0)
 		rows.append([i + 1, one.name, snappedf(seconds, 0.01), one.id, one.took < INF])
 	return rows
+
+
+## The table as one of them gets it.
+func told(_one: Entry, now: float) -> Dictionary:
+	return {"i": meet.number, "rows": table(now), "end": over, "laps": laps}

@@ -64,7 +64,7 @@ func _add(one: Dictionary) -> void:
 
 
 func _heard(_who: int, packet: PackedByteArray) -> void:
-	var said := Wire.heard(packet) if packet[0] in [Wire.WELCOME, Wire.REFUSED, Wire.JOINED, Wire.LEFT, Wire.ROOMS, Wire.TOY] else {}
+	var said := Wire.heard(packet) if packet[0] in [Wire.WELCOME, Wire.REFUSED, Wire.JOINED, Wire.LEFT, Wire.ROOMS, Wire.TOY, Wire.SEAT] else {}
 	match packet[0]:
 		Wire.WELCOME:
 			welcome = said
@@ -85,6 +85,8 @@ func _heard(_who: int, packet: PackedByteArray) -> void:
 			rooms = said.rooms
 		Wire.TOY:
 			others[int(said.id)].toy = Trinkets.known(said.toy)
+		Wire.SEAT:
+			others[int(said.id)].kind = CarKit.driven(said.car)
 		Wire.HIT:
 			var hit := Wire.read_hit(packet)
 			if hit and others.has(hit[0]):

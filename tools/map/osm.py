@@ -254,25 +254,25 @@ def start(source, name, title, stops):
             turns.pop()
             last = there.pop()
             there[0] = [last[0], last[1], last[2] + [(last[2][-1][0] + u, p) for u, p in there[0][2]]]
-        event = {"order": 1, "type": "race", "name": title, "about": "", "metres": metres, "stops": turns, "closed": True, "start": 20, "laps": 1, "traffic": 10,
-                 "rivals": [{"name": n, "car": c, "skill": s} for n, c, s in (("Михалыч", "uaz469", 0.74), ("Лёха", "2101", 0.8), ("Толян", "2108", 0.9))]}
+        meet = {"id": "ring", "name": title, "about": "", "at": begin, "metres": metres, "stops": turns, "closed": True, "start": 20, "laps": 1}
     else:
         home = streets.trace(["%d,%d" % tuple(end), "%d,%d" % tuple(begin)])
         back, metres = ends(home), metres + round(sum(far for _, far, _ in home))
-        event = {"order": 1, "type": "errand", "name": title, "about": "", "metres": metres, "stops": [begin] + turns + back, "traffic": 12,
+        meet = {"id": "errand", "kind": "errand", "name": title, "about": "", "at": begin, "metres": metres, "stops": [begin] + turns + back,
                  "place": {"name": "THERE", "at": end, "side": 3.5, "seconds": 5, "doing": "", "done": ""}}
     folder = "game/maps/%s/" % name
     write(folder + "map.json", {"format": 1, "name": title, "about": "", "size": size, "credit": "© OpenStreetMap contributors", "kinds": LOW_BANKS, "start": {"at": begin, "facing": [b - a for a, b in zip(begin, round_(spots_ahead(streets, path)))]},
           "streets": "streets.json", "scenery": "buildings.json", "dressing": "dress.json", "paint": "paint.json", "zone": "city", "view": 420, "mist": 0.8,
-          "traffic": ["2105", "taxi", "crossover", "2108", "sedan", "van", "hatch", "2101", "suv", "uaz452"], "tour": event["stops"] + ([event["stops"][0]] if closed else []), "bench": {"start": 40},
+          "traffic": ["2105", "taxi", "crossover", "2108", "sedan", "van", "hatch", "2101", "suv", "uaz452"], "tour": meet["stops"] + ([meet["stops"][0]] if closed else []), "bench": {"start": 40},
           "landmarks": [], "labels": [{"text": n, "at": p} for n, p in {n: along(places, 0.5) for n, _, places in there if n != "-"}.items()]})
-    write(folder + "events/route.json", event)
+    write(folder + "meets.json", {"meets": [meet]})
     write(folder + "dress.json", {"about": "What stands along the real streets, written down by somebody who looked. Metres count from the start of each way, L and R as you drive it, off is from the edge of the road.",
           "dress": [{"name": n, "way": [along(places, 0.0), along(places, 1.0)], "rows": []} for n, _, places in there]})
     notes = "# The walk along %s\n\nIn our own words. L and R are the driver's, metres count from the start of each street.\n" % title
     write("docs/maps/%s/walk.md" % name, notes + "".join("\n## %s, %.0f to %.0f m of the route\n" % (n, u, places[-1][0]) for n, u, places in there))
     streets.tell(path)
-    print("a ring" if closed else "there and back by the shortest way; correct the way back in events/route.json if it differs")
+    print("a ring" if closed else "there and back by the shortest way; correct the way back in meets.json if it differs")
+    print("Whoever gathers it stands in the middle of the road still: move `at` in meets.json beside it, and add a second place")
     print("wrote tools/maps/%s.*, %s and docs/maps/%s/walk.md. Next: import_osm.py and import_paint.py" % (name, folder, name))
 
 

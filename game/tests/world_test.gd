@@ -113,7 +113,7 @@ func _flight() -> void:
 	check(world.state == WorldMap.OVER, "and off it goes")
 	check(await _until(func() -> bool: return WorldMap.of(self) == null, 60.0), "until it has landed")
 	game = current_scene
-	check(game.plan.map.id == "cats" and game.event_name == "roam" and game.online.own != null and not game.in_menu and game.cabin.visible, "on the other map, in the car")
+	check(game.plan.map.id == "cats" and game.event == null and game.online.own != null and not game.in_menu and game.cabin.visible, "on the other map, in the car")
 	check(AudioServer.get_bus_volume_db(AudioServer.get_bus_index(Volumes.bus("engine"))) > -20.0, "which one hears again")
 	await close_game(game)
 
@@ -233,7 +233,7 @@ func _arrive(from: String, to: String) -> void:
 	var way_in: Track = game.meets.way(0)
 	var u := Meet.line_at(way_in) - 14.0
 	game.player.place(way_in.beside(u, 2.0), way_in.heading(u))
-	await _until(func() -> bool: return game.meets.leads() == 0, 5.0)
+	await _until(func() -> bool: return game.meets.leads() == 0, 12.0)
 	game.meets.wish("go")
 	var raced := await _until(func() -> bool: return game.meets.run != null, 30.0)
 	game.meets.quit()

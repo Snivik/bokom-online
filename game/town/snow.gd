@@ -68,7 +68,7 @@ func _init(on: TownPlan) -> void:
 						_crossed[cell] = true
 
 
-## Everything as it was in the beginning, for the start of an event.
+## Everything as it was in the beginning, for a film.
 func reset() -> void:
 	for row: int in lines:
 		changed[row / SHEET] = true

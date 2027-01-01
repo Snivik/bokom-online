@@ -13,8 +13,7 @@ runs side by side, without a window, half a minute for a small map and three for
 | ride | the route is on the road, takes these streets, has the length that was drawn, is not steep, does not lean, has no steps |
 | places | nothing stands in something else or on a road, no word on the lists is misspelt, every house, landmark and thing on them found its place, long rows of which little is there, houses that were not built, no bare edge high up, nothing hangs into an underpass, no rail lies across a road |
 | traffic | cars turn like cars, do not appear in plain sight, do not knock into each other |
-| each event | a driver at your wheel gets to the end, rivals do not get lost |
-| start | everybody gets out of the yard and nobody touches |
+| each race and errand | a driver at your wheel gets to the end, rivals do not get lost |
 
 `tools/map/check.sh <id> window` needs a window, so not while somebody plays: loose things on the road, pictures along each route, frame rate.
 
@@ -24,11 +23,11 @@ Tests drive a world of their own, not the game. What a car needs from the game's
 
 ## 2. What only eyes can see
 
-Pictures every 150 m of each route are in `captures/<id>-<event>/`. More, closer, or to the side:
+Pictures every 150 m of each route are in `captures/<id>-<gathering>/`. More, closer, or to the side:
 
 ```bash
-MAP=<id> tools/pictures.sh along <event> 50 1200 1800
-MAP=<id> tools/pictures.sh along <event> 100 0 9000 70
+MAP=<id> tools/pictures.sh along <gathering> 50 1200 1800
+MAP=<id> tools/pictures.sh along <gathering> 100 0 9000 70
 MAP=<id> tools/pictures.sh shots x/z/heading:yaw:pitch:speed
 ```
 

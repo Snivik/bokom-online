@@ -1,6 +1,6 @@
 class_name GameMap
 extends RefCounted
-## A map as it is stored: maps/<id>/map.json, and one file per event beside it.
+## A map as it is stored: maps/<id>/map.json, and the files beside it.
 ## docs/map-format.md explains the files. Maps in the player's own folder work
 ## too (user://maps), so friends can swap them. They are only data, never code.
 
@@ -11,8 +11,7 @@ const FORMAT := 1
 var id: String
 var folder: String
 var data: Dictionary
-var events: Array[Dictionary] = [] # in the order of the menu; `id` is the file's name
-var meets: Array[Dictionary] = [] # where lads gather races at the roadside, see Meet
+var meets: Array[Dictionary] = [] # where lads wait at the roadside with something to drive, see Meet
 
 
 ## The ids of all maps there are.
@@ -39,9 +38,8 @@ static func open(which: String) -> GameMap:
 			for part: String in ["streets", "scenery", "dressing", "paint", "places", "heights"]: # big ones have files of their own
 				if made.data.get(part) is String:
 					made.data.merge(read(at.path_join(str(made.data[part]).get_file())))
-			made.read_events()
 			for one: Variant in read(at + "/meets.json").get("meets", []):
-				if one is Dictionary and one.get("stops") is Array and one.get("at") is Array:
+				if one is Dictionary and one.get("at") is Array and (one.get("stops") is Array or one.get("kind") is String and str(one.kind) == "drift"):
 					made.meets.append(one)
 			return made
 	return null
@@ -60,25 +58,10 @@ static func about(which: String) -> Dictionary:
 	return {}
 
 
-## Events that come with the map, then those the player has made for it.
-func read_events() -> void:
-	events.clear()
-	for place: String in ([folder + "/events", "user://events/" + id]):
-		if not DirAccess.dir_exists_absolute(place):
-			continue
-		for file in DirAccess.get_files_at(place):
-			if file.get_extension() == "json":
-				var event := read(place.path_join(file))
-				if event.get("type") is String:
-					event.id = file.get_basename()
-					event.own = place.begins_with("user://")
-					events.append(event)
-	events.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.get("order", 99)) < float(b.get("order", 99)))
-
-
-func event(which: String) -> Dictionary:
-	for one in events:
-		if str(one.id) == which:
+## What can be driven at one of the gatherings. Empty if the map has none of that name.
+func meet(which: String) -> Dictionary:
+	for one in meets:
+		if str(one.get("id", "")) == which:
 			return one
 	return {}
 

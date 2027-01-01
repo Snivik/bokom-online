@@ -247,7 +247,7 @@ func least_revs(car: FreeCar, what: String, gas: float, brakes: float) -> void:
 ## The steepest places of the longest map, from standing, up the hill.
 func _hills() -> void:
 	var plan := TownPlan.of("rublevka")
-	var route := TownEvent.route_of(plan, plan.map.event("route"))
+	var route := TownEvent.route_of(plan, plan.map.meet("ring"))
 	var places := []
 	for i in int(route.length / 50.0):
 		var u := i * 50.0

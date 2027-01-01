@@ -1,9 +1,10 @@
 class_name Errand
 extends TownEvent
-## Drive somewhere, stop there for a moment, and drive back. The city does not
+## Somebody at the roadside asks you to drive somewhere, stop there for a moment, and drive back. The city does not
 ## wait for you, and nor do hungry cats.
 
 const NEAR := 16.0 # metres from the place that count as being there
+const HOME := 5.0 # metres before the end of the way that count as back: in a yard there is not much room
 const STILL := 1.2 # metres per second that count as standing
 
 var mine: Progress
@@ -16,20 +17,15 @@ var bumps := 0
 
 
 func prepare() -> void:
-	route = route_of(game.plan, data)
 	var place: Dictionary = data.place
 	stop_u = route.locate(GameMap.spot(place.at)).x
 	needs = place.get("seconds", needs)
-	var file: bool = data.get("grid", "") == "file" # in a yard there is only room in the middle
-	var u := 0.5 if file else 14.0
-	game.player.place(route.beside(u, 0.0 if file else 2.05), route.heading(u), 0.0, route.level(u))
-	mine = Progress.new(route, game.player.at(), false, u)
+	mine = Progress.new(route, game.player.at(), false, 0.0) # from wherever you were asked
 	# The bay is by the kerb, on the right.
 	var side: float = place.get("side", 5.0)
 	stop_at = route.beside(stop_u, side)
 	_mark_bay(route.heading(stop_u), place.get("sign", ""))
-	game.traffic.awake = mini(int(data.get("traffic", 14)), game.traffic.cars.size())
-	game.hud.say(data.name, data.get("brief", ""), COUNTDOWN - 1.0)
+	game.hud.say(data.name, data.get("line", ""), until_go())
 
 
 func _mark_bay(f: Vector2, text: String) -> void:
@@ -49,8 +45,6 @@ func fed() -> bool:
 
 
 func update(delta: float) -> void:
-	if over:
-		return
 	mine.follow(game.player.at())
 	var left := (route.length if fed() else stop_u) - mine.u
 	game.hud.rows = [[data.get("back", "HOME") if fed() else data.place.get("name", "THERE"), "%.1f km" % maxf(left / 1000.0, 0.0)], ["TIME", Look.time(maxf(clock, 0.0))], ["BUMPS", str(bumps)]]
@@ -67,8 +61,10 @@ func update(delta: float) -> void:
 				game.hud.say(data.place.get("done", ""), data.get("hint", "Now home the same evening."), 5.0)
 		elif mine.u > stop_u + 60.0 and not mine.off:
 			game.hud.say("You drove past the cats", "Turn round, or press %s to go back to them" % Actions.called("rescue"), 0.6)
-	elif mine.laps > 0 or mine.u > route.length - (5.0 if data.get("grid", "") == "file" else 25.0):
-		_results()
+	elif mine.laps > 0 or mine.u > route.length - HOME:
+		title = data.get("ending", "Home")
+		line = "There %s · back %s · %d bumps" % [Look.time(there_at), Look.time(clock - there_at), bumps]
+		finish(clock)
 	call_bend(mine)
 
 
@@ -77,12 +73,8 @@ func knocked(speed: float) -> void:
 		bumps += 1
 
 
-func _results() -> void:
-	var new_best: bool = game.records.beat(record_name(), clock, true)
-	finish(data.get("ending", "Home"), "Your fastest yet" if new_best else "", [[1, "There", Look.time(there_at), false], [2, "Back", Look.time(clock - there_at), false], [3, "Together", Look.time(clock), true], [4, "Bumps", str(bumps), false]])
-
-
 func rescue() -> void:
 	var u: float = game.sim.room_on(route, minf(mine.u, stop_u - 70.0) if not fed() and mine.u > stop_u else mine.u, game.player)
 	game.player.place(route.beside(u, 1.5 if game.plan.kind_at(route.at(u), route.level(u)).half > 3.0 else 0.0), route.heading(u), 0.0, route.level(u))
+	game.player.held = clock < 0.0
 	mine = Progress.new(route, game.player.at(), false, u)

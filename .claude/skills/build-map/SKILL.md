@@ -93,7 +93,7 @@ In this order, because each step stands on the one before. Details and pitfalls:
 4. **Key places**, exactly, in `yard.json`.
 5. **Streets**, one after another in driving order, in `dress.json`, with `walk.md` open beside it. `tools/map/street.gd` tells what stands along a street and at which metre.
 6. **Beyond**: landmarks on the axis of a street, skyline, haze.
-7. **Events**: the route, rivals, start. A start in a yard: `docs/starting-in-a-yard.md`.
+7. **Gatherings** (`meets.json`): at least two places with their ways. Things at exact places: `docs/exact-places.md`.
 
 ## 7. Walk the map
 
@@ -103,7 +103,7 @@ Machines first, then eyes, then tuning. The whole pass, with numbers: [reference
 tools/map/check.sh <id>
 tools/map/check.sh <id> window
 ```
-The first knows whether anything overlaps, stands on a road, hangs into an underpass, jolts the car or leads nowhere, whether traffic behaves, and whether every event can be driven to the end. The second photographs each route and measures the frame rate.
+The first knows whether anything overlaps, stands on a road, hangs into an underpass, jolts the car or leads nowhere, whether traffic behaves, and whether every race and errand can be driven to the end. The second photographs each route and measures the frame rate.
 
 Then go through the pictures every 100 to 150 m **beside `walk.md`**, and at every key place from each side it is reached. For each ask: would somebody who grew up here know where they are? Correct, and look again. At least two rounds.
 

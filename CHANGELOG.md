@@ -4,6 +4,23 @@ What changed for somebody who plays, newest first. The reasons are in `docs/deci
 
 Numbers go up like this: the last one for repairs and small things, the middle one for something new to play. Packages from before this list were called 0.3; counting starts again here.
 
+## 0.1.0 (not given out yet)
+
+### New: only free roam
+- The menu is down to Free roam, With friends, Settings and Quit. Everything else is out on the streets.
+- The rally stage, the drift contest and the errand to Серёга's cats wait at the roadside like the races, each with its own sign on the map (M). Stop, honk, go. Friends can join all of them: on the rally stage one starts after the other, in the car park all slide at once, and everybody gets one table.
+- The night race is the race of the lads at "Северное кольцо".
+- Change the car where you stand: Esc, Car. It takes a second, and friends see it. Not at speed, stuck in the snow, in a chase or in the middle of a race.
+- The first time, the phone shows the way to the nearest lads.
+- Your best times are still there.
+- The snow behind computer drivers in a race is as thick as behind street racers, as it was in the night race.
+
+### Gone
+- The events page of the menu, the results page, and the start out of a yard on the 1905 map. The time of that longer race is kept but not shown.
+
+### Known
+- It does not get along with 0.0.1: everybody, and the server, needs the same version.
+
 ## 0.0.1 (2027-01-01)
 
 The first version with a number of its own. "New" means since copies made before 2026-12-30.

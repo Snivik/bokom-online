@@ -71,7 +71,7 @@ func _roads() -> void:
 ## A flick of the handbrake in the car park, with the wheel turned in for a second. A street would be too narrow for it.
 func _slides() -> void:
 	var car := FreeCar.new(plan)
-	var place: Dictionary = plan.map.event("drift").place
+	var place: Dictionary = plan.map.meet("drift").place
 	car.place(GameMap.spot(place.at), GameMap.spot(place.facing).normalized(), 14.0)
 	var drift := 0.0
 	var held := 0.0
@@ -89,9 +89,9 @@ func _slides() -> void:
 ## Somebody keen but not perfect, on keys: slides round corners, and not into the snow. See tests/feel.gd for more.
 func _keen() -> void:
 	# Map, event, from and to on the good line, touches allowed in three goes, and seconds for one.
-	for what: Array in [["estate", "race", 20.0, INF, 1, 97.0], ["rublevka", "route", 722.0, 952.0, 1, 13.0], ["rublevka", "route", 1428.0, 1658.0, 1, 14.0]]:
+	for what: Array in [["estate", "ring", 20.0, INF, 1, 97.0], ["rublevka", "ring", 722.0, 952.0, 1, 13.0], ["rublevka", "ring", 1428.0, 1658.0, 1, 14.0]]:
 		var on := TownPlan.of(what[0])
-		var line := Rival.plan_line(on, TownEvent.route_of(on, on.map.event(what[1]))).line
+		var line := Rival.plan_line(on, TownEvent.route_of(on, on.map.meet(what[1]))).line
 		var touches := 0
 		var stuck := 0
 		var slide := 0.0
@@ -193,9 +193,9 @@ func _crashes() -> void:
 
 ## The computer's drivers get round without help.
 func _rivals() -> void:
-	for one: Array in [["race", "2105"], ["rally", "2105"], ["rally", "ore"]]:
+	for one: Array in [["ring", "2105"], ["rally", "2105"], ["rally", "ore"]]:
 		var what: String = one[0]
-		var data := plan.map.event(what)
+		var data := plan.map.meet(what)
 		var route := TownEvent.route_of(plan, data)
 		var start: float = data.start if what == "rally" else 24.0
 		var line := Rival.plan_line(plan, route)
@@ -216,7 +216,7 @@ func _rivals() -> void:
 		var known: float = float(data.par) * CarKit.KINDS[one[1]].get("slower", 1.0) if what == "rally" else 89.0
 		check(absf(sim.clock / known - 1.0) < 0.08 and stuck == 0.0 and knock < 4.0, "%s in the %s: %.1f km in %.0f s (expected %.0f), hardest knock %.1f m/s, never stuck" % [what, one[1], route.length / 1000.0, sim.clock, known, knock])
 	# Put one into the snow, facing the wrong way.
-	var route := TownEvent.route_of(plan, plan.map.event("race"))
+	var route := TownEvent.route_of(plan, plan.map.meet("ring"))
 	var car := FreeCar.new(plan)
 	car.place(route.beside(300.0, 8.0), Track.right_of(route.heading(300.0)).rotated(0.6), 9.0)
 	var driver := Rival.new(car, Rival.plan_line(plan, route), 0.9)

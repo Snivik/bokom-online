@@ -10,7 +10,7 @@ extends SceneTree
 ##   godot --headless --path game -s res://tests/feel.gd -- chases cats 3 good 10 [2]     after number 3 of Racer.CAST; or average; beaten twice before; `clear` at the end: without the snow that holds one back
 
 const T := Sim.TICK
-const CORNERS := {"right angle": ["cats", "ring", 2502.0], "hairpin": ["rublevka", "route", 852.0], "fast bend": ["rublevka", "route", 1558.0]} # map, event, and where on the good line
+const CORNERS := {"right angle": ["cats", "ring", 2940.0], "hairpin": ["rublevka", "ring", 852.0], "fast bend": ["rublevka", "ring", 1558.0]} # map, gathering, and where on the good line
 
 
 func _init() -> void:
@@ -145,7 +145,7 @@ func _corners(args: PackedStringArray) -> void:
 	for title: String in CORNERS:
 		var where: Array = CORNERS[title]
 		var plan := TownPlan.of(where[0])
-		var line := Rival.plan_line(plan, TownEvent.route_of(plan, plan.map.event(where[1]))).line
+		var line := Rival.plan_line(plan, TownEvent.route_of(plan, plan.map.meet(where[1]))).line
 		for surface: String in ["as it lies"] + OpenField.ONES.keys():
 			var sums := {}
 			for dice in 12:
@@ -174,7 +174,7 @@ func _cover(plan: TownPlan, snow: Snow, near: Vector2, what: Vector3) -> void:
 ## Three rounds without traffic.
 func _laps(args: PackedStringArray) -> void:
 	var plan := TownPlan.of(args[0])
-	var line := Rival.plan_line(plan, TownEvent.route_of(plan, plan.map.event(args[1]))).line
+	var line := Rival.plan_line(plan, TownEvent.route_of(plan, plan.map.meet(args[1]))).line
 	var sums := {}
 	for lap in 3:
 		var car := FreeCar.new(plan)

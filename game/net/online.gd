@@ -190,6 +190,14 @@ func _heard_from(_who: int, packet: PackedByteArray) -> void:
 			var id := Wire.whole(said, "id")
 			if inside and friends.has(id):
 				_hang(friends[id], said.get("toy"))
+		Wire.SEAT:
+			var said := Wire.heard(packet)
+			var id := Wire.whole(said, "id")
+			if inside and friends.has(id):
+				friends[id].kind = CarKit.driven(said.get("car"))
+				game.looks[friends[id].car].node.queue_free()
+				_dress(friends[id])
+				_hang(friends[id], friends[id].toy)
 
 
 ## The maps of a server as it tells them, checked.
@@ -276,16 +284,22 @@ func _add(said: Dictionary) -> Friend:
 	var one := Friend.new(game.plan, id)
 	one.name = Wire.line(said.get("name"))
 	one.bot = is_bot
+	one.car.races = is_bot # they drive like the street racers, and their snow is as thick
 	one.paint = absi(Wire.whole(said, "paint")) % CarKit.PAINTS.size()
 	one.kind = CarKit.driven(said.get("car"))
 	friends[id] = one
 	game.sim.friends.append(one)
 	game.sim.cars.append(one.car)
-	# Ours stay red, as they came: whoever sits inside sees that too.
-	var paint: Color = Color.BLACK if CarKit.facts(one.kind).has("ours") else CarKit.PAINTS[one.paint]
-	game.looks[one.car] = CarLook.new(game.town, game, one.kind, paint, fmod(id * 0.137, 1.0), game._beam_pattern())
+	_dress(one)
 	_hang(one, said.get("toy"))
 	return one
+
+
+## Their car, as one sees it.
+func _dress(one: Friend) -> void:
+	# Ours stay red, as they came: whoever sits inside sees that too.
+	var paint: Color = Color.BLACK if CarKit.facts(one.kind).has("ours") else CarKit.PAINTS[one.paint]
+	game.looks[one.car] = CarLook.new(game.town, game, one.kind, paint, fmod(one.id * 0.137, 1.0), game._beam_pattern())
 
 
 ## Those who sit at a computer of their own.
@@ -302,6 +316,12 @@ func _hang(one: Friend, toy: Variant) -> void:
 func show_toy() -> void:
 	if inside:
 		link.tell(1, Wire.talk(Wire.TOY, {"toy": game.cabin.things.toy}), true)
+
+
+## I sit in another car.
+func show_car() -> void:
+	if inside:
+		link.tell(1, Wire.talk(Wire.SEAT, {"car": game.car_id}), true)
 
 
 func _remove(id: int) -> void:

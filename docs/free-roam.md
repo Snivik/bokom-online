@@ -50,6 +50,21 @@ So: a race goes on when its leader leaves, and the next one leads (1). Traffic s
 
 **Not tried:** people, a real line between countries, a Mac, a Steam Deck, and the rented server, which still runs the version before (protocol 3). It needs the new one before any of this works there, and then everybody needs new packages.
 
+## Only free roam (2027-01-01, in the afternoon)
+> Надо убрать все режимы, кроме одиночного и мультиплеера, всё остальное должно быть внутри фри роума. Т.е. в меню должен быть фри роум, внутри которого можно выбрать машину, и в целом всё
+
+Night race, rally stage, drift contest and the errand left the menu and became kinds of gathering, and the car is changed from the pause menu, alone and among friends. Why it is done this way: [decision 0006](decisions/0006-free-roam-is-the-game.md). Where things are now:
+
+| Before, in the menu | Now |
+|---|---|
+| Night race | The lads of "Северное кольцо" in the invented town, and of "Рублёвское кольцо" on Rublyovka: the same way and the same best times |
+| Rally stage | By the forest road in the invented town. Up to 16 at once, each starts 15 s after the one before |
+| Drift contest | At the supermarket car park in the invented town. All who are in it slide at the same time |
+| Errand "Покормить Серёгиных котанов" | One lone figure by the yard on the 1905 map |
+| Car | Pause, "Car" |
+
+**Not tried:** people, and two real computers.
+
 ## What was there, and what was missing (the study, 2026-12-31)
 
 | Wanted | There already | Missing |

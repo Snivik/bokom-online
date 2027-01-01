@@ -20,16 +20,17 @@ run() { # name, then the command
 	echo "$out" | grep -E '^ |PASS|FAIL|ERROR' | grep -vE 'at: |backtrace|^ *\[[0-9]+\]' | awk '!seen[$0]++' | sed "s/^/[$name] /"
 	echo "$out" | grep -q PASS && ! echo "$out" | grep -qE 'FAIL|SCRIPT ERROR|Failed to load script'
 }
+ways() { # the ids of the gatherings of the map that have a way to drive
+	python3 -I -c 'import json, sys; print(*[one["id"] for one in json.load(open(sys.argv[1]))["meets"] if "stops" in one and (len(sys.argv) < 3 or one.get("kind", "race") in sys.argv[2:])])' "game/maps/$map/meets.json" "$@"
+}
 bad=0; pids=""
 if [ "$2" = window ]; then
 	run clear "$GODOT" --path game --windowed --resolution 640x360 -s res://tests/clear_road.gd -- "$map" || bad=1
-	for event in "game/maps/$map/events/"*.json; do
-		grep -q '"stops"' "$event" || continue
-		event=$(basename "$event" .json)
-		MAP=$map tools/pictures.sh along "$event" 150
-		rm -rf "captures/$map-$event"; mkdir -p "captures/$map-$event"; mv captures/s[h]*.png "captures/$map-$event/"
+	for way in $(ways); do
+		MAP=$map tools/pictures.sh along "$way" 150
+		rm -rf "captures/$map-$way"; mkdir -p "captures/$map-$way"; mv captures/s[h]*.png "captures/$map-$way/"
 	done
-	echo "Pictures are in captures/$map-<event>. Now the frame rate, alone:"
+	echo "Pictures are in captures/$map-<gathering>. Now the frame rate, alone:"
 	"$GODOT" --path game -- "--map=$map" --bench=6 2>&1 | grep -iE 'fps|ms'
 	exit $bad
 fi
@@ -38,14 +39,9 @@ for test in ride places traffic; do
 	[ $test = places ] && [ ! -f "game/maps/$map/streets.json" ] && continue
 	run $test "$GODOT" --headless --path game -s "res://tests/${test}_test.gd" -- "$map" & pids="$pids $!"
 done
-for event in "game/maps/$map/events/"*.json; do
-	grep -qE '"type": *"(errand|race)"' "$event" || continue
-	event=$(basename "$event" .json)
-	run "$event" "$GODOT" --headless --path game -s res://tests/map_test.gd -- "$map" "$event" & pids="$pids $!"
+for way in $(ways race errand); do
+	run "$way" "$GODOT" --headless --path game -s res://tests/map_test.gd -- "$map" "$way" & pids="$pids $!"
 done
-if grep -q '"out"' "game/maps/$map/events/"*.json; then
-	run start "$GODOT" --headless --path game -s res://tests/map_test.gd -- "$map" start & pids="$pids $!"
-fi
 for pid in $pids; do wait "$pid" || bad=1; done
 [ $bad -eq 0 ] && echo "All good on $map" || echo "Something is wrong on $map"
 exit $bad

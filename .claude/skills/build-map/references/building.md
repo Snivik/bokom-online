@@ -43,7 +43,7 @@ A kind's width is the ground one drives on, **between** the parked rows: parked 
 
 - Set `area` as a band of 250 to 400 m around the route, not a rectangle round it. 20 km with everything in between is four times the loading time for things nobody sees.
 - Making the map larger later: the size stands in the recipe **and** in `map.json`, and the heights have to be imported anew. When only one of them changed, an underpass lost its headroom, 4 km from the new part.
-- Events begin and turn at junctions, so a stop in the middle of a long road needs a junction there.
+- Races begin and turn at junctions, so a stop in the middle of a long road needs a junction there.
 
 ## Not a city
 
@@ -74,11 +74,11 @@ Key places go exactly into `yard.json`, streets by metres into `dress.json`. `os
 - `view` 380 to 450 m with `mist` for a city. The haze hides where things begin to be drawn, so a longer view costs frame rate and shows things popping up.
 - `skyline`: what stands beyond the haze, in the right direction.
 
-## Events
+## Gatherings
 
-- The stops are written by the starter. Set `start` a little after the place where the way out of a yard joins the ring.
-- Whatever an event asks the player to reach must stay free of parked cars.
-- Try each event eight times or more before you trust it. Traffic is dealt anew each time, so once is luck:
+- The stops of the first one are written by the starter. Add a second place.
+- Whatever one of them asks the player to reach must stay free of parked cars.
+- Try each eight times or more before you trust it. Traffic is dealt anew each time, so once is luck:
   ```bash
-  for i in 1 2 3 4 5 6 7 8; do /Applications/Godot.app/Contents/MacOS/Godot --headless --path game -s res://tests/map_test.gd -- <id> <event> | grep -E "PASS|FAIL"; done
+  for i in 1 2 3 4 5 6 7 8; do /Applications/Godot.app/Contents/MacOS/Godot --headless --path game -s res://tests/map_test.gd -- <id> <gathering> | grep -E "PASS|FAIL"; done
   ```

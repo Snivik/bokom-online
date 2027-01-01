@@ -34,6 +34,28 @@ func close_game(game: Node3D) -> void:
 	await process_frame
 
 
+## Alone to the lads of one place, stop, and off: what a player does with the horn and the menu. Returns what has begun.
+static func gather(game: Node3D, id: String) -> TownEvent:
+	const FRAME := 1.0 / 60.0
+	if not game.online:
+		game.play("roam")
+	if game.event:
+		game.meets.quit()
+	var which: int = game.plan.map.meets.find(game.plan.map.meet(id))
+	var at := GameMap.spot(game.plan.map.meets[which].at)
+	game.player.place(at - game.plan.outward(at) * (game.plan.edge(at) + 2.0), Vector2.UP)
+	for i in 60 * 8: # a place one stood at before lets go after Meets.AWAY
+		game._step(FRAME, game.NOTHING)
+		if game.meets.leads() == which and i > 30: # the server needs a moment to believe that we are there
+			break
+	game.meets.wish("go")
+	for i in 60 * 30:
+		game._step(FRAME, game.NOTHING)
+		if game.event:
+			break
+	return game.event
+
+
 ## Which share of the snow that has changed near a place lies clearly differently.
 static func snow_apart(one: Snow, other: Snow, at: Vector2) -> float:
 	var different := 0

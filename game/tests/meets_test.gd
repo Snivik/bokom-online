@@ -1,7 +1,7 @@
 extends Check
 ## Races that gather at the roadside: who leads, who is in, what runs, and what becomes of it when people go.
 ## Scripted people drive their own cars here, as they do on their own computers, and the room only hears their states.
-##   godot --headless --path game -s res://tests/meets_test.gd -- places estate | waits | race | crossing | game
+##   godot --headless --path game -s res://tests/meets_test.gd -- places estate | waits | race | crossing | trials | game
 
 const FRAME := 1.0 / 60.0
 
@@ -57,6 +57,7 @@ func _init() -> void:
 		"waits": _waits()
 		"race": _race()
 		"crossing": _crossing()
+		"trials": _trials()
 		"game": await _game()
 	for one in people:
 		one.gone()
@@ -105,9 +106,11 @@ func _obey(one: Person) -> void:
 	one.run = Wire.heard(packet)
 	one.run["raw"] = packet
 	var meet := room.meets.all[int(one.run.i)]
-	var spot := Meet.place(meet.route, one.run.grid.map(func(id: Variant) -> int: return int(id)).find(one.player.id), meet.about.get("file", false))
-	one.car.place(meet.route.beside(spot.x, spot.y), meet.route.heading(spot.x), 0.0, meet.route.level(spot.x))
+	var spot := Meet.stand(room.plan, meet.about, meet.route, one.run.grid.map(func(id: Variant) -> int: return int(id)).find(one.player.id))
+	one.car.place(spot[0], spot[1], 0.0, spot[2])
 	one.car.held = true
+	if not meet.line: # nothing to follow: it stays there
+		return
 	one.driver = Rival.new(one.car, meet.line, 0.80 + 0.04 * (one.player.id % 5))
 	one.driver.u = one.driver.line.line.locate(one.car.at()).x
 	one.sim.drivers.assign([one.driver])
@@ -128,6 +131,9 @@ func _places(map: String) -> void:
 	check(room.meets.all.size() >= 2, "%s: %d places to gather" % [map, room.meets.all.size()])
 	var from := Time.get_ticks_msec()
 	for meet in room.meets.all:
+		if Meet.kind_of(meet.about) != "race":
+			_other_place(meet)
+			continue
 		var way := meet.route
 		var worst := -INF
 		for u in range(0, int(way.length), 2):
@@ -146,6 +152,77 @@ func _places(map: String) -> void:
 	for i in room.meets.all.size():
 		for k in i:
 			check(room.meets.all[i].at().distance_to(room.meets.all[k].at()) > Meets.HEARS * 2.0, "%s and %s are not within one horn" % [room.meets.all[i].about.id, room.meets.all[k].about.id])
+
+
+## Somebody who has no race to offer.
+func _other_place(meet: Meet) -> void:
+	var at := meet.at()
+	check(room.plan.edge(at) > 1.0 and meet.is_ready(), "%s: they stand %.1f m beside the road" % [meet.about.name, room.plan.edge(at)])
+	var fits := PackedFloat32Array()
+	for i in 16:
+		var stand := Meet.stand(room.plan, meet.about, meet.route, i)
+		if stand:
+			fits.append(room.plan.edge(stand[0], stand[2]))
+	check(Array(fits).all(func(edge: float) -> bool: return edge < -0.9), "and there is room for everybody who may be on a server")
+	if meet.route:
+		check(meet.route.at(maxf(float(meet.about.get("start", 0.0)), 0.0)).distance_to(at) < Meet.GOES, "where it begins")
+
+
+# --- Several at once in what has no bots: a stage, a contest --------------------------------------
+
+func _trials() -> void:
+	_open("estate")
+	var ids := room.plan.map.meets.map(func(one: Dictionary) -> String: return one.id)
+	var rally := ids.find("rally")
+	var drift := ids.find("drift")
+	for i in 3:
+		var one := _come(i + 1, _beside(rally, 6.0 + i, i * 1.5))
+		_pass(0.2)
+		one.honks = true
+		_pass(0.2)
+		one.honks = false
+	_wish(people[0], "go")
+	_pass(0.2)
+	var starts := people.map(func(one: Person) -> float: return Wire.heard(ear.last(one.player.line, Wire.START)[0]).at)
+	check(absf(starts[1] - starts[0] - Trial.APART) < 0.01 and absf(starts[2] - starts[1] - Trial.APART) < 0.01, "on the stage one starts after the other")
+	_wish(people[0], "done", 1000)
+	_pass(0.1)
+	check(ear.last(people[0].player.line, Wire.RESULTS)[1] == 0, "nobody is done before it began")
+	_pass(60.0)
+	_wish(people[0], "done", 1000) # one second, says somebody who cheats
+	_pass(0.1)
+	var table := Wire.heard(ear.last(people[0].player.line, Wire.RESULTS)[0])
+	var mine: Array = table.rows.filter(func(row: Array) -> bool: return int(row[3]) == 1)[0]
+	check(float(mine[2]) > 50.0 and table.rows.size() == 8 and not table.end, "and nobody is faster than the clock (%.1f s)" % mine[2])
+	# Meanwhile others begin something else.
+	var four := _come(4, _beside(drift))
+	var five := _come(5, _beside(drift, 9.0, 2.0))
+	_pass(0.3)
+	five.honks = true
+	_pass(0.2)
+	five.honks = false
+	_wish(four, "go")
+	_pass(0.2)
+	check(room.meets.races.size() == 2 and ear.last(five.player.line, Wire.START)[1] == 1, "a contest at the same time")
+	_wish(people[1], "done", 50000)
+	_wish(people[2], "quit")
+	_pass(0.1)
+	table = Wire.heard(ear.last(people[0].player.line, Wire.RESULTS)[0])
+	check(table.end and room.meets.races.size() == 1 and float(table.rows[-1][2]) < 0.0, "the stage is over once the last one is back or gives up, and the first one sees the whole table")
+	_pass(Race.WAITS + 90.0)
+	_wish(four, "done", 12000)
+	_wish(five, "done", 25000)
+	_pass(0.1)
+	table = Wire.heard(ear.last(four.player.line, Wire.RESULTS)[0])
+	var order: Array = table.rows.filter(func(row: Array) -> bool: return int(row[3]) > 0).map(func(row: Array) -> int: return int(row[3]))
+	check(table.end and order == [5, 4] and table.rows[0][1] == "Серёга", "more points come first: %s" % [table.rows.map(func(row: Array) -> String: return "%s %d" % [row[1], row[2]])])
+	check(room.meets.races.is_empty() and not room.sim.racers.people.any(func(who: Racers.Person) -> bool: return who.busy), "and the street racers may come by again")
+	# A new car, which the others see.
+	var was: int = ear.last(people[1].player.line, Wire.SEAT)[1]
+	room.heard(four.player, Wire.talk(Wire.SEAT, {"car": "ore9"}))
+	var said := Wire.heard(ear.last(people[1].player.line, Wire.SEAT)[0])
+	check(was == 0 and said.get("car") == "ore9" and int(said.id) == 4 and four.player.friend.car.model.numbers == CarKit.numbers("ore9"), "somebody sits in another car, and all hear of it")
+	check(ear.last(four.player.line, Wire.SEAT)[1] == 0, "but not they themselves")
 
 
 # --- Who waits and who leads ----------------------------------------------------------------
@@ -287,7 +364,7 @@ func _game() -> void:
 	game.player.place(way.beside(u, 2.0), way.heading(u))
 	steps.call(0.5)
 	check(game.meets.leads() == which and "you lead" in game.hud.meet.line and game.hud.meet.hint, "near the lads: %s, %s" % [game.hud.meet.line, game.hud.meet.hint])
-	check(game.hud.map.meets.size() == 3 and game.hud.map.meets[which][2] == "1 waiting", "the map says so too")
+	check(game.hud.map.meets.size() == 5 and game.hud.map.meets[which][2] == "1 waiting", "the map says so too")
 	steps.call(0.2, {"horn": true})
 	check(game.menu.page == "meet", "the horn opens the sheet")
 	var at: Vector2 = game.player.at()

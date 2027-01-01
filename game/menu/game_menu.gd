@@ -1,11 +1,10 @@
 class_name GameMenu
 extends CanvasLayer
-## Main menu, pause and results, over the live picture. Arrow keys, mouse and
+## Main menu and pause, over the live picture. Arrow keys, mouse and
 ## gamepad all work, because these are ordinary buttons.
 
 var game: Node3D
 var page := ""
-var results := {} # title, line, rows of [place, name, result, mine]
 
 var sheets := {"Controls": ControlsPage, "Sound": SoundPage} # the pages of the settings, each a SettingsPage
 
@@ -50,7 +49,7 @@ func _fit() -> void:
 	if _sheet:
 		_sheet.position = Vector2(110, 270)
 		_sheet.size = _root.size - Vector2(220, 300)
-	_list.position = Vector2(110, 730 if page == "results" else 300 if page in ["online", "host", "address"] else 260 if page in ["main", "cars"] else 410)
+	_list.position = Vector2(110, 300 if page in ["online", "host", "address", "main"] else 410)
 
 
 func loading(share: float) -> void:
@@ -82,21 +81,14 @@ func open(which: String) -> void:
 		return
 	match which:
 		"main":
-			var map: GameMap = game.plan.map
-			_button("Free roam", func() -> void: pick_a_map(), map.data.get("about", "") + ("     Raced and passed: " + game.racers.respect() if game.racers.respect() else ""))
-			for event in map.events:
-				var best: float = game.records.best(Records.key(map.id, event.id))
-				var known := "" if is_nan(best) else ("     Best: %s" % (("%d points" % best) if event.type == "drift" else Look.time(best)))
-				_button(event.name, func() -> void: _start(event.id), event.get("about", "") + known)
-			_button("With friends", func() -> void: open("online"), "Join a server and drive together.")
-			_button("Map: " + map.data.name, func() -> void: pick_a_map(true), "Races and contests of another map.")
-			_button("Car: " + CarKit.DRIVEN[game.car_id][0], func() -> void: open("cars"), CarKit.DRIVEN[game.car_id][1])
+			_button("Free roam", func() -> void: roam(), "All of the city is yours. Whoever stands by a fire has something to drive." + ("     Raced and passed: " + game.racers.respect() if game.racers.respect() else ""))
+			_button("With friends", func() -> void: open("online"), "The same with others: join a server, or open one.")
 			_button("Settings", func() -> void: open("settings"), "Music, volumes, keys and gamepad buttons.")
 			_button("Quit", func() -> void: game.quit(), "")
 		"cars":
 			for id: String in CarKit.DRIVEN:
 				_button(CarKit.DRIVEN[id][0], func() -> void: _sit_in(id), CarKit.DRIVEN[id][1])
-			_way_back("Back", func() -> void: open("main"))
+			_way_back("Back", func() -> void: open("pause"))
 		"online":
 			_field("Your name", Wire.line(game.records.remembered("name", "")), func(text: String) -> void: game.records.remember("name", Wire.line(text)))
 			_servers.clear()
@@ -119,17 +111,20 @@ func open(which: String) -> void:
 		"meet":
 			var i: int = game.meets.leads()
 			var here: Dictionary = game.meets.now[i]
-			_button("Starting" if here.goes else "Start", func() -> void: game.meets.wish("go"), "The others are still looking at the road." if here.goes else "Everybody who waits here races. Computer drivers fill up the rest.")
-			if game.meets.way(i).closed:
+			var is_race: bool = Meet.kind_of(game.plan.map.meets[i]) == "race"
+			_button("Starting" if here.goes else "Start", func() -> void: game.meets.wish("go"), "The others are still looking at the road." if here.goes else "Everybody who waits here races. Computer drivers fill up the rest." if is_race else game.plan.map.meets[i].get("about", ""))
+			if is_race and game.meets.way(i).closed:
 				_button("Laps: %d" % here.laps, func() -> void: _next_choice("laps", here.laps % Meet.LAPS + 1), "%.1f km each." % (game.meets.way(i).length / 1000.0))
-			_button("Cars: %d" % here.cars, func() -> void: _next_choice("cars", here.cars + 1 if here.cars < Meet.MOST else Meet.LEAST), "At least. People come first.")
+			if is_race:
+				_button("Cars: %d" % here.cars, func() -> void: _next_choice("cars", here.cars + 1 if here.cars < Meet.MOST else Meet.LEAST), "At least. People come first.")
 			_way_back("Not yet", func() -> void: _leave_meet())
 		"pause":
 			_way_back("Carry on", func() -> void: game.pause(false))
 			if game.meets.run:
-				_button("Leave the race", func() -> void: _quit_race(), "The others drive on.")
-			if game.event and not game.meets.run:
-				_button("Start again", func() -> void: _start(game.event_name), "")
+				_button("Leave the race" if game.meets.run is RaceRun else "Give up", func() -> void: _quit_race(), "The others drive on." if game.meets.run.of > 1 else "")
+			else:
+				var stays: String = game.stays_in_car()
+				_button("Car: " + CarKit.DRIVEN[game.car_id][0], func() -> void: _choose_car(), stays if stays else "Get into another one.")
 			_button("Settings", func() -> void: open("settings"), "")
 			if game.online and game.online.inside and not game.meets.run:
 				_button("Another map", func() -> void: game.rise(), "")
@@ -139,10 +134,6 @@ func open(which: String) -> void:
 			for name: String in sheets:
 				_button(name, func() -> void: open(name), sheets[name].ABOUT)
 			_way_back("Back", func() -> void: open("main" if game.in_menu else "pause"))
-		"results":
-			_button("Again", func() -> void: _start(game.event_name), "")
-			_button("Free roam from here", func() -> void: game.play("roam"), "")
-			_button("Main menu", func() -> void: game.to_main_menu(), "")
 	_fit()
 	_list.visible = true
 	var first := 0
@@ -259,23 +250,20 @@ func close() -> void:
 	_list.visible = false
 
 
-func _start(what: String) -> void:
-	_dark = 1.6
-	game.play(what)
+## The world map, where playing begins.
+func roam() -> void:
+	WorldMap.open(game, false, game.travel).title = "FREE ROAM"
 
 
-## The world map, where playing begins: free roam there, or the main menu with what that map has.
-func pick_a_map(only_look := false) -> void:
-	var world := WorldMap.open(game, false, game.change_map if only_look else game.travel)
-	world.to_menu = only_look
-	world.title = "MAP" if only_look else "FREE ROAM"
+func _choose_car() -> void:
+	if not game.stays_in_car():
+		open("cars")
 
 
+## With others the time goes on while one looks at this page, so it may not be possible any more: then nothing happens.
 func _sit_in(id: String) -> void:
-	if id == game.car_id:
-		open("main")
-	else:
-		game.change_car(id)
+	game.change_car(id)
+	game.pause(false)
 
 
 func _field(what: String, text: String, changed: Callable) -> void:
@@ -345,7 +333,10 @@ func _paint() -> void:
 		Look.write(_picture, Vector2(110, 190), page.to_upper(), 120, Look.PALE, 0.0, true)
 		Look.write(_picture, Vector2(114, 242), _sheet.said, 30, Look.LAMP)
 	match page:
-		"main", "cars":
+		"cars":
+			Look.write(_picture, Vector2(110, 330), "CAR", 120, Look.PALE, 0.0, true)
+			_paint_about()
+		"main":
 			Look.write(_picture, Vector2(110, 180), "BOKOM ONLINE", 150, Look.PALE, 0.0, true)
 			Look.write(_picture, Vector2(114, 230), "Sideways through a Moscow night", 30, Look.DIM)
 			_paint_about()
@@ -362,7 +353,7 @@ func _paint() -> void:
 			var about: Dictionary = game.plan.map.meets[maxi(game.meets.leads(), 0)]
 			var waiting: Array = game.meets.now[maxi(game.meets.leads(), 0)]["in"]
 			Look.write(_picture, Vector2(110, 330), about.get("name", ""), 96, Look.PALE, 0.0, true)
-			Look.write(_picture, Vector2(114, 382), "You lead. " + ("Nobody else is here yet" if waiting.size() < 2 else "With you: " + ", ".join(waiting.slice(1).map(game.meets._name))), 30, Look.LAMP)
+			Look.write(_picture, Vector2(114, 382), "You begin. " + ("Nobody else is here yet" if waiting.size() < 2 else "With you: " + ", ".join(waiting.slice(1).map(game.meets._name))), 30, Look.LAMP)
 			_paint_about()
 		"pause":
 			var online: Online = game.online
@@ -371,15 +362,6 @@ func _paint() -> void:
 				Look.write(_picture, Vector2(114, 382), "%d of %d here     %d ms by %s" % [online.people().size() + 1, online.most, roundi(online.time.delay * 1000.0), online.link.way], 30, Look.LAMP)
 			elif game.racers.respect():
 				Look.write(_picture, Vector2(114, 382), "Raced and passed: " + game.racers.respect(), 30, Look.LAMP)
-		"results":
-			Look.write(_picture, Vector2(110, 230), results.title, 120, Look.PALE, 0.0, true)
-			Look.write(_picture, Vector2(114, 282), results.line, 30, Look.LAMP)
-			for i in results.rows.size():
-				var row: Array = results.rows[i]
-				var colour: Color = Look.LAMP if row[3] else Look.PALE
-				Look.write(_picture, Vector2(136, 350 + i * 52), str(row[0]), 38, Look.DIM, 0.0, true)
-				Look.write(_picture, Vector2(196, 350 + i * 52), row[1], 38, colour, 0.0, true)
-				Look.write(_picture, Vector2(720, 350 + i * 52), row[2], 38, colour, 1.0, true)
 	if _dark > 0.0:
 		_picture.draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, clampf(_dark, 0.0, 1.0)))
 

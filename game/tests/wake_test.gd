@@ -176,8 +176,10 @@ func _holds() -> void:
 func _in_the_game() -> void:
 	var game := await open_game()
 	game.set_process(false)
-	game.play("race")
-	var lead: FreeCar = game.looks.keys()[-1]
+	gather(game, "ring")
+	for i in int((Race.WAITS + 2.0) / F): # until they drive
+		game._step(F, game.NOTHING)
+	var lead: FreeCar = (game.online.friends.values()[-1] as Friend).car
 	game.player.towed = true
 	var got := {}
 	for aside: float in [4.5, 0.0]:

@@ -60,7 +60,7 @@ Where to rent: [research/hosting-2026-12.md](research/hosting-2026-12.md).
 
 An update keeps the settings that are there, and the server in Frankfurt was set up for 8 people: say `--players=16` the next time.
 
-**What an update does.** The new version is built and copied first, and only then does the old one stop. Until the new one has loaded its maps nobody can play. Games that are on the server keep calling for 30 seconds (`Online.KEEP_TRYING`) and come back by themselves, others press Join again. **Protocol 4 (2027-01-01) does not get along with anything before it:** a new server and new packages for everybody have to come at the same time, and older games are told to update.
+**What an update does.** The new version is built and copied first, and only then does the old one stop. Until the new one has loaded its maps nobody can play. Games that are on the server keep calling for 30 seconds (`Online.KEEP_TRYING`) and come back by themselves, others press Join again. **Protocol 5 (2027-01-01) does not get along with anything before it:** a new server and new packages for everybody have to come at the same time, and older games are told to update.
 
 **Back to the version before** (since 2026-12-31; the installer keeps the last one that ran, with its settings, in `/opt/bokom.before`):
 ```bash

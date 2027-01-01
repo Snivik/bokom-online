@@ -33,7 +33,6 @@ static func plan_line(plan: TownPlan, route: Track) -> Line:
 
 var car: FreeCar
 var line: Line
-var then: Line # the line to go on with at the end of this one: until there they drive in single file
 var traffic: Traffic # to drive round
 var name := ""
 var skill := 1.0 # 1 is as fast as the line allows
@@ -66,11 +65,10 @@ func put_back(sim: Sim) -> void:
 	_tries = 0
 
 
-func _init(drives: FreeCar, along: Line, how_good := 1.0, out: Line = null) -> void:
+func _init(drives: FreeCar, along: Line, how_good := 1.0) -> void:
 	car = drives
 	car.races = true
-	line = out if out else along
-	then = along if out else null
+	line = along
 	skill = how_good
 	car.analog = true
 	if line:
@@ -99,12 +97,6 @@ func think(dt: float, others: Array[FreeCar]) -> void:
 	elif track.closed and here.x > track.length * 0.75 and u < track.length * 0.25:
 		laps -= 1
 	u = here.x
-	if then and u > track.length - 2.0:
-		line = then
-		then = null
-		track = line.line
-		u = track.locate(car.at()).x
-		_furthest = -INF
 	var speed := car.model.speed
 	lost_for = 0.0 if car.held or done else lost_for + since
 	if distance() > _furthest + 5.0:
@@ -172,8 +164,6 @@ func _allowed(speed: float) -> float:
 
 ## Somebody in the way? How many metres off the line to drive, and how fast behind whoever cannot be passed.
 func _look_out(others: Array[FreeCar]) -> Vector2:
-	if then: # in single file: wait for the one in front
-		return Vector2(0.0, _behind(others))
 	if traffic and _is_behind_ploughs():
 		return _slip(others)
 	# Go round on the side with more room.
@@ -225,26 +215,6 @@ func _rock(since: float) -> void:
 	car.brakes = 0.0 if _ahead else 0.6
 	stuck = 0.0
 	backing = 0.8
-
-
-## How fast to go behind whoever is in front on a way that is too narrow to pass.
-func _behind(others: Array[FreeCar]) -> float:
-	var allowed := INF
-	for other in others:
-		if other != car:
-			allowed = minf(allowed, _follow(other.at(), other.model.velocity(), Bump.HALF_LONG))
-	if traffic:
-		for other in traffic.cars:
-			if other.out:
-				allowed = minf(allowed, _follow(other.where, other.velocity, other.half.x))
-	return allowed
-
-
-func _follow(there: Vector2, moving: Vector2, half: float) -> float:
-	var spot := line.line.locate(there, u, 24.0)
-	if spot.x < u + 1.0 or spot.x > u + 24.0 or line.line.at(spot.x).distance_to(there) > 2.7:
-		return INF
-	return maxf(moving.dot(line.line.heading(spot.x)), 0.0) + (spot.x - u - Bump.HALF_LONG - half - 4.0) * 0.8
 
 
 ## Where to pass something, in metres off the line, or `otherwise` if it is not in the way.

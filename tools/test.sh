@@ -70,11 +70,8 @@ for map in game/maps/*/; do
 			run "convoy-$map-$part" "$GODOT" --headless --path game -s res://tests/convoy_test.gd -- "$map" "$part" & pids="$pids $!"
 		done
 	fi
-	if grep -q '"out"' "game/maps/$map/events/"*.json; then # a race that starts in a yard
-		run "start-$map" "$GODOT" --headless --path game -s res://tests/map_test.gd -- "$map" start & pids="$pids $!"
-	fi
 done
-for part in race rally drift menu; do
+for part in rally drift errand car menu; do
 	run "$part" "$GODOT" --headless --path game -s res://tests/events_test.gd -- "$part" & pids="$pids $!"
 done
 for car in 2105 ore ore9; do
@@ -85,7 +82,7 @@ done
 for part in rules meet game; do
 	run "racers-$part" "$GODOT" --headless --path game -s res://tests/racers_test.gd -- "$part" & pids="$pids $!"
 done
-for part in waits race crossing; do
+for part in waits race crossing trials; do
 	run "meets-$part" "$GODOT" --headless --path game -s res://tests/meets_test.gd -- "$part" & pids="$pids $!"
 done
 run world-layout "$GODOT" --headless --path game -s res://tests/world_test.gd -- layout & pids="$pids $!"

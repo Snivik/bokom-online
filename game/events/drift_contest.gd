@@ -1,6 +1,6 @@
 class_name DriftContest
 extends TownEvent
-## Slide round the lamp posts of an open square. Points pile up while
+## Slide round the lamp posts of an open square, all at the same time. Points pile up while
 ## you slide and are yours once you straighten out. Throwing the car over to the other side without
 ## straightening counts more. A nose in the snow takes the points; the tail may touch it.
 
@@ -23,9 +23,7 @@ func prepare() -> void:
 	lasts = data.get("seconds", lasts)
 	lot = game.plan.lots[int(data.get("lot", 0))]
 	posts = data.get("posts", []).map(func(i: float) -> Array: return game.plan.islands[int(i)])
-	_line_up()
-	game.traffic.awake = int(data.get("traffic", 4))
-	game.hud.say(data.name, "%d seconds · lamp posts count double, changing sides counts more" % lasts, COUNTDOWN - 1.0)
+	game.hud.say(data.name, "%d seconds · lamp posts count double, changing sides counts more" % lasts, until_go())
 	var ring := []
 	for island: Array in posts:
 		for k in 6:
@@ -43,7 +41,7 @@ func inside(at: Vector2) -> bool:
 
 
 func update(delta: float) -> void:
-	if over or clock < 0.0:
+	if clock < 0.0:
 		return
 	count(game.player, delta)
 	if game.player.bank.held:
@@ -57,7 +55,8 @@ func update(delta: float) -> void:
 	if left <= 0.0:
 		score += pot
 		pot = 0.0
-		_results()
+		line = "Longest slide %.1f s" % longest
+		finish(score)
 
 
 func count(car: FreeCar, delta: float) -> void:
@@ -98,26 +97,8 @@ func _begin_again() -> void:
 	_side = 0.0
 
 
-func _results() -> void:
-	var table := [[score, "You", true]]
-	for who: Dictionary in data.get("scores", []):
-		table.append([who.score, who.name, false])
-	table.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
-	var rows := []
-	var place := 1
-	for i in table.size():
-		rows.append([i + 1, table[i][1], "%d" % table[i][0], table[i][2]])
-		if table[i][2]:
-			place = i + 1
-	var new_best: bool = game.records.beat(record_name(), score, false)
-	finish(title_for(place, table.size()), "Longest slide %.1f s%s" % [longest, " · your best so far" if new_best else ""], rows)
-
-
 func rescue() -> void:
 	_begin_again()
-	_line_up()
+	var stand := Meet.stand(game.plan, data, route, slot)
+	game.player.place(stand[0], stand[1])
 	game.player.held = clock < 0.0
-
-
-func _line_up() -> void:
-	game.player.place(GameMap.spot(data.place.at), GameMap.spot(data.place.facing).normalized())

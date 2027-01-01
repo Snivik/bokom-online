@@ -847,6 +847,41 @@ func route(stops: Array, closed := false, shut: Array = [], ends := false) -> Tr
 	return trace(made)
 
 
+## The way from somewhere near a road to somewhere else near one. Null if there is none.
+func way_to(from: Vector2, to: Vector2) -> Track:
+	var a := _by_the_road(from)
+	var b := _by_the_road(to)
+	if a[0] == b[0]:
+		var road := edges[a[0]].road.track
+		var line := PackedVector2Array()
+		for i in 21:
+			line.append(road.at(lerpf(a[1], b[1], i / 20.0)))
+		return trace(Track.even(line)) if absf(b[1] - a[1]) > 4.0 else null
+	var best: Track = null
+	for end: int in [edges[b[0]].a, edges[b[0]].b]:
+		if end < 0:
+			continue
+		var way := route([edges[a[0]].road.track.at(a[1]), junctions[end].at, edges[b[0]].road.track.at(b[1])], false, [], true)
+		if way.length > 4.0 and (not best or way.length < best.length):
+			best = way
+	return best
+
+
+## The nearest place on a road: [edge, metres along that road].
+func _by_the_road(p: Vector2) -> Array:
+	var best := []
+	var least := INF
+	for e in edges.size():
+		if not edges[e].box.grow(sqrt(least) if least < INF else 1e5).has_point(p):
+			continue
+		var u := clampf(edges[e].road.track.locate(p).x, edges[e].from, edges[e].to)
+		var far := edges[e].road.track.at(u).distance_squared_to(p)
+		if far < least:
+			least = far
+			best = [e, u]
+	return best
+
+
 ## The middle of the road along a chain of [edge, way] pairs, or null if that is no way at all.
 ## Fills `starts` with the metres at which each of them begins.
 func line_along(way: Array, closed := false, starts := []) -> Track:

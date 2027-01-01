@@ -1,10 +1,8 @@
 class_name TownEvent
 extends Node
-## Something to do on a map: has a countdown, maybe a route, and results. What
-## happens where comes from the event's file (`data`); each type is a subclass
-## that fills in `prepare`, `update` and `rescue`.
-
-const COUNTDOWN := 4.2
+## Something to do on a map, begun at a gathering: the countdown, maybe a way with its marks, and your part in it. Each kind is a
+## subclass that fills in `prepare`, `update` and `rescue`. The server says when it starts, and the town around goes on as before,
+## with everybody else in it. What happens where comes from the gathering (`data`, see docs/map-format.md).
 
 
 ## How far along the route a car is. Cutting across the town does not count.
@@ -13,34 +11,18 @@ class Progress:
 	var u := 0.0
 	var laps := 0
 	var off := false # too far from the route
-	var lead: Track # still on the way out of a yard, see `lead_of`
-	var lead_u := 0.0
 
 	## `about`: metres along the route, where it passes the same place twice.
-	func _init(on: Track, at: Vector2, behind_line := false, about := -1.0, out: Track = null) -> void:
+	func _init(on: Track, at: Vector2, behind_line := false, about := -1.0) -> void:
 		route = on
-		lead = out
-		if lead:
-			lead_u = lead.locate(at).x
-			at = lead.at(lead.length)
 		u = route.locate(at, about).x
 		if behind_line and u > route.length * 0.5:
 			laps = -1
 
 	func distance() -> float:
-		return laps * route.length + u - (lead.length - lead_u if lead else 0.0)
+		return laps * route.length + u
 
 	func follow(at: Vector2) -> void:
-		if lead:
-			lead_u = lead.locate(at, lead_u, 45.0).x
-			off = lead.at(lead_u).distance_to(at) > 26.0
-			if lead_u < lead.length - 1.0:
-				var here := route.locate(at).x # some leave a yard by another gate
-				if not off or route.at(here).distance_to(at) > 8.0:
-					return
-				u = here
-				laps = -1 if here > route.length * 0.5 else 0
-			lead = null
 		var spot := route.locate(at, u, 45.0)
 		off = absf(spot.y) > 26.0 or route.at(spot.x).distance_to(at) > 26.0
 		if off: # back on the course a bit further along? A longer cut than this does not count.
@@ -57,14 +39,22 @@ class Progress:
 
 
 var game: Node3D
-var data := {} # the event's file
+var data := {} # what the map says about it
+var number := 0 # of the map's gatherings
 var route: Track
-var clock := -COUNTDOWN # below 0 while counting down
-var over := false
+var laps := 1
+var starts := 0.0 # the server's time
+var slot := 0 # where you stand on the grid
+var of := 0 # how many take part
+var clock := -99.0 # below 0 while counting down
+var over := false # for you: the server makes the table
+var title := "" # over that table, if it is not about the place
+var line := "" # and below
 var notes: Array[Dictionary] = [] # bends worth a warning: u, way, grade
 var props := Node3D.new()
 var _beeps := AudioStreamPlayer.new()
 var _counted := 9
+var _went := false
 
 
 ## The way an event goes, down the middle of the road.
@@ -74,43 +64,43 @@ static func route_of(plan: TownPlan, from: Dictionary) -> Track:
 	return plan.trace(way.starting_at(from.get("start", 0.0))) if closed else way
 
 
-## The way from a yard, where the last car stands, to where it runs onto the route: `out` in the event's
-## file, places on real streets like `stops`. Null for an event that starts on its route.
-static func lead_of(plan: TownPlan, from: Dictionary, onto: Track) -> Track:
-	if not from.has("out"):
+## The event that a gathering is about. `said`: what the server told, see Race.start_for. Null if that makes no sense.
+static func from(on: Node3D, said: Dictionary) -> TownEvent:
+	var which := Wire.whole(said, "i", -1)
+	var grid: Variant = said.get("grid")
+	if which < 0 or which >= on.plan.map.meets.size() or not grid is Array:
 		return null
-	var way := plan.route(from.out.map(GameMap.spot), false, from.get("shut", []), true)
-	var u := 0.0
-	while u < way.length - 2.0 and onto.at(onto.locate(way.at(u)).x).distance_to(way.at(u)) > 0.5:
-		u += 2.0
-	return plan.trace(way.cut(0.0, minf(u + 6.0, way.length)))
-
-
-## The name its best result is kept under.
-func record_name() -> String:
-	return Records.key(game.plan.map.id, data.id)
-
-
-static func paint_of(who: Dictionary) -> Color:
-	return Color(who.paint[0], who.paint[1], who.paint[2]) if who.has("paint") else Color.BLACK # black: as it came
+	var place: int = grid.map(func(id: Variant) -> int: return int(id) if id is float or id is int else 0).find(on.online.me)
+	if place < 0:
+		return null
+	var about: Dictionary = on.plan.map.meets[which]
+	var made: TownEvent = {"rally": RallyStage, "drift": DriftContest, "errand": Errand}.get(Meet.kind_of(about), RaceRun).new()
+	made.game = on
+	made.data = about
+	made.number = which
+	made.laps = clampi(Wire.whole(said, "laps"), 1, Meet.LAPS)
+	made.starts = said.get("at") if said.get("at") is float else on.online.now()
+	made.slot = place
+	made.of = grid.size()
+	return made
 
 
 func begin() -> void:
 	add_child(props)
 	_beeps.bus = Volumes.bus("inside")
 	add_child(_beeps)
-	prepare()
+	route = Meet.way_of(game.plan, data)
 	if route:
 		notes = read_notes(route)
-		game.navigator.route = on_map()
+		game.navigator.route = route
 		_mark_turns()
-	for car: FreeCar in game.sim.cars:
-		car.held = true
-
-
-## What the phone shows as the way to go.
-func on_map() -> Track:
-	return route
+	var stand := Meet.stand(game.plan, data, route, slot)
+	if stand:
+		game.player.place(stand[0], stand[1], 0.0, stand[2])
+	game.player.held = true
+	game.last_position = game.player.pose(1.0).origin
+	clock = game.online.now() - starts
+	prepare()
 
 
 func prepare() -> void:
@@ -129,25 +119,36 @@ func knocked(_speed: float) -> void:
 	pass
 
 
+## It is over for you, one way or another.
 func leave() -> void:
-	pass
+	game.player.held = false
+	game.navigator.route = null
+	game.hud.rows = []
+	game.hud.note = {}
+	game.hud.big = ""
 
 
 func tick(delta: float) -> void:
-	clock += delta
+	clock = game.online.now() - starts
 	if clock < 0.0:
 		var count := ceili(-clock)
 		if count != _counted and count <= 3:
 			_beep(520.0, 0.16)
 		_counted = count
 		game.hud.big = str(count) if count <= 3 else ""
-	elif clock - delta < 0.0:
+	elif not _went:
+		_went = true
 		_beep(1040.0, 0.45)
 		game.hud.big = ""
 		game.hud.say("ПОЕХАЛИ!", "", 1.4)
-		for car: FreeCar in game.sim.cars:
-			car.held = false
-	update(delta)
+		game.player.held = false
+	if not over:
+		update(delta)
+
+
+## How long the words at the start stay: until the countdown.
+func until_go() -> float:
+	return maxf(-clock - 3.0, 1.5)
 
 
 static func title_for(place: int, of: int) -> String:
@@ -156,15 +157,11 @@ static func title_for(place: int, of: int) -> String:
 	return "Last" if place == of else ["Second", "Third", "Fourth", "Fifth", "Sixth", "Seventh"][mini(place, 7) - 2]
 
 
-func finish(title: String, line: String, rows: Array) -> void:
-	if over:
-		return
+## It is done: tell the server, which answers with the table. `result`: seconds, or points.
+func finish(result: float) -> void:
 	over = true
 	_beep(780.0, 0.6)
-	game.hud.clear()
-	game.in_menu = true
-	game.menu.results = {"title": title, "line": line, "rows": rows}
-	game.menu.open("results")
+	game.meets.wish("done", roundi(result * (1.0 if Meet.kind_of(data) == "drift" else 1000.0)))
 
 
 func _beep(pitch: float, seconds: float) -> void:

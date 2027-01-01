@@ -1,11 +1,11 @@
 extends Node3D
 ## The game: a map at night seen from behind the wheel. Starts at the menu, with
-## the car parked where the map says; free roam and events begin there.
+## the car parked where the map says. All there is to play is free roam; what else one can do waits at the roadside.
 ##
 ## For automatic checks (see capture.gd):
 ##   godot --path game -- --shots=60:0:-4:14,-200/128/90:0:-4:0 --out=/some/folder
 ##   godot --path game -- --bench=10
-## Pick a map with --map=estate, and skip the menu with --play=roam or an event's id.
+## Pick a map with --map=estate, and skip the menu with --play=roam.
 ## Join a server with --join=address or --join=address:port, and run one with --serve (see net/host.gd).
 
 signal built
@@ -14,7 +14,6 @@ const CRUISE := {"cruise_slow": 10.0, "cruise": 16.0, "cruise_fast": 24.0} # m/s
 const CABIN_LAMPS := 5
 const TELL_STUCK := 3 # times that somebody is told how to get out of the snow
 const EXPOSURE := 1.15
-var types := {"errand": Errand, "race": NightRace, "rally": RallyStage, "drift": DriftContest} # kinds of event
 
 ## Packages to share open straight in free roam here. "free_roam" is a feature of
 ## their presets in export_presets.cfg, so the project itself still starts in the menu.
@@ -59,8 +58,7 @@ var has_place := false # online: my car has been put somewhere
 var aloft := false # the eye is somewhere above, see WorldMap
 var highways: Highways # that lead out
 var came_from := "" # the map that one has left for this one
-var event: TownEvent
-var event_name := ""
+var event: TownEvent # begun at a gathering, see MeetsView
 var looks := {} # rival FreeCar -> CarLook
 var driving := true # false while the car drives itself
 var in_menu := true
@@ -139,6 +137,10 @@ func _pick_car() -> void:
 		car_id = str(records.remembered("car", CarKit.DRIVEN.keys()[0]))
 	car_id = CarKit.driven(car_id)
 	cabin = Cabin.of(car_id)
+	_read_mileage()
+
+
+func _read_mileage() -> void:
 	if _somebody_plays():
 		cabin.mileage = records.remembered("mileage " + car_id, cabin.mileage)
 
@@ -224,11 +226,47 @@ func travel(which: String) -> void:
 		_next.from = from
 
 
-## The same for another car, on the same map.
+## Why one cannot change the car just now. Empty if one can.
+func stays_in_car() -> String:
+	if event:
+		return "Not in the middle of this."
+	if racers.chase:
+		return "Not with %s about." % Racer.CAST[racers.chase.who].name
+	if player.bank.held or player.wait > 0.0:
+		return "Get out of the snow first."
+	return "Stop first." if player.model.speed > 1.0 else ""
+
+
+## Into another car, right where this one stands. Others on a server see it change.
 func change_car(which: String) -> void:
+	if which == car_id or stays_in_car():
+		return
+	menu.cut() # nobody sees how it is done
+	desk.hide()
+	_take_over()
 	records.remember("car", which)
-	_next = {"map": plan.map.id}
-	get_tree().reload_current_scene()
+	car_id = CarKit.driven(which)
+	var old := cabin
+	old.remove_child(camera)
+	navigator.get_parent().remove_child(navigator)
+	headlights.clear()
+	cabin = Cabin.of(car_id)
+	_read_mileage()
+	_furnish()
+	cabin.weather.settings = old.weather.settings
+	cabin.weather.get_ready()
+	desk.use(cabin)
+	cabin.add_child(camera)
+	remove_child(old)
+	old.queue_free()
+	player.becomes(CarKit.numbers(car_id))
+	player.place(player.at(), player.forward(), 0.0, player.level)
+	last_position = player.pose(1.0).origin
+	if sound:
+		sound.queue_free()
+		_hear()
+	if online:
+		online.show_car()
 
 
 ## Building takes a few seconds, so the loading bar gets a frame now and then.
@@ -245,17 +283,9 @@ func _build() -> void:
 	_environment()
 	add_child(town)
 	await town.build(func(share: float) -> void: await breathe.call(0.05 + share * 0.8))
-	add_child(cabin)
-	cabin.build(town.noise, town.plates)
-	cabin.things.hang(str(records.remembered("toy", "tree")))
-	cabin.things.pour(str(records.remembered("cup", "change")))
-	cabin.share_air(env)
-	for view in cabin.views(): # for the pace; costs nothing that could be measured
-		RenderingServer.viewport_set_measure_render_time(view, true)
 	navigator = Navigator.new()
 	navigator.plan = plan
-	cabin.mount_phone(navigator)
-	cabin.windscreen.set_shader_parameter("debug_reflection", float(capture != null and capture.show_reflection))
+	_furnish()
 	_camera()
 	_snowfall()
 	_lights()
@@ -297,9 +327,7 @@ func _build() -> void:
 	if glass_state:
 		age_glass(glass_state.split("/"))
 	if not capture:
-		sound = CabinSound.new()
-		sound.voice = EngineVoice.of(car_id)
-		add_child(sound)
+		_hear()
 		add_child(Sirens.new(traffic))
 		add_child(PloughSound.new(traffic))
 		add_child(EngineSound.new(self))
@@ -321,7 +349,7 @@ func _build() -> void:
 	_main_menu()
 	var first: String = _next.get("play", "")
 	if _straight_in() and not WorldMap.of(get_tree()):
-		menu.pick_a_map.call_deferred()
+		menu.roam.call_deferred()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--play="):
 			first = arg.trim_prefix("--play=")
@@ -334,6 +362,27 @@ func _build() -> void:
 	elif first:
 		play(first)
 	_next = {}
+
+
+## The car from inside, with what belongs to whoever drives it.
+func _furnish() -> void:
+	add_child(cabin)
+	cabin.build(town.noise, town.plates)
+	cabin.things.hang(str(records.remembered("toy", "tree")))
+	cabin.things.pour(str(records.remembered("cup", "change")))
+	cabin.share_air(env)
+	for view in cabin.views(): # for the pace; costs nothing that could be measured
+		RenderingServer.viewport_set_measure_render_time(view, true)
+	cabin.mount_phone(navigator)
+	cabin.windscreen.set_shader_parameter("debug_reflection", float(capture != null and capture.show_reflection))
+	camera.position = cabin.eye_at
+	_headlights()
+
+
+func _hear() -> void:
+	sound = CabinSound.new()
+	sound.voice = EngineVoice.of(car_id)
+	add_child(sound)
 
 
 ## The plan of a big map takes seconds. On a thread of its own, so that the world map goes on moving meanwhile.
@@ -444,8 +493,7 @@ func quit() -> void:
 
 # --- What you are doing: starting and ending ----------------------------------------
 
-## Start "roam" or one of the map's events. "online" is what joining a server calls, and "roam" joins one too:
-## one of your own, see Online. "empty" is for films: streets that only have what the film puts there.
+## Start driving. "online" is what joining a server calls, and "roam" joins one too: one of your own, see Online. "empty" is for films: streets that only have what the film puts there.
 func play(what: String) -> void:
 	if what == "roam":
 		leave_online()
@@ -454,7 +502,6 @@ func play(what: String) -> void:
 		add_child(online)
 		has_place = highways.way_from(came_from) == null # the car stays where it stands
 		online.join_own(self)
-		event_name = what
 		return
 	if what != "online":
 		leave_online()
@@ -466,20 +513,11 @@ func play(what: String) -> void:
 	driving = true
 	sim.autopilot = null
 	if not online:
-		sim.snow.reset() # an event finds the same snow every time
+		sim.snow.reset() # a film finds the same snow every time
 		dents = Dents.new()
 	player.towed = false
-	event_name = what
 	menu.close()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	var chosen := plan.map.event(what)
-	if types.has(chosen.get("type", "")):
-		event = types[chosen.type].new()
-		event.game = self
-		event.data = chosen
-		add_child(event)
-		event.begin()
-		last_position = player.pose(1.0).origin
 
 
 func leave_event() -> void:
@@ -535,7 +573,7 @@ func pause(on: bool) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
-## Add a rival's car to the game.
+## Add a car with a driver to the game, for a film.
 func add_rival(car: FreeCar, driver: Rival, kind: String, paint: Color) -> void:
 	sim.cars.append(car)
 	sim.drivers.append(driver)
@@ -637,7 +675,6 @@ func _camera() -> void:
 	camera.near = 0.04
 	camera.far = plan.map.view() * 1.3
 	camera.doppler_tracking = Camera3D.DOPPLER_TRACKING_IDLE_STEP
-	camera.position = cabin.eye_at
 	cabin.add_child(camera)
 	if capture and capture.no_glass:
 		camera.cull_mask &= ~Cabin.GLASS
@@ -693,7 +730,7 @@ func _beam_pattern() -> ImageTexture:
 const HEADLIGHT := 52.0
 
 
-func _lights() -> void:
+func _headlights() -> void:
 	var pattern := _beam_pattern()
 	var bulbs: Dictionary = CarKit.facts(car_id).get("lamps", {"strength": 1.0, "colour": Color(1.0, 0.88, 0.70)})
 	power = Electrics.new() if CarKit.facts(car_id).has("lamps") else null
@@ -709,6 +746,9 @@ func _lights() -> void:
 		beam.shadow_bias = 0.05
 		beam.light_volumetric_fog_energy = 0.12
 		headlights.append(beam)
+
+
+func _lights() -> void:
 	# Lamps light the cabin through their own narrow spots, so the whole shadow
 	# map lands on the car and pillar shadows stay sharp.
 	for i in CABIN_LAMPS + 1:

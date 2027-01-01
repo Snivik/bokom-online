@@ -1,7 +1,7 @@
 class_name Lads
 extends Node
 ## Three lads around a fire in a barrel, and the cars they came in: that is where a race can be had. They turn their
-## heads to whoever stops beside them. The figures are made by tools/car/people/lads.py.
+## heads to whoever stops beside them. Whoever only asks for something stands there alone, without a fire. The figures are made by tools/car/people/lads.py.
 
 const MODELS := ["res://car/models/people/lad_hands.gltf", "res://car/models/people/lad_phone.gltf", "res://car/models/people/lad_fists.gltf"]
 ## Where each stands, and where the cars do: metres from the fire, +Z towards the road, and degrees turned from looking at the road.
@@ -43,6 +43,13 @@ func _stand(town: Town, plan: TownPlan, about: Dictionary, number: int) -> void:
 	var grounded := func(x: float, z: float, turn: float) -> Transform3D: # every one on the ground below their own feet
 		var to := place * Vector3(x, 0, z)
 		return Transform3D(Basis(Vector3.UP, deg_to_rad(turn)), Vector3(x, plan.height(Vector2(to.x, to.z)) + Dresser.GROUND - place.origin.y, z))
+	if Meet.kind_of(about) == "errand":
+		var one := _figure(1, number * 3 + 1)
+		root.add_child(one)
+		one.transform = grounded.call(0.0, 0.0, 180.0)
+		_heads.append([one, 0.0])
+		plan.standing.get_or_add(Vector2i((GameMap.spot(about.at) / Standing.CELL).floor()), []).append(Standing.new(GameMap.spot(about.at), Vector2.UP, Vector2(0.3, 0.3)))
+		return
 	_burn(town, root)
 	for i in MODELS.size():
 		var row: Array = PLACES[(i + number) % MODELS.size()] # not the same picture everywhere
