@@ -20,12 +20,13 @@ void vertex() {
 }
 
 void fragment() {
-	bool window = stuff == 9;
+	bool smoked = stuff == 57; // see tools/car/street/escort.py
+	bool window = stuff == 9 || smoked;
 	float big = texture(noise, local.zy * 0.42 + state.z * 7.0 + local.x * 0.2).r;
 	float fine = texture(noise, local.zy * 2.6 + local.x * 1.3 + state.z * 3.0).r;
 	float frost = smoothstep(0.25, 0.7, state.x) * (0.30 + 0.70 * smoothstep(0.35, 0.65, big * 0.6 + fine * 0.4)) * (window ? 1.0 : 0.5);
 	ALBEDO = mix(tone[stuff].rgb, vec3(0.60, 0.64, 0.70), frost);
-	ALPHA = mix(window ? 0.66 : stuff == 11 ? 0.40 : 0.14, 1.0, frost * 0.9);
+	ALPHA = mix(smoked ? 0.95 : window ? 0.66 : stuff == 11 ? 0.40 : 0.14, 1.0, frost * 0.9);
 	ROUGHNESS = mix(0.05, 0.85, frost);
 	SPECULAR = 0.6;
 }

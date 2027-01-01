@@ -62,6 +62,13 @@ On 2026-12-27 a rare crash was mended: the game could vanish while a map loaded 
 
 **Next:** people on the new server, and somebody who starts the package on a real Mac and a real Windows computer: neither was possible here. They have said nothing about the chases or the traffic in particular. After that the family races (wished for on 2026-12-25).
 
+**Motorcades that guard** (asked for on 2027-01-01, `memory/motorcades.md`, [decision 0009](decisions/0009-motorcades-guard.md)):
+- [x] They guard one car, warn, block, squeeze and ram, and can be beaten; on the server, for everybody
+- [x] Cars of our own in place of the shapes made by code
+- [x] Siren, whoops and quacking horn made by code after measurements
+- [ ] The whole check: frame rate, full test run, contest counted again with the new cars
+- [ ] Judged by the owner. Needs a new server and new packages at the same time
+
 **Films** (asked for on 2026-12-31): short upright films from a list of shots, made with one command (`docs/films/README.md`). The first, 50 seconds with a pack of Öres, was finished the same day. The owner found it a parade rather than a race, so a second take followed (`docs/films/street_race.md`: their notes, ticked off), and after that a story cut to music, one evening of the racer in number 9 (`docs/films/one_evening.md`). They found its cuts chopped and brought a song of their own, so its second version is cut to the beat of that song, with ways from one shot into the next; made on 2026-12-31 and approved the same evening («Супер»). Nobody has said yet who may use the song, so it is not published. The owner decides whether it is published, and wants new ones now and then.
 
 **Later: the cabin by hand** (asked for on 2026-12-31, `docs/cabin-by-hand.md`): every car gets features of its own, keys stay only for driving, and the rest is done with the cursor: stereo, toy, heater, choke, drink, a rag against mist, an open window.

@@ -45,6 +45,13 @@ The owner's rule: nose first you are stuck, dragging along sucks the front in, a
 - **Where two roads cross, the wider one owns the ground** (`goes_over`).
 - To draw it, `town/snow_view.gd` puts the cells into textures, only those that changed, and looks at them from above with two small cameras: one sharp picture of 256 m around the car and one of 900 m. The ground shader reads those (`living_snow.gdshaderinc`), which costs no measurable time.
 
+## Motorcades
+- `town/motorcade.gd` extends `Convoy`. Each has one guarded car and keeps a `Pest` (nerves, 0 to 1 and beyond) for everybody near it, bots too. Nerves decide: noise, then a guard gets in front and one beside (`Duty`), then a ram. Everything is worked out on the server; players only hear of `Traffic.Car.mood`, which drives sound and lamps.
+- What makes it winnable: guards see `LATE`, move sideways at `SWERVES`, show a ram `SWINGS_OUT` seconds before, and need to get over a miss. The constants are at the head of the file.
+- `night_drive/sirens.gd` makes siren and horn from tables of pitches and overtones, measured in `docs/research/sirens.md`. `HORN` and `SIREN` say what is played in which mood; nothing loops.
+- The cars are street cars (`kit/escort.gd` on top of `kit/street_cars.gd`) with materials of their own from number 48 on. Made by `tools/car/street/{limousine,guard,patrol,patrol_suv,chief,manor}.py`.
+- Tests: `motorcade_test.gd`; `tools/motorcade.py` lets drivers of four levels try and counts; `tools/film.sh` with `motorcade/...` films one.
+
 ## Snow ploughs
 - `town/ploughs.gd` extends `Convoy`, so packs come, go and travel over the network like motorcades. Each truck drives one lane further right and 17.5 m behind the one before it, and hands its snow on; the last one pushes it over the kerb. A pack has as many trucks out as there are lanes, up to what the map allows.
 - Which roads are kept clean, and how often, is in the map's `snow` ([map-format.md](map-format.md)).

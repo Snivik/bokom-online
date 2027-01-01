@@ -8,7 +8,7 @@ extends RefCounted
 
 const SIDEWAYS := 6.4 # metres per second squared it takes bends with
 const HASTE := 1.16 # times the pace that a map gives it
-const MASSES := {"long_saloon": 5200.0, "big_saloon": 2300.0, "box_offroader": 2600.0, "big_suv": 2700.0, "escort_van": 3000.0, "patrol_saloon": 1600.0, "patrol_suv": 2000.0, "low_coupe": 1500.0, "estate_dark": 1900.0} # kilograms
+const MASSES := {"long_saloon": 5200.0, "big_saloon": 2300.0, "box_offroader": 2600.0, "big_suv": 2700.0, "escort_van": 3000.0, "patrol_saloon": 1600.0, "patrol_suv": 2000.0, "low_coupe": 1500.0, "estate_dark": 1900.0, "box": 1950.0, "black_box": 2100.0, "long_car": 3200.0} # kilograms
 const NEAR := 240.0 # it only comes when somebody is this near its road
 const CREEP := 12.0 # seconds one of them stands nose to nose with somebody before it works its way round
 

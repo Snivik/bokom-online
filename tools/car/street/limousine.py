@@ -37,6 +37,7 @@ LINES = {
     "panes": [[b(1.110), (0.975, 1.222), (0.725, 1.398), (0.54, 1.440), (0.115, 1.452), b(0.105)], [b(0.015), (0.020, 1.455), (-0.515, 1.462), b(-0.520)], [b(-0.605), (-0.600, 1.462), (-1.20, 1.462), (-1.650, 1.448), b(-1.682)]],
     "seam_front": 38, "seam_rear": 42, "bumper_top_y": 2.57,
     "lamp": lambda w: [w.f(0.455, 0.655), w.f(0.80, 0.655), w.s(3.10, 0.660), w.s(3.02, 0.668), w.s(3.02, 0.842), w.s(3.10, 0.848), w.f(0.80, 0.850), w.f(0.455, 0.850)], "lamp_r": 0.010, "one_face": True,
+    "rounds": [(0.555, 0.752, 0.078), (0.745, 0.752, 0.078)],
     "lamp_planks": lambda w: [*escort.round_lamp(w, 0.555, 0.752, 0.078), *escort.round_lamp(w, 0.745, 0.752, 0.078),
         ([w.s(3.115, 0.690), w.s(3.045, 0.690), w.s(3.045, 0.815), w.s(3.115, 0.815)], "led_turn", 0.014)],
     "mouths": [lambda w: [(0, 0.270), w.f(0.62, 0.270), w.f(0.70, 0.315), w.f(0.64, 0.360), (0, 0.360)]],
@@ -50,7 +51,7 @@ LINES = {
     "plate_front": (0, 0.418), "plate_back": (-0.014, 0.765), "plate_lean_back": 2,
     "mirror": 1.02, "mirror_out": 0.14, "handles": [(0.20, 0.972), (-1.42, 0.978)],
     "inside": {"seat": 0.46, "high": 0.56, "bench": -1.30, "dash": (1.04, 1.01)},
-    "styles": ["cover", "ten", "blades"], "shown": (0.006, 0.006, 0.007), "sight": 1.35,
+    "rear_stuff": "smoked", "styles": ["cover", "ten", "blades"], "shown": (0.006, 0.006, 0.007), "sight": 1.35,
     "extras": [escort.gable(0.335, 0.490, 0.850, 1.045), escort.curtains((1, 2)), escort.rails([(0.345, 0.030)], "chrome", 0.010), escort.rails([(0.905, 0.016)], "chrome", 0.006), escort.aerials, escort.beacon(-0.42, 0.40)],
     "facts": lambda one: escort.flashing(escort.beacon_lamp(one, -0.42, 0.40)),
 }

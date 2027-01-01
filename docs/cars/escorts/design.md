@@ -22,3 +22,6 @@ What was wrong with the shapes before: the patrol cars carried the real letters 
 A first round of shapes, sleek and with boards of light for lamps, was dropped the same evening: it could have been from anywhere.
 
 Letters are drawn from Noto Sans Black (Open Font License). Their materials have own numbers from 48 on, in `game/car/street/escorts.json`, as with the trucks.
+
+## Approved, and into the traffic (2027-01-01)
+The owner: «Смешно да, крякалки. Норм, делаем. Можно эти же машины без полицейской аттрибутики в пул NPC отправить.» (funny, yes, quackers. Good, we do it. The same cars without the police things can go into the pool of NPCs.) So shapes, КРЯ and the drake stay, and `square.py`, `box.py` and `long_car.py` are the patrol saloon, the box and the limousine without stripe, letters, duck, lamps and beams. About a quarter of the saloons and crossovers become one of them (`KitEscort.instead_of`); a black box and the limousine are rare. They are ordinary cars: a `CarLook`, no lamps, in no convoy.

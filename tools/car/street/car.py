@@ -215,7 +215,7 @@ class Car:
         cut(bandline, p.get("band_stuff", "black"), [one for i, one in enumerate(panes) if i not in blind], hem=[0.012] + [0.010] * (len(panes) - len(blind)), cell=0.2, back="black")
         for i, one in enumerate(panes):
             if i not in blind:
-                sheet(bag, deeper(f, 0.0035), w, one, "glass", gap=0, hem=0, cell=0.16, glass=fine, fine=fine)
+                sheet(bag, deeper(f, 0.0035), w, one, p.get("pane_stuff", "glass"), gap=0, hem=0, cell=0.16, glass=fine, fine=fine)
             elif fine:  # metal where others have a window
                 sheet(bag, deeper(f, -0.005), w, one, "paint", gap=0, hem=0.008, cell=0.16)
         # Front: bumper with lamp and openings
@@ -343,15 +343,15 @@ class Car:
         line[0], line[-1, 0] = corner, 0
         return line
 
-    def _screen(self, bag, chart, outline, fine, frit, low=0.0):
+    def _screen(self, bag, chart, outline, fine, frit, low=0.0, stuff="glass"):
         """A screen: glass with a black printed rim."""
         outline = np.asarray(outline)
         if not fine:
-            sheet(bag, self.skin, chart, outline, "glass", fine=False, cell=0.14)
+            sheet(bag, self.skin, chart, outline, stuff, fine=False, cell=0.14)
             return
         clean = clear_rim(outline, frit, low)
         sheet(bag, deeper(self.skin, 0.003), chart, outline, "black", [clean], gap=0.006, hem=[0.012, 0.0], cell=0.2, turn=12)
-        sheet(bag, deeper(self.skin, 0.0035), chart, clean, "glass", gap=0, hem=0, cell=0.14, turn=10, glass=True)
+        sheet(bag, deeper(self.skin, 0.0035), chart, clean, stuff, gap=0, hem=0, cell=0.14, turn=10, glass=True)
 
     def _rear_end(self, B, S):
         p = self.p
@@ -376,7 +376,7 @@ class Car:
             rp = self.rear_pillar  # from above downwards
             foot = self._foot_of_rear(rp[-1])
             glass = [*slant.flat(roof_back[::-1]), *slant.flat(rp), *slant.flat(foot[1:])]
-            self._screen(bag, slant, glass, fine, p.get("frit", 0.035))
+            self._screen(bag, slant, glass, fine, p.get("frit", 0.035), stuff=p.get("rear_stuff", "glass"))
             lid = [*TOP.flat(foot[::-1]), *TOP.flat(self.deck_edge)]
             cut(lid, "paint", chart=TOP)
             cut([*B(*gate[:-1]), *self.up(self.deck_edge[k:]), (middle, gate[0][1])], "paint", dips)
@@ -385,7 +385,7 @@ class Car:
             outline = [*B(*gate), *self.up(roof_back), (middle, gate[0][1])]
             cut(outline, "paint", [*([] if p.get("gate_blind") else [glass]), *dips], rows=self.gate_rows)
             if not p.get("gate_blind"):
-                self._screen(bag, w, glass, fine, p.get("frit", 0.03))
+                self._screen(bag, w, glass, fine, p.get("frit", 0.03), stuff=p.get("rear_stuff", "glass"))
             elif fine:
                 sheet(bag, deeper(f, -0.006), w, glass, "paint", gap=0, hem=0.01, cell=0.16)
         for one in dips:

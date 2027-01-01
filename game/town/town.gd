@@ -67,7 +67,7 @@ func fleet(kind: String) -> KitVehicles:
 
 
 func look_of(parent: Node3D, kind: String, paint: Color, plate: float, beam_pattern: Texture2D, flash := false) -> CarLook:
-	if KitEscort.CARS.has(kind):
+	if KitEscort.CARS.has(kind) and not KitEscort.is_civil(kind):
 		return KitEscort.EscortLook.new(escort, parent, kind, plate, beam_pattern, {"flash": flash})
 	return CarLook.new(self, parent, kind, paint, plate, beam_pattern)
 
@@ -102,6 +102,8 @@ func build(progress := Callable()) -> void:
 			_rested = Time.get_ticks_msec()
 		await steps[i].call()
 	street.finish()
+	if has_escort: # the civil ones stand about on every map
+		escort.finish()
 	_progress = Callable()
 	scenery.city = null
 	_marks = null

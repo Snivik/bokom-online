@@ -26,6 +26,8 @@ OWN = {
     "beam": ((0.060, 0.062, 0.066), 0, 0.42, 0.45, None),  # the steel they ram with
     "police": ((0.008, 0.050, 0.330), 0, 0.30, 0, "number"),
     "curtain": ((0.110, 0.082, 0.048), 0, 0.85, 0, None),
+    "smoked": ((0.0022, 0.0024, 0.0028), 0, 0.04, 0, None),  # windows that nobody is to look through: number 57 in street_glass.gdshader
+    "mirror": ((0.58, 0.60, 0.63), 0, 0.10, 0.95, "head"),  # of a headlamp
 }
 assert len(st.STUFF) <= FIRST and FIRST + len(OWN) <= st.SLOTS
 _shared = st.stuff_list()
@@ -108,21 +110,21 @@ def roof_bar(y, wide=1.18):
     """Our two boards once more: a black one, and the lamps on it."""
     def put(one, bag, fine):
         top = roof_at(one, 0, y)
-        block(bag, (wide + 0.06, 0.27, 0.034), (0, y, top + 0.055), "ink", 0.012, fine=fine)
+        block(bag, (wide + 0.06, 0.27, 0.034), (0, y, top + 0.012), "ink", 0.012, fine=fine)
         for side, glass in ((-1, "blue_glass"), (1, "red_glass")):
             for k, (at, long) in enumerate(((0.195, 0.19), (0.420, 0.23))):
-                block(bag, (long, 0.24, 0.082), (side * at, y, top + 0.114), glass, 0.020, fine=fine)
+                block(bag, (long, 0.24, 0.082), (side * at, y, top + 0.070), glass, 0.020, fine=fine)
             tip = lambda p: np.stack([p[:, 0], p[:, 1] * (1 - 0.35 * (p[:, 0] * side > 0)), p[:, 2]], 1)
-            block(bag, (0.10, 0.24, 0.082), (side * (wide / 2 - 0.045), y, top + 0.114), glass, 0.020, swell=tip, fine=fine)
+            block(bag, (0.10, 0.24, 0.082), (side * (wide / 2 - 0.045), y, top + 0.070), glass, 0.020, swell=tip, fine=fine)
             if fine:
-                block(bag, (0.05, 0.16, 0.06), (side * 0.46, y, top + 0.018), "ink", 0.01)
-        block(bag, (0.17, 0.235, 0.070), (0, y, top + 0.108), "alloy_dark", 0.016, fine=fine)
+                block(bag, (0.09, 0.20, 0.05), (side * (wide / 2 - 0.07), y, roof_at(one, wide / 2 - 0.07, y) + 0.012), "ink", 0.01)  # where the roof bends away under it
+        block(bag, (0.17, 0.235, 0.070), (0, y, top + 0.064), "alloy_dark", 0.016, fine=fine)
     return put
 
 
 def bar_lamps(one, y, wide=1.18):
     top = roof_at(one, 0, y)
-    return [((side * wide * 0.27, y, top + 0.114), (wide * 0.46, 0.246, 0.086), which, 5.2) for side, which in ((-1, BLUE), (1, RED))]
+    return [((side * wide * 0.27, y, top + 0.070), (wide * 0.46, 0.246, 0.086), which, 5.2) for side, which in ((-1, BLUE), (1, RED))]
 
 
 def beacon_lamp(one, x, y):
@@ -163,9 +165,24 @@ def rails(rows, stuff="beam", far=0.030):
 # --- The face of Амбар (docs/decisions/0008): round headlamps, slats in the shape of a roof, the barn on red ---------
 
 def round_lamp(w, x, z, r, many=22):
-    """A headlamp behind the lamp glass, drawn from the front: a bright rim, the glass, and the cap over the bulb within."""
-    ring = lambda by, n: [w.f(x + by * math.cos(a), z + by * math.sin(a)) for a in np.linspace(0, math.tau, n, endpoint=False)]
-    return [(ring(r + 0.011, many), "chrome", 0.030), (ring(r, many), "led_head", 0.027), (ring(r * 0.50, 14), "bowl", 0.024), (ring(r * 0.34, 12), "led_head", 0.021)]
+    """What lights up of a round headlamp: all there is of it from afar, and the back of the housing near by. The lamp itself is made by `bulbs`."""
+    return [([w.f(x + r * math.cos(a), z + r * math.sin(a)) for a in np.linspace(0, math.tau, many, endpoint=False)], "led_head", 0.043)]
+
+
+def bulbs(rounds):
+    """Round headlamps one can look into: a bright rim, a mirror like a bowl, and before its middle the cap over the bulb. `rounds`: how far out, how high, radius."""
+    def put(one, bag, fine):
+        if not fine:
+            return
+        steps = 12 if st.EASE[0] > 1 else 24
+        for x, z, r in rounds:
+            front = min(front_at(one, x + a * r, z + b * r) for a, b in ((-1, 0), (1, 0), (0, -1), (0, 1))) - 0.007  # all of it behind the glass
+            for side in (-1, 1):
+                at = (side * x, front, z)
+                turned(bag, [(r + 0.012, -0.010), (r + 0.009, 0.001), (r + 0.003, 0.003), (r, -0.002)], "chrome", steps, at=at, axis="y")
+                turned(bag, [(r, -0.002), (r * 0.95, -0.011), (r * 0.82, -0.021), (r * 0.62, -0.029), (r * 0.40, -0.033), (r * 0.24, -0.034)], "mirror", steps, at=at, axis="y", smooth=60)
+                turned(bag, [(r * 0.24, -0.034), (r * 0.24, -0.014), (r * 0.17, -0.008), (0.0, -0.006)], ["chrome", "led_head", "led_head"], steps // 2, at=at, axis="y")
+    return put
 
 
 def roof_slats(w, half, low, high, many, slope=0.28, thick=0.014, stuff="chrome", far=0.004):
@@ -201,14 +218,14 @@ def nose_badge(z, high):
     return lambda one, bag, fine: badge(bag, front_at(one, 0, z) + 0.006, z, high) if fine else None
 
 
-def spare(z, r=0.385, wide=0.24):
+def spare(z, r=0.385, wide=0.24, duck=True):
     """The spare wheel on the back door, in a steel cover with a duck's head on it: that is who overtakes you."""
     def put(one, bag, fine):
         y = one.p["tail"]
         steps = 36 if fine and st.EASE[0] == 1 else 18 if fine else 12
         rim = [(0.0, -wide), (r * 0.80, -wide), (r * 0.93, -wide + 0.02), (r, -wide + 0.06), (r, -0.02), (r * 0.9, 0.0)]
         turned(bag, rim[::-1], "beam", steps, at=(0, y - 0.005, z), axis="y")
-        if fine:
+        if fine and duck:
             back = y - 0.005 - wide - 0.002
             size = r * 0.95
             for line, stuff in ((HEAD, "drake"), (BILL, "bill"), (RING, "ring"), (BREAST, "breast")):
@@ -246,7 +263,7 @@ def gable(half, low, eaves, ridge, slats=7, out=0.045):
 
 # --- The livery --------------------------------------------------------------------------------------
 
-def words(bag, text, high, chart, skin, at, along, up, stuff="ring", narrow=0.86, far=0.005):
+def words(bag, text, high, chart, skin, at, along, up, stuff="ring", narrow=0.86, far=0.002, on=None, close=0.055):
     """Words that lie on the metal: `at` is their middle on the chart, `along` the way one reads, `up` the way up. The letters are those of Noto Sans Black (OFL)."""
     import bpy
     made = bpy.data.curves.new("words", "FONT")
@@ -261,28 +278,78 @@ def words(bag, text, high, chart, skin, at, along, up, stuff="ring", narrow=0.86
     bpy.data.objects.remove(thing)
     p[:, 0] = (p[:, 0] - (p[:, 0].max() + p[:, 0].min()) / 2) * narrow
     p[:, 1] -= high / 2
-    for _ in range(3):  # small pieces, or they cut through the bend of the metal
-        long = max(np.linalg.norm(p[a] - p[b]) for f in faces for a, b in ((f[0], f[1]), (f[1], f[2]), (f[2], f[0])))
-        if long < 0.055:
-            break
-        new, points, mids = [], list(p), {}
-        for a, b, c in faces:
-            m = []
-            for i, j in ((a, b), (b, c), (c, a)):
-                key = (min(i, j), max(i, j))
-                if key not in mids:
-                    mids[key] = len(points)
-                    points.append((p[i] + p[j]) / 2)
-                m.append(mids[key])
-            new += [(a, m[0], m[2]), (m[0], b, m[1]), (m[2], m[1], c), tuple(m)]
-        faces, p = new, np.array(points)
+    faces, p = smaller(faces, p, close)
     flat = np.asarray(at, float) + p[:, :1] * np.asarray(along, float) + p[:, 1:] * np.asarray(up, float)
-    places = lift(deeper(skin, -far), chart, flat)
+    places = lift(deeper(skin, -0.008), chart, flat)
     light = facing(skin, places)
     a, b, c = (places[list(k)] for k in zip(*faces))
     if np.sum(np.cross(b - a, c - a) * light[[f[0] for f in faces]]) < 0:
         faces = [f[::-1] for f in faces]
+    places = laid(on, places, light, far)
     bag.add(places, light, faces, stuff)
+
+
+def smaller(faces, p, most):
+    """Triangles without an edge longer than `most`, or they would cut through the bend of the metal. Only long edges are halved."""
+    for _ in range(8):
+        points, mids, new = list(p), {}, []
+        def half(i, j):
+            if np.linalg.norm(p[i] - p[j]) <= most:
+                return None
+            key = (min(i, j), max(i, j))
+            if key not in mids:
+                mids[key] = len(points)
+                points.append((p[i] + p[j]) / 2)
+            return mids[key]
+        for f in faces:
+            m = [half(f[k], f[(k + 1) % 3]) for k in range(3)]
+            cut = sum(one is not None for one in m)
+            if cut == 0:
+                new.append(tuple(f))
+            elif cut == 3:
+                new += [(f[0], m[0], m[2]), (m[0], f[1], m[1]), (m[2], m[1], f[2]), tuple(m)]
+            else:
+                k = next(k for k in range(3) if m[k] is not None and (cut == 1 or m[(k + 1) % 3] is not None))
+                a, b, c = f[k], f[(k + 1) % 3], f[(k + 2) % 3]
+                if cut == 1:
+                    new += [(a, m[k], c), (m[k], b, c)]
+                else:
+                    new += [(m[k], b, m[(k + 1) % 3]), (a, m[k], m[(k + 1) % 3]), (a, m[(k + 1) % 3], c)]
+        faces, p = new, np.array(points)
+        if not mids:
+            break
+    return faces, p
+
+
+def laid(on, places, light, far):
+    """These places moved on to what has been built so far, `far` above it: on the triangles themselves and not on the smooth surface that they stand for,
+    or paint would float in one place and sink in another. `on` is a Bag, or None."""
+    whole = on.whole() if on else None
+    if whole is None:
+        return places
+    way = np.zeros(3)
+    k = int(np.argmax(np.abs(light.mean(0))))
+    way[k] = np.sign(light.mean(0)[k])
+    i, j = [n for n in range(3) if n != k]
+    at, normal, faces = whole[:3]
+    tri = at[faces]
+    low, high = places.min(0) - 0.01, places.max(0) + 0.01
+    near = np.all((tri.max(1) >= low) & (tri.min(1) <= high), 1) & (normal[faces].mean(1) @ way > 0.3)
+    tri = tri[near]
+    out = places.copy()
+    for n, q in enumerate(places):
+        a, b, c = tri[:, 0], tri[:, 1], tri[:, 2]
+        det = (b[:, i] - a[:, i]) * (c[:, j] - a[:, j]) - (c[:, i] - a[:, i]) * (b[:, j] - a[:, j])
+        det = np.where(np.abs(det) < 1e-12, np.inf, det)
+        u = ((q[i] - a[:, i]) * (c[:, j] - a[:, j]) - (c[:, i] - a[:, i]) * (q[j] - a[:, j])) / det
+        v = ((b[:, i] - a[:, i]) * (q[j] - a[:, j]) - (q[i] - a[:, i]) * (b[:, j] - a[:, j])) / det
+        hit = (u >= -1e-6) & (v >= -1e-6) & (u + v <= 1 + 1e-6) & np.isfinite(det)
+        if hit.any():
+            deep = a[hit, k] + u[hit] * (b[hit, k] - a[hit, k]) + v[hit] * (c[hit, k] - a[hit, k])
+            deep = deep[np.abs(deep - q[k]) < 0.025]  # the sheet itself, and not what lies within the car
+            if len(deep):
+                out[n, k] = (deep * way[k]).max() * way[k]
+    return out + light * far
 
 
 def patch(bag, one, chart, line, stuff, far=0.003, close=0.3):
@@ -301,39 +368,52 @@ def drake(bag, one, chart, at, high, along, eye=True):
     for line, stuff in ((HEAD, "drake"), (BILL, "bill"), (RING, "ring"), (BREAST, "breast")):
         patch(bag, one, chart, place(line), stuff, 0.009, 0.06)
     if eye:
-        t = np.linspace(0, math.tau, 10, endpoint=False)
-        patch(bag, one, chart, [(at[0] + (0.13 + 0.05 * math.cos(a)) * high * along, at[1] + (0.70 + 0.05 * math.sin(a)) * high) for a in t], "ring", 0.012, 0.06)
+        drake_eye(bag, one, chart, at, high, along)
 
 
-def livery(strip, to, name, bonnet, tail, emblem=0.15):
+def drake_eye(bag, one, chart, at, high, along):
+    t = np.linspace(0, math.tau, 10, endpoint=False)
+    patch(bag, one, chart, [(at[0] + (0.13 + 0.05 * math.cos(a)) * high * along, at[1] + (0.70 + 0.05 * math.sin(a)) * high) for a in t], "ring", 0.012, 0.06)
+
+
+def livery(strip, to, name, bonnet, tail, emblem=0.15, big=0.48):
     """White with a blue board along the doors and three blue letters, as everybody here knows it, only that it says КРЯ and carries a duck. Under the blue runs a
-    thin one in orange. `strip` from which height to which, `to` how far back, `name` where the middle of the letters is, `bonnet` and `tail` where else they stand."""
+    thin one in orange. `strip` from which height to which, `to` how far back, `name` where the middle of the letters is, `bonnet` and `tail` where else they stand,
+    `big` how long they are on the bonnet: one sees them from ahead and flat, so they are drawn long, like words on a road."""
     def put(one, bag, fine):
-        w, half = one.wrap, Bag()
+        w, half, metal = one.wrap, Bag(), bag if fine else None
+        def layer(far, draw):
+            fresh = Bag()
+            draw(fresh)
+            for places, light, faces, kinds, extra in fresh.lists["body"]:
+                half.lists["body"].append((laid(metal, places, light, far), light, faces, kinds, extra))
         doors = [q[0][0] for q in (one.p["door_front"], one.p["door_mid"])]
         low, up = strip
         stops = [doors[0], doors[1], to]
         for a, b in zip(stops[:-1], stops[1:]):
             a, b = a - 0.012, b + 0.012
             for lo, hi, stuff in ((low, up, "police"), (low - 0.045, low - 0.018, "bill")):
-                patch(half, one, w, [w.s(a, lo), w.s(b, lo), w.s(b, hi), w.s(a, hi)], stuff, 0.005)
+                line = [w.s(a, lo), w.s(b, lo), w.s(b, hi), w.s(a, hi)]
+                layer(0.0015, lambda to_: patch(to_, one, w, line, stuff, 0.005, 0.07 if fine else 0.3))
         if fine:  # the duck in a white field on the front door
             at = (doors[0] + doors[1]) / 2 - 0.01
             z, r = (low + up) / 2, emblem
             t = np.linspace(0, math.tau, 28, endpoint=False)
-            patch(half, one, w, [w.s(at + r * math.cos(a), z + r * math.sin(a)) for a in t], "ring", 0.0055, 0.06)
-            drake(half, one, w, w.s(at + 0.03, z - r * 0.38), r * 1.12, -1)
+            layer(0.0030, lambda to_: patch(to_, one, w, [w.s(at + r * math.cos(a), z + r * math.sin(a)) for a in t], "ring", 0.0055, 0.06))
+            layer(0.0045, lambda to_: drake(to_, one, w, w.s(at + 0.03, z - r * 0.38), r * 1.12, -1, eye=False))
+            layer(0.0060, lambda to_: drake_eye(to_, one, w, w.s(at + 0.03, z - r * 0.38), r * 1.12, -1))
         bag.take(half.mirror())
         if not fine:
             return
         middle, high = w.s(name, (low + up) / 2), (up - low) * 0.74
-        words(bag, "КРЯ", high, w, one.skin, middle, (-1, 0), (0, 1), narrow=1.0)  # on the right one reads towards the nose
-        left = Bag()
-        words(left, "КРЯ", high, w, one.skin, middle, (1, 0), (0, 1), narrow=1.0)
-        bag.take(left, turn=np.diag([-1.0, 1.0, 1.0]))
-        words(bag, "КРЯ", 0.22, car.TOP, one.skin, (0, bonnet), (-1, 0), (0, -1), "police", 1.0, far=0.008)
+        right, left = Bag(), Bag()
+        words(right, "КРЯ", high, w, one.skin, middle, (-1, 0), (0, 1), narrow=1.0, far=0.003, on=metal)  # on the right one reads towards the nose
+        words(left, "КРЯ", high, w, one.skin, middle, (1, 0), (0, 1), narrow=1.0, far=0.003, on=metal)
+        words(right, "КРЯ", big, car.TOP, one.skin, (0, bonnet), (-1, 0), (0, -1), "police", 1.0, on=metal, close=0.10)
         if tail:
-            words(bag, "КРЯ", 0.10, w, one.skin, (w.ends[4], tail), (-1, 0), (0, 1), "ring", 1.0, far=0.008)
+            words(right, "КРЯ", 0.10, w, one.skin, (w.ends[4], tail), (-1, 0), (0, 1), "ring", 1.0, on=metal)
+        bag.take(right)
+        bag.take(left, turn=np.diag([-1.0, 1.0, 1.0]))
     return put
 
 
@@ -345,7 +425,7 @@ def write_stuff(folder):
 # --- What a limousine shows off with -----------------------------------------------------------------
 
 def curtains(panes):
-    """Pleats behind these windows, drawn half."""
+    """Pleats behind these windows, drawn half, and darkness behind them."""
     def put(one, bag, fine):
         if not fine:
             return
@@ -353,6 +433,7 @@ def curtains(panes):
         for i in panes:
             line = np.asarray(st.inset(soft([w.s(*q) for q in one.p["panes"][i]], 0.02), 0.004))
             low, high = line[:, 0].min(), line[:, 0].max()
+            sheet(half, deeper(one.skin, 0.055), w, line, "dark", gap=0, hem=0, cell=0.5, turn=40, sag=0.02)
             many = 1 if st.EASE[0] > 1 else max(int((high - low) * 0.5 / 0.045), 2)
             for a, b in ((low, low + (high - low) * 0.27), (high - (high - low) * 0.27, high)):
                 edges = np.linspace(a, b, many + 1)
@@ -376,6 +457,8 @@ def aerials(one, bag, fine):
 
 def main(name, lines):
     """As car.main, and the table of the materials that only these cars have."""
+    if "rounds" in lines:
+        lines = lines | {"extras": [*lines.get("extras", ()), bulbs(lines["rounds"])]}
     car.main(name, lines)
     folder = car.kit_arguments(os.path.join("game/car/street", name))
     if "draft" not in folder:

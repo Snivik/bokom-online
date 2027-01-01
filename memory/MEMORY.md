@@ -23,3 +23,4 @@ One line per memory. Details are in the linked file.
 - [Free roam](free-roam.md): one world of all maps, a world map as in GTA, and races gathered at the roadside; built in the night to 2027-01-01, "Works amazing"; they want driving harder, not easier, and nothing to play in the menu but free roam
 - [Race bots](race-bots.md): the player in an eternal fight, bots that are better the further behind they are, and recover like people; the owner's words of 2027-01-01
 - [Who commits](who-commits.md): only GitHub's hidden address may be in pushed commits; the Linux computer is set up with a private one
+- [Motorcades](motorcades.md): what the owner wants of them, in their words: guard, quack, squeeze, ram, domestic feel, nothing copied

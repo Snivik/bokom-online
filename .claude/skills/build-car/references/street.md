@@ -51,3 +51,6 @@ About 31,000 to 37,000 triangles near by, a third of them picks that are dropped
 - **Light between body and window**: there must be something dark behind every gap and a lining under the roof.
 - A ragged line in the paint is a hard corner in the surface, and no finer mesh cures it. Print how the metal faces every centimetre across it (`facing(car.skin, ...)`) and look for the jump. Ours was the flat floor of the cabin within reach of the fillet at the doors; a wider fillet made it worse.
 - `TELLS=1` before the command says which sheets eat the triangles.
+
+## Options added for the motorcade's cars
+`tools/car/street/car.py` takes `more_doors` (a long car), `slant_start`, `sight` (how far the camera stands), `facts` (a function that adds to facts.json), `one_face` (no picks) and `turn` (larger means fewer triangles). Materials that only one family needs go in a table of their own, as `escort.py` does from number 48 on, not into the shared one. `CPU=1` renders on the processor when the graphics card is busy.

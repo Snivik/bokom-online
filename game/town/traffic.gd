@@ -201,7 +201,7 @@ func setup(on: TownPlan, count := 9, eye := Vector2.ZERO, dice := 5, groups := 1
 			car.highway = i >= count
 			car.cruise = 11.0 + (i * 5 % 9) * 0.75
 			var kinds: Array = plan.map.data.get("traffic", KINDS)
-			dress_car(car, kinds[i % kinds.size()])
+			dress_car(car, KitEscort.instead_of(kinds[i % kinds.size()], i))
 			cars.append(car)
 		var here: Array[Convoy] = []
 		for i in told.get("groups", []).size():

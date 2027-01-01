@@ -885,9 +885,9 @@ def paints_for(colour=(0.05, 0.10, 0.20), clay=False):
     for name, (tone, own, rough, metal, shines) in STUFF.items():
         tone = np.array(tone) * (np.array(colour) if own else 1)
         made = kit.paint(name, (0.35, 0.35, 0.35) if clay and name != "glass" else tone, 0.45 if clay else rough, 0 if clay else metal, 1.0 if own and not clay else 0.0, both=True)
-        if name in ("glass", "clear", "red") and not clay:
+        if name in ("glass", "clear", "red", "smoked") and not clay:
             main = made.node_tree.nodes["Principled BSDF"]
-            main.inputs["Alpha"].default_value = {"glass": 0.72, "clear": 0.16, "red": 0.45}[name]
+            main.inputs["Alpha"].default_value = {"glass": 0.72, "clear": 0.16, "red": 0.45, "smoked": 0.95}[name]
         if shines and not clay:
             main = made.node_tree.nodes["Principled BSDF"]
             main.inputs["Emission Color"].default_value = (*{"head": (1, 1, 1), "side": (1, 1, 1), "tail": (1, 0.02, 0.01), "brake": (1, 0.02, 0.01), "turn": (1, 0.4, 0.05)}.get(shines, (0, 0, 0)), 1)

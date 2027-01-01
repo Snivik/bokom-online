@@ -36,6 +36,7 @@ LINES = {
     "panes": [[b(0.765), (0.705, 1.560), (0.625, 1.674), (0.44, 1.698), (-0.040, 1.706), b(-0.045)], [b(-0.165), (-0.162, 1.708), (-0.60, 1.712), (-0.985, 1.712), b(-0.995)], [b(-1.120), (-1.112, 1.712), (-1.990, 1.696), b(-2.020)]],
     "seam_front": 40, "seam_rear": 40, "bumper_top_y": 1.76,
     "lamp": lambda w: [w.f(0.545, 0.940), w.f(0.80, 0.940), w.f(0.855, 0.945), w.f(0.855, 1.160), w.f(0.80, 1.165), w.f(0.545, 1.165)], "lamp_r": 0.030, "one_face": True,
+    "rounds": [(0.690, 1.055, 0.094)],
     "lamp_planks": lambda w: [*escort.round_lamp(w, 0.690, 1.055, 0.094), ([w.f(0.565, 0.950), w.f(0.840, 0.952), w.f(0.840, 0.968), w.f(0.565, 0.966)], "led_turn", 0.014)],
     "mouths": [lambda w: [(0, 0.900), w.f(0.510, 0.900), w.f(0.510, 1.165), (0, 1.165)], lambda w: [(0, 0.470), w.f(0.60, 0.470), w.f(0.64, 0.510), w.f(0.64, 0.590), (0, 0.590)]],
     "slats": lambda w: escort.roof_slats(w, 0.510, 0.900, 1.165, 7, 0.30, 0.016, "alloy_dark", 0.004),
@@ -47,7 +48,7 @@ LINES = {
     "plate_front": (0, 0.695), "plate_back": (0.010, 0.520), "plate_lean_back": 2, "cladding": 0.055,
     "mirror": 0.72, "mirror_out": 0.165, "handles": [(0.04, 1.185), (-0.84, 1.190)],
     "inside": {"seat": 0.14, "high": 0.86, "bench": -0.78, "dash": (0.66, 1.22)},
-    "styles": ["steel", "five", "blades"], "dark": ["steel", "five"], "shown": (0.006, 0.006, 0.007), "sight": 1.08,
+    "pane_stuff": "smoked", "rear_stuff": "smoked", "styles": ["steel", "five", "blades"], "dark": ["steel", "five"], "shown": (0.006, 0.006, 0.007), "sight": 1.08,
     "extras": [escort.beams([(0.830, 1.16, 0.100), (0.560, 1.40, 0.130)], (0.43, 0.42, 0.90)), escort.rails([(0.790, 0.110), (0.610, 0.075)]), escort.nose_badge(1.035, 0.110), escort.spare(1.03), escort.beacon(-0.40, 0.20)],
     "facts": lambda one: escort.flashing(escort.beacon_lamp(one, -0.40, 0.20), *escort.hidden_lamps(one, 0.27, 0.930)),
 }

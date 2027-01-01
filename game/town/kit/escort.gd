@@ -26,6 +26,11 @@ const CARS := {
 	"escort_van": {"model": "minivan", "paints": [BLACK]},
 	"low_coupe": {"model": "saloon", "paints": [Color(0.200, 0.006, 0.010), Color(0.085, 0.089, 0.096), Color(0.68, 0.43, 0.010)]},
 	"estate_dark": {"model": "crossover", "paints": [Color(0.030, 0.033, 0.038), Color(0.008, 0.016, 0.045), Color(0.012, 0.024, 0.018)]},
+	# The same cars without anything of the police, for the ordinary traffic: see `instead_of`.
+	"square": {"model": "square", "paints": StreetCars.COLOURS, "civil": true},
+	"box": {"model": "box", "paints": StreetCars.COLOURS, "civil": true},
+	"black_box": {"model": "box", "paints": [BLACK], "civil": true},
+	"long_car": {"model": "long_car", "paints": [BLACK], "civil": true},
 }
 const INDOORS := ["curtain"] # of the own materials, those that no dirt lies on
 
@@ -43,6 +48,26 @@ var _flash: ShaderMaterial
 ## Size, lamps and wheels; empty for cars of others.
 static func about(kind: String) -> Dictionary:
 	return StreetCars.facts(CARS[kind].model) if CARS.has(kind) else {}
+
+
+## Is this one of the cars that only look like a motorcade's? They drive and stand about like any other.
+static func is_civil(kind: String) -> bool:
+	return CARS.has(kind) and CARS[kind].get("civil", false)
+
+
+## Some of the ordinary cars are ours. `number` is that of a car in the traffic, or any number for a parked one; the same number always
+## gives the same car, so all who play together see the same. A quarter of the saloons and crossovers, and very rarely a black one.
+static func instead_of(kind: String, number: int) -> String:
+	var one := posmod(number * 29 + 3, 160) # in the traffic: one black box, and a limousine that is only out on big roads
+	if kind in ["electrobus", "skip_lorry", "truck"]:
+		return kind
+	if one == 0:
+		return "long_car"
+	if one == 1:
+		return "black_box"
+	if one > 42 or not kind in ["saloon", "crossover"]:
+		return kind
+	return "square" if kind == "saloon" else "box"
 
 
 ## Like parked(), but the front looks along the place's +Z, as with the other kits of this map.
@@ -204,6 +229,23 @@ class EscortLook:
 		beam.distance_fade_length = 40.0
 		beam.distance_fade_shadow = 38.0
 		node.add_child(beam)
+
+
+	## They brake right before your nose, and that is when you have to see them: so their red light goes down on to the road and your bonnet,
+	## and not through your windscreen.
+	func _light_tail(about: Dictionary) -> void:
+		var back := SpotLight3D.new()
+		back.spot_range = 8.0
+		back.spot_attenuation = 1.6
+		back.spot_angle = 62.0
+		back.spot_angle_attenuation = 1.0
+		back.rotation = Vector3(-1.05, PI, 0)
+		back.position = Vector3(0, about.tail.y, about.tail.z + 0.25)
+		back.light_color = Color(1.0, 0.05, 0.02)
+		back.light_cull_mask = 1
+		back.light_volumetric_fog_energy = 0.25
+		_tail = back
+		node.add_child(back)
 
 
 # --- How they look --------------------------------------------------------------------
