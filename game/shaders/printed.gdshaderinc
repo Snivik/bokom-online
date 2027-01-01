@@ -1,0 +1,38 @@
+// What the light lorries have more than other street cars: the print of a firm, words that a finger left in the dirt, and amber lamps on a roof.
+// The picture is game/car/street/saiga.png, made by tools/car/street/saiga/livery.py. Each firm has a row of it, and clear is where nothing is
+// printed. A corner's UV2 is its place in the first row; below all rows are strips that belong to one kind of body, whatever the firm.
+
+uniform sampler2D prints : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform vec4 grounds[16]; // colour of the body under each print. Last: 1 if the picture is a finger's, and the body has the cab's paint
+uniform float row_high = 0.1;
+uniform float strips = 0.9; // where they begin
+// Numbers in the table, as in tools/car/street/saiga.py.
+const int CANVAS = 36;
+const int PANEL = 37;
+const int DOME = 41;
+
+// The whole part of `which` is the row. Gives back how much of the dirt a finger has wiped off here.
+float print_on(int stuff, vec2 at, float which, vec3 paint, inout vec3 base) {
+	if (stuff != CANVAS && stuff != PANEL) return 0.0;
+	int row = int(which);
+	bool strip = at.y > strips - 0.0005;
+	vec4 ink = texture(prints, strip ? at : at + vec2(0.0, float(row) * row_high));
+	bool finger = !strip && grounds[row].w > 0.5;
+	base = strip || finger ? paint : grounds[row].rgb;
+	if (finger) return ink.a;
+	base = mix(base, ink.rgb * 0.8, ink.a);
+	return 0.0;
+}
+
+// Nobody writes on a clean car.
+float grime(float film, float which, vec3 normal, float big, float fine, float outside) {
+	if (grounds[int(which)].w < 0.5) return film;
+	float back = smoothstep(0.35, 0.95, normal.z);
+	float side = (1.0 - abs(normal.y)) * (1.0 - smoothstep(0.2, 0.6, -normal.z));
+	return max(film, outside * min((back * 0.55 + side * 0.40) * (0.65 + 0.50 * big + 0.20 * fine), 0.92));
+}
+
+vec3 beacon(int stuff, float x, float engine) {
+	if (stuff != DOME || engine < 0.5) return vec3(0.0);
+	return vec3(1.0, 0.45, 0.06) * 7.0 * step(fract(TIME * 1.3 + step(0.0, x) * 0.5), 0.42);
+}

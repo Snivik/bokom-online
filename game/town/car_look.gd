@@ -288,7 +288,7 @@ func _flashing(town: Town, lamps: Array) -> void:
 	_flash = Node3D.new()
 	_beat = node.get_index() * 0.37 # each keeps its own time
 	node.add_child(_flash)
-	town.halo(lamps.map(func(at: Vector3) -> Transform3D: return Transform3D(Basis.IDENTITY, at)), Color(1.0, 0.45, 0.06), 3.0, 1.8, _flash)
+	town.halo(lamps.map(func(at: Variant) -> Transform3D: return Transform3D(Basis.IDENTITY, Vector3(at[0], at[1], at[2]))), Color(1.0, 0.45, 0.06), 3.0, 1.8, _flash)
 	var light := OmniLight3D.new()
 	light.position = Vector3(0, 3.7, -2.0)
 	light.light_color = Color(1.0, 0.50, 0.08)

@@ -683,7 +683,8 @@ func _parked_cars() -> void:
 			return
 		var snow := rng.randf_range(0.55, 1.0) if rng.randf() < 0.8 else 0.0 # the others were cleared today
 		var place := _beside(road.track, u, side * (road.half + 4.35), 0.05, rng.randf_range(-0.05, 0.05) + (PI if side < 0 else 0.0))
-		town.street.parked(kinds[rng.randi() % kinds.size()], place, {"seed": rng.randi(), "snow": snow}))
+		var kind: String = kinds[rng.randi() % kinds.size()]
+		town.fleet(kind).parked(kind, place, {"seed": rng.randi(), "snow": snow}))
 
 
 func _garlands() -> void:

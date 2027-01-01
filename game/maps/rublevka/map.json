@@ -82,7 +82,17 @@
 		"crossover",
 		"minivan",
 		"crossover",
-		"saloon"
+		"saloon",
+		"crossover",
+		"saiga_tow",
+		"saloon",
+		"saiga",
+		"crossover",
+		"taxi",
+		"saloon",
+		"crossover",
+		"saloon",
+		"minivan"
 	],
 	"tour": [
 		[
