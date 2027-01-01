@@ -17,7 +17,11 @@ run() { # name, then the command
 }
 pids=""
 run bokom node --test reference/bokom/car-model.test.mjs & pids="$pids $!"
-run model "$GODOT" --headless --path game -s res://tests/car_model_test.gd & pids="$pids $!"
+for car in 2105 ore ore9; do
+	run "model-$car" "$GODOT" --headless --path game -s res://tests/car_model_test.gd -- "$car" & pids="$pids $!"
+	run "apart-$car" "$GODOT" --headless --path game -s res://tests/apart_test.gd -- "$car" & pids="$pids $!"
+done
+run whip "$GODOT" --headless --path game -s res://tests/whip_test.gd & pids="$pids $!"
 run glass "$GODOT" --headless --path game -s res://tests/glass_test.gd & pids="$pids $!"
 run marks "$GODOT" --headless --path game -s res://tests/road_marks_test.gd & pids="$pids $!"
 run threads "$GODOT" --headless --path game -s res://tests/threads_test.gd & pids="$pids $!"
@@ -29,12 +33,19 @@ for part in pace eyes lamps recorder; do
 	run "even-$part" "$GODOT" --headless --path game -s res://tests/even_test.gd -- "$part" & pids="$pids $!"
 done
 run music-text "$GODOT" --headless --path game -s res://tests/music_test.gd -- text & pids="$pids $!"
-run controls "$GODOT" --headless --fixed-fps 60 --path game -s res://tests/controls_test.gd & pids="$pids $!"
+( # one after the other: they write to the same file
+	run controls "$GODOT" --headless --fixed-fps 60 --path game -s res://tests/controls_test.gd; one=$?
+	run controls-ore "$GODOT" --headless --fixed-fps 60 --path game -s res://tests/controls_test.gd -- --car=ore && exit "$one"
+) & pids="$pids $!"
+for car in ore ore9; do
+	run "cabin-$car" "$GODOT" --headless --fixed-fps 60 --path game -s res://tests/cabin_test.gd -- "$car" & pids="$pids $!"
+done
 for part in roads slides keen crashes rivals; do
 	run "$part" "$GODOT" --headless --path game -s res://tests/drive_test.gd -- "$part" & pids="$pids $!"
 done
 for part in nose drag tail others seen; do
 	run "bank-$part" "$GODOT" --headless --path game -s res://tests/snowbank_test.gd -- "$part" & pids="$pids $!"
+	[ "$part" = seen ] || run "bank-$part-ore" "$GODOT" --headless --path game -s res://tests/snowbank_test.gd -- "$part" ore & pids="$pids $!"
 done
 for part in maps drive; do
 	run "snow-$part" "$GODOT" --headless --path game -s res://tests/snow_test.gd -- "$part" & pids="$pids $!"
@@ -44,6 +55,10 @@ for map in game/maps/*/; do
 	for part in rounds streets "gaps rivals"; do
 		run "ploughs-$map-${part%% *}" "$GODOT" --headless --path game -s res://tests/plough_test.gd -- "$map" $part & pids="$pids $!"
 	done
+	for part in map exits; do
+		run "world-$map-$part" "$GODOT" --headless --path game -s res://tests/world_test.gd -- "$part" "$map" & pids="$pids $!"
+	done
+	run "meets-$map" "$GODOT" --headless --path game -s res://tests/meets_test.gd -- places "$map" & pids="$pids $!"
 	run "traffic-$map" "$GODOT" --headless --path game -s res://tests/traffic_test.gd -- "$map" & pids="$pids $!"
 	run "racers-$map" "$GODOT" --headless --path game -s res://tests/racers_test.gd -- roam "$map" & pids="$pids $!"
 	run "ride-$map" "$GODOT" --headless --path game -s res://tests/ride_test.gd -- "$map" & pids="$pids $!"
@@ -62,10 +77,21 @@ done
 for part in race rally drift menu; do
 	run "$part" "$GODOT" --headless --path game -s res://tests/events_test.gd -- "$part" & pids="$pids $!"
 done
-for part in rules chases meet game; do
+for car in 2105 ore ore9; do
+	for how in good average; do
+		run "chases-$car-$how" "$GODOT" --headless --path game -s res://tests/racers_test.gd -- chases "$car" "$how" & pids="$pids $!"
+	done
+done
+for part in rules meet game; do
 	run "racers-$part" "$GODOT" --headless --path game -s res://tests/racers_test.gd -- "$part" & pids="$pids $!"
 done
+for part in waits race crossing; do
+	run "meets-$part" "$GODOT" --headless --path game -s res://tests/meets_test.gd -- "$part" & pids="$pids $!"
+done
+run world-layout "$GODOT" --headless --path game -s res://tests/world_test.gd -- layout & pids="$pids $!"
 run lobby node --test lobby/lobby.test.mjs & pids="$pids $!"
+run car-tools node --test tools/car/car.test.mjs & pids="$pids $!"
+if command -v ffmpeg >/dev/null; then run film-tools node --test tools/film/film.test.mjs & pids="$pids $!"; fi
 run maps tools/map/same.sh & pids="$pids $!"
 for part in wire guess hits; do
 	run "net-$part" "$GODOT" --headless --path game -s res://tests/net_test.gd -- "$part" & pids="$pids $!"
@@ -78,8 +104,12 @@ for part in traffic long; do
 	run "$part" "$GODOT" --headless --path game -s res://tests/drive_test.gd -- "$part" & pids="$pids $!"
 done
 run snow-state "$GODOT" --headless --path game -s res://tests/snow_test.gd -- state & pids="$pids $!"
-for part in host snow game web; do
+for part in host travel snow game web; do
 	run "net-$part" "$GODOT" --headless --path game -s res://tests/net_test.gd -- "$part" & pids="$pids $!"
+done
+run meets-game "$GODOT" --headless --path game -s res://tests/meets_test.gd -- game & pids="$pids $!"
+for part in flight server "arrive cats rublevka" "arrive estate cats"; do
+	run "world-${part%% *}" "$GODOT" --headless --path game -s res://tests/world_test.gd -- $part & pids="$pids $!"
 done
 run racers-net "$GODOT" --headless --path game -s res://tests/racers_test.gd -- net & pids="$pids $!"
 for part in game radio stereo; do

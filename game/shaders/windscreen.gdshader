@@ -24,6 +24,7 @@ uniform vec2 wetting = vec2(-99.0, 0.0); // last splash of water: when, and how 
 uniform vec2 pivot_a = vec2(-0.52, -0.02);
 uniform vec2 pivot_b = vec2(0.08, -0.02);
 uniform float blade = 0.60;
+uniform float sweep_to = 1.66; // angle at which the blades turn back
 uniform vec2 glass_half = vec2(0.72, 0.86); // half width at the base, height
 uniform float glass_taper = 0.135;
 // The tiles of this window, row by row from the bottom left; see glass_pane.gd.
@@ -45,7 +46,6 @@ uniform vec3 lamp_colour[16];
 uniform int lamp_count = 0;
 
 const float SWEEP_FROM = 0.07;
-const float SWEEP_TO = 1.66;
 const float RHYTHM = 2.3; // seconds in which drops and scraped ice come back
 
 float hash(vec2 p) {
@@ -58,7 +58,7 @@ float hash(vec2 p) {
 vec4 wiped_at(vec2 p, vec2 pivot) {
 	vec2 q = p - pivot;
 	float r = length(q);
-	float a = (atan(q.y, q.x) - SWEEP_FROM) / (SWEEP_TO - SWEEP_FROM);
+	float a = (atan(q.y, q.x) - SWEEP_FROM) / (sweep_to - SWEEP_FROM);
 	if (r < 0.10 || r > blade || a < 0.0 || a > 1.0) return vec4(-999.0, -999.0, 0.0, 0.0);
 	int i = int(a * 127.0);
 	return vec4(mix(crossed[i], crossed[min(i + 1, 127)], fract(a * 127.0)), 1.0, a * 127.0);

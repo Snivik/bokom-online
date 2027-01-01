@@ -9,8 +9,13 @@ const BELIEVED := 0.7 # seconds in which their word about a hit must arrive
 
 var id := 0
 var name := ""
-var kind := "2105"
+var kind := "2105": # of CarKit.DRIVEN
+	set(now):
+		kind = now
+		car.becomes(CarKit.numbers(kind))
 var paint := 0
+var bot := false # the server drives it, in a race, see Race
+var toy := "" # on their mirror, one of Trinkets.TOYS
 var car: FreeCar
 var guess := Guess.new()
 var _put := Vector2.ZERO # where the last step left the car
@@ -31,6 +36,13 @@ func _init(plan: TownPlan, who: int) -> void:
 
 func is_here() -> bool:
 	return guess.last != null
+
+
+## Too far away for news. It comes back with the next.
+func lose() -> void:
+	guess = Guess.new()
+	car.place(Vector2(1e5, 1e5), Vector2.UP)
+	_keep()
 
 
 func news(s: Wire.State, now: float) -> void:
@@ -95,7 +107,7 @@ func dealt() -> Array:
 func hit_me(impulse: Vector2, spin: float, me: FreeCar) -> void:
 	if not is_here() or me.at().distance_to(car.at()) > NEAR or absf(me.high - car.high) > 2.5:
 		return
-	impulse = impulse.limit_length(FreeCar.MASS * 40.0)
+	impulse = impulse.limit_length(car.MASS * 40.0)
 	var hard := impulse.length()
 	if hard < WORTH:
 		return
@@ -107,7 +119,7 @@ func hit_me(impulse: Vector2, spin: float, me: FreeCar) -> void:
 	impulse *= rest
 	spin = clampf(spin * rest, -hard * 2.0, hard * 2.0)
 	me.shove(impulse, Vector2(impulse.y, -impulse.x) * spin / impulse.length_squared())
-	me.struck(impulse.length() / FreeCar.MASS)
+	me.struck(impulse.length() / me.MASS)
 
 
 ## My own car, as the others need to know it.

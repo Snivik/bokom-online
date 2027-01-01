@@ -101,6 +101,7 @@ func _lamps() -> void:
 	var game := await open_game("rublevka")
 	game.set_process(false)
 	game.play("roam")
+	game.leave_online() # so that the traffic is worked out here, step by step
 	var traffic: Traffic = game.traffic
 	_drive_past(game)
 	var one: Traffic.Car

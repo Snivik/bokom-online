@@ -9,9 +9,10 @@ extends Rival
 ## network, so add new ones at the end.
 ##   bends: share of the possible speed they take bends with      top: metres per second they dare
 ##   slips: how often a bend goes a bit wrong for them, 0 to 1    roams: how fast they go when nobody chases them, of all that
+##   plate: from 1 on one of their own, see plate.gdshader
 const CAST := [
 	{"name": "Михалыч", "car": "uaz469", "paint": Color.BLACK, "bends": 0.88, "top": 35.0, "slips": 0.10, "roams": 0.80, "horn": 0.84},
-	{"name": "Лёха", "car": "2101", "paint": Color(0.62, 0.36, 0.045), "bends": 0.965, "top": 42.0, "slips": 0.70, "roams": 0.90, "horn": 1.12},
+	{"name": "Лёха", "car": "ore", "paint": Color.BLACK, "bends": 0.965, "top": 42.0, "slips": 0.70, "roams": 0.90, "horn": 1.12, "plate": 1.0},
 	{"name": "Витёк", "car": "2105", "paint": Color(0.018, 0.032, 0.095), "bends": 0.90, "top": 38.0, "slips": 0.25, "roams": 0.80, "horn": 1.0},
 	{"name": "Толян", "car": "2105", "paint": Color(0.34, 0.022, 0.012), "bends": 0.92, "top": 42.0, "slips": 0.30, "roams": 0.82, "horn": 0.94},
 	{"name": "Серёга", "car": "2108", "paint": Color.BLACK, "bends": 0.94, "top": 41.0, "slips": 0.12, "roams": 0.84, "horn": 1.05},
@@ -22,6 +23,14 @@ const KEEPS := 200.0 # metres ahead that stay as they are then
 const BEHIND := 300.0 # and so many behind it, to see where a chaser is
 const LEG := 700.0 # metres that it plans on
 const WORK := 120 # of LineMaker, in each tick
+# While it hunts somebody it drives where they drove: that way is there for sure, whatever they think of.
+const TRAIL := 2.5 # metres between two places of theirs that it remembers
+const NEAR_TRAIL := 14.0 # metres from which it joins their trail where they were last
+const BEYOND := 260.0 # metres of road ahead of them that it expects them to take
+const THINKS := 0.2 # seconds between two looks at where they are
+const TOP_HUNTING := 42.0 # metres per second
+const DIGS := 2.5 # seconds that it tries to get out of the snow, before it does what R does for a person
+const CORNERS := 75.0 # metres before a junction in which it waits to see where they go
 const ACROSS := 2.4 # metres per second that it moves sideways round others
 const ROOM := 1.35 # metres from the middle of the car to the snow when it goes round somebody
 const HALF := 0.1 # share of the oncoming half that its line may use
@@ -38,6 +47,7 @@ var seen := false # may somebody be looking?
 var gone := false # it got stuck where nobody looks, and is better off somewhere else
 var mate: Racer # the one that it is out with, and tries to pass
 var chased := false # these are set by Racers
+var prey: FreeCar # whom it hunts
 var hurries := false
 var pressed := 0.0 # how close somebody is on its tail, 0 to 1
 var rests := 0.0 # seconds until it wants to be chased again
@@ -45,6 +55,16 @@ var hard := 0.0 # and how much harder it tries because they have beaten it, 0 to
 var snow: Snow
 var dice := RandomNumberGenerator.new()
 
+var _trail := PackedVector2Array() # where they have been since, and up to now
+var _road_on: Track # the middle of the road that they are on and what comes after it
+var _road_leg := -1
+var _prey_u := 0.0 # where on its line they are
+var _looked := 0.0 # seconds since it found out
+var _mistakes := {} # places of bends on it -> how it takes them, see _nerves
+var _idle := 0.0 # seconds that it has hardly moved
+var _follows := INF # how fast at most, behind somebody who may turn off any moment
+var _turning := false # it turns round
+var _keep := KEEPS
 var _maker: LineMaker
 var _starts_with: Array[Callable] = [] # what comes before the maker can work, one in each step: together they would take 3 ms
 var _begins := 0.0 # metres along the middle of the road where its line does
@@ -109,7 +129,7 @@ func _begin_line() -> void:
 ## From the line that it is driving on.
 func _go_on() -> void:
 	_from = maxf(u - BEHIND, 0.0)
-	_maker.go_on_from(line.line, _from, u + KEEPS, maxf(_on_road(_from).x - starts[_first], 0.0))
+	_maker.go_on_from(line.line, _from, u + _keep, maxf(_on_road(_from).x - starts[_first], 0.0))
 
 
 ## Works on the next line. True when that is there.
@@ -128,7 +148,7 @@ func _is_planning() -> bool:
 ## island. If the new one does, that corner is left out from now on, and it has to be made again.
 func _is_clear() -> bool:
 	var new := _maker.made.line
-	for i in range(0 if _afresh else int((BEHIND + KEEPS + 60.0) / new.step), new.points.size()):
+	for i in range(0 if _afresh else int((BEHIND + _keep + 60.0) / new.step), new.points.size()):
 		if car.plan.edge(new.points[i], new.level(i * new.step)) < SQUEEZE:
 			continue
 		var road := _maker.made.track
@@ -174,6 +194,8 @@ func appear(there: Vector2) -> void:
 func leave() -> void:
 	out = false
 	mate = null
+	prey = null
+	_turning = false
 	chased = false
 	rests = 0.0
 	_maker = null
@@ -226,12 +248,188 @@ func _plan_on() -> void:
 				gone = not seen
 				if seen:
 					set_off_along(PackedInt32Array([way[-1] ^ 1]))
+	elif way.is_empty(): # after a hunt it may stand where no street is
+		gone = not start_over() and not seen
 	elif line.line.length - u < AHEAD:
-		var here := _on_road(u).x
-		_first = 0
-		while _first < way.size() - 1 and starts[_first + 1] < here - BEHIND - 20.0:
-			_first += 1
-		_plan(way.slice(_first))
+		_keep = KEEPS
+		_go_on_along(_on_road(u).x)
+
+
+## Another line that begins with a bit of this one. `legs` come after the first `many` of its way, or all of it.
+func _go_on_along(here: float, many := -1, legs := PackedInt32Array()) -> void:
+	_first = 0
+	while _first < way.size() - 1 and starts[_first + 1] < here - BEHIND - 20.0:
+		_first += 1
+	_plan(way.slice(_first, many if many >= 0 else way.size()) + legs)
+
+
+# --- The hunt -------------------------------------------------------------------------
+
+## Goes after somebody from now on, or after nobody any more.
+func hunt(whom: FreeCar) -> void:
+	if whom == prey or not out:
+		return
+	prey = whom
+	_trail.clear()
+	_mistakes.clear()
+	_turning = false
+	_follows = INF
+	_road_leg = -1
+	if not prey:
+		start_over()
+		return
+	_maker = null
+	_starts_with = []
+	_afresh = false
+	mate = null
+	var spot := line.line.locate(prey.at(), u + prey.at().distance_to(car.at()), 60.0)
+	if absf(spot.y) < 16.0 and spot.x > u: # from here to where they are now: the way it was going to take anyway
+		var x := maxf(u - 15.0, 0.0)
+		while x < spot.x - 4.0:
+			_trail.append(line.line.at(x))
+			x += TRAIL
+	else:
+		_trail.append(car.at() - car.forward() * 12.0)
+		_trail.append(car.at())
+	_trail.append(prey.at())
+	_look_after_them()
+
+
+func _hunt(dt: float) -> void:
+	if prey.at().distance_to(_trail[-1]) > TRAIL:
+		_trail.append(prey.at())
+	_looked += dt
+	if _looked > THINKS:
+		_look_after_them()
+	_idle = _idle + dt if car.model.speed < 2.0 and car.wait <= 0.0 and prey.at().distance_to(car.at()) > 25.0 else 0.0
+	if _idle > DIGS and not seen:
+		lost_for = Sim.PATIENCE + 1.0 # see put_back
+
+
+## How many metres ahead of it they are, along their trail. Less than 0 if it is past them.
+func to_prey() -> float:
+	return _prey_u + prey.model.speed * _looked - u
+
+
+## The line of the hunt: their trail from here on, and then the road that they will probably take.
+func _look_after_them() -> void:
+	_looked = 0.0
+	var here := car.at()
+	var joins := 0
+	var least := INF
+	for i in range(_trail.size() - 1, -1, -1):
+		var far := _trail[i].distance_to(here)
+		if far < NEAR_TRAIL and _is_open(here, _trail[i]):
+			joins = i # where they were last: no need to go round the block after them
+			break
+		if far < least:
+			least = far
+			joins = i
+	var from := joins # and a bit of it that lies behind, unless they came back from there
+	var then_on := _trail[joins + 1] - _trail[joins] if joins < _trail.size() - 1 else prey.forward()
+	while from > maxi(joins - 8, 0) and (_trail[from] - _trail[from - 1]).dot(then_on) > 0.0:
+		then_on = _trail[from] - _trail[from - 1]
+		from -= 1
+	_trail = _trail.slice(from)
+	var points := _trail.duplicate()
+	if points[-1].distance_to(prey.at()) > 0.5:
+		points.append(prey.at())
+	for k in 3: # nobody has to copy their wobbling
+		for i in range(1, points.size() - 1):
+			points[i] = (points[i - 1] + points[i] * 2.0 + points[i + 1]) * 0.25
+	for i in points.size():
+		var deep := car.plan.edge(points[i], car.level) + 1.4
+		if deep > 0.0 and deep < 3.0:
+			points[i] -= car.plan.outward(points[i], car.level) * deep
+	var theirs := Track.even(points, false, 3.0).length if points.size() > 1 else 0.0
+	_expect(points)
+	var found := Line.new()
+	found.line = car.plan.trace(Track.even(points, false, 3.0), car.level)
+	found.track = found.line
+	_hold_back(found)
+	line = found
+	_begins = 0.0
+	way = PackedInt32Array()
+	starts = []
+	u = line.line.locate(here, 20.0, 45.0).x
+	_prey_u = theirs
+	_furthest = -INF
+	_mark_bends()
+
+
+## Is there only road between two places?
+func _is_open(a: Vector2, b: Vector2) -> bool:
+	for i in range(1, 4):
+		if car.plan.edge(a.lerp(b, i * 0.25), car.level) > -0.6:
+			return false
+	return true
+
+
+## The road beyond them, as far as one can guess. And how fast to come up behind them where they may turn off.
+func _expect(points: PackedVector2Array) -> void:
+	_follows = INF
+	var at := prey.at()
+	var there := roads.near(at, prey.forward())
+	if there.is_empty():
+		return
+	if there[0] != _road_leg:
+		_road_leg = there[0]
+		var legs := PackedInt32Array([_road_leg])
+		roads.straight_on(legs, BEYOND)
+		_road_on = roads.line(legs, [])
+	var spot := _road_on.locate(at, there[1], 60.0)
+	if absf(spot.y) > 14.0 or _road_on.heading(spot.x).dot(prey.forward()) < 0.3: # in a yard, or across the road
+		points.append(at + prey.forward() * 6.0)
+		return
+	var x := spot.x + 9.0
+	while x < minf(spot.x + BEYOND, _road_on.length):
+		points.append(_road_on.beside(x, clampf(spot.y, -3.5, 3.5)))
+		x += 6.0
+	if (roads.length(_road_leg) - there[1] < CORNERS or there[1] < 12.0) and (at - car.at()).dot(car.forward()) > 0.0:
+		_follows = sqrt(pow(prey.model.speed + 2.0, 2.0) + 9.0 * maxf(at.distance_to(car.at()) - 7.0, 0.0))
+
+
+## How fast each part of a line can be taken, as LineMaker does it for the others.
+func _hold_back(on: Line) -> void:
+	var track := on.line
+	var many := track.points.size() - 1
+	on.speeds.resize(many)
+	for i in many:
+		var at_u := i * track.step
+		var bends := absf(track.bend(at_u, 9.0))
+		if bends < 0.008: # at that speed nobody follows every wobble of theirs
+			bends = minf(bends, absf(track.bend(at_u, 32.0)))
+		on.speeds[i] = minf(TOP, sqrt(snow.grip(track.points[i], track.level(at_u)) * 9.81 * HOLDS / maxf(bends, 0.0004)))
+	for i in range(many - 2, -1, -1):
+		on.speeds[i] = minf(on.speeds[i], sqrt(on.speeds[i + 1] * on.speeds[i + 1] + 2.0 * STOPS * track.step))
+
+
+## The corners on it, for the mistakes it makes there.
+func _mark_bends() -> void:
+	turns = []
+	var x := maxf(u - 6.0, 0.0)
+	while x < minf(line.line.length - 20.0, u + 90.0):
+		var turn := line.line.heading(x).angle_to(line.line.heading(x + 18.0))
+		if absf(turn) > SIGNALS:
+			var place := Vector2i((line.line.at(x + 9.0) / 24.0).floor())
+			if not _mistakes.has(place):
+				_mistakes[place] = _takes_it()
+			turns.append([x + 9.0, signf(turn), _mistakes[place]])
+			x += 24.0
+		x += 4.0
+
+
+## Is it still pointing the other way? Then with the handbrake, and slowly.
+func _swing_round() -> void:
+	_turning = prey != null and car.forward().dot(line.line.heading(u)) < (0.4 if _turning else -0.4)
+	if not _turning:
+		return
+	var way_on := line.line.heading(u)
+	if car.model.speed > 5.0 and car.model.speed < 16.0 and car.model.vx > 0.0:
+		car.handbrake = true
+		car.gas = 0.0
+		car.brakes = 0.0
+		car.steer = signf(car.forward().angle_to(way_on)) if absf(car.model.yaw_rate) < 0.4 else signf(car.model.yaw_rate)
 
 
 ## Far off its line, or stuck: a new one from here, as soon as it is made. False if there is no road that way.
@@ -246,10 +444,14 @@ func start_over() -> bool:
 # --- Driving --------------------------------------------------------------------------
 
 func think(dt: float, others: Array[FreeCar]) -> void:
-	_plan_on()
+	if prey:
+		_hunt(dt)
+	else:
+		_plan_on()
 	_signal(dt)
 	_back_out(dt)
 	super(dt, others)
+	_swing_round()
 
 
 ## Backs away from a snowbank, or somebody who stands in the way, until it can get round in one go, if there is room.
@@ -269,19 +471,30 @@ func _back_out(dt: float) -> void:
 
 func _allowed(speed: float) -> float:
 	var rest := maxf(line.line.length - u - 6.0, 0.0) # as long as it does not know how to go on
-	return minf(minf(super(speed) * _nerves(), CAST[who].top if chased or hurries else ROAMS), sqrt(7.0 * rest))
+	if _turning:
+		return 7.0
+	var dares := super(speed)
+	if prey: # on a straight everybody puts their foot down, and a long bend is wide enough to cut it a bit
+		var could := line.speed_at(u + speed * 0.12)
+		dares = minf(lerpf(dares, could * pace * 1.1, smoothstep(24.0, 34.0, could)), _follows)
+	return minf(minf(dares * _nerves(), TOP_HUNTING if prey else CAST[who].top if chased or hurries else ROAMS), sqrt((10.0 if prey else 7.0) * rest))
 
 
 ## Now and then it gets a corner wrong, and more often with somebody on its tail: it brakes too late and
 ## goes wide, or too early. Decided once for each corner.
 func _nerves() -> float:
 	for turn: Array in turns:
-		if turn[0] > u - 5.0 and turn[0] < u + 70.0:
+		var to := _on(turn[0])
+		if to > -5.0 and to < 70.0:
 			if turn.size() == 2:
-				var often: float = CAST[who].slips * (0.35 + pressed) * (1.0 - hard * 0.4)
-				turn.append((1.14 if dice.randf() < 0.5 else 0.80) if dice.randf() < often else 1.0)
+				turn.append(_takes_it())
 			return turn[2]
 	return 1.0
+
+
+func _takes_it() -> float:
+	var often: float = CAST[who].slips * (0.35 + pressed) * (1.0 - hard * 0.4)
+	return (1.14 if dice.randf() < 0.5 else 0.80) if dice.randf() < often else 1.0
 
 
 ## Heads a bit further aside than it wants to be as long as it is not there yet.
@@ -294,9 +507,13 @@ func _goal(reach: float) -> Vector2:
 
 
 ## Nobody may see how it gets back on the road. If somebody is looking it tries again by itself.
-func put_back(_sim: Sim) -> void:
+func put_back(sim: Sim) -> void:
 	lost_for = 0.0
-	if not seen:
+	_idle = 0.0
+	if prey and not seen:
+		super(sim)
+		car.wait = FreeCar.DUG_OUT # the same as it costs a person
+	elif not seen:
 		gone = true
 	elif not _is_planning():
 		start_over()
@@ -316,8 +533,8 @@ func _look_out(others: Array[FreeCar]) -> Vector2:
 	var blocks := []
 	var reach := 40.0 + speed * 5.0
 	var shy := INF
-	for other in traffic.cars:
-		if other.out and other.where.distance_squared_to(car.at()) < reach * reach and _is_level(other.where, other.high):
+	for other in traffic.near(car.at(), reach):
+		if _is_level(other.where, other.high):
 			_notice(blocks, other.where, _where_to(other), other.half, other.forward())
 			shy = minf(shy, _shy(other.where, other.velocity, other.half, other.forward()))
 	for other in others:
@@ -342,13 +559,19 @@ func _where_to(other: Traffic.Car) -> Vector2:
 	return (other.ahead_at(maxf(other.speed, 4.0) * when) - other.where) / when
 
 
+## How many metres further along its line a place on it is. A line that runs in a circle begins again at 0.
+func _on(there: float) -> float:
+	var long := line.line.length
+	return wrapf(there - u, -long * 0.5, long * 0.5) if line.line.closed else there - u
+
+
 ## How somebody is in the way: metres on, metres off the line, how fast along it and across, how near one may come,
 ## and whether there is a way past them at all: before the next corner, on the left, on the right.
 func _notice(blocks: Array, there: Vector2, moving: Vector2, half: Vector2, facing: Vector2) -> void:
 	var to := (there - car.at()).dot(car.forward())
 	if to < -14.0:
 		return
-	var spot := line.line.locate(there, u + to, 40.0)
+	var spot := line.line.locate(there, maxf(u + to, 0.0), 40.0)
 	var along := line.line.heading(spot.x)
 	var across := Track.right_of(along)
 	var side := moving.dot(across)
@@ -357,14 +580,15 @@ func _notice(blocks: Array, there: Vector2, moving: Vector2, half: Vector2, faci
 	var askew := absf(facing.dot(across))
 	var long := lerpf(half.x, half.y, askew) + Bump.HALF_LONG
 	var wide := half.y * sqrt(1.0 - minf(askew * askew, 1.0)) + half.x * askew + Bump.HALF_WIDE
-	var on := spot.x - u
+	var on := _on(spot.x)
 	var pace_of_it := moving.dot(along)
 	var stays := 0.0 # behind it: they get to the next corner before it could be past
 	if pace_of_it > 1.0 and on > 0.0:
 		for turn: Array in turns:
-			if turn[0] > u + 4.0:
+			var to_turn := _on(turn[0])
+			if to_turn > 4.0:
 				var takes := (on + long) / maxf(car.model.speed - pace_of_it, 1.5)
-				stays = float(turn[0] - u < 90.0 and takes * maxf(car.model.speed, pace_of_it) > turn[0] - u - 8.0)
+				stays = float(to_turn < 90.0 and takes * maxf(car.model.speed, pace_of_it) > to_turn - 8.0)
 				break
 	var left := 1.0
 	var right := 1.0
@@ -380,7 +604,7 @@ func _through(blocks: Array, speed: float) -> Vector2:
 	var near := u + 6.0 + speed * 0.5
 	var far := u + 12.0 + speed * 1.2
 	var kind := car.plan.kind_at(line.line.at(far), car.level)
-	var middle := 0.0 if kind.one_way else _on_road(far).y # how far right of it the line runs
+	var middle := 0.0 if kind.one_way else 1.5 if prey else _on_road(far).y # how far right of it the line runs
 	var blind := clampf(absf(line.line.heading(u + 10.0).angle_to(line.line.heading(u + 75.0))) * 1.2, 0.0, 1.0)
 	var wish := clampf(_allowed(speed), 6.0, speed + 7.0) # it would be faster without them
 	var best := Vector2(aside, INF)
@@ -491,7 +715,7 @@ func _signal(dt: float) -> void:
 		elif part % 2 == 1:
 			on = FreeCar.HORN | (FreeCar.FLASH if _lights else 0)
 	for turn: Array in turns:
-		var to: float = turn[0] - u
+		var to := _on(turn[0])
 		if to > -6.0 and to < maxf(45.0, car.model.speed * 2.6):
 			on |= FreeCar.LEFT if turn[1] < 0.0 else FreeCar.RIGHT
 			break

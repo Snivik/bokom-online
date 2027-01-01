@@ -8,10 +8,11 @@ enum { OFF, NOW_AND_THEN, SLOW, FAST }
 const STROKE := [0.66, 0.72, 0.66, 0.42] # seconds from one end to the other
 const PERIOD := [INF, 5.0, 2.0, 0.92] # seconds from one start to the next
 const FROM := 0.07 # resting angle
-const TO := 1.66
+const TO := 1.66 # and the other end, on most cars
 const ANGLES := 128 # the shader has the same number
 const SEGMENTS := 12 # each blade is as clean or dirty as its parts; the shader has the same number
 
+var to := TO
 var mode := SLOW
 var angle := FROM
 var moving := 0.0 # speed of the blades, 0 to 1
@@ -105,10 +106,10 @@ func tick(dt: float, now: float, ice := 0.0) -> void:
 	var share := _sweep if _sweep < 1.0 else 2.0 - _sweep
 	moving = sin(share * PI)
 	var last := angle
-	angle = lerpf(FROM, TO, (1.0 - cos(share * PI)) * 0.5)
+	angle = lerpf(FROM, to, (1.0 - cos(share * PI)) * 0.5)
 	# Mark every angle passed since the last tick.
-	var a := (last - FROM) / (TO - FROM) * (ANGLES - 1)
-	var b := (angle - FROM) / (TO - FROM) * (ANGLES - 1)
+	var a := (last - FROM) / (to - FROM) * (ANGLES - 1)
+	var b := (angle - FROM) / (to - FROM) * (ANGLES - 1)
 	var far := maxf(a, b)
 	if before < 1.0 and _sweep >= 1.0:
 		far = ANGLES - 1 # turned round between two ticks: it did reach the end

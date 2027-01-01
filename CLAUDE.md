@@ -11,6 +11,9 @@ This is a long-running game project worked on across many sessions. Assume you r
 ## A new map, or a place that looks wrong
 Use the skill `build-map` (`.claude/skills/build-map/SKILL.md`). It holds the way of working and what went wrong the first time. `docs/map-format.md` explains the files.
 
+## A new car, or a car that looks, sounds or drives wrong
+Use the skill `build-car` (`.claude/skills/build-car/SKILL.md`). It goes from a name through photos and the owner's picks in a wizard to a model of our own. Look into `docs/cars/<id>/` first: the car may be half finished.
+
 ## Before you finish
 - A choice that would be costly to reverse gets a numbered file in `docs/decisions/`. Mark it Proposed until the owner agrees, then Accepted.
 - Facts looked up go in `docs/research/` with the source link and the date checked. Say what could not be verified.

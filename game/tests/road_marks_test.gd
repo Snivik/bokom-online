@@ -15,7 +15,7 @@ func _init() -> void:
 		for sheet in marks.sheets.size():
 			_look(id if sheet == 0 else "%s, under it %d" % [id, sheet], plan, marks, sheet)
 		_crossings(id, plan, marks.sheets[0])
-		check(took < 4000, "%s: worked out in %d ms" % [id, took])
+		check(took < 6000, "%s: worked out in %d ms" % [id, took]) # a second or so alone, but other tests run beside it
 	done()
 
 

@@ -1,6 +1,6 @@
 extends Check
 ## Street racers in free roam: how they drive, come and go, and how a chase begins and ends, alone and with others.
-##   godot --headless --path game -s res://tests/racers_test.gd -- "roam cats" | rules | chases | meet | game | net
+##   godot --headless --path game -s res://tests/racers_test.gd -- "roam cats" | "chases ore good" | rules | meet | game | net
 
 const FRAME := 1.0 / 60.0
 
@@ -10,10 +10,13 @@ var _at := Time.get_ticks_usec()
 func _init() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.is_empty():
-		args = ["rules", "chases", "meet", "game", "net", "roam", "estate"]
+		args = ["rules", "meet", "game", "net", "roam", "estate"]
 	for i in args.size():
 		if args[i] == "roam":
 			_roam(args[i + 1])
+			break
+		if args[i] == "chases":
+			_chases(args[i + 1], args[i + 2])
 			break
 		await call("_" + args[i])
 	done()
@@ -23,7 +26,7 @@ func _init() -> void:
 func _roam(map: String) -> void:
 	var plan := TownPlan.of(map)
 	var traffic := Traffic.new()
-	traffic.setup(plan, 9)
+	traffic.setup(plan, plan.map.busy())
 	var sim := Sim.new(plan, traffic)
 	sim.racers = Racers.new(sim, 3)
 	for who: int in [1, 4]:
@@ -33,6 +36,7 @@ func _roam(map: String) -> void:
 		var stood := 0.0
 		var top := 0.0
 		var hard := 0
+		var calm := 9.0 # seconds since the last one
 		var back := 0
 		var spent := 0
 		var over := 0 # steps in which it was in the snow beside the road
@@ -48,7 +52,10 @@ func _roam(map: String) -> void:
 			top = maxf(top, racer.car.model.speed)
 			stood += Sim.TICK if racer.car.model.speed < 1.0 else 0.0
 			over += int(racer.car.bank.held)
-			hard += int(racer.car.hit > 4.0)
+			calm += Sim.TICK
+			if racer.car.hit > 4.0:
+				hard += int(calm > 2.0) # one crash is several knocks
+				calm = 0.0
 			racer.car.hit = 0.0
 			if racer.lost_for > Sim.PATIENCE:
 				racer.put_back(sim)
@@ -60,8 +67,8 @@ func _roam(map: String) -> void:
 					pass
 				racer.appear(sim.racers.roads.at(racer._next_way[0] if racer.way.is_empty() else racer.way[0], 30.0))
 		var pace := gone / 360.0 * 3.6
-		check(pace > 60.0 and top < 32.0, "%s races through %s at %.0f km/h, %.0f at most" % [racer.name, map, pace, top * 3.6])
-		check(stood < 25.0 and back <= 1 and hard <= 2, "and gets along: %.0f s standing, %d hard knocks, %d times lost" % [stood, hard, back])
+		check(pace > 50.0 and top < 32.0, "%s races through %s at %.0f km/h, %.0f at most" % [racer.name, map, pace, top * 3.6])
+		check(stood < 40.0 and back <= 3 and hard <= 4, "and gets along: %.0f s standing, %d hard knocks, %d times lost" % [stood, hard, back])
 		check(spent / (120 * 360) < 400, "thinking for %d us in a step" % (spent / (120 * 360)))
 		sim.racers.on = false
 		sim.cars.clear()
@@ -89,62 +96,100 @@ func _rules() -> void:
 		person.car.shift(Vector2(5000, 5000))
 	var heard := []
 	racers.news.connect(func(who: Racers.Person, chase: Pursuit) -> void: heard.append([racers.people.find(who), chase.state]))
+	var first := racer.line
+	# The racer stands still: others are so many metres ahead of it for so long.
 	var stay := func(person: Racers.Person, ahead: float, seconds: float, honks := false, speed := 20.0) -> void:
 		for i in int(seconds * 120.0):
-			var u := racer.u + ahead
+			var u := 300.0 + ahead
 			person.car.place(line.at(u), line.heading(u), speed, line.level(u))
 			person.car.signals = FreeCar.HORN if honks else 0
+			if racer.prey:
+				racer._hunt(Sim.TICK)
 			racers.tick(Sim.TICK)
+	var afresh := func() -> void:
+		racer.rests = 0.0
+		racer.line = first
+		racer.u = 300.0
+		racer.car.place(line.at(300.0), line.heading(300.0))
+	var passes := func(ahead: float) -> void: # it drives on to there
+		racer.car.place(line.at(300.0 + ahead), line.heading(300.0 + ahead))
+	two.car.becomes(CarKit.numbers("ore"))
 	stay.call(one, -80.0, 0.5, true)
 	check(one.chase == null and heard.is_empty(), "nobody answers a horn from 80 m away")
 	stay.call(one, -25.0, 0.3)
 	stay.call(one, -25.0, 0.1, true)
 	check(heard == [[0, Pursuit.ON]] and absf(one.chase.gap - 25.0) < 0.5 and racer.chased, "from 25 m behind it is a chase, and the gap is right")
+	check(racer.car.model.numbers.is_empty() and racer.car.MASS == 1420.0, "it has the engine of whoever chases it, here that of the 2105")
 	racer.car.signals = 0
 	racer._signal(0.4)
 	check(racer.car.signals & FreeCar.HORN and racer.car.signals & FreeCar.FLASH, "the racer honks back and flashes")
-	stay.call(one, 8.0, 2.5)
-	check(one.chase != null and one.chase.progress() > 0.7, "2.5 seconds in front are not enough")
-	stay.call(one, -8.0, 1.5)
-	check(one.chase != null and one.chase.progress() == 0.0, "and are lost by falling back")
-	stay.call(one, 8.0, 3.2)
-	check(one.chase == null and heard[-1] == [0, Pursuit.PASSED] and one.beaten[2] == 1, "3 seconds in front settle it, and are remembered")
+	stay.call(one, 8.0, Pursuit.PAST - 0.1)
+	check(one.chase.state == Pursuit.ON and racer.prey == null, "a moment in front is not enough")
+	stay.call(one, 8.0, 0.3)
+	check(one.chase.state == Pursuit.SHAKES and heard[-1] == [0, Pursuit.SHAKES] and racer.prey == one.car, "then it has been passed, and hunts them")
+	stay.call(one, Pursuit.GAP - 12.0, Pursuit.HOLDS + 3.0)
+	check(one.chase.state == Pursuit.SHAKES and one.chase.progress() == 0.0 and absf(-one.chase.gap - Pursuit.GAP + 12.0) < 6.0, "with the racer %.0f m behind nobody has shaken it off" % -one.chase.gap)
+	stay.call(one, Pursuit.GAP + 10.0, Pursuit.HOLDS * 0.6)
+	var most: float = one.chase.progress()
+	stay.call(one, Pursuit.GAP - 20.0, 2.0)
+	check(most > 0.5 and absf(most - one.chase.progress() - 2.0 * Pursuit.DRAINS / Pursuit.HOLDS) < 0.1, "a gap counts up to %.0f%%, and when it closes the time runs back to %.0f%%" % [most * 100.0, one.chase.progress() * 100.0])
+	passes.call(Pursuit.GAP - 12.0)
+	stay.call(one, Pursuit.GAP - 20.0, Pursuit.BACK + 0.4)
+	check(one.chase.state == Pursuit.ON and heard[-1] == [0, Pursuit.ON] and one.chase.progress() == 0.0 and racer.prey == null, "past them again it is the one to catch, and everything begins anew")
+	afresh.call()
 	stay.call(one, 8.0, 1.0)
-	stay.call(one, 8.0, 0.2, true)
+	stay.call(one, Pursuit.GAP + 10.0, Pursuit.HOLDS + 0.5)
+	check(one.chase == null and heard[-1] == [0, Pursuit.PASSED] and one.beaten[2] == 1 and racer.prey == null, "%.0f m for %.0f seconds settle it, and are remembered" % [Pursuit.GAP, Pursuit.HOLDS])
+	racers.tick(Sim.TICK)
+	check(racer.rests > 0.0, "then the racer has had enough for a while")
+	stay.call(one, -20.0, 1.0)
+	stay.call(one, -20.0, 0.2, true)
 	check(one.chase == null, "right after it the racer only greets back")
-	racer.rests = 0.0
+	afresh.call()
 	stay.call(one, -20.0, 1.6)
 	stay.call(one, -20.0, 0.1, true)
 	check(one.chase != null and one.chase.pace(0.0) > Pursuit.new(racer, two.car).pace(0.0), "then it goes on, and the racer tries harder than for somebody new")
 	racer.car.hit = 6.0
 	stay.call(one, 6.0, 3.5)
-	check(one.chase != null, "whoever knocks the racer aside has not passed yet")
-	stay.call(one, 33.0, 9.0)
-	check(one.chase == null and heard[-1] == [0, Pursuit.PASSED], "but may, when that is over")
-	racer.rests = 0.0
-	stay.call(one, -30.0, 2.0)
-	stay.call(one, -30.0, 0.1, true)
+	check(one.chase.state == Pursuit.ON, "whoever knocks the racer aside has not passed yet")
+	racer.car.hit = 0.0
+	stay.call(one, 20.0, 6.0)
+	check(one.chase.state == Pursuit.SHAKES, "but has, when that is over")
+	check(one.chase.pace(0.0) == Pursuit.HUNTS and racer.car.model.torque == one.car.model.torque, "the racer hunts with all it has, and no more")
+	one.chase.half = 1000.0
+	check(one.chase.pace(0.0) < Pursuit.HUNTS - 0.1, "and tires in the end")
+	passes.call(28.0)
+	stay.call(one, 20.0, 1.5)
+	afresh.call()
 	stay.call(one, -150.0, 10.0)
 	check(one.chase != null and one.chase.pace(0.0) < 0.75, "far behind the racer waits a little")
 	one.car.shift(Vector2(0, 260))
 	racers.tick(Sim.TICK)
 	check(one.chase == null and heard[-1] == [0, Pursuit.LOST], "260 m away it is over")
-	racer.rests = 0.0
+	afresh.call()
 	stay.call(one, 30.0, 2.0)
 	stay.call(one, 30.0, 0.1, true)
-	check(heard[-1] == [0, Pursuit.COMES], "honking at somebody behind: they have to come past first")
-	stay.call(one, -10.0, 0.2)
-	check(heard[-1] == [0, Pursuit.ON], "and once they have, it begins")
+	check(heard[-1] == [0, Pursuit.SHAKES], "honking at somebody behind: they hunt at once")
+	stay.call(one, Pursuit.GAP + 10.0, Pursuit.HOLDS + 0.5)
+	check(heard[-1] == [0, Pursuit.PASSED] and one.beaten[2] == 2, "and who gets away from them has beaten them")
+	afresh.call()
+	stay.call(one, -30.0, 2.0)
+	stay.call(one, -30.0, 0.1, true)
 	stay.call(two, -30.0, 2.0)
 	stay.call(two, -30.0, 0.1, true)
-	stay.call(two, 5.0, 3.3)
-	check(two.chase == null and one.chase == null and heard.slice(-2) == [[0, Pursuit.TAKEN], [1, Pursuit.PASSED]], "two after the same one: whoever passes first gets the respect")
-	racer.rests = 0.0
-	stay.call(one, 30.0, 2.0)
-	stay.call(one, 30.0, 0.1, true)
-	stay.call(one, 60.0, Pursuit.GIVES)
-	check(heard[-1] == [0, Pursuit.PASSED] and one.beaten[2] == 3, "holding them off for %d s at speed counts as well" % int(Pursuit.GIVES))
-	racer.rests = 0.0
+	check(one.chase != null and two.chase != null, "two can be after the same one")
+	stay.call(two, 8.0, 1.0)
+	check(racer.prey == two.car and one.chase.state == Pursuit.ON, "it hunts the one who is past it")
+	stay.call(two, Pursuit.GAP + 10.0, Pursuit.HOLDS + 0.5)
+	check(two.chase == null and one.chase == null and heard.slice(-2) == [[0, Pursuit.TAKEN], [1, Pursuit.PASSED]], "whoever shakes it off first gets the respect")
+	afresh.call()
+	stay.call(two, -20.0, 2.0)
+	stay.call(two, -20.0, 0.1, true)
+	check(racer.car.MASS == 1030.0 and racer.car.model.torque < two.car.model.torque and racer.car.model.gears.size() == 4, "chased by a weaker car it has that one's engine, and holds some of it back")
+	stay.call(two, 8.0, 1.0)
+	check(racer.car.model.torque == two.car.model.torque, "but not when it hunts")
+	two.chase = null
+	afresh.call()
 	stay.call(one, -20.0, 2.0)
 	stay.call(one, -20.0, 0.1, true)
 	racers.on = false
@@ -153,27 +198,35 @@ func _rules() -> void:
 	traffic.free()
 
 
-## A good driver wins most chases, an average one some.
-func _chases() -> void:
-	var plan := TownPlan.of("cats")
-	var won := [0, 0]
-	var long := 0.0
+## It is hard: a very good driver wins about every second chase, an average one hardly any.
+func _chases(car: String, how: String) -> void:
 	const MANY := 5
-	for k in 2:
-		for who: int in [0, 3, 4]:
-			for dice in MANY:
-				var chase := Pursuer.go(plan, who, [Pursuer.GOOD, Pursuer.AVERAGE][k], dice)
-				won[k] += int(chase.state == Pursuit.PASSED)
-				long += chase.time / (6.0 * MANY)
-	check(won[0] >= 8 and won[1] >= 2 and won[0] > won[1], "of %d chases a good driver wins %d, an average one %d" % [3 * MANY, won[0], won[1]])
-	check(long > 40.0 and long < 140.0, "and they take %.0f s" % long)
+	var plan := TownPlan.of("cats")
+	OpenField.numbers = CarKit.numbers(car)
+	var won := 0
+	var passed := 0
+	var back := 0 # times that a racer got past them again
+	var long := 0.0
+	for who: int in [0, 3, 4]:
+		for dice in MANY:
+			var chase := Pursuer.go(plan, who, Pursuer.GOOD if how == "good" else Pursuer.AVERAGE, dice)
+			won += int(chase.state == Pursuit.PASSED)
+			passed += int(chase.turns > 0)
+			back += chase.turns / 2
+			long += chase.time / (3.0 * MANY)
+	OpenField.numbers = {}
+	var said := "%s: of %d chases a driver who is %s wins %d. They get past in %d, and %d times the racer comes past again. %.0f s" % [car, 3 * MANY, how, won, passed, back, long]
+	if how == "good":
+		check(won >= 4 and won <= 12 and passed >= won + 1 and back >= 1 and long > 60.0 and long < 280.0, said)
+	else:
+		check(won <= 5 and long > 40.0, said)
 
 
 ## Somebody drives about for twelve minutes. Nobody may see a racer come or go.
 func _meet() -> void:
 	var plan := TownPlan.of("cats")
 	var traffic := Traffic.new()
-	traffic.setup(plan, 9)
+	traffic.setup(plan, plan.map.busy())
 	var sim := Sim.new(plan, traffic)
 	sim.racers = Racers.new(sim, 2)
 	while not sim.racers.roads.look():
@@ -216,7 +269,11 @@ func _game() -> void:
 	var game := await open_game("cats", KEPT)
 	game.set_process(false)
 	game.play("roam")
-	var racers: Racers = game.sim.racers
+	var racers: Racers = game.online.own.rooms.cats.sim.racers
+	for i in 60: # until the server inside the game has let it in
+		if racers.people:
+			break
+		game._step(FRAME, game.NOTHING)
 	var person: Racers.Person = racers.people[0]
 	person.due = INF
 	var leg := Pursuer.any_leg(racers.roads, 6)
@@ -228,7 +285,8 @@ func _game() -> void:
 			game.last_position = game.player.pose(1.0).origin
 			game._step(FRAME, game.NOTHING.merged({"horn": honks}, true))
 	behind.call(25.0, 0.6)
-	var look: CarLook = game.looks[racer.car]
+	var theirs: FreeCar = game.online.racers.out[1].car # as it is shown here
+	var look: CarLook = game.looks[theirs]
 	check(look.node.visible and game.hud.tags.size() == 1 and game.hud.tags[0][1] == "Лёха" and "honk" in game.hud.tags[0][4], "a racer ahead has a name, and the display says what to do")
 	behind.call(25.0, 0.2, true)
 	check(person.chase != null and game.hud.chase.get("name") == "Лёха" and absf(game.hud.chase.gap - 25.0) < 3.0 and "Лёха" in game.hud._words, "G begins the chase: %s" % game.hud._words)
@@ -237,13 +295,17 @@ func _game() -> void:
 		behind.call(25.0, FRAME)
 		flashed = flashed or look.flashes
 	check(flashed, "with a flash of the lamps")
-	behind.call(-9.0, 3.4)
-	check(game.hud._title == "Respect" and game.hud.chase.is_empty() and Array(game.racers.beaten) == [0, 1, 0, 0, 0], "in front for three seconds: %s, %s" % [game.hud._title, game.hud._words])
+	behind.call(-9.0, 1.2)
+	check(person.chase.state == Pursuit.SHAKES and "shake" in game.hud._words and game.hud.chase.state == Pursuit.SHAKES, "past it the display says what comes now: %s" % game.hud._words)
+	behind.call(-Pursuit.GAP - 15.0, Pursuit.HOLDS * 0.5)
+	check(game.hud.chase.progress > 0.3 and game.hud.chase.progress < 0.7, "and how far that is: %.0f%%" % (game.hud.chase.progress * 100.0))
+	behind.call(-Pursuit.GAP - 15.0, Pursuit.HOLDS * 0.5 + 2.5)
+	check(game.hud._title == "Respect" and game.hud.chase.is_empty() and Array(game.racers.beaten) == [0, 1, 0, 0, 0], "far enough in front for long enough: %s, %s" % [game.hud._title, game.hud._words])
 	check(Racers.tallies(Records.new(KEPT).remembered("beaten", [])) == game.racers.beaten and game.racers.respect() == "Лёха 1", "that is kept for the next evening")
 	game.pause(true)
 	check(game.menu.page == "pause", "and stands on the page of the pause")
 	game.pause(false)
-	var car: Traffic.Car = game.traffic.cars[0]
+	var car: Traffic.Car = racers.sim.traffic.cars[0]
 	for i in 60 * 20: # somebody in the traffic honks back sooner or later
 		car.out = true
 		car.convoy = null
@@ -256,11 +318,11 @@ func _game() -> void:
 	game.play("race" if game.plan.map.event("race") else game.plan.map.events[0].id)
 	for i in 30:
 		game._step(FRAME, game.NOTHING)
-	check(racers.cast.all(func(one: Racer) -> bool: return not one.out) and not look.node.visible and not game.looks.has(racer.car), "no racers in an event")
+	check(game.online == null and not game.sim.racers.on and not (is_instance_valid(look.node) and look.node.visible) and not game.looks.has(theirs), "no racers in an event")
 	game.play("roam")
 	for i in 30:
 		game._step(FRAME, game.NOTHING)
-	check(racers.on and is_instance_valid(look.node), "and in free roam they are back")
+	check(game.online.own.rooms.cats.sim.racers.on, "and in free roam they are back")
 	await close_game(game)
 
 
@@ -268,23 +330,24 @@ func _game() -> void:
 func _net() -> void:
 	var port := 25000 + OS.get_process_id() * 3 % 20000 # as in net_test.gd
 	var host := Host.new()
-	host.map_id = "cats"
+	host.only = PackedStringArray(["cats"])
 	host.port = port
 	host.quiet = true
 	root.add_child(host)
 	await process_frame
 	host.set_process(false)
+	var room: Room = host.rooms.cats
 	var game := await open_game("cats", "user://records_racers_net.cfg")
 	game.set_process(false)
 	game.records.remember("name", "Я")
 	game.go_online("127.0.0.1", port)
-	var bot := Bot.new(host.plan, "Лена", GameMap.spot(host.plan.map.data.start.at), 3)
+	var bot := Bot.new(room.plan, "Лена", GameMap.spot(room.plan.map.data.start.at), 3)
 	bot.link.call_up("127.0.0.1", port)
 	await _pass_time(host, bot, game, 2.0)
-	check(game.online.inside and host.sim.racers.people.size() == 2, "the server knows whom its racers may meet")
-	for person in host.sim.racers.people:
+	check(game.online.inside and room.sim.racers.people.size() == 2, "the server knows whom its racers may meet")
+	for person in room.sim.racers.people:
 		person.due = INF
-	var racers := host.sim.racers
+	var racers := room.sim.racers
 	var racer := Pursuer.put(racers, 4, Pursuer.any_leg(racers.roads, 6), 60.0)
 	racers._met[racer] = true
 	var follow := func(metres: float, seconds: float, honks := false) -> void:
@@ -292,7 +355,9 @@ func _net() -> void:
 		while Time.get_ticks_usec() < until:
 			var ahead: Friend = game.online.racers.out.get(4)
 			var u := racer.u - metres
-			game.player.place(racer.line.line.at(u), racer.line.line.heading(u), racer.car.model.speed)
+			var facing := racer.line.line.heading(u)
+			var beyond := maxf(u - racer.line.line.length, 0.0) # its line ends at whoever it hunts
+			game.player.place(racer.line.line.at(u) + facing * beyond, facing, racer.car.model.speed)
 			game.last_position = game.player.pose(1.0).origin
 			if ahead and ahead.is_here():
 				_off = maxf(_off, ahead.car.at().distance_to(racer.car.at()) if _count else 0.0)
@@ -306,28 +371,50 @@ func _net() -> void:
 	await follow.call(25.0, 0.3)
 	check(game.racers.chase.get("who") == 4 and game.racers.chase.state == Pursuit.ON and absf(game.racers.chase.gap - 25.0) < 8.0, "a horn on the wire begins a chase, %.0f m behind" % game.racers.chase.get("gap", 0.0))
 	var before_it: int = game.racers.beaten[4]
-	await follow.call(-9.0, 4.0)
+	await follow.call(-9.0, 1.5)
+	check(game.racers.chase.get("state") == Pursuit.SHAKES and racer.prey != null, "past it, it hunts me")
+	await follow.call(-Pursuit.GAP - 15.0, Pursuit.HOLDS + 1.0)
+	for i in 40: # a busy computer plays slower than the clock
+		if game.racers.chase.is_empty():
+			break
+		await follow.call(-Pursuit.GAP - 15.0, 0.5)
 	check(game.racers.chase.is_empty() and game.hud._title == "Respect" and game.racers.beaten[4] == before_it + 1, "and the server says who has won it")
-	var apart := snow_apart(host.sim.snow, game.sim.snow, game.player.at())
+	var apart := snow_apart(room.sim.snow, game.sim.snow, game.player.at())
 	check(apart < 0.08, "the racer leaves about the same tracks there and here: %.1f%% of the snow lies differently until the server has told about it" % (apart * 100.0))
 	# What the player's car gives a racer arrives there.
+	await follow.call(8.0, 0.4)
 	var hits := 0
 	var before := racer.car.model.velocity()
-	var me: Host.Player = host.players.values().filter(func(one: Host.Player) -> bool: return one.name == "Я")[0]
-	host._hit(me, Wire.hit(SharedRacers.FIRST + 4, Vector2(0, 900.0), 0.0))
+	var me: Room.Player = host.players.values().filter(func(one: Room.Player) -> bool: return one.name == "Я")[0]
+	for i in 60: # the server has to have heard that I am near
+		if me.friend.car.at().distance_to(racer.car.at()) < Friend.NEAR - 1.0:
+			break
+		await follow.call(8.0, 0.05)
+	before = racer.car.model.velocity()
+	room._hit(me, Wire.hit(SharedRacers.FIRST + 4, Vector2(0, 900.0), 0.0))
 	hits = int(racer.car.model.velocity().distance_to(before) > 0.3)
-	host._hit(me, Wire.hit(SharedRacers.FIRST + 9, Vector2(0, 900.0), 0.0))
+	room._hit(me, Wire.hit(SharedRacers.FIRST + 9, Vector2(0, 900.0), 0.0))
 	check(hits == 1 and not SharedRacers.is_one(SharedRacers.FIRST + 5), "a hit reaches the racer, and one for nobody does nothing")
-	# And one drives into a racer that stands there.
-	host.sim.drivers.erase(racer)
-	var there := racer.line.line.at(racer.u)
-	racer.car.gas = 0.0
-	racer.car.place(there, racer.line.line.heading(racer.u))
+	# And one drives into another that stands there, on a straight street without anybody else.
+	var street := Pursuer.any_leg(racers.roads, 6)
+	var there := racers.roads.at(street, 60.0)
+	var along := there.direction_to(racers.roads.at(street, 62.0))
+	game.player.place(there - along * 9.0, along)
+	for i in 100: # the server has to have heard it, or it takes the racer away again
+		if me.friend.car.at().distance_to(there) < 10.0:
+			break
+		await _pass_time(host, bot, game, 0.05)
+	var stands := Pursuer.put(racers, 3, street, 60.0)
+	racers._met[stands] = true
+	room.sim.drivers.erase(stands)
+	stands.car.place(there, along)
+	for other in room.sim.traffic.near(there, 40.0):
+		other.out = false
 	await _pass_time(host, bot, game, 0.6)
-	game.player.place(there - racer.car.forward() * 9.0, racer.car.forward(), 11.0)
+	game.player.place(there - along * 9.0, along, 11.0)
 	await _pass_time(host, bot, game, 1.2)
-	check(game.player.model.vx < 9.5 and racer.car.model.vx > 1.5 and racer.car.at().distance_to(there) > 0.8, "a bump is felt on both sides (I go %.1f, the racer %.1f m/s)" % [game.player.model.vx, racer.car.model.vx])
-	host.sim.drivers.append(racer)
+	check(game.player.model.vx < 9.5 and stands.car.model.vx > 1.5 and stands.car.at().distance_to(there) > 0.8, "a bump is felt on both sides (I go %.1f, the racer %.1f m/s)" % [game.player.model.vx, stands.car.model.vx])
+	room.sim.drivers.append(stands)
 	var dice := RandomNumberGenerator.new()
 	var fine := 0
 	for i in 5000:

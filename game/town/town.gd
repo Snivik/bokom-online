@@ -45,6 +45,10 @@ var escort: KitEscort: # the cars of a motorcade and what the rich drive
 			has_escort = true
 		return escort
 var has_escort := false
+const REST := 25 # milliseconds of work between two pictures
+var _progress := Callable() # while it is being built
+var _done := 0.0
+var _rested := 0
 
 
 ## Size, lamps and wheels of a car that one of the kits builds; empty for those one can drive.
@@ -81,23 +85,43 @@ func _init(on: TownPlan) -> void:
 ## Build everything. `progress` is called between steps with a share from 0 to 1 and may wait for a frame.
 func build(progress := Callable()) -> void:
 	reach = plan.map.view()
-	plates = preload("res://car/plates.gd").new().texture(self, preload("res://car/plates.gd").SIZE)
-	_make_ground()
+	_progress = progress
+	plates = load("res://car/plates.png")
+	await _make_ground()
 	var scenery := Scenery.new(self)
 	var steps := scenery.steps()
 	for i in steps.size():
+		_done = float(i) / steps.size()
 		if progress:
-			await progress.call(float(i) / steps.size())
-		steps[i].call()
+			await progress.call(_done)
+			_rested = Time.get_ticks_msec()
+		await steps[i].call()
+	_progress = Callable()
 	scenery.city = null
 	_marks = null
 	_veil()
+
+
+## In the middle of something long: lets a picture through if the last one is a while ago, as somebody is looking on.
+func rest() -> void:
+	if _progress.is_valid() and Time.get_ticks_msec() - _rested > REST:
+		await _progress.call(_done)
+		_rested = Time.get_ticks_msec()
+
+
+## The same while threads work at something.
+func rest_until_done(work: int) -> void:
+	while _progress.is_valid() and not WorkerThreadPool.is_group_task_completed(work):
+		OS.delay_msec(3)
+		await rest()
+	WorkerThreadPool.wait_for_group_task_completion(work)
 
 
 # --- Ground -----------------------------------------------------------------
 
 func _make_ground() -> void:
 	_marks = RoadMarks.new(plan)
+	await rest()
 	var pictures := plan.puddle_pictures()
 	var puddles := [ImageTexture.create_from_image(pictures[0]), ImageTexture.create_from_image(pictures[1])]
 	_ground = _ground_of(plan, puddles, "ground")
@@ -383,7 +407,7 @@ static func glowing(colour: Color, energy: float) -> StandardMaterial3D:
 
 
 ## Soft round glows that stand in for light scattered by snowy air.
-func halo(places: Array, colour: Color, size: float, strength: float, parent: Node3D = null, blink := 0.0) -> void:
+func halo(places: Array, colour: Color, size: float, strength: float, parent: Node3D = null, blink := 0.0) -> ShaderMaterial:
 	var quad := QuadMesh.new()
 	quad.size = Vector2.ONE * size
 	var material := shader("halo", {"colour": colour, "strength": strength, "blink": blink})
@@ -391,6 +415,7 @@ func halo(places: Array, colour: Color, size: float, strength: float, parent: No
 		MeshKit.scatter(parent, quad, material, places, false)
 	else:
 		scatter(quad, material, places, false)
+	return material
 
 
 func sign_text(text: String, place: Transform3D, colour: Color, size: float, glow := true) -> Label3D:

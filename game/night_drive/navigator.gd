@@ -53,9 +53,11 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.030, 0.036, 0.048))
 	var zoom := lerpf(1.45, 0.95, clampf(speed / 26.0, 0.0, 1.0))
 	# Heading up, with the car in the lower part of the screen.
-	draw_set_transform(Vector2(180, 440) - (at * zoom).rotated(-facing.angle() - PI / 2), -facing.angle() - PI / 2, Vector2.ONE * zoom)
+	_as_it_was = Transform2D(-facing.angle() - PI / 2, Vector2.ONE * zoom, 0.0, Vector2(180, 440) - (at * zoom).rotated(-facing.angle() - PI / 2))
+	draw_set_transform_matrix(_as_it_was)
 	paint_roads(1.15)
 	paint_route(8.0, Look.LAMP)
+	paint_meets(16.0)
 	for other: Vector2 in others:
 		draw_circle(other, 7.0, Look.RED)
 	paint_car(at, facing, 15.0, Color(0.75, 0.92, 1.0))

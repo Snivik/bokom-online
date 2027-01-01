@@ -41,6 +41,7 @@ func _init() -> void:
 	_blades()
 	_slush()
 	_coins()
+	_coffee()
 	print("%d failed" % failed)
 	quit(1 if failed else 0)
 
@@ -293,3 +294,27 @@ func _coins() -> void:
 		moved = maxf(moved, before[i].distance_to(change.spots[i]))
 	check(moved < 0.001, "gentle driving does not move them")
 	change.free()
+
+
+## A hot cup fogs the glass above it, a little, and only while it is cold.
+func _coffee() -> void:
+	var cup := Vector2(0.1, 0.12)
+	var near := func(glass: GlassWeather, at_x: float, at_y: float) -> float: return glass.front.air[glass.front.tile_at(Vector2(at_x, at_y)) * 4 + 1]
+	var glass := at("ready", GlassWeather.OFF)
+	drive(glass, 0.0, 30.0)
+	check(glass.fog == 0.0, "without coffee cold glass stays clear")
+	glass.hot_cup(cup)
+	drive(glass, 0.0, 30.0)
+	var much: float = near.call(glass, cup.x, cup.y + 0.03)
+	check(much > 0.3 and much < 0.7, "coffee fogs the glass above it (%.2f)" % much)
+	check(near.call(glass, -0.35, 0.2) < 0.02, "and not in front of the driver")
+	glass.engine_heat = 1.0
+	glass.heater = GlassWeather.LOW
+	drive(glass, 0.0, 90.0)
+	var blown: float = near.call(glass, cup.x, cup.y + 0.03)
+	check(blown < much * 0.3, "warm glass clears it (%.2f)" % blown)
+	glass.heater = GlassWeather.OFF
+	drive(glass, 5.0, 60.0)
+	glass.hot_cup()
+	drive(glass, 5.0, 30.0)
+	check(glass.fog < 0.01, "and without the cup it dries (%.3f)" % glass.fog)

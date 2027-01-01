@@ -4,6 +4,7 @@ render_mode blend_mix, cull_disabled, depth_draw_never, shadows_disabled;
 
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 uniform mat4 cabin_inverse;
+uniform sampler2D depth : hint_depth_texture, filter_nearest, repeat_disable;
 varying vec3 world;
 varying vec2 shift;
 
@@ -23,7 +24,10 @@ void vertex() {
 void fragment() {
 	vec2 q = UV * 2.0 - 1.0;
 	float n = texture(noise, UV * 0.35 + shift).r;
-	float body = smoothstep(1.0, 0.1, length(q) + (n - 0.5) * 1.3);
+	float body = smoothstep(1.0, 0.1, length(q) + (n - 0.5) * 1.3) * smoothstep(1.0, 0.7, length(q)); // nothing is left at the edge of its square
+	// A puff is flat: where it sinks into the road or into a car it fades, or one would see a line there.
+	vec4 there = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, texture(depth, SCREEN_UV).r, 1.0);
+	body *= smoothstep(0.0, 0.55, VERTEX.z - there.z / there.w);
 	// Never inside the car, and soft against the camera.
 	vec3 local = (cabin_inverse * vec4(world, 1.0)).xyz;
 	vec3 past = max(abs(local - vec3(0.0, 0.7, 0.15)) - vec3(0.90, 0.75, 2.0), 0.0);

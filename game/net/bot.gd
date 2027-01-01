@@ -15,8 +15,7 @@ var racers: SharedRacers
 var id := 0
 var refused := ""
 var welcome := {}
-var moving := "" # the map the server goes to
-var chooser := 0
+var rooms := [] # as last told
 var time := NetClock.new()
 var cars := {} # traffic as last told: id -> State
 var steps: Array[float] = [] # how far others moved in the picture in one frame, beyond their speed
@@ -57,13 +56,15 @@ func _init(on: TownPlan, called: String, start: Vector2, dice := 1) -> void:
 func _add(one: Dictionary) -> void:
 	var friend := Friend.new(plan, int(one.id))
 	friend.name = one.name
+	friend.kind = CarKit.driven(one.get("car"))
+	friend.toy = Trinkets.known(one.get("toy"))
 	others[int(one.id)] = friend
 	sim.friends.append(friend)
 	sim.cars.append(friend.car)
 
 
 func _heard(_who: int, packet: PackedByteArray) -> void:
-	var said := Wire.heard(packet) if packet[0] in [Wire.WELCOME, Wire.REFUSED, Wire.JOINED, Wire.LEFT, Wire.MOVING, Wire.CHOOSER] else {}
+	var said := Wire.heard(packet) if packet[0] in [Wire.WELCOME, Wire.REFUSED, Wire.JOINED, Wire.LEFT, Wire.ROOMS, Wire.TOY] else {}
 	match packet[0]:
 		Wire.WELCOME:
 			welcome = said
@@ -80,10 +81,10 @@ func _heard(_who: int, packet: PackedByteArray) -> void:
 			others.erase(int(said.id))
 			sim.friends.erase(gone)
 			sim.cars.erase(gone.car)
-		Wire.MOVING:
-			moving = said.map
-		Wire.CHOOSER:
-			chooser = int(said.id)
+		Wire.ROOMS:
+			rooms = said.rooms
+		Wire.TOY:
+			others[int(said.id)].toy = Trinkets.known(said.toy)
 		Wire.HIT:
 			var hit := Wire.read_hit(packet)
 			if hit and others.has(hit[0]):

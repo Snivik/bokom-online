@@ -3,7 +3,8 @@ extends RefCounted
 ## The street racers in a game with others. The server drives them, so everybody chases the same ones; here
 ## each is like the car of a friend: carried on between two messages, and to be bumped into.
 
-const FIRST := 240 # their numbers on the wire begin here; players have those below
+const FIRST := 200 # their numbers on the wire begin here; players have those below
+const BOTS := 210 # and from here on are those who only drive in a race, see Meets. For everybody else they are like friends
 const GONE := 1.5 # seconds without a word about one
 
 var out := {} # number in the cast -> Friend

@@ -73,7 +73,7 @@ func share_above(wav: AudioStreamWAV, limit: float) -> float:
 
 func _hiss() -> void:
 	var sounds: Script = CabinSound
-	for sound: String in ["_road", "_scrub", "_swish", "_engine", "_fan", "_slap"]:
+	for sound: String in ["_road", "_scrub", "_swish", "_engine", "_fan", "_slap", "_gate", "_grind"]:
 		var bright := share_above(sounds.call(sound), 1500.0)
 		check(bright < 0.10, "%s does not hiss: %.1f%% above 1500 Hz" % [sound.trim_prefix("_"), bright * 100.0])
 	var plough := share_above(CabinSound._wav(PloughSound._tune(), PloughSound.RATE), 1500.0)

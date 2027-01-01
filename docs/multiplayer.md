@@ -3,17 +3,19 @@
 Built on 2026-12-25. A server runs in Frankfurt at `45.151.74.128` (EDIS, Debian 13, one core, 4 GB), rented by the owner, called "Котаны". Tested there with 8 pretend players from the owner's Mac. Not yet tried between real people.
 
 ## What a player does
-**With friends** in the menu lists the open servers. Choose one, type an address, or open a server on your own computer for friends in the same network. Whoever has been on a server longest can pick another map from the pause menu, and everybody comes along. Only cars are shared: where they are, how they move, how their engines turn, and their horns and indicators. Glass, heater, radio and weather stay on each computer.
+**With friends** in the menu lists the open servers. Choose one, type an address, or open a server on your own computer for friends in the same network. The world map then shows how many people are on which map, and you pick where to come down. You move to another map by highway or from the pause menu, and only you: the others stay where they are. Races are gathered at the roadside, alone and with friends alike ([how it works](how-it-works.md#gatherings-and-races)). Only cars are shared: where they are, how they move, how their engines turn, their horns and indicators, and what hangs from their mirror. Glass, heater, radio and weather stay on each computer.
 
 ## The parts
 | Part | Where | Does |
 |---|---|---|
 | Lobby | `lobby/lobby.mjs` | The list of servers. Node, no packages, HTTP on port 24650. Servers call every 10 s and vanish after 35 s of silence |
-| Server | `game/net/host.gd` | The game itself started with `--serve`: no picture. Relays the cars, owns the traffic. Port 24640, UDP and TCP |
+| Server | `game/net/host.gd` | The game itself started with `--serve`: no picture. Lines, names, and who is on which map. Port 24640, UDP and TCP |
+| One map of it | `game/net/room.gd` | Relays the cars of those who are there, owns traffic, racers, snow, gatherings and races. Rests while nobody is there |
+| Alone | `Host.own(plan)` | The same server inside the game, with one room and no line (`Link.call_here`) |
 | Player | `game/net/online.gd` | Joins, keeps the server's clock, sends the own car 30 times a second |
 | Others | `game/net/friend.gd`, `guess.gd` | Shows friends where they are *now*, worked out from news that is a little old |
 | Traffic | `game/net/shared_traffic.gd` | Shows the server's cars in place of the own ones, motorcades and snow ploughs too |
-| Street racers | `game/net/shared_racers.gd` | Shows the server's racers as if they were friends, with ids from 240 on |
+| Street racers | `game/net/shared_racers.gd` | Shows the server's racers as if they were friends, with ids from 200 on |
 | Snow | `game/net/shared_snow.gd` | Tells each player how the snow lies around him |
 | Line | `game/net/link.gd` | UDP first. If nothing comes through in 4 s, a web socket on the same port number, and so on in turn |
 | Words | `game/net/wire.gd` | Every message as bytes. Raise `PROTOCOL` when one changes |
@@ -41,10 +43,12 @@ node lobby/lobby.mjs
 ```
 Then start the game and look under **With friends**. `node tools/bad_line.mjs 25000 24640 60 15 0.02` puts a bad line in between: join `127.0.0.1:25000`.
 
+**Numbers on the wire:** players 1 to 199, street racers 200 to 204, computer drivers in races 210 to 239.
+
 ## Put a server on the internet
-Needs a Debian 12 or Ubuntu 24.04 computer (x86-64, 1 GB of free memory) that you can reach by SSH. To install or update:
+Needs a Debian 12 or Ubuntu 24.04 computer (x86-64, 1.5 GB of free memory) that you can reach by SSH. To install or update:
 ```bash
-tools/deploy_server.sh root@ADDRESS --name="Котаны" --map=cats --players=8
+tools/deploy_server.sh root@ADDRESS --name="Котаны" --players=16
 ```
 Check that data arrives in Russia and the UAE:
 ```bash
@@ -53,6 +57,16 @@ python3 tools/reach.py ADDRESS 24650 /servers
 If the address changes, set `HOME` in `game/net/lobby.gd` to `http://ADDRESS:24650` and build new packages. Anyone who has the address can see the list and join.
 
 Where to rent: [research/hosting-2026-12.md](research/hosting-2026-12.md).
+
+An update keeps the settings that are there, and the server in Frankfurt was set up for 8 people: say `--players=16` the next time.
+
+**What an update does.** The new version is built and copied first, and only then does the old one stop. Until the new one has loaded its maps nobody can play. Games that are on the server keep calling for 30 seconds (`Online.KEEP_TRYING`) and come back by themselves, others press Join again. **Protocol 4 (2027-01-01) does not get along with anything before it:** a new server and new packages for everybody have to come at the same time, and older games are told to update.
+
+**Back to the version before** (since 2026-12-31; the installer keeps the last one that ran, with its settings, in `/opt/bokom.before`):
+```bash
+ssh root@ADDRESS sh /opt/bokom/install.sh back
+```
+**Old and new together.** Tried on 2026-12-31 on one computer, with the version of 2026-12-30 (105f805) and the one after it: old and new games join old and new servers, see each other, and come back when one server takes the place of the other, both ways. A game or server from before 2026-12-31 does not know which car somebody drives or what hangs on their mirror, so there everybody is a VAZ-2105 without a toy. A new server and new packages are both needed to see that. As far as these notes say, the server in Frankfurt was last updated on 2026-12-30.
 
 ## Measured (2026-12-25, M5 Pro)
 | | |
@@ -75,7 +89,9 @@ ssh root@45.151.74.128 journalctl -u bokom-game -n 40 --no-pager -o cat
 
 **With living snow and ploughs (2026-12-26, protocol 3, on the owner's Mac):** the server needs 9 to 12% of one core with 8 players and up to 35 cars, and each player gets 9.6 KB/s, 1.8 of them for the snow. In Frankfurt since 2026-12-30.
 
-**Changing the map:** the old one leaves the memory (it did not before 2026-12-30: 180 to 310 MB stayed each time). The server in Frankfurt needs at most 800 MB of its 4 GB with Rublyovka, but 17 s to load it, where the owner's Mac needs 2 s. Meanwhile it answers nobody, so the games call for up to a minute (`Online.LOADING`).
+**With all maps, gatherings and more traffic (2027-01-01, protocol 4, on the Linux computer, i5-13600KF):** 16 pretend players on one map take 7% (estate), 12% (1905) and 11% (Rublyovka) of one core. Three maps in one program took 947 MB. Not measured in Frankfurt yet, where the version before still runs.
+
+**Changing the map, until protocol 3:** the old one leaves the memory (it did not before 2026-12-30: 180 to 310 MB stayed each time). The server in Frankfurt needs at most 800 MB of its 4 GB with Rublyovka, but 17 s to load it, where the owner's Mac needs 2 s. Meanwhile it answers nobody, so the games call for up to a minute (`Online.LOADING`).
 
 ## Not there yet
-Races together, damage, police, voice. Voice chat would be a problem of its own in the UAE, which restricts internet calls.
+Real people in a race over the internet, damage, police, voice. Voice chat would be a problem of its own in the UAE, which restricts internet calls.

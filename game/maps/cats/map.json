@@ -4,6 +4,7 @@
 	"about": "Real streets between Улица 1905 года, Беговая and Белорусский вокзал: the way to Серёга and back.",
 	"size": [2304, 3584],
 	"credit": "© OpenStreetMap contributors",
+	"world": {"at": [170, -45], "wide": 0.165},
 	"start": {
 		"at": [-490, 1288.4],
 		"facing": [-0.976, -0.218]
@@ -15,6 +16,16 @@
 	"crossings": [[-16.7, -926.8], [480.1, -518.7], [710.6, -326.7], [834.5, -331.6], [638.2, -487.9]],
 	"places": "yard.json",
 	"kinds": {"street": {"bank": 0.75, "spread": 0.7}, "main": {"bank": 0.75, "spread": 0.7}, "boulevard": {"bank": 0.75, "spread": 0.7}, "one_way_1": {"bank": 0.75, "spread": 0.7}, "one_way_2": {"bank": 0.75, "spread": 0.7}, "one_way_3": {"bank": 0.75, "spread": 0.7}, "one_way_4": {"bank": 0.75, "spread": 0.7}, "one_way_5": {"bank": 0.75, "spread": 0.7}},
+	"busy": 32,
+	"exits": [
+		{"at": [-313, -1253], "facing": [-0.79, -0.62], "board": ["↑ Шереметьево", "↑ С.-Петербург 700"]},
+		{"at": [-417, 1297], "facing": [0.16, 0.99], "to": "rublevka", "board": ["↑ Звенигородское ш.", "↑ Рублёвка"]},
+		{"at": [275, -1554], "facing": [0.61, -0.79], "to": "estate", "board": ["↑ 3-е кольцо", "↑ Спальный район"]},
+		{"at": [-923, 1169], "facing": [-0.41, 0.91], "board": ["↑ Кутузовский пр-т", "↑ Смоленск 390"]},
+		{"at": [992, -1126], "facing": [0.85, 0.52], "board": ["↑ Савёловский вокзал", "↑ Дмитров 65"]},
+		{"at": [1064, -741], "facing": [0.27, -0.96], "board": ["↑ Ярославль 260"]},
+		{"at": [-928, -789], "facing": [-0.68, -0.73], "board": ["↑ Ходынка"]}
+	],
 	"traffic": ["2105", "taxi", "electrobus", "crossover", "2108", "sedan", "van", "skip_lorry", "hatch", "2101", "taxi", "suv", "uaz452", "crossover"],
 	"zone": "city",
 	"snow": {"clean": ["Ленинградский проспект", "Ленинградский проспект (дублёр)", "улица 1905 года"], "packs": [5, 4]},

@@ -247,12 +247,7 @@ class EscortLook:
 		for side: float in [-1.0, 1.0]:
 			front.append(Transform3D(Basis.IDENTITY, lamp * Vector3(side, 1, 1) + Vector3(0, 0, -0.08)))
 			back.append(Transform3D(Basis.IDENTITY, (about.tail as Vector3) * Vector3(side, 1, 1) + Vector3(0, 0, 0.06)))
-		_tail.position = Vector3(0, about.tail.y, about.tail.z + 0.65)
-		_tail.light_color = Color(1.0, 0.05, 0.02)
-		_tail.omni_range = 9.0
-		_tail.omni_attenuation = 2.0
-		_tail.light_cull_mask = 1
-		node.add_child(_tail)
+		_light_tail(about)
 		escort.town.halo(back, Color(1.0, 0.05, 0.02), 1.3, 0.8, node)
 		escort.town.halo(front, Color(0.72, 0.86, 1.0), 2.2, 1.2, node)
 		var beam := SpotLight3D.new()

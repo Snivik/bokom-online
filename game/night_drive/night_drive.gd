@@ -30,13 +30,16 @@ var plan: TownPlan
 var sim: Sim
 var snow_view: SnowView
 var dents := Dents.new()
-var cabin := Cabin.new()
+var car_id := "" # empty: the one driven last
+var cabin: Cabin
 var sound: CabinSound
 var stereo: Stereo # plays on when the scene starts afresh; null in tests and pictures
 var camera := Camera3D.new()
 var snow: MultiMeshInstance3D
 var cabin_lamps: Array[SpotLight3D] = []
-var headlights: Array[SpotLight3D] = []
+var headlights: Array[SpotLight3D] = [] # left and right
+var more_lamps := 1.0 # so many times brighter with those a rally puts on the bumper
+var power: Electrics # of a car whose lamps follow the engine; null for one with steady ones
 var traffic := Traffic.new()
 var spray := SnowSpray.new()
 var wake := Wake.new()
@@ -47,11 +50,15 @@ var desk := GlassDesk.new()
 var navigator: Navigator
 var records := Records.new()
 var racers: RacersView
+var meets: MeetsView
 var names := NameTags.new()
 
 var ready_to_play := false
 var online: Online # a game with others; null when alone
 var has_place := false # online: my car has been put somewhere
+var aloft := false # the eye is somewhere above, see WorldMap
+var highways: Highways # that lead out
+var came_from := "" # the map that one has left for this one
 var event: TownEvent
 var event_name := ""
 var looks := {} # rival FreeCar -> CarLook
@@ -104,12 +111,14 @@ func _ready() -> void:
 	menu.game = self
 	menu.loading(0.0)
 	_pick_map()
+	_pick_car()
 	_build.call_deferred()
 
 
 func _pick_map() -> void:
 	if map_id.is_empty():
 		map_id = _next.get("map", "")
+		came_from = _next.get("from", "")
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--map=") and map_id.is_empty():
 			map_id = arg.trim_prefix("--map=")
@@ -120,6 +129,18 @@ func _pick_map() -> void:
 	if not GameMap.open(map_id):
 		push_warning("There is no map called %s" % map_id)
 		map_id = GameMap.DEFAULT
+
+
+func _pick_car() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--car=") and car_id.is_empty():
+			car_id = arg.trim_prefix("--car=")
+	if car_id.is_empty() and _somebody_plays():
+		car_id = str(records.remembered("car", CarKit.DRIVEN.keys()[0]))
+	car_id = CarKit.driven(car_id)
+	cabin = Cabin.of(car_id)
+	if _somebody_plays():
+		cabin.mileage = records.remembered("mileage " + car_id, cabin.mileage)
 
 
 ## Tests and pictures use the usual keys and values, whatever the player has changed.
@@ -140,20 +161,94 @@ func change_map(which: String, then := "") -> void:
 	get_tree().reload_current_scene()
 
 
+## Every map one can go to from here: {map, name, players}.
+func places_to_go() -> Array:
+	if online and not online.own:
+		return online.rooms
+	var found := []
+	for id in GameMap.ids():
+		found.append({"map": id, "name": GameMap.about(id).get("name", id), "players": int(online != null and online.inside and id == plan.map.id)})
+	return found
+
+
+## Up from the car, until one sees all maps. `by` is the highway on which one leaves, if it is one.
+func rise(by: Highways.Way = null) -> void:
+	if WorldMap.of(get_tree()):
+		return
+	desk.hide()
+	if paused:
+		pause(false)
+	if driving and player.model.speed > 2.0:
+		_drive_itself(clampf(player.model.speed, 9.0, 16.0))
+	var world := WorldMap.open(self, true, travel)
+	if by:
+		world.point_to(by.to)
+		world.on_back = come_in.bind(by)
+
+
+## On a highway that leads out?
+func _leaves() -> void:
+	if not driving or aloft or in_menu or event or not online or meets.run or capture:
+		return
+	var by := highways.left_by(player.at(), player.model.velocity())
+	if by:
+		rise(by)
+
+
+## Back into the map by a highway: the car drives itself until somebody takes the wheel.
+func come_in(by: Highways.Way, aside := 0.0) -> void:
+	_take_over()
+	var place := highways.inwards(by, aside)
+	player.place(place[0], place[1], 11.0)
+	last_position = player.pose(1.0).origin
+	_drive_itself(13.0)
+
+
+## Back at the wheel.
+func touch_down() -> void:
+	last_position = player.pose(1.0).origin
+	hud.show_controls(hud.controls_shown)
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## Somewhere else, alone or on the same server. The others stay where they are.
+func travel(which: String) -> void:
+	var from := plan.map.id
+	if online and not online.own:
+		go_online(online.address, online.port, which)
+	elif which == from:
+		play("roam")
+	else:
+		change_map(which, "roam")
+	if _next:
+		_next.from = from
+
+
+## The same for another car, on the same map.
+func change_car(which: String) -> void:
+	records.remember("car", which)
+	_next = {"map": plan.map.id}
+	get_tree().reload_current_scene()
+
+
 ## Building takes a few seconds, so the loading bar gets a frame now and then.
 func _build() -> void:
 	var breathe := func(share: float) -> void:
 		menu.loading(share)
 		await get_tree().process_frame
 	await breathe.call(0.02)
-	plan = TownPlan.of(map_id)
+	plan = await _read_plan(breathe)
 	hud.map.plan = plan
+	highways = Highways.new(plan)
+	hud.map.highways = highways
 	town = Town.new(plan)
 	_environment()
 	add_child(town)
 	await town.build(func(share: float) -> void: await breathe.call(0.05 + share * 0.8))
 	add_child(cabin)
 	cabin.build(town.noise, town.plates)
+	cabin.things.hang(str(records.remembered("toy", "tree")))
+	cabin.things.pour(str(records.remembered("cup", "change")))
 	cabin.share_air(env)
 	for view in cabin.views(): # for the pace; costs nothing that could be measured
 		RenderingServer.viewport_set_measure_render_time(view, true)
@@ -166,20 +261,26 @@ func _build() -> void:
 	_lights()
 	await breathe.call(0.9)
 	add_child(traffic)
-	traffic.setup(plan, maxi(9, plan.map.data.get("traffic", []).size()), GameMap.spot(plan.map.data.start.at))
+	traffic.setup(plan, plan.map.busy(), GameMap.spot(plan.map.data.start.at))
 	traffic.build(town, _beam_pattern())
+	await breathe.call(0.93)
 	add_child(spray)
 	spray.build(town)
 	sim = Sim.new(plan, traffic)
 	snow_view = SnowView.new(sim.snow, town.grounds)
 	add_child(snow_view)
 	player = FreeCar.new(plan)
+	player.becomes(CarKit.numbers(car_id))
 	sim.cars.append(player)
 	_park()
 	sim.racers = Racers.new(sim, randi())
 	racers = RacersView.new(self)
 	add_child(racers)
 	racers.build(_beam_pattern())
+	meets = MeetsView.new(self)
+	add_child(meets)
+	meets.build()
+	await breathe.call(0.97)
 	desk.use(cabin)
 	add_child(desk)
 	if _somebody_plays():
@@ -197,6 +298,7 @@ func _build() -> void:
 		age_glass(glass_state.split("/"))
 	if not capture:
 		sound = CabinSound.new()
+		sound.voice = EngineVoice.of(car_id)
 		add_child(sound)
 		add_child(Sirens.new(traffic))
 		add_child(PloughSound.new(traffic))
@@ -217,7 +319,9 @@ func _build() -> void:
 		capture.run.call_deferred()
 		return
 	_main_menu()
-	var first: String = _next.get("play", "roam" if _straight_in() else "")
+	var first: String = _next.get("play", "")
+	if _straight_in() and not WorldMap.of(get_tree()):
+		menu.pick_a_map.call_deferred()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--play="):
 			first = arg.trim_prefix("--play=")
@@ -226,12 +330,21 @@ func _build() -> void:
 			if to:
 				_next = {"join": to}
 	if _next.has("join"):
-		go_online(_next.join[0], _next.join[1])
-		if _next.get("follows", false):
-			online.patience = Online.LOADING
+		go_online(_next.join[0], _next.join[1], "", _next.join[2] if _next.join.size() > 2 else Online.FIRST_CALL)
 	elif first:
 		play(first)
 	_next = {}
+
+
+## The plan of a big map takes seconds. On a thread of its own, so that the world map goes on moving meanwhile.
+func _read_plan(breathe: Callable) -> TownPlan:
+	if TownPlan.is_there(map_id) or not WorldMap.of(get_tree()):
+		return TownPlan.of(map_id)
+	var thread := Thread.new()
+	thread.start(func() -> TownPlan: return TownPlan.of(map_id))
+	while thread.is_alive():
+		await breathe.call(0.04)
+	return thread.wait_to_finish()
 
 
 ## A state of the windows for pictures: its name, and if wanted heater, speed in m/s, seconds
@@ -276,18 +389,18 @@ func _main_menu() -> void:
 # --- With others -----------------------------------------------------------------
 
 ## Join a server. If it is known to have another map, that is loaded first.
-func go_online(address: String, port: int, on_map := "") -> void:
-	var follows := online != null # the server went there, and may still be loading
+func go_online(address: String, port: int, on_map := "", patience := Online.FIRST_CALL) -> void:
 	leave_online()
 	if on_map and on_map != plan.map.id:
 		records.remember("map", on_map)
-		_next = {"map": on_map, "join": [address, port], "follows": follows}
+		_next = {"map": on_map, "join": [address, port, patience]}
 		TownPlan.forget()
 		get_tree().reload_current_scene()
 		return
 	online = Online.new()
 	online.my_name = Wire.line(records.remembered("name", ""))
 	add_child(online)
+	online.patience = patience
 	in_menu = true
 	menu.open("calling")
 	online.join(self, address, port)
@@ -308,9 +421,9 @@ func host_here(on_map: String) -> void:
 	if OS.has_feature("editor"):
 		args.append_array(["--path", ProjectSettings.globalize_path("res://")])
 	var mine := Wire.line(records.remembered("name", ""))
-	args.append_array(["--", "--serve", "--map=" + on_map, "--name=" + (mine if mine else "Bokom Online")])
+	args.append_array(["--", "--serve", "--name=" + (mine if mine else "Bokom Online")])
 	_server = OS.create_process(OS.get_executable_path(), args)
-	go_online("127.0.0.1", Wire.PORT, on_map)
+	go_online("127.0.0.1", Wire.PORT, on_map, Online.LOADING)
 
 
 static func stop_server() -> void:
@@ -331,8 +444,18 @@ func quit() -> void:
 
 # --- What you are doing: starting and ending ----------------------------------------
 
-## Start "roam" or one of the map's events. "online" is what joining a server calls.
+## Start "roam" or one of the map's events. "online" is what joining a server calls, and "roam" joins one too:
+## one of your own, see Online. "empty" is for films: streets that only have what the film puts there.
 func play(what: String) -> void:
+	if what == "roam":
+		leave_online()
+		online = Online.new()
+		online.my_name = Wire.line(records.remembered("name", ""))
+		add_child(online)
+		has_place = highways.way_from(came_from) == null # the car stays where it stands
+		online.join_own(self)
+		event_name = what
+		return
 	if what != "online":
 		leave_online()
 	if glass_state.is_empty():
@@ -357,13 +480,11 @@ func play(what: String) -> void:
 		add_child(event)
 		event.begin()
 		last_position = player.pose(1.0).origin
-	elif not online:
-		sim.racers.on = true
-		hud.say("Free roam", Actions.hint(["map", "controls", "menu"]), 6.0)
 
 
 func leave_event() -> void:
 	desk.hide()
+	meets.clear()
 	if event:
 		event.leave()
 		event.queue_free()
@@ -390,6 +511,15 @@ func to_main_menu() -> void:
 	player.towed = false
 	_park()
 	_main_menu()
+
+
+## Back to the road, whatever page is open.
+func leave_menu() -> void:
+	if paused:
+		pause(false)
+	elif menu.page == "meet":
+		menu.close()
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 func pause(on: bool) -> void:
@@ -507,7 +637,7 @@ func _camera() -> void:
 	camera.near = 0.04
 	camera.far = plan.map.view() * 1.3
 	camera.doppler_tracking = Camera3D.DOPPLER_TRACKING_IDLE_STEP
-	camera.position = Cabin.EYE
+	camera.position = cabin.eye_at
 	cabin.add_child(camera)
 	if capture and capture.no_glass:
 		camera.cull_mask &= ~Cabin.GLASS
@@ -560,10 +690,17 @@ func _beam_pattern() -> ImageTexture:
 	return _pattern
 
 
+const HEADLIGHT := 52.0
+
+
 func _lights() -> void:
 	var pattern := _beam_pattern()
+	var bulbs: Dictionary = CarKit.facts(car_id).get("lamps", {"strength": 1.0, "colour": Color(1.0, 0.88, 0.70)})
+	power = Electrics.new() if CarKit.facts(car_id).has("lamps") else null
+	if power:
+		power.settle(900.0)
 	for x: float in [-0.62, 0.62]:
-		var beam := _spot(cabin, Color(1.0, 0.88, 0.70), 52.0, 95.0, 34.0, 1)
+		var beam := _spot(cabin, bulbs.colour, HEADLIGHT * bulbs.strength, 95.0, 34.0, 1)
 		beam.position = Vector3(x, 0.66, -2.32)
 		beam.rotation = Vector3(deg_to_rad(-1.2), deg_to_rad(-x * 1.5), 0)
 		beam.light_projector = pattern
@@ -591,6 +728,7 @@ func _lights() -> void:
 # --- Controls ---------------------------------------------------------------------
 
 const HONKS := 0.15 # seconds at least, or a short one would get lost on its way to the others
+const STOPS := {"steer": 0.0, "gas": 0.0, "brake": 0.0, "handbrake": true, "washer": false, "analog": false} # while you talk to the lads
 const NOTHING := {"steer": 0.0, "gas": 0.0, "brake": 0.0, "handbrake": false, "washer": false, "analog": false}
 
 
@@ -599,7 +737,7 @@ func _input(event_in: InputEvent) -> void:
 
 
 func _unhandled_input(event_in: InputEvent) -> void:
-	if not ready_to_play or in_menu or capture:
+	if not ready_to_play or in_menu or aloft or capture:
 		return
 	if event_in is InputEventMouseMotion:
 		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
@@ -634,12 +772,24 @@ func _do(action: String) -> void:
 			hud.show_map(not hud.map_shown)
 		"wipers_slower":
 			cabin.blades.change(-1)
+			cabin.flick()
 		"wipers_faster":
 			cabin.blades.change(1)
+			cabin.flick()
 		"cooler":
 			cabin.weather.turn_heater(-1)
+			cabin.press("heater")
 		"warmer":
 			cabin.weather.turn_heater(1)
+			cabin.press("heater")
+		"cup":
+			cabin.things.pour(Trinkets.after(cabin.things.drink, Trinkets.DRINKS))
+			records.remember("cup", cabin.things.drink)
+		"toy":
+			cabin.things.hang(Trinkets.after(cabin.things.toy, Trinkets.TOYS))
+			records.remember("toy", cabin.things.toy)
+			if online:
+				online.show_toy()
 		"rescue":
 			_back_on_the_road()
 		"recorder":
@@ -660,6 +810,7 @@ func _record() -> void:
 
 
 func _use_stereo(action: String) -> void:
+	cabin.press("stereo")
 	if action in ["music_louder", "music_quieter"]:
 		Volumes.put(Volumes.MUSIC, Volumes.now(Volumes.MUSIC) + Volumes.STEP * (1 if action == "music_louder" else -1))
 		Volumes.save()
@@ -721,19 +872,27 @@ func _let_go(cruise: float) -> void:
 		hud.say("", "The car has to get out of the snow first", 2.5)
 		return
 	if driving:
-		var lane := plan.lane_at(player.at(), player.forward(), player.level)
-		if absf(lane[4]) > 9.0:
+		if not _drive_itself(cruise):
 			hud.say("", "Too far from a road for that", 2.5)
 			return
-		var pilot := Traffic.Car.new()
-		pilot.where = player.at()
-		pilot.yaw = player.model.yaw
-		traffic.join(pilot, lane)
-		pilot.speed = maxf(player.model.vx, 0.0)
-		sim.autopilot = pilot
-		player.towed = true
-		driving = false
 	sim.autopilot.cruise = cruise
+
+
+## The car goes on along its lane by itself. False if it is too far from any.
+func _drive_itself(cruise: float) -> bool:
+	var lane := plan.lane_at(player.at(), player.forward(), player.level)
+	if absf(lane[4]) > 9.0 or player.wait > 0.0 or player.bank.held:
+		return false
+	var pilot := Traffic.Car.new()
+	pilot.where = player.at()
+	pilot.yaw = player.model.yaw
+	traffic.join(pilot, lane)
+	pilot.speed = maxf(player.model.vx, 0.0)
+	pilot.cruise = cruise
+	sim.autopilot = pilot
+	player.towed = true
+	driving = false
+	return true
 
 
 func _take_over() -> void:
@@ -769,7 +928,7 @@ func _process(delta: float) -> void:
 	if not ready_to_play or capture:
 		return
 	_keep_up(DisplayServer.window_is_focused())
-	if not paused or online: # nobody can stop the time for all
+	if not paused or online and not online.own: # nobody can stop the time for all
 		_step(minf(delta, 0.05))
 
 
@@ -777,7 +936,7 @@ func _step(delta: float, use := {}) -> void:
 	clock += delta
 	road_phase += minf(speed * 0.16, 2.6) * delta
 	if use.is_empty():
-		use = NOTHING if in_menu or paused else _controls()
+		use = NOTHING if in_menu or paused or aloft and not driving else STOPS if aloft or menu.page == "meet" else _controls()
 	if not driving and (use.gas > 0.0 or use.brake > 0.0 or use.steer != 0.0 or use.handbrake) and not capture:
 		_take_over()
 	if event:
@@ -798,6 +957,7 @@ func _step(delta: float, use := {}) -> void:
 	var ahead := -camera.global_basis.z
 	traffic.facing = Vector2(ahead.x, ahead.z).normalized()
 	sim.advance(delta)
+	_leaves()
 	speed = player.model.speed
 	if online:
 		online.tell(delta)
@@ -812,11 +972,17 @@ func _step(delta: float, use := {}) -> void:
 	KitEscort.clock = sim.shared # all who play together see the same blue flash
 	traffic.draw()
 	racers.tick(delta)
+	meets.tick(delta)
 	for car: FreeCar in looks:
 		var body: CarLook = looks[car]
 		body.flashes = car.signals & FreeCar.FLASH != 0
-		body.show_at(car.pose(sim.between()), 2.4 if car.brakes > 0.1 or car.held or body.flashes else 1.0, car.rolled, _blinkers(car))
+		if body.power: # nobody tells us about their stereo
+			body.power.tick(delta, car.model.rpm, {"horn": float(car.signals & FreeCar.HORN != 0), "brakes": float(car.brakes > 0.1 or car.held), "blinkers": float(_blinkers(car) != 0.0)}, clampf(car.model.speed / 40.0, 0.0, 0.5))
+		body.show_at(car.pose(sim.between()), 2.4 if car.brakes > 0.1 or car.held or body.flashes else 1.0, car.rolled, _blinkers(car), car.model.steer)
+		body.watch(_worth_a_look(car), delta)
 	cabin.wash(use.get("washer", false), delta)
+	cabin.work(use, -1 if player.reversing else player.model.gear, player.model.shift_timer > 0.0, delta)
+	_count_kilometres(delta)
 	if glass_state.is_empty() and menu.page != "main":
 		cabin.weather.tick(delta, speed, plan.sheltered(player.at(), player.level))
 	cabin.tick(delta, clock)
@@ -827,11 +993,37 @@ func _step(delta: float, use := {}) -> void:
 	names.show(racers.names() + (online.names() if online else []), hud, plan.cover, camera, delta)
 
 
+## What somebody else at the wheel turns their head to: a car stuck in the snow that they go past, or whoever stands beside
+## them, now and then. INF: the road.
+func _worth_a_look(car: FreeCar) -> Vector3:
+	var best := Vector3.INF
+	var most := 24.0
+	for other: FreeCar in looks.keys() + [player]:
+		var far := other.at().distance_to(car.at())
+		if other == car or far > most:
+			continue
+		var stuck := other.bank.held and car.model.speed > 2.0
+		var beside := far < 6.0 and maxf(other.model.speed, car.model.speed) < 1.0 and fposmod(clock + car.get_instance_id() % 97, 7.0) < 2.2
+		if stuck or beside:
+			most = far
+			best = other.pose(1.0).origin + Vector3.UP
+	return best
+
+
+func _count_kilometres(delta: float) -> void:
+	var before := floorf(cabin.mileage)
+	cabin.mileage += speed * delta / 1000.0
+	if floorf(cabin.mileage) != before and _somebody_plays():
+		records.remember("mileage " + car_id, cabin.mileage)
+
+
 func _blinkers(car: FreeCar) -> float:
 	if car.signals & FreeCar.FLASH:
 		return CarLook.BOTH
 	if fmod(clock, 0.7) > 0.36:
 		return 0.0
+	if car.signals & FreeCar.LEFT and car.signals & FreeCar.RIGHT: # hazard lights
+		return CarLook.BOTH
 	return CarLook.LEFT if car.signals & FreeCar.LEFT else CarLook.RIGHT if car.signals & FreeCar.RIGHT else 0.0
 
 
@@ -897,33 +1089,46 @@ func _roadside(delta: float) -> void:
 		if sound:
 			sound.knock(1.0 + player.drop * 3.0)
 	_tracks(here, travel)
-	cabin.change.tick(delta, Vector2(-lean.x, lean.y), player.drop)
+	var push := Vector2(-lean.x, lean.y)
+	cabin.things.tick(delta, push, player.drop)
+	cabin.blow(delta, push, player.model.speed, player.drop)
+	if cabin.lever:
+		cabin.lever.tick(delta, player.model.rpm, player.model.pulls(), push, clampf(_shake() * Surfaces.RUMBLE.dot(player.tread.mix) * 0.6 + player.bank.force, 0.0, 1.0), player.drop, cabin.stirs and cabin.driver.holds("knob"))
 	player.slush = 0.0
 	player.drop = 0.0
 	bounce_speed += (-bounce * 95.0 - bounce_speed * 9.0) * delta
 	bounce += bounce_speed * delta
 	if sound:
-		sound.coins(cabin.change.clink)
+		sound.coins(cabin.things.change.clink)
+		sound.rattle(cabin.things.rattle)
+		if cabin.lever:
+			sound.lever(cabin.lever.rattle, cabin.lever.pitch, cabin.lever.clack, cabin.lever.crunch, player.model.rpm, here * Vector3(0.0, 0.30, -0.80))
 		sound.windows([0.0, 0.45, 1.0][cabin.weather.heater], cabin.wiper_push, cabin.blades, cabin.weather.squirting)
-	cabin.change.clink = 0.0
+	cabin.things.change.clink = 0.0
+	cabin.things.rattle = 0.0
+	if cabin.lever:
+		cabin.lever.clack = 0.0
+		cabin.lever.crunch = 0.0
 
 
 ## A wheel climbed out of a track in the snow: a small jolt, and a splash of snow from it.
 func _tracks(here: Transform3D, travel: Vector3) -> void:
 	var tread := player.tread
+	if sound and sound.scrub_level > 0.2: # sideways it climbs out of one after another, and that belongs to the slide: blow after blow sounds like shots
+		sound.ploughs = maxf(sound.ploughs, minf(maxf(tread.kick, tread.splash), 1.0))
 	if clock - climbed_at < 0.25:
 		return
 	if tread.kick > 0.15:
 		climbed_at = clock
 		bounce_speed += tread.kick * 0.07
-		if sound:
+		if sound and sound.scrub_level < 0.2:
 			sound.knock(0.5 + tread.kick * 1.2)
 	if tread.splash > 0.12:
 		climbed_at = clock
 		spray.splash(here * Vector3(0.85 * tread.splash_side, 0.1, -1.0), travel * 0.8, 0.25 + 0.6 * tread.splash)
 		if tread.splash > 0.5:
 			cabin.throw_slush(clock, tread.splash * 0.3, tread.splash_side)
-		if sound:
+		if sound and sound.scrub_level < 0.2:
 			sound.slush(tread.splash * 0.45)
 	tread.kick = 0.0
 	tread.splash = 0.0
@@ -992,6 +1197,8 @@ func _snowbanks() -> void:
 		if tail > 0.0:
 			spray.thump(pose, going, bank.side, tail)
 		if car != player:
+			if sound:
+				sound.bank_of(pose.origin, maxf(nose, tail), tail > nose)
 			continue
 		if nose > 0.15:
 			cabin.bury(clock, nose)
@@ -1033,18 +1240,20 @@ func _sway_on_springs(pose: Transform3D, tilt: Vector2, shake: float) -> Transfo
 
 ## Everything both ways of driving share: camera, wheel, gauges, snow.
 func _dress(delta: float, pose: Transform3D, head: Vector3, turn: float, wheel_turn: float, dial_speed: float, rpm: float, shake: float) -> void:
-	cabin.global_transform = pose
+	cabin.global_transform = pose.translated_local(Vector3.DOWN * CarKit.facts(car_id).get("low", 0.0))
+	_shine(delta, rpm, shake)
 	var velocity := (pose.origin - last_position) / maxf(delta, 0.0001)
 	if velocity.length() > 80.0: # it was put somewhere else
 		velocity = -pose.basis.z * speed
 	last_position = pose.origin
 
 	look = look.lerp(look_target, 1.0 - exp(-delta * 16.0))
-	camera.position = Cabin.EYE + head + Vector3(roughness.get_noise_1d(road_phase * 0.7 + 500.0) * 0.001 * shake, 0, 0)
+	camera.position = cabin.eye_at + cabin.driver.eye() + head + Vector3(roughness.get_noise_1d(road_phase * 0.7 + 500.0) * 0.001 * shake, 0, 0)
 	camera.basis = Basis.from_euler(Vector3(look.y - 0.075, look.x + turn, 0))
 	camera.force_update_transform()
 
 	cabin.wheel.rotation.z = lerpf(cabin.wheel.rotation.z, wheel_turn, 1.0 - exp(-delta * 9.0))
+	cabin.driver.tick(delta, cabin.wheel.rotation.z, look.x + turn, Vector2(-lean.x, lean.y))
 	# The air freshener swings away from the push.
 	var push := Vector2(-lean.x * 0.14, -lean.y * 0.14) + Vector2(roughness.get_noise_1d(road_phase + 40.0), roughness.get_noise_1d(road_phase * 0.9 + 70.0)) * shake * 0.5
 	sway_speed += (push * 5.0 - sway * 62.0 - sway_speed * 1.3) * delta
@@ -1060,6 +1269,21 @@ func _dress(delta: float, pose: Transform3D, head: Vector3, turn: float, wheel_t
 	flakes.set_shader_parameter("clock", clock)
 	flakes.set_shader_parameter("brightness", move_toward(flakes.get_shader_parameter("brightness") if flakes.get_shader_parameter("brightness") != null else 1.0, 0.0 if plan.sheltered(player.at(), player.level) else 1.0, delta * 3.0))
 	snow.position = Vector3(pose.origin.x, player.high, pose.origin.z)
+
+
+## What the headlamps and the dials have to do with the engine and with whatever else uses power.
+func _shine(delta: float, rpm: float, shake: float) -> void:
+	var strength: float = CarKit.facts(car_id).get("lamps", {"strength": 1.0}).strength * more_lamps * HEADLIGHT
+	if power:
+		var face := cabin.stereo
+		var blades := cabin.blades
+		power.tick(delta, rpm, {"fan": cabin.weather.heater, "wipers": 1.0 + blades.moving if blades.mode > 0 or blades.moving > 0.0 else 0.0,
+			"stereo": pow(float(face.volume) / Volumes.MOST, 2.0) * (0.15 + 0.85 * face.bars[0]) if face.on and not face.bars.is_empty() else 0.0,
+			"horn": float(player.signals & FreeCar.HORN != 0), "brakes": float(player.brakes > 0.1 or player.held), "blinkers": float(_blinkers(player) != 0.0)},
+			clampf(shake * 0.35 * Surfaces.RUMBLE.dot(player.tread.mix) + absf(bounce_speed) * 2.5, 0.0, 1.0))
+		cabin.dim(power)
+	for i in headlights.size():
+		headlights[i].light_energy = strength * (1.0 if not power else power.left if i == 0 else power.light)
 
 
 ## Aim the pool of cabin lights from the nearest street lamps, and tell the
@@ -1093,8 +1317,13 @@ func _light_cabin(delta: float) -> void:
 	var at := PackedVector3Array()
 	var colours := PackedVector3Array()
 	var ahead := -cabin.global_basis.z
+	var shining := []
 	for item: Array in near:
 		var lamp: Vector3 = item[1]
+		var steep := rad_to_deg((lamp - heart).angle_to(Vector3.UP)) # the roof keeps out what is right above
+		var reaches := smoothstep(40.0, 60.0, steep) * exp(-float(item[0]) * 0.03)
+		if reaches > 0.02:
+			shining.append([lamp, Vector3(item[2].r, item[2].g, item[2].b) * reaches])
 		if (lamp - camera.global_position).dot(ahead) > 0.5 and at.size() < 11:
 			var strength := 0.75 * exp(-float(item[0]) * 0.012) * (1.0 - smoothstep(110.0, 130.0, item[0]))
 			at.append(lamp)
@@ -1113,6 +1342,8 @@ func _light_cabin(delta: float) -> void:
 		var power := pow(facing, 14.0) * 900.0 / (away.length_squared() + 60.0)
 		if away.length() > 160.0:
 			continue
+		if power > 0.05:
+			shining.append([origin, Vector3(1.0, 0.90, 0.74) * minf(power * 0.45, 1.6)])
 		for x: float in [-0.6, 0.6]:
 			if at.size() < 16:
 				at.append(node.global_transform * Vector3(signf(x) * car.lamp.x, car.lamp.y, car.lamp.z - 0.1))
@@ -1126,6 +1357,7 @@ func _light_cabin(delta: float) -> void:
 			oncoming.look_at_from_position(origin, heart)
 			oncoming.spot_angle = rad_to_deg(atan(1.75 / maxf(away.length(), 2.0)))
 			oncoming.light_energy = 60.0 * pow(facing, 14.0)
+	cabin.things.shine(shining)
 	eyes.look(blinded, delta)
 	env.tonemap_exposure = EXPOSURE * eyes.open()
 	cabin.mirror_camera.environment.tonemap_exposure = env.tonemap_exposure

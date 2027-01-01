@@ -1,0 +1,7 @@
+{
+	"meets": [
+		{"id": "ring", "name": "Северное кольцо", "about": "Round the blocks in the north, with the avenue in it.", "at": [135, 22], "stops": [[0, -10], [400, 25], [410, -260], [-20, -260], [-420, -280], [-400, -15]], "closed": true, "start": 150, "laps": 2},
+		{"id": "tower", "name": "Башенный крест", "about": "Straight across the avenue and back across it again.", "at": [196, 478], "stops": [[10, -500], [-20, -260], [0, -10], [30, 230], [0, 480], [400, 500], [430, 260], [400, 30], [410, -260], [440, -520]], "closed": true, "start": 1180, "laps": 1},
+		{"id": "forest", "name": "Лесная", "about": "The dark road through the forest, from one end to the other.", "at": [-405, -713], "stops": [[-480, -690], [0, -730], [480, -760], [760, -450], [860, -60], [800, 330], [480, 740]], "shut": ["Северная улица", "Южная улица"]}
+	]
+}

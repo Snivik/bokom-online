@@ -11,6 +11,8 @@ var note := {} # the next turn: way (-1 left, 1 right), grade (1 tight to 6 fast
 var big := ""
 var tags: Array = [] # names over the cars of others: [place on the window, name, strength, colour, a few small words]
 var chase := {} # after a street racer: name, gap in metres (below 0 they are behind), state of Pursuit, progress
+var meet := {} # beside the lads at the roadside: name, line, hint
+var table := {} # how a race went: title, line, rows of [place, name, time, mine, finished]
 var controls_shown := false
 var map_shown := false
 
@@ -53,6 +55,8 @@ func clear() -> void:
 	rows = []
 	note = {}
 	chase = {}
+	meet = {}
+	table = {}
 	big = ""
 	_left = 0.0
 	show_map(false)
@@ -91,6 +95,10 @@ func _paint() -> void:
 		y += 92.0
 	if chase:
 		_paint_chase(Vector2(wide * 0.5, 74))
+	elif meet:
+		_paint_meet(Vector2(wide * 0.5, 84))
+	if table:
+		_paint_table(Vector2(56, 120))
 	if note:
 		_paint_note(Vector2(wide * 0.5, 128))
 	if big:
@@ -114,17 +122,37 @@ func _paint() -> void:
 			Look.write(_panel, at + Vector2(804, 0), _controls[i][2], 21, Look.DIM, 1.0)
 
 
-## Who, how far, and a line that fills up while the player is ahead.
+## Who, how far, and once they are behind a line that fills up while the gap is wide enough.
 func _paint_chase(at: Vector2) -> void:
-	var ahead: bool = chase.gap < -1.5
+	var hunted: bool = chase.state == Pursuit.SHAKES
 	Look.write(_panel, at, chase.name, 24, Look.DIM, 0.5)
 	var words := "%d m" % roundi(absf(chase.gap))
-	Look.write(_panel, at + Vector2(0, 42), words, 42, Look.LAMP if ahead and chase.state == Pursuit.ON else Look.PALE, 0.5, true)
-	if ahead or chase.state == Pursuit.COMES:
-		Look.write(_panel, at + Vector2(0, 68), "behind you", 20, Look.DIM, 0.5)
-	if chase.progress > 0.0:
-		_panel.draw_rect(Rect2(at.x - 80.0, at.y + 80.0, 160.0, 4.0), Color(Look.PALE, 0.18))
-		_panel.draw_rect(Rect2(at.x - 80.0, at.y + 80.0, 160.0 * chase.progress, 4.0), Look.LAMP)
+	Look.write(_panel, at + Vector2(0, 42), words, 42, Look.LAMP if chase.progress > 0.0 else Look.PALE, 0.5, true)
+	if not hunted:
+		return
+	Look.write(_panel, at + Vector2(0, 68), "behind you" if chase.progress > 0.0 else "behind you · get %d m away" % int(Pursuit.GAP), 20, Look.DIM, 0.5)
+	_panel.draw_rect(Rect2(at.x - 80.0, at.y + 80.0, 160.0, 4.0), Color(Look.PALE, 0.18))
+	_panel.draw_rect(Rect2(at.x - 80.0, at.y + 80.0, 160.0 * chase.progress, 4.0), Look.LAMP)
+
+
+## What race can be had here, and how.
+func _paint_meet(at: Vector2) -> void:
+	Look.write(_panel, at, meet.name, 52, Look.PALE, 0.5, true)
+	Look.write(_panel, at + Vector2(0, 36), meet.line, 25, Look.PALE, 0.5)
+	Look.write(_panel, at + Vector2(0, 74), meet.hint, 27, Look.LAMP, 0.5)
+
+
+func _paint_table(at: Vector2) -> void:
+	_panel.draw_rect(Rect2(at + Vector2(-20, -74), Vector2(620, 126 + table.rows.size() * 42)), Color(Look.NIGHT, 0.72))
+	Look.write(_panel, at, table.title, 72, Look.PALE, 0.0, true)
+	Look.write(_panel, at + Vector2(3, 34), table.line, 23, Look.LAMP)
+	for i: int in table.rows.size():
+		var row: Array = table.rows[i]
+		var colour: Color = Look.LAMP if row[3] else Look.PALE if row[4] else Look.DIM
+		var y := 84.0 + i * 42.0
+		Look.write(_panel, at + Vector2(3, y), str(row[0]), 30, Look.DIM, 0.0, true)
+		Look.write(_panel, at + Vector2(52, y), row[1], 30, colour, 0.0, true)
+		Look.write(_panel, at + Vector2(580, y), row[2], 30, colour, 1.0, true)
 
 
 ## A bent arrow like the ones a co-driver would draw, with how tight it is.

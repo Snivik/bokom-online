@@ -1,6 +1,7 @@
 class_name NameTags
 extends RefCounted
-## Names above the cars of friends and street racers. They fade with the distance, and when a house comes between.
+## Names above the cars of friends and street racers. They fade with the distance, when a house comes between, and
+## while it counts down to a start: there everybody stands close together, right behind the numbers.
 
 const FAR := 180.0
 const FADES := 4.0 # of the full strength in a second
@@ -21,7 +22,7 @@ func show(all: Array, hud: Hud, cover: Cover, camera: Camera3D, delta: float) ->
 		var far := there.distance_to(eye)
 		if far > FAR or far < 3.0:
 			continue
-		var clear := move_toward(was.get(one[0], 0.0), 0.0 if cover.hides(there, eye) else 1.0, delta * FADES)
+		var clear := move_toward(was.get(one[0], 0.0), 0.0 if hud.big or cover.hides(there, eye) else 1.0, delta * FADES)
 		_clear[one[0]] = clear
 		var over: Vector3 = one[1].global_position + Vector3(0, 1.95, 0)
 		if clear > 0.0 and not camera.is_position_behind(over):

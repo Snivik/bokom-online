@@ -3,12 +3,14 @@ extends RefCounted
 ## Drives a FreeCar round a route as fast as its skill allows: cuts corners,
 ## brakes in time, steers round slower cars, keeps off the snowbanks and rocks itself out of them.
 
+const HAZARDS := FreeCar.LEFT | FreeCar.RIGHT
 const DEEPEST := 2.0 # keeps this far from the snowbanks
 const TOP := 42.0 # metres per second that it tries for on a straight
 const HOLDS := 0.92 # share of the grip that it counts on in bends
 const STOPS := 6.0 # metres per second squared that it counts on when it brakes
 const SEES := 1.3 # seconds before it would hit somebody it starts to steer round them
 const FLICKS := 0.75 # skill from which it throws the car into tight bends with the handbrake
+const FLICK := 0.45 # seconds it holds it, which is three quarters of the way up, see CarModel.PULLING
 
 
 ## The quickest line through a route, and how fast each part of it can be taken.
@@ -81,6 +83,10 @@ func distance() -> float:
 
 
 func think(dt: float, others: Array[FreeCar]) -> void:
+	if car.bank.held: # stuck in the snow, so the hazard lights go on
+		car.signals |= HAZARDS
+	elif car.signals & HAZARDS == HAZARDS:
+		car.signals &= ~HAZARDS
 	_wait -= dt
 	if _wait > 0.0:
 		return
@@ -176,8 +182,8 @@ func _look_out(others: Array[FreeCar]) -> Vector2:
 		if other != car and absf(other.high - car.high) < 3.0:
 			want = _round(other.at(), other.model.velocity(), Vector2(Bump.HALF_LONG, Bump.HALF_WIDE), want)
 	if traffic:
-		for other in traffic.cars:
-			if other.out and absf(other.high - car.high) < 3.0:
+		for other in traffic.near(car.at(), 110.0):
+			if absf(other.high - car.high) < 3.0:
 				want = _round(other.where, other.velocity, other.half, want)
 	return Vector2(want, INF)
 
@@ -200,7 +206,7 @@ func _throw(since: float, busy: bool) -> void:
 	var from := u + speed * 0.12
 	var way := line.line.heading(from)
 	if _flick < -2.5 and not busy and skill >= FLICKS and speed > 7.0 and speed < 22.0 and absf(way.angle_to(line.line.heading(from + 16.0))) > 0.75 and absf(way.angle_to(line.line.heading(from + 5.0))) > 0.28:
-		_flick = 0.25
+		_flick = FLICK
 	if _flick > 0.0:
 		car.handbrake = true
 		car.steer = signf(way.angle_to(line.line.heading(from + 16.0)))
@@ -261,11 +267,11 @@ func _is_level(_there: Vector2, high: float) -> bool:
 
 ## Is there a snow plough ahead that will have to be passed?
 func _is_behind_ploughs() -> bool:
-	return traffic.cars.any(func(other: Traffic.Car) -> bool:
-		if other.blade == 0.0 or not other.out or not _is_level(other.where, other.high):
+	return traffic.near(car.at(), 90.0).any(func(other: Traffic.Car) -> bool:
+		if other.blade == 0.0 or not _is_level(other.where, other.high):
 			return false
 		var ahead := (other.where - car.at()).dot(car.forward())
-		return ahead > -9.0 and ahead < 75.0 and other.where.distance_to(car.at()) < 90.0)
+		return ahead > -9.0 and ahead < 75.0)
 
 
 ## Ploughs drive side by side but not level with each other, so there is a way through if one looks at when
@@ -277,8 +283,8 @@ func _slip(others: Array[FreeCar]) -> Vector2:
 	var track := line.line
 	var mine := track.locate(car.at(), u, 20.0).y
 	var blocks := [] # each: metres on, metres off the line, its speed, how near it may be along and across
-	for other in traffic.cars:
-		if other.out and other.where.distance_to(car.at()) < 90.0 and _is_level(other.where, other.high):
+	for other in traffic.near(car.at(), 90.0):
+		if _is_level(other.where, other.high):
 			_mark(blocks, other.where, other.velocity, other.half + Vector2(LONG, WIDE))
 	for other in others:
 		if other != car and other.at().distance_to(car.at()) < 40.0 and _is_level(other.at(), other.high):

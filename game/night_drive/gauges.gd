@@ -24,6 +24,7 @@ var clock := 0.0
 var heat := 0.0 # of the engine, 0 cold to 1 warm
 var fan := 0 # heater: 0 off, 1 low, 2 high
 var wipers := 0 # 0 off, 1 now and then, 2 slow, 3 fast
+var mileage := 84519.0 # kilometres on the clock
 var lit := {"lamps": true, "low_beam": true}
 var face := SystemFont.new()
 
@@ -81,7 +82,7 @@ func _draw() -> void:
 	_dial(Vector2(1008, 192), 184, start, stop, 9, 4, ["0", "20", "40", "60", "80", "100", "120", "140", "160", "180"], speed / 180.0)
 	_text(Vector2(1008, 258), "км/ч", 26, AMBER)
 	draw_rect(Rect2(948, 284, 120, 32), Color(0.030, 0.028, 0.026))
-	_text(Vector2(1008, 300), "84 519", 25, PALE)
+	_text(Vector2(1008, 300), ("%05d" % int(fmod(mileage, 100000.0))).insert(2, " "), 25, PALE)
 	_dial(Vector2(532, 80), 64, deg_to_rad(200), deg_to_rad(340), 2, 2, [], 0.34, 2.0)
 	Symbols.mark(self, "fuel", Vector2(532, 116), 13, AMBER)
 	_dial(Vector2(668, 80), 64, deg_to_rad(200), deg_to_rad(340), 2, 2, [], lerpf(0.04, 0.52, heat), 0.9)

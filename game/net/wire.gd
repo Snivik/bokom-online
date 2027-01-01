@@ -4,12 +4,12 @@ class_name Wire
 ## a second, are packed tightly. Whatever arrives may be broken or made up, so
 ## everything read here is checked, and nothing read can carry code.
 
-const PROTOCOL := 3 # raise it whenever old and new games would misunderstand each other
+const PROTOCOL := 4 # raise it whenever old and new games would misunderstand each other
 const PORT := 24640 # UDP, and TCP for those whose provider cuts UDP
 const LOBBY_PORT := 24650
 
-enum {HELLO = 1, STATE, PING, PICK_MAP, HIT, # from a game; HIT also from a server
-	WELCOME = 10, REFUSED, JOINED, LEFT, WORLD, PONG, MOVING, CHOOSER, SNOW, CHASE} # from a server
+enum {HELLO = 1, STATE, PING, ASK_ROOMS, HIT, TOY, WISH, # from a game; HIT and TOY also from a server. Games that do not know a number pass over it
+	WELCOME = 10, REFUSED, JOINED, LEFT, WORLD, PONG, ROOMS, SNOW, CHASE, MEET, START, PLACES, RESULTS} # from a server
 
 const CAR := 24 # bytes of a player's car, or a street racer's
 const TRAFFIC := 20
@@ -312,6 +312,16 @@ static func read_chase(packet: PackedByteArray) -> Array:
 	if packet.size() != 6 or packet[1] >= Racer.CAST.size() or packet[2] > Pursuit.OFF:
 		return []
 	return [packet[1], packet[2], packet.decode_s16(3) / 10.0, packet[5] / 255.0]
+
+
+## How somebody is doing in a race: their place, of how many, whether they are off the way, and which gathering it came from.
+static func places(place: int, of: int, off: bool, meet: int) -> PackedByteArray:
+	return PackedByteArray([PLACES, clampi(place, 1, 255), clampi(of, 1, 255), int(off), clampi(meet, 0, 255)])
+
+
+## The same as [place, of, off, meet], or nothing if it makes no sense.
+static func read_places(packet: PackedByteArray) -> Array:
+	return [packet[1], packet[2], packet[3] == 1, packet[4]] if packet.size() == 5 and packet[1] > 0 and packet[1] <= packet[2] and packet[3] < 2 else []
 
 
 static func pong(theirs: int, time: float) -> PackedByteArray:

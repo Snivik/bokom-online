@@ -1,0 +1,8 @@
+{
+	"meets": [
+		{"id": "ring", "name": "Большая Рублёвка", "about": "The whole ring, 20 km. Take tea with you.", "at": [2526, -2717], "stops": [[2533, -2725], [2446, 1564], [2351, 2413], [1439, 2673], [812, 2574], [-3143, -1090]], "closed": true, "start": 20, "laps": 1},
+		{"id": "podushkino", "name": "Подушкинское", "about": "From the government road down through the forest.", "at": [2574, -2545], "stops": [[2562, -2605], [3139, -1272], [2255, -457], [2681, 479], [2446, 1564]]},
+		{"id": "loops", "name": "Петли", "about": "Over the hill, through the hairpins and back along the government road.", "at": [-1216, -1482], "stops": [[-1217, -1560], [-2092, -336], [-2904, -590], [-3143, -1090], [-1475, -1592]]},
+		{"id": "ilyinskoe", "name": "Красногорская горка", "about": "Up and down between the villages, from one end to the other.", "at": [-2076, -262], "stops": [[-2095, -338], [-1884, 85], [-588, 634], [-154, 1507], [126, 1996]]}
+	]
+}

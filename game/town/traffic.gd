@@ -50,6 +50,10 @@ class Car:
 	var flashing := false # has blue lights on
 	var sway := 0.0 # of a motorcade: metres per second to the right
 	var honks := 0.0 # seconds until it is done with its horn
+	var over := {} # junctions that it is on -> how far it has to have rolled to be over them
+	var came := [] # the lane and the turn by which it came into this lane
+	var pushy := 0.0 # seconds that it still squeezes past whoever stands across its way
+	var number := 0 # in the traffic
 	var life := 0 # goes up whenever it starts afresh somewhere
 	var high := 0.0
 	var place := Snow.Place.new() # on the roads, when it last pressed a track
@@ -144,7 +148,10 @@ var reach := 420.0 # metres from which everything is lost in the haze
 var rng := RandomNumberGenerator.new()
 var _spots := {} # 64 m cell -> places a car can start from: [edge, way, lane, u, position]
 var _was := Vector2.INF # where the player was a tick ago
-var _held := {} # junction -> the car crossing it
+var crossings: Crossings # who may drive over a junction
+var _cells := {} # 72 m cell -> cars that are out there, a moment ago
+var _lanes := {} # the same for every lane
+var _pairs := [] # cars that are so near that they might touch before the next look
 var _thinking := 0
 var _others: Array = []
 
@@ -188,8 +195,11 @@ func setup(on: TownPlan, count := 9, eye := Vector2.ZERO, dice := 5, groups := 1
 		for one in here:
 			convoys.append(one)
 			cars.append_array(one.cars)
+	crossings = Crossings.new(self)
 	if groups > 1 or on_server:
 		slots = cars.size() / groups
+	for i in cars.size():
+		cars[i].number = i
 	awake = cars.size()
 	_was = eye
 	if not on_server:
@@ -282,6 +292,14 @@ func _is_seen_by_any(there: Vector2, eye: Vector2, but := Vector2.INF) -> bool:
 	return watchers.any(func(one: Array) -> bool: return one[0] != but and is_seen(there, one[0], one[1]))
 
 
+## Where somebody who is at `eye` looks. Zero if nobody knows.
+func _facing_of(eye: Vector2) -> Vector2:
+	for one: Array in watchers:
+		if one[0] == eye:
+			return one[1]
+	return facing if watchers.is_empty() else Vector2.ZERO
+
+
 func _nearest(there: Vector2, eye: Vector2) -> float:
 	if watchers.is_empty():
 		return there.distance_to(eye)
@@ -349,8 +367,9 @@ func _start_afresh(car: Car, eye: Vector2, nearest := NEAREST, unseen := true) -
 	for y in range(-wide, wide + 1):
 		for x in range(-wide, wide + 1):
 			near.append_array(_spots.get(cell + Vector2i(x, y), []))
-	var second := [] # a place in the haze will do if there is none nearer
-	for attempt in mini(near.size(), 14):
+	var second := [] # a place in the haze will do if there is none nearer, or one that they have behind them
+	var looking := _facing_of(eye)
+	for attempt in mini(near.size(), 20):
 		var spot: Array = near[rng.randi() % near.size()]
 		var away: float = eye.distance_to(spot[4])
 		var but := Vector2.INF if unseen else eye
@@ -359,10 +378,12 @@ func _start_afresh(car: Car, eye: Vector2, nearest := NEAREST, unseen := true) -
 		var lane: Track = plan.edges[spot[0]].lanes[spot[1]][spot[2]]
 		if _is_seen_by_any(lane.at(spot[3] + 4.0), eye, but): # nor a moment later
 			continue
+		if in_lane(spot).any(func(other: Car) -> bool: return other.out and other.speed < 1.0): # there is a queue already
+			continue
 		if cars.any(func(other: Car) -> bool: return other.out and other != car and other.where.distance_squared_to(spot[4]) < 900.0) or _others.any(func(other: FreeCar) -> bool: return other.at().distance_squared_to(spot[4]) < 3600.0):
 			continue
-		if away > LEFT + 40.0:
-			if not second:
+		if (spot[4] - eye).dot(looking) < 0.5 * away if looking else away > LEFT + 40.0:
+			if not second or second[4].distance_to(eye) > LEFT + 40.0 and away < LEFT + 40.0:
 				second = spot
 			continue
 		_release(car)
@@ -379,9 +400,46 @@ func _choose(car: Car) -> void:
 
 
 func _release(car: Car) -> void:
-	for junction: int in _held.keys():
-		if _held[junction] == car:
-			_held.erase(junction)
+	if crossings:
+		crossings.release(car)
+
+
+const CELL := 72.0
+const TOUCHING := 15.0 # metres between the middles of two cars that could touch within a tenth of a second
+
+## Who is where. Ten times a second is enough: nobody gets far in between.
+func _look_round() -> void:
+	_cells.clear()
+	_lanes.clear()
+	_pairs.clear()
+	for car in cars:
+		if not car.out or not (car.number < awake or car.convoy):
+			continue
+		for other in near(car.where, TOUCHING):
+			_pairs.append([car, other])
+		_cells.get_or_add(Vector2i((car.where / CELL).floor()), []).append(car)
+		if car.lane and not car.convoy:
+			_lanes.get_or_add(Vector3i(car.lane[0], car.lane[1], car.lane[2]), []).append(car)
+
+
+## Everybody in the traffic within so many metres.
+func near(there: Vector2, far: float) -> Array[Car]:
+	var found: Array[Car] = []
+	if _cells.is_empty(): # nobody has looked round yet
+		found.assign(cars.filter(func(car: Car) -> bool: return car.out and car.where.distance_squared_to(there) < far * far))
+		return found
+	var from := Vector2i(((there - Vector2(far, far)) / CELL).floor())
+	var to := Vector2i(((there + Vector2(far, far)) / CELL).floor())
+	for y in range(from.y, to.y + 1):
+		for x in range(from.x, to.x + 1):
+			for car: Car in _cells.get(Vector2i(x, y), []):
+				if car.out and car.where.distance_squared_to(there) < far * far:
+					found.append(car)
+	return found
+
+
+func in_lane(lane: Array) -> Array:
+	return _lanes.get(Vector3i(lane[0], lane[1], lane[2]), [])
 
 
 ## The front axle follows the lane, the rear one is drawn along behind it.
@@ -403,6 +461,9 @@ func tick(dt: float, others: Array, eye: Vector2) -> void:
 		shared.step(dt, others)
 		return
 	_thinking += 1
+	crossings.now += dt
+	if _thinking % 12 == 1 or _cells.is_empty():
+		_look_round()
 	if watchers.is_empty():
 		if _was.distance_to(eye) > 60.0:
 			_fill(eye)
@@ -440,21 +501,20 @@ func tick(dt: float, others: Array, eye: Vector2) -> void:
 		if watchers.is_empty(): # a server has nobody to splash
 			splash(car)
 		_climb(car)
-	var here: Array[Car] = []
-	for i in cars.size():
-		if cars[i].out and (i < awake or cars[i].convoy):
-			here.append(cars[i])
-	for i in here.size():
-		var car := here[i]
+	for car in cars:
+		if not car.out or not (car.number < awake or car.convoy):
+			continue
 		if snow:
 			mark(car)
-		for j in range(i + 1, here.size()):
-			if car.where.distance_squared_to(here[j].where) < 100.0 and absf(car.high - here[j].high) < 2.5:
-				# Who only creeps past another is let through, or two that got caught would never part.
-				if car.velocity.distance_squared_to(here[j].velocity) > 1.5:
-					Bump.touch(car, here[j])
 		for other: FreeCar in others:
 			if car.where.distance_squared_to(other.at()) < 100.0 and absf(car.high - other.high) < 2.5:
+				Bump.touch(car, other)
+	for pair: Array in _pairs:
+		var car: Car = pair[0]
+		var other: Car = pair[1]
+		if car.out and other.out and car.where.distance_squared_to(other.where) < 100.0 and absf(car.high - other.high) < 2.5:
+			# Who only creeps past another is let through, or two that got caught would never part.
+			if car.velocity.distance_squared_to(other.velocity) > (10.0 if car.pushy > 0.0 or other.pushy > 0.0 else 1.5):
 				Bump.touch(car, other)
 
 
@@ -545,17 +605,21 @@ func _think(car: Car) -> void:
 			if car.next.is_empty():
 				target = minf(target, sqrt(5.0 * maxf(left - 2.0, 0.0)))
 			else:
-				if left < 14.0 + car.speed * car.speed / 8.0:
-					var junction: int = plan.edges[car.lane[0]].b if car.lane[1] == 0 else plan.edges[car.lane[0]].a
-					var holder: Car = _held.get(junction)
-					var behind := holder and not holder.joining and holder.lane == car.lane and holder.u < car.u # it can only go after this one
-					if not holder or holder == car or behind or holder.where.distance_to(plan.junctions[junction].at) > 45.0:
-						_held[junction] = car
-					else:
-						target = minf(target, sqrt(7.0 * maxf(left - 2.5, 0.0)))
-	for other in cars:
-		if other.out and other != car and absf(other.high - car.high) < 4.0:
+				var junction := crossings.next_of(car)
+				left = crossings.stops_at(car) - car.u
+				if left < -2.0 and junction >= 0: # it is there already
+					crossings.take(car, junction)
+				elif left < 12.0 + car.speed * car.speed / 8.0 and junction >= 0 and not crossings.may_go(car, junction):
+					target = minf(target, sqrt(7.0 * maxf(left, 0.0)))
+	if car.next:
+		target = minf(target, crossings.behind_others(car))
+	for other in near(car.where, 70.0):
+		if other != car and absf(other.high - car.high) < 4.0:
+			if car.pushy > 0.0 and other.speed < 1.0 and other.forward().dot(car.forward()) < 0.7:
+				continue
 			target = minf(target, _room(car, other.where, other.velocity, other.half.x, other.forward()))
+	if car.pushy > 0.0:
+		target = minf(target, 2.5)
 	for other: FreeCar in _others:
 		if absf(other.high - car.high) < 4.0:
 			target = minf(target, _room(car, other.at(), other.model.velocity(), Bump.HALF_LONG, other.forward()))
@@ -595,10 +659,9 @@ func move(car: Car, dt: float) -> void:
 	car.press(car.target < car.speed - 0.4 or car.speed < 0.3, dt)
 	car.speed = move_toward(car.speed, car.target, (6.0 if car.target < car.speed else 2.0) * dt)
 	car.waited = car.waited + dt if car.speed < 0.3 else 0.0
-	if car.waited > 9.0: # everybody is waiting for everybody
-		var junction: int = plan.edges[car.lane[0]].b if car.lane[1] == 0 else plan.edges[car.lane[0]].a
-		if not _held.has(junction) or (_held[junction] as Car).speed < 1.0:
-			_held.erase(junction)
+	car.pushy = maxf(car.pushy - dt, 0.0)
+	if car.waited > 20.0: # everybody is waiting for everybody
+		car.pushy = 5.0
 		car.waited = 0.0
 	var gone := car.speed * dt
 	car.u += gone
@@ -608,7 +671,8 @@ func move(car: Car, dt: float) -> void:
 	if car.u >= last and not car.next.is_empty():
 		car.u -= last
 		if car.joining:
-			_release(car)
+			crossings.leaves(car)
+			car.came = [car.lane, car.next]
 			car.u += car.next[5]
 			car.lane = car.next.slice(0, 3)
 			car.track = car.track_after
@@ -643,16 +707,21 @@ func glide(car: Car, dt: float) -> void:
 
 func _slide(car: Car, dt: float, eye: Vector2) -> void:
 	glide(car, dt)
-	var again := car.rest > 9.0 and car.rest - dt <= 9.0 # it turns round on the spot rather than block the road
+	var again := car.rest > 9.0 and fmod(car.rest, 4.0) < dt # it turns round on the spot rather than block the road
 	if again or (car.rest > 5.0 and car.rest - dt <= 5.0):
 		var spot := plan.lane_at(car.where, car.forward(), car.level)
 		if spot and absf(spot[4]) < 6.0 and plan.edges[spot[0]].road.kind.traffic:
 			var lane: Track = plan.edges[spot[0]].lanes[spot[1]][spot[2]]
+			var choices := plan.onward(spot[0], spot[1], spot[2]) if spot[3] > lane.length - 3.0 else []
+			if choices: # in the middle of a junction: it is as good as in the next street
+				spot = choices[0].slice(0, 3) + [0.0, 0.0]
+				lane = plan.edges[spot[0]].lanes[spot[1]][spot[2]]
 			var f := lane.heading(spot[3])
 			if absf(wrapf(car.yaw - atan2(f.x, -f.y), -PI, PI)) < (1.8 if again else 1.0) and spot[3] < lane.length - 1.0: # gathers its wits and drives on
 				_release(car)
 				join(car, spot)
 				car.speed = 0.0
+				car.pushy = 6.0
 				return
 	if car.rest > 12.0 and _nearest(car.where, eye) > NEAREST and not _is_seen_by_any(car.where, eye):
 		if watchers:

@@ -41,6 +41,7 @@ class Round:
 		return found
 
 
+var gap := GAP
 var elsewhere := [240.0, 480.0] # seconds between two on roads that are not kept clean
 var _rare := 0.0
 var _many := 1 # how many of its trucks are out
@@ -172,7 +173,7 @@ func _init(on: Traffic, rounds: Array, many: int, dice: int) -> void:
 	super(on, rounds, [], {"pace": TOP, "every": told.get("every", [30, 90])}, dice)
 	elsewhere = told.get("elsewhere", elsewhere)
 	_rare = rng.randf_range(elsewhere[0], elsewhere[1]) * 0.5
-	spacing = GAP
+	spacing = gap
 	gathers = 1.3
 	brakes = 4.5
 	for k in many:
@@ -245,9 +246,9 @@ func _set_out(here: float, looking: Vector2, eye: Vector2, others: Array) -> boo
 	for turn: float in [before, -before]:
 		var away := Traffic.NEAREST + 40.0
 		while away < traffic.reach + 75.0:
-			var u := here + away * turn + (GAP * (cars.size() - 1) if turn > 0.0 else 0.0)
+			var u := here + away * turn + (gap * (cars.size() - 1) if turn > 0.0 else 0.0)
 			away += 25.0
-			if u - GAP * cars.size() < 5.0 or u > way.to - 60.0:
+			if u - gap * cars.size() < 5.0 or u > way.to - 60.0:
 				continue
 			var there := way.track.at(u)
 			if traffic.convoys.any(func(other: Convoy) -> bool: return other != self and other is Ploughs and other.running and other.cars[0].where.distance_to(there) < (300.0 if mini(_many, other._many) > 2 else 1500.0)):
@@ -267,9 +268,9 @@ func _start(u: float) -> void:
 	_unseen = 0.0
 	_gone.clear()
 	_trail.resize(way.liked.size())
-	_many = mini(way.most(u - GAP * cars.size(), 1200.0), cars.size())
+	_many = mini(way.most(u - gap * cars.size(), 1200.0), cars.size())
 	for k in _many:
-		var there := u - k * GAP
+		var there := u - k * gap
 		_put(cars[k], there, way.lane(k, there))
 
 
@@ -281,11 +282,11 @@ func _think(k: int, others: Array) -> void:
 	var target: float = way.pace[way.spot(car.u)]
 	var lead := _first()
 	if k != lead:
-		var late := way.apart(cars[lead].u, car.u) - (k - lead) * GAP
+		var late := way.apart(cars[lead].u, car.u) - (k - lead) * gap
 		target = clampf(cars[lead].speed + late * 0.4, 0.0, TOP * 1.4)
 	else:
 		for j in range(k + 1, _many):
-			if not _gone.has(j) and not cars[j].loose and way.apart(car.u, cars[j].u) > (j - k) * GAP + 8.0:
+			if not _gone.has(j) and not cars[j].loose and way.apart(car.u, cars[j].u) > (j - k) * gap + 8.0:
 				target = minf(target, TOP * 0.5) # wait for those behind
 	target = minf(target, sqrt(3.0 * maxf(way.track.length - 8.0 - car.u, 0.0)))
 	target = minf(target, _cross(car))
@@ -334,10 +335,12 @@ func _cross(car: Traffic.Car) -> float:
 			break
 		if left < -6.0:
 			continue
-		var holder: Traffic.Car = traffic._held.get(stop[1])
-		if not holder or holder.convoy == self or not holder.out or holder.where.distance_to(traffic.plan.junctions[stop[1]].at) > 45.0:
-			traffic._held[stop[1]] = car
-		elif holder.speed > 0.5 and left > 6.0:
+		var others := traffic.crossings.on(stop[1]).filter(func(other: Traffic.Car) -> bool: return other.convoy != self)
+		if others.is_empty():
+			traffic.crossings.take(car, stop[1])
+			continue
+		traffic.crossings.announce(car, stop[1])
+		if left > 6.0 and others.any(func(other: Traffic.Car) -> bool: return other.speed > 0.5):
 			return sqrt(4.0 * (left - 6.0))
 	return INF
 

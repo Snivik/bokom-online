@@ -1,6 +1,6 @@
 # Credits
 
-The cars are models by other people, changed for this game: merged into fewer parts, scaled, repainted and covered in snow. Each folder in `game/car/models/` holds the author's own `license.txt`.
+Most cars are models by other people, changed for this game: merged into fewer parts, scaled, repainted and covered in snow. Their folders in `game/car/models/` hold the author's own `license.txt`. The one in `ore` was built for this game (`tools/car/models/2101/`), so it is not in this table.
 
 | Car | Author | Licence | Used for |
 |---|---|---|---|
@@ -11,6 +11,11 @@ The cars are models by other people, changed for this game: merged into fewer pa
 | [UAZ 469 1973 (Classic)](https://sketchfab.com/3d-models/uaz-469-1973-classic-027fa204ce25452fac61a93ccfb8f1f8) | [zhe_kan](https://sketchfab.com/zhe_kan) | [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) | Traffic, parked cars |
 
 **The game cannot be sold while the two models by matthew0451 are in it.** Sharing it for free is fine as long as these credits go with it.
+
+## People and sounds
+
+- The driver's body and hands were shaped from the base body and the targets of [MakeHuman](https://static.makehumancommunity.org/about/license.html), which are in the public domain (CC0). Clothes, watch and movements were made for this game (`tools/car/people/`).
+- The engine of the Öre is made by a program (`tools/car/voice.mjs`) from what was measured in [Lada 2101, engine and exhaust](https://www.youtube.com/watch?v=yh69aBgYD30) by Adrian _ (Adrijen), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The recording itself is not in the game.
 
 ## Music
 

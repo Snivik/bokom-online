@@ -1,0 +1,547 @@
+extends Check
+## The inside of the car we built ourselves: what moves, what is lit, and that the wipers lie on the glass.
+##   godot --headless --fixed-fps 60 --path game -s res://tests/cabin_test.gd
+
+const DT := 1.0 / 60.0
+
+var game: Node3D
+var cabin: OreCabin
+var spun := 0.0 # the steering wheel, in radians to the left
+
+
+func wait(seconds: float) -> void:
+	for i in int(seconds * 60.0):
+		await process_frame
+
+
+## Degrees by which a part is turned away from where it rests, about its own axis.
+func turned(name: String) -> float:
+	var by: Basis = (cabin.places[name] as Transform3D).basis.inverse() * (cabin.parts[name] as Node3D).transform.basis
+	return rad_to_deg(by.x.signed_angle_to(Vector3.RIGHT, -OreCabin.TURNS))
+
+
+func lit(name: String) -> float:
+	return cabin._paint((cabin.parts[name] as MeshInstance3D).mesh.surface_get_material(0)).emission_energy_multiplier
+
+
+func _dials() -> void:
+	for at: Array in OreCabin.SPEEDS:
+		if absf(OreCabin.needle_at(at[0]) - at[1]) > 0.01:
+			check(false, "the needle points at %d" % at[0])
+	check(OreCabin.needle_at(-5.0) == OreCabin.SPEEDS[0][1] and OreCabin.needle_at(400.0) == OreCabin.SPEEDS[-1][1] and is_equal_approx(OreCabin.needle_at(110.0), 20.25), "the needle points at every printed number, between them in proportion, and never past the ends")
+	var read := []
+	for kilometres: float in [0.0, 84519.0, 99999.0, 84519.5, 12399.5]:
+		cabin._odometer(kilometres)
+		var drums := []
+		for k in 5:
+			drums.append(snappedf(fposmod(turned("drum_%d" % (k + 1)) / OreCabin.DRUM, 10.0), 0.01))
+		read.append(drums)
+	check(read == [[0.0, 0.0, 0.0, 0.0, 0.0], [8.0, 4.0, 5.0, 1.0, 9.0], [9.0, 9.0, 9.0, 9.0, 9.0], [8.0, 4.0, 5.0, 1.5, 9.5], [1.0, 2.0, 3.5, 9.5, 9.5]], "the odometer shows the kilometres, and a drum takes the next along when it passes from 9 to 0: %s" % [read])
+
+
+func _wipers() -> void:
+	var glass := (cabin.meshes["glass_front"] as Mesh).create_trimesh_shape().get_faces()
+	var least := INF
+	var most := -INF
+	for step in 12:
+		var angle := lerpf(Wipers.FROM, cabin.blades.to, step / 11.0)
+		cabin._sweep(angle)
+		for i in 2:
+			var node := cabin.wipers[i] as MeshInstance3D
+			var from := node.position
+			var tip := from
+			for p: Vector3 in node.mesh.get_faces():
+				var at := node.transform * p
+				if at.distance_to(from) > tip.distance_to(from):
+					tip = at
+			var off := INF
+			for k in range(0, glass.size(), 3):
+				off = minf(off, Geometry3D.get_closest_point_to_segment(tip, glass[k], glass[k + 1]).distance_to(tip))
+			least = minf(least, off)
+			most = maxf(most, off)
+	check(most < 0.045, "the tips of the wipers stay within %.0f to %.0f mm of the windscreen all the way" % [least * 1000.0, most * 1000.0])
+	check(cabin.wipers.size() == 2 and cabin.wipers[0].layers & 1 and cabin.wipers[0].layers & Cabin.INSIDE, "and they are lit from both sides")
+
+
+## What hangs, stands and lies about in it.
+func _things() -> void:
+	var things := cabin.things
+	var seen := []
+	for k in Trinkets.TOYS.size():
+		seen.append(things.toy)
+		check(things._twist.get_child_count() == 1 and things._twist.get_child(0).name == "toy_" + things.toy, "%s hangs from the mirror" % Trinkets.TOYS[things.toy])
+		things.hang(Trinkets.after(things.toy, Trinkets.TOYS))
+	check(seen.size() == Trinkets.TOYS.size() and things.toy == seen[0], "and after the last one comes the first")
+	things.hang("nothing")
+	things.pour("poison")
+	check(things.toy == seen[0] and things.drink == "change", "what does not exist changes nothing")
+	for drink: String in Trinkets.DRINKS:
+		things.pour(drink)
+		var parts := things._inside.get_children().map(func(one: Node) -> String: return one.name)
+		check(parts == (["cup_coffee", "steam"] if drink == "coffee" else ["cup_" + drink]) and things.change.visible == (drink == "change") and things.holder.visible, "%s is in the holder" % Trinkets.DRINKS[drink])
+	things.pour("change")
+	var out := 0.0
+	var nod := 0.0
+	for i in 900:
+		things.tick(1.0 / 60.0, Vector2(sin(i * 0.05), cos(i * 0.031)) * 7.0, float(i % 90 == 0))
+		nod = maxf(nod, absf(things._nods[1].rotation.x))
+		for k in things.change.spots.size():
+			out = maxf(out, things.change.spots[k].length() + things.change.sizes[k])
+	check(out < things.change.bowl + 0.003 and things.change.clink > 0.0, "coins slide and clink but stay in the bowl, at most %.1f mm from its middle" % (out * 1000.0))
+	check(nod > 0.05 and nod < 0.4, "the dog nods by up to %.0f degrees" % rad_to_deg(nod))
+	for i in 600:
+		things.tick(1.0 / 60.0, Vector2.ZERO, 0.0)
+	check(absf(things._nods[1].rotation.x) < 0.01, "and comes to rest")
+	things.pour("cola")
+	things.rattle = 0.0
+	things.tick(1.0 / 60.0, Vector2.ZERO, 1.0)
+	check(things.rattle > 0.3, "ice rattles over a hole in the road")
+	things.pour("change")
+	things.pour("coffee")
+	var steam: PackedFloat32Array = cabin.weather.front.steam
+	var wettest := cabin.weather.front.place(steam.find(Array(steam).max()))
+	check(absf(wettest.x - cabin.cup_at.origin.x) < 0.04 and wettest.y < 0.25, "coffee steams up the glass above the cup")
+	things.pour("change")
+	check(cabin.weather.front.steam.is_empty(), "and nothing else does")
+	_disc()
+	var old := Cabin.of("2105")
+	check(old.tray_at != Vector3.ZERO and old.standing.has("duck"), "the older car keeps its tray and gets a duck")
+	old.free()
+
+
+## What the disc on a string throws about the car.
+func _disc() -> void:
+	var things := cabin.things
+	var toy := things.toy
+	things.hang("disc")
+	var disc := things._disc
+	things._twist.rotation.y = 0.0
+	things.hanging.rotation = Vector3.ZERO
+	var at := disc.global_position
+	var out := disc.global_basis.z
+	things.shine([[at + (out + Vector3(0, 0.5, 0)) * 20.0, Vector3(1.0, 0.8, 0.5)]])
+	var way: Vector3 = -disc._lights[0].global_basis.z
+	check(disc._lights[0].visible and not disc._lights[1].visible and way.distance_to((out - Vector3(0, 0.5, 0)).normalized()) < 0.01, "the disc throws a lamp back as a mirror would")
+	things._twist.rotation.y = 0.2
+	things.shine([[at + (out + Vector3(0, 0.5, 0)) * 20.0, Vector3(1.0, 0.8, 0.5)]])
+	check(absf(rad_to_deg((way * Vector3(1, 0, 1)).angle_to(-disc._lights[0].global_basis.z * Vector3(1, 0, 1))) - rad_to_deg(0.4)) < 0.5, "and the spot runs twice as fast as the disc turns")
+	# Lamps go by, and nothing may flash up when one takes over from another
+	var most := 0.0
+	var before := {}
+	for i in 600:
+		var lamps := []
+		for k in 5:
+			lamps.append([at + Vector3(3.0 * (k % 2) - 5.0, 4.0, k * 9.0 - 20.0 + i * 0.03), Vector3.ONE * (0.4 + 0.1 * k)])
+		things._twist.rotation.y = sin(i * 0.02) * 2.5
+		things.shine(lamps)
+		var now := {}
+		for light in disc._lights:
+			if light.visible:
+				now[(-light.global_basis.z).snappedf(0.0001)] = light.light_energy
+		for spot: Vector3 in now:
+			var was := 0.0
+			for old: Vector3 in before:
+				if old.distance_to(spot) < 0.2:
+					was = maxf(was, before[old])
+			most = maxf(most, now[spot] - was)
+		before = now
+	check(most < 1.2, "no spot appears at once, at most %.2f of %.1f in one picture" % [most, DiscLight.ENERGY])
+	things.hang("tree")
+	check(things._disc == null, "a fir tree throws nothing")
+	things.hang(toy)
+
+
+## The gear lever by itself: how far its knob is thrown about, in millimetres, over some seconds.
+func _shaken(lever: LooseLever, rpm: float, pull: float, road := 0.0, shifting := false, fps := 60, seconds := 3.0) -> float:
+	var sum := 0.0
+	var mean := Vector2.ZERO
+	var spots: PackedVector2Array = []
+	for i in int(seconds * fps):
+		lever.tick(1.0 / fps, rpm, pull, Vector2.ZERO, road, 0.0, shifting)
+		if i > fps: # it has come to rest from what was before
+			spots.append(lever.lean)
+			mean += lever.lean
+	mean /= spots.size()
+	for one in spots:
+		sum += one.distance_squared_to(mean)
+	return tan(deg_to_rad(sqrt(sum / spots.size()))) * 345.0
+
+
+## Half an hour of driving with a change of gear every six seconds, up three times and down three times.
+func _crunching() -> void:
+	seed(5)
+	var hand: Object = cabin.driver.hands.r
+	var was := [hand.doing, hand.way, cabin._gear, cabin._lever]
+	cabin.lever = LooseLever.new()
+	var idle := {"gas": 0.0, "brake": 0.0, "handbrake": false}
+	var gear := 0
+	var up := 0
+	var heard: Array[float] = []
+	var wrong := 0
+	var early := 0
+	var longest := 0.0
+	for change in 300:
+		var before := gear
+		gear = [1, 2, 3, 2, 1, 0][change % 6]
+		up += int(gear > before)
+		var took := 0.0
+		for i in 180:
+			cabin.work(idle, gear, i < 6, 1.0 / 30.0)
+			hand.doing = "knob" # it is there, see _driver() for how it gets there
+			hand.way = 1.0
+			cabin.lever.tick(1.0 / 30.0, 1500.0, 0.0, Vector2.ZERO, 0.0, 0.0, i < 6)
+			took += float(cabin.stirs) / 30.0
+			if cabin.lever.crunch > 0.0:
+				heard.append(change * 6.0 + i / 30.0)
+				wrong += int(gear < before)
+				cabin.lever.clack = 0.0
+				cabin.lever.crunch = 0.0
+			elif cabin.lever._grinds > 0.0 and cabin.lever.clack > 0.9:
+				early += 1
+		longest = maxf(longest, took)
+	hand.doing = was[0]
+	hand.way = was[1]
+	cabin._gear = was[2]
+	cabin._lever = was[3]
+	var apart := 1e9
+	for i in range(1, heard.size()):
+		apart = minf(apart, heard[i] - heard[i - 1])
+	check(heard.size() >= 3 and heard.size() <= 20 and apart > LooseLever.SPARED - 5.0, "in half an hour with %d changes up the teeth grind %d times, never twice within %.0f s" % [up, heard.size(), apart])
+	check(wrong == 0 and early == 0 and longest < 1.0, "never on the way down, and the gear goes in after %.2f s at the latest, with its knock at the end" % longest)
+
+
+func _loose_lever() -> void:
+	var idle := _shaken(LooseLever.new(), 850.0, 0.0)
+	var smooth := _shaken(LooseLever.new(), 3200.0, 0.3)
+	var buzzing := _shaken(LooseLever.new(), 2350.0, 1.0)
+	var rough := _shaken(LooseLever.new(), 3200.0, 0.3, 0.8)
+	check(idle > 1.0 and idle < 6.0 and buzzing > 1.5 and buzzing < 6.0, "the knob of the gear lever trembles by %.1f mm at idle and %.1f mm at 2350 turns" % [idle, buzzing])
+	check(smooth < idle * 0.6 and smooth < buzzing * 0.6 and rough > smooth * 1.5, "less between those, %.1f mm, and more on a bad road, %.1f mm" % [smooth, rough])
+	check(_shaken(LooseLever.new(), 2350.0, 1.0, 0.0, true) < buzzing * 0.35, "a hand on it calms it")
+	var slow := _shaken(LooseLever.new(), 900.0, 0.2, 0.5, false, 30)
+	var quick := _shaken(LooseLever.new(), 900.0, 0.2, 0.5, false, 144)
+	check(absf(slow - quick) < 0.2 * quick, "the same at 30 and at 144 frames a second: %.1f and %.1f mm" % [slow, quick])
+	var one := LooseLever.new()
+	one.tick(1.0 / 60.0, 3000.0, 0.0, Vector2.ZERO, 0.0, 0.0, true)
+	var out := one.clack
+	one.clack = 0.0
+	one.tick(1.0 / 60.0, 3000.0, 0.0, Vector2.ZERO, 0.0, 0.0, false)
+	check(out > 0.2 and one.clack > out, "it knocks when a gear comes out, and harder when the next goes in")
+	_crunching()
+	var far := 0.0
+	var pushed := RandomNumberGenerator.new()
+	pushed.seed = 1
+	for i in 6000:
+		one.tick(1.0 / 60.0, pushed.randf_range(850.0, 7000.0), pushed.randf(), Vector2(pushed.randf_range(-12, 12), pushed.randf_range(-12, 12)), 1.0, float(i % 40 == 0) * 2.0, i % 70 < 10)
+		far = maxf(far, one.lean.length())
+	check(far > 1.0 and far < 3.5, "however hard it is thrown about, it stays within %.1f degrees and never looks as if in another gear" % far)
+	for i in 180:
+		one.tick(1.0 / 60.0, 3200.0, 0.0, Vector2.ZERO, 0.0, 0.0, false)
+	check(one.lean.length() < 0.35, "and comes to rest")
+
+
+## Where a bone of the driver really is, as the skeleton has it.
+func bone(name: String) -> Transform3D:
+	var bones: Skeleton3D = cabin.driver._bones
+	return bones.get_bone_global_pose(bones.find_bone(name))
+
+
+## How far the middle of a hand's grip is from the middle of the rim, in millimetres.
+func off_the_rim(side: String) -> float:
+	var hand: Driver.Hand = cabin.driver.hands[side]
+	var hold: Dictionary = DriverHolds.ALL["wheel_" + side]
+	var out := Vector3(0.0, sin(deg_to_rad(33.0)), cos(deg_to_rad(33.0)))
+	var gripped := DriverHolds.HUB + Vector3.RIGHT.rotated(out, hand.usual) * DriverHolds.RIM
+	var wrist := bone("hand_" + side)
+	var middle := cabin.driver.transform * (wrist * ((Transform3D(Basis(hold.turn), hold.at)).affine_inverse() * gripped))
+	var wheel: Transform3D = (cabin.wheel.get_parent() as Node3D).transform
+	var on := wheel.affine_inverse() * middle
+	return Vector2(Vector2(on.x, on.y).length() - DriverHolds.RIM, on.z).length() * 1000.0
+
+
+func tick(back := 0.0) -> void:
+	cabin.driver.tick(DT, spun, back, Vector2.ZERO)
+
+
+func _driver() -> void:
+	var driver := cabin.driver
+	var idle := {"gas": 0.0, "brake": 0.0, "handbrake": false}
+	spun = 0.0
+	cabin._lever = OreCabin.GATES[0]
+	for i in 120:
+		cabin.work(idle, 0, false, DT)
+		tick()
+	check(off_the_rim("l") < 2.0 and off_the_rim("r") < 2.0, "both hands hold the rim, %.1f and %.1f mm from the middle of it" % [off_the_rim("l"), off_the_rim("r")])
+	var bones := {}
+	for pair: Array in [["upperarm_l", "lowerarm_l"], ["lowerarm_l", "hand_l"], ["upperarm_r", "lowerarm_r"], ["lowerarm_r", "hand_r"], ["thigh_r", "calf_r"], ["calf_r", "foot_r"]]:
+		bones[pair] = bone(pair[0]).origin.distance_to(bone(pair[1]).origin)
+
+	# From lock to lock and back, as fast as the wheel in the game goes
+	var worst := 0.0
+	var both_off := 0
+	var grips := 0
+	var held := 0
+	var bent := 0.0
+	var jump := 0.0
+	var before := {"l": bone("hand_l").origin, "r": bone("hand_r").origin}
+	for i in 60 * 20:
+		spun = sin(i * DT * 1.3) * 3.6
+		var steady: bool = driver.hands.l.way >= 1.0 and driver.hands.r.way >= 1.0
+		tick()
+		if steady and not (driver.hands.l.way >= 1.0 and driver.hands.r.way >= 1.0):
+			grips += 1
+		both_off += int(driver.hands.l.way < 1.0 and driver.hands.r.way < 1.0)
+		for side: String in ["l", "r"]:
+			if driver.hands[side].way >= 1.0:
+				held += 1
+				worst = maxf(worst, off_the_rim(side))
+				bent = maxf(bent, rad_to_deg((bone("lowerarm_" + side).basis.inverse() * bone("hand_" + side).basis).get_rotation_quaternion().get_angle()))
+			jump = maxf(jump, before[side].distance_to(bone("hand_" + side).origin))
+			before[side] = bone("hand_" + side).origin
+	check(grips >= 8 and both_off == 0 and held > 1500, "turning the wheel from lock to lock takes %d new grips, and one hand always holds on" % grips)
+	check(worst < 8.0, "a hand that holds is never more than %.1f mm from the rim" % worst)
+	check(jump < 0.06, "and no hand moves faster than %.1f m a second" % (jump / DT))
+	check(bent < 100.0, "the wrist turns by up to %.0f degrees with the forearm's twist" % bent)
+	spun = 0.0
+	for i in 180:
+		tick()
+	check(absf(driver.hands.l.angle - driver.hands.l.usual) < 0.17 and absf(driver.hands.r.angle - driver.hands.r.usual) < 0.17, "on a straight road the hands go back to where they belong")
+
+	# Into third, with the hand on the knob before the lever moves
+	var fourth: Vector2 = OreCabin.GATES[3]
+	var third: Vector2 = OreCabin.GATES[2]
+	cabin._lever = fourth
+	var early := 0.0
+	var took := -1.0
+	for i in 90:
+		cabin.work(idle, 2, i < 10, DT)
+		tick()
+		if not driver.holds("knob"):
+			early = maxf(early, cabin._lever.distance_to(fourth) if took < 0.0 else 0.0)
+		if took < 0.0 and cabin._lever.distance_to(third) < 0.5:
+			took = i * DT
+	check(early == 0.0 and took > 0.1 and took < 0.45, "the lever waits for the hand and is in gear %.2f s after the car" % took)
+	for i in 60:
+		tick()
+	check(driver.hands.r.doing == "wheel", "then the hand goes back to the wheel")
+
+	# The handbrake
+	idle.handbrake = true
+	for i in 30:
+		cabin.work(idle, 2, false, DT)
+		tick()
+	var hold: Dictionary = DriverHolds.ALL.brake
+	var lifted := (bone("hand_r").origin - hold.at as Vector3).y
+	check(driver.holds("brake") and lifted > 0.05, "the hand pulls the handbrake up by %.0f mm" % (lifted * 1000.0))
+	idle.handbrake = false
+	for i in 90:
+		cabin.work(idle, 2, false, DT)
+		tick()
+
+	# Looking back
+	for i in 90:
+		tick(-2.2)
+	check(driver.holds("seat") and driver.eye().distance_to(DriverHolds.EYE_BACK + CarKit.facts(game.car_id).get("past_seat", Vector3.ZERO)) < 0.003 and bone("hand_r").origin.distance_to(DriverHolds.ALL.seat.at) < 0.004, "looking back over the right shoulder, the body turns and the hand lies on the other seat")
+	check(driver.hands.l.doing == "wheel" and off_the_rim("l") < 6.0, "while the left one holds the wheel, %.1f mm from the rim" % off_the_rim("l"))
+	for i in 90:
+		tick()
+	check(driver.eye().length() < 0.001 and driver.hands.r.doing == "wheel", "and back again")
+	var longer := 0.0
+	for pair: Array in bones:
+		longer = maxf(longer, absf(bones[pair] - bone(pair[0]).origin.distance_to(bone(pair[1]).origin)))
+	check(longer < 0.0002, "arms and legs keep their length")
+
+	# A finger for the stereo and the heater
+	for what: String in ["stereo", "heater"]:
+		cabin.press(what)
+		var there := -1
+		var closest := INF
+		for i in 60:
+			tick()
+			var last := bone("index_03_r")
+			var beyond: Vector3 = driver._rest.index_03_r - driver._rest.index_02_r
+			var end := driver.transform * (last * (beyond.normalized() * Driver.TIP))
+			closest = minf(closest, end.distance_to(driver._button.call()) * 1000.0)
+			if there < 0 and driver.holds("press"):
+				there = i
+		check(there > 5 and there < 24 and closest < 5.0 and driver.hands.r.doing == "wheel", "a finger is on the %s after %.2f s, %.1f mm from the button, and the hand goes back" % [what, there * DT, closest])
+		for i in 30:
+			tick()
+
+	# And one for the stalk of the wipers, while the rest of the hand stays at the wheel
+	var mode := cabin.blades.mode
+	cabin.blades.mode = Wipers.OFF
+	for i in 60:
+		cabin._move_things(0.0)
+		tick()
+	cabin.blades.mode = Wipers.FAST
+	cabin.flick()
+	var moved := -1
+	var touched := -1
+	var near := INF
+	var away := 0.0
+	for i in 60:
+		cabin._move_things(0.0)
+		tick()
+		var last := bone("index_03_r")
+		var beyond: Vector3 = driver._rest.index_03_r - driver._rest.index_02_r
+		var end := driver.transform * (last * (beyond.normalized() * Driver.TIP))
+		if driver.holds("stalk"):
+			touched = i if touched < 0 else touched
+			near = minf(near, end.distance_to(cabin._wiper_stalk()) * 1000.0)
+			away = maxf(away, off_the_rim("r"))
+		if moved < 0 and absf(cabin._set.stalk_wiper) > 0.5:
+			moved = i
+	check(touched > 4 and touched < 16 and near < 3.0 and driver.hands.r.doing == "wheel", "a finger is under the wiper stalk after %.2f s, %.1f mm from it, and goes back" % [touched * DT, near])
+	check(moved >= touched - 1 and absf(cabin._set.stalk_wiper + 6.0 * Wipers.FAST) < 0.2, "the stalk waits for it")
+	check(away < 45.0 and off_the_rim("l") < 2.0, "and the hand is never more than %.0f mm off the rim" % away)
+	cabin.blades.mode = mode
+	for i in 60:
+		cabin._move_things(0.0)
+		tick()
+
+	Trinkets.ClockFace.fixed = "03:00"
+	tick()
+	var hour: Vector3 = -(driver._needles.watch_hour as Node3D).basis.z
+	var minute: Vector3 = -(driver._needles.watch_minute as Node3D).basis.z
+	check(absf(rad_to_deg(hour.angle_to(minute)) - 90.0) < 3.0, "the watch shows the time")
+	Trinkets.ClockFace.fixed = ""
+
+
+## The lamps follow the engine and whatever else uses power.
+func _electrics() -> void:
+	var with := func(revs: float, use := {}) -> float:
+		var power := Electrics.new()
+		power.settle(revs, use)
+		return power.light
+	var idle: float = with.call(850.0)
+	check(idle > 0.5 and idle < 0.75 and with.call(1500.0) > 0.98, "at idle the lamps give %.0f%% of their light, and all of it with a little gas" % (idle * 100.0))
+	var weak := []
+	for use: Dictionary in [{"wipers": 2.0}, {"fan": 2}, {"stereo": 1.0}, {"brakes": 1.0}, {"horn": 1.0}]:
+		var less: float = with.call(850.0, use)
+		if less > idle - 0.05:
+			weak.append(use)
+	check(weak.is_empty(), "wipers, fan, a loud stereo, brake lamps and horn each make them dimmer still %s" % [weak if weak else ""])
+	var all := {"wipers": 2.0, "fan": 2, "stereo": 1.0, "brakes": 1.0}
+	check(with.call(850.0, all) > 0.3 and with.call(3000.0, all) > 0.98, "with everything on one still sees something at idle, and all of it at speed")
+	var power := Electrics.new()
+	var steady := true
+	var flickers := 0.0
+	power.settle(3000.0)
+	for i in 1800:
+		power.tick(DT, 3000.0)
+		steady = steady and power.left > 0.98
+	for i in 1800:
+		power.tick(DT, 3000.0, {}, 0.6)
+		flickers += float(power.left < 0.8) / 1800.0
+	check(steady and flickers > 0.05 and flickers < 0.4 and power.light > 0.98, "the left headlamp flickers when the road shakes the car (%.0f%% of the time), and only then" % (flickers * 100.0))
+	# In the car itself.
+	var kit := CarKit.of("ore", game.town.noise, game.town.plates)
+	var sinks := (kit.parts.wheel as Mesh).get_aabb().size.y * 0.5 - kit.radius
+	check(kit.low > 0.02 and sinks > 0.0 and sinks < 0.012, "lowered as it is, it still stands on its wheels, %.0f mm deep in the snow" % (sinks * 1000.0))
+	var dark := []
+	for revs: float in [3000.0, 850.0]:
+		for i in 60:
+			game._shine(DT, revs, 0.0)
+			cabin._move_things(0.0)
+		dark.append([game.headlights[1].light_energy, cabin.bulbs[0].light_energy, cabin._dials[0].get_shader_parameter("lit"), lit("lens_lamps")])
+	var follow := true
+	for k in 4:
+		follow = follow and dark[1][k] < dark[0][k] * 0.85
+	check(follow and lit("lens_battery") > 0.1, "in the car the headlamps, the dials and their glow go down together, and the battery lamp glows: %s" % [dark])
+	var body: CarLook = CarLook.new(game.town, game, "ore", Color.BLACK, 0.5, game._beam_pattern())
+	var other: CarLook = CarLook.new(game.town, game, "2105", CarKit.PAINTS[0], 0.5, game._beam_pattern())
+	body.power.settle(3000.0)
+	body.show_at(Transform3D.IDENTITY, 1.0, 0.0)
+	var bright: float = body._beam.light_energy
+	body.power.settle(850.0)
+	body.show_at(Transform3D.IDENTITY, 1.0, 0.0)
+	check(body._beam.light_energy < bright * 0.8 and not other.power and is_equal_approx(body.node.position.y, -CarKit.KINDS.ore.low), "others see it too, and the car sits as low for them")
+	var front: Node3D = body._wheels.filter(func(one: Node3D) -> bool: return one.position.z < 0.0)[0]
+	body.show_at(Transform3D.IDENTITY, 1.0, 1.3, 0.0, 0.4)
+	check(absf(front.basis.x.z - sin(0.4)) < 0.01, "its front wheels turn with the steering")
+	for metres in 60: # round a bend of 20 m to the left
+		body.show_at(Transform3D(Basis(Vector3.UP, metres * 0.25 / 20.0), Vector3.ZERO), 1.0, metres * 0.25)
+	var bend := -body._turned
+	check(absf(bend - atan(2.4 / 20.0)) < 0.02, "and in traffic with the bend (%.1f degrees)" % rad_to_deg(bend))
+	body.node.free()
+	other.node.free()
+
+
+## A version of a car takes from that one all that it does not have of its own.
+func _racing_version() -> void:
+	var usual := CarKit.of("ore", game.town.noise, game.town.plates)
+	var kit := CarKit.of("ore9", game.town.noise, game.town.plates)
+	check(kit.parts.wheel == usual.parts.wheel and kit.low == usual.low and EngineVoice.of("ore9") == EngineVoice.of("ore"), "the racing version shares wheel, height and engine with the car that it was")
+	check((kit.places.wheel_fl as Transform3D).origin.distance_to((usual.places.wheel_fl as Transform3D).origin) < 0.002, "and without bumpers its middle is still where that one's is")
+	check(CarKit.numbers("ore9").TORQUE == CarKit.numbers("ore").TORQUE and CarKit.numbers("ore9").MASS < CarKit.numbers("ore").MASS, "it has the same engine and less to carry")
+	var parent := Node3D.new()
+	var made := kit.assemble(parent, Color.BLACK, 0.5)
+	check(parent.get_children().filter(func(one: Node) -> bool: return one is MeshInstance3D and (one as MeshInstance3D).mesh == kit.parts.get("plate")).size() == 1, "it has no plate in front")
+	var steel := made.wheels.map(func(hub: Node3D) -> Array: return [hub.position.x > 0.0, (hub.get_child(0) as MeshInstance3D).get_surface_override_material(0)]) as Array
+	check(steel[0][0] != steel[1][0] and kit.dressed["wheel 1"] != kit.dressed["wheel"], "and other wheels on the right than on the left")
+	parent.free()
+	var skin: ArrayMesh = kit.parts.body
+	var bare := 0
+	for i in skin.get_surface_count():
+		if skin.surface_get_material(i).resource_name == "paint_red":
+			for one: Color in skin.surface_get_arrays(i)[Mesh.ARRAY_COLOR]:
+				bare += int(one.b > 0.5)
+	check(bare > 500, "%d corners of its metal know that an accident took their paint" % bare)
+
+
+func _init() -> void:
+	game = (load("res://night_drive/night_drive.tscn") as PackedScene).instantiate()
+	game.records = Records.new("user://records_cabin_test.cfg")
+	game.map_id = GameMap.DEFAULT
+	game.car_id = "ore9" if "ore9" in OS.get_cmdline_user_args() else "ore"
+	root.add_child(game)
+	for i in 2000:
+		if game.ready_to_play:
+			break
+		await process_frame
+	check(game.cabin.kind == game.car_id and game.player.MASS == CarKit.numbers(game.car_id).MASS and game.cabin.has_node("stickers") == (game.car_id == "ore9"), "%s: one sits in the car that was chosen" % game.car_id)
+	check(game.cabin is OreCabin and Cabin.of("2105") is not OreCabin, "each car has its own cabin")
+	check(CarKit.driven("ore") == "ore" and CarKit.driven("tank") == "2105" and CarKit.driven(7) == "2105" and CarKit.driven(null) == "2105", "nobody can bring a car that does not exist")
+	cabin = game.cabin
+	for id: String in CarKit.DRIVEN:
+		check(CarKit.KINDS.has(id), "%s can be seen from outside too" % id)
+	_dials()
+	_wipers()
+	_things()
+	_electrics()
+	_loose_lever()
+	_driver()
+	game.play("roam")
+	await wait(0.5)
+	var was := cabin.mileage
+	var gears := {}
+	var clutch := 0.0
+	var gas := 0.0
+	var fastest := 0.0
+	var apart := 0.0
+	Input.action_press("gas")
+	for i in 60 * 8:
+		await process_frame
+		gears[game.player.model.gear] = cabin._lever
+		clutch = maxf(clutch, absf(turned("pedal_clutch")))
+		gas = maxf(gas, absf(turned("pedal_gas")))
+		fastest = maxf(fastest, game.speed * 3.6)
+		if i < 60 * 4: # later it may have met a snowbank
+			apart = maxf(apart, absf(turned("needle_speed") - OreCabin.needle_at(game.speed * 3.6)))
+	check(fastest > 30.0 and apart < 6.0, "up to %.0f km/h the needle follows within %.1f degrees" % [fastest, apart])
+	check(gears.size() >= 2 and clutch > 10.0 and gas > 10.0, "the lever went through %d gears, with clutch and gas pressed by %.0f and %.0f degrees" % [gears.size(), clutch, gas])
+	check(cabin.mileage - was > 0.02 and cabin.mileage - was < 0.4, "the odometer counted %.0f m" % ((cabin.mileage - was) * 1000.0))
+	Input.action_release("gas")
+	Input.action_press("handbrake")
+	await wait(0.6)
+	check(lit("lens_brake_warn") > 0.4 and lit("lens_lamps") > 0.4 and lit("lens_beam") < 0.05 and turned("handbrake") > 15.0, "with the handbrake up its lamp burns, and that of the lights")
+	Input.action_release("handbrake")
+	await wait(0.6)
+	check(lit("lens_brake_warn") < 0.05 and absf(turned("handbrake")) < 3.0, "and it goes out again")
+	game.menu.open("cars")
+	await process_frame
+	var words: Array = game.menu._list.get_children().map(func(one: Control) -> String: return one.text if one is Button else "")
+	check(words == [CarKit.DRIVEN.ore[0], CarKit.DRIVEN.ore9[0], CarKit.DRIVEN["2105"][0], "Back"], "the menu offers every car: %s" % [words])
+	_racing_version()
+	done()

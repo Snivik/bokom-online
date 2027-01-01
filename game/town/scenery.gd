@@ -32,7 +32,13 @@ func steps() -> Array[Callable]:
 	if plan.map.data.has("buildings"):
 		city = RealCity.new(self)
 		return city.steps()
-	return [_landmarks, _garages, _dachas, _lamps, _blocks, _town_trees, _forest, _parked_cars, _garlands, _kiosks, _bus_stops, _wires, _crossings, _markers]
+	return [_landmarks, _garages, _dachas, _lamps, _blocks, _town_trees, _forest, _parked_cars, _garlands, _kiosks, _bus_stops, _wires, _crossings, _markers, _highways]
+
+
+func _highways() -> void:
+	var props := KitProps.new(town)
+	Highways.new(plan).put_boards(town, props)
+	props.finish()
 
 
 func zone(p: Vector2) -> String:

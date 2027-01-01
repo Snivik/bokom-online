@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2048" height="176" viewBox="0 0 2048 176" font-family="DejaVu Sans Condensed, DejaVu Sans, Arial, sans-serif">
+<!-- The sun strip: a race that does not exist. -->
+<rect width="2048" height="176" fill="#e9eaea"/>
+<path fill="#bcd3dc" d="M0 74 C240 130 470 118 760 84 C1080 46 1300 40 1560 84 C1760 118 1900 116 2048 90 L2048 0 L0 0 Z"/>
+<path fill="#ecd21f" d="M0 52 C240 108 470 96 760 62 C1080 24 1300 22 1560 66 C1760 98 1900 94 2048 66 L2048 0 L0 0 Z"/>
+<path fill="#23304a" fill-rule="evenodd" d="M356 100 A44 44 0 1 1 356 164 A34 34 0 1 0 356 100 Z"/>
+<text x="1040" y="152" font-size="66" fill="#23304a" text-anchor="middle" font-weight="300">ДОЛГАЯ НОЧЬ</text>
+<text x="1650" y="158" font-size="76" fill="#e0b90e" text-anchor="middle" font-weight="bold">12 ч</text>
+<g fill="none" stroke="#fdf6c8" stroke-width="5"><path d="M110 26 l10 10 l-10 10 M128 26 l10 10 l-10 10 M146 26 l10 10 l-10 10"/><path d="M1880 26 l10 10 l-10 10 M1898 26 l10 10 l-10 10 M1916 26 l10 10 l-10 10"/></g>
+</svg>

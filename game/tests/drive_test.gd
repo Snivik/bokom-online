@@ -52,7 +52,7 @@ func _roads() -> void:
 				for k in int(lane.length / 4.0):
 					worst = maxf(worst, plan.edge(lane.at(k * 4.0)))
 				var choices := plan.onward(e, way, i)
-				stranded += int(choices.is_empty())
+				stranded += int(choices.is_empty() and plan.edges[e].flows[way]) # a highway leads off the map
 				for choice: Array in choices:
 					for k in int((choice[3] as Track).length):
 						worst = maxf(worst, plan.edge(choice[3].at(float(k))))
@@ -158,8 +158,11 @@ func _traffic() -> void:
 	sim.traffic.put(sim.traffic.cars[0], spot[0], spot[1], spot[2], spot[3])
 	for i in 120 * 20:
 		sim.step()
-	var behind := car.at().distance_to(sim.traffic.cars[0].where)
-	check(car.hit == 0.0 and behind < 12.0, "a car stops %.1f m behind a parked player" % behind)
+	var behind := INF # of the first in the queue: another car may have come in between
+	for other in sim.traffic.cars:
+		if other.out:
+			behind = minf(behind, car.at().distance_to(other.where))
+	check(car.hit == 0.0 and behind < 12.0 and car.at().distance_to(sim.traffic.cars[0].where) < 30.0, "a car stops %.1f m behind a parked player" % behind)
 	sim.traffic.free()
 
 
@@ -190,13 +193,15 @@ func _crashes() -> void:
 
 ## The computer's drivers get round without help.
 func _rivals() -> void:
-	for what: String in ["race", "rally"]:
+	for one: Array in [["race", "2105"], ["rally", "2105"], ["rally", "ore"]]:
+		var what: String = one[0]
 		var data := plan.map.event(what)
 		var route := TownEvent.route_of(plan, data)
 		var start: float = data.start if what == "rally" else 24.0
 		var line := Rival.plan_line(plan, route)
 		var sim := Sim.new(plan)
 		var car := FreeCar.new(plan)
+		car.becomes(CarKit.numbers(one[1]))
 		car.place(route.at(start), route.heading(start))
 		var driver := Rival.new(car, line, 1.0)
 		sim.cars.append(car)
@@ -208,8 +213,8 @@ func _rivals() -> void:
 			stuck = maxf(stuck, driver.backing)
 			knock = maxf(knock, car.hit)
 			car.hit = 0.0
-		var known := float(data.par) if what == "rally" else 89.0
-		check(absf(sim.clock / known - 1.0) < 0.08 and stuck == 0.0 and knock < 4.0, "%s: %.1f km in %.0f s (expected %.0f), hardest knock %.1f m/s, never stuck" % [what, route.length / 1000.0, sim.clock, known, knock])
+		var known: float = float(data.par) * CarKit.KINDS[one[1]].get("slower", 1.0) if what == "rally" else 89.0
+		check(absf(sim.clock / known - 1.0) < 0.08 and stuck == 0.0 and knock < 4.0, "%s in the %s: %.1f km in %.0f s (expected %.0f), hardest knock %.1f m/s, never stuck" % [what, one[1], route.length / 1000.0, sim.clock, known, knock])
 	# Put one into the snow, facing the wrong way.
 	var route := TownEvent.route_of(plan, plan.map.event("race"))
 	var car := FreeCar.new(plan)

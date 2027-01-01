@@ -66,7 +66,7 @@ func _draw_display() -> void:
 	var glass := DISPLAY.size
 	_glass.draw_rect(Rect2(Vector2.ZERO, glass), Color(0.006, 0.020, 0.016))
 	if not on:
-		_say(Vector2(EDGE, 40), Time.get_time_string_from_system().left(5), 34, 0.35)
+		_say(Vector2(EDGE, 40), Trinkets.ClockFace.words(), 34, 0.35)
 		return
 	var words := "ГРОМКОСТЬ %d" % volume if clock < _loud_until else title
 	if words != _shown:

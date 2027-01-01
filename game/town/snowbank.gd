@@ -229,7 +229,7 @@ func _plough(car: FreeCar, i: int, dt: float) -> void:
 	_dug[i] = maxf(_dug[i] - absf(sliding) * dt, 0.0) # further along the snow is still whole
 	if inward > 0.0 and depth > _dug[i]:
 		var heavy := m.mass_at(middle, across, out) * inward * 0.6
-		var press := minf((SOFT * depth + HARD * depth * depth) * dt, heavy)
+		var press := minf((SOFT * depth + HARD * depth * depth) * m.weighs * dt, heavy)
 		if depth > _most:
 			press = heavy
 			car.hit = maxf(car.hit, inward * 0.55)
@@ -244,10 +244,10 @@ func _plough(car: FreeCar, i: int, dt: float) -> void:
 	grip_rear = minf(grip_rear, 1.0 - SPINS * m.throttle * deep * digs)
 	var pace := absf(sliding)
 	var easy := 0.2 if held or _loose or m.vx < 0.0 else lerpf(0.35, 1.0, digs) * lerpf(EASED, 1.0, m.throttle)
-	var back := DRAG * minf(depth + GRABS * minf(depth * 10.0, 1.0), 0.7) * _thick * easy * clampf(pace / 10.0, 0.75, 1.2) * _drags(pace) * dt
+	var back := DRAG * m.weighs * minf(depth + GRABS * minf(depth * 10.0, 1.0), 0.7) * _thick * easy * clampf(pace / 10.0, 0.75, 1.2) * _drags(pace) * dt
 	m.push(-along * signf(sliding) * minf(back, m.mass_at(ahead, across, along) * pace * 0.5), ahead, across)
 	if not held and not _loose and m.vx > 0.0:
-		m.push(out * SUCK * deep * digs * minf(pace / 10.0, 1.0) * lerpf(LIFTED, 1.0, m.throttle) * dt, ahead, 0.0)
+		m.push(out * SUCK * m.weighs * deep * digs * minf(pace / 10.0, 1.0) * lerpf(LIFTED, 1.0, m.throttle) * dt, ahead, 0.0)
 	force = maxf(force, ploughs * 0.8)
 
 
@@ -262,7 +262,7 @@ func _push_back(car: FreeCar, i: int, dt: float) -> void:
 	var ahead := CORNERS[i].x * clampf(crooked * 1.6, 0.0, 0.75)
 	var along := Vector2(-out.y, out.x)
 	var inward := m.velocity_at(CORNERS[i].x, across).dot(out)
-	var press := (SOFT * depth + HARD * depth * depth) * dt
+	var press := (SOFT * depth + HARD * depth * depth) * m.weighs * dt
 	if inward > 0.0:
 		press += m.mass_at(ahead, across, out) * inward * minf(depth * 0.16, 0.5)
 	else:
@@ -274,7 +274,7 @@ func _push_back(car: FreeCar, i: int, dt: float) -> void:
 	var flat := clampf(nose * 4.0, 0.0, 1.0) # the whole side is in, and drags evenly
 	across *= 1.0 - flat
 	var sliding := m.velocity_at(ahead, across).dot(along)
-	var back := minf((lerpf(SCRAPE, RUBS, flat) * press + 1500.0 * depth * dt) * _drags(absf(sliding)), m.mass_at(ahead, across, along) * absf(sliding) * 0.5)
+	var back := minf((lerpf(SCRAPE, RUBS, flat) * press + 1500.0 * m.weighs * depth * dt) * _drags(absf(sliding)), m.mass_at(ahead, across, along) * absf(sliding) * 0.5)
 	m.push(-along * signf(sliding) * back, ahead, across)
 	force = maxf(force, clampf(press / 160.0, 0.0, 1.0))
 
@@ -298,7 +298,7 @@ func _hold(car: FreeCar, dt: float) -> void:
 	grip_rear = 1.0 - POLISH * absf(spin) / SPIN
 	if absf(spin) > 0.3: # the engine is stronger than what this ground holds
 		m.wheel_speed = clampf(m.wheel_speed, minf(spin, SPIN) if spin > 0.0 else -SPIN, SPIN if spin > 0.0 else spin)
-	m.push(car.forward() * foot * GRIPS * (1.0 - absf(spin) / SPIN) * dt, 0.0, 0.0)
+	m.push(car.forward() * foot * GRIPS * m.weighs * (1.0 - absf(spin) / SPIN) * dt, 0.0, 0.0)
 	var at := (car.at() - _rest).dot(car.forward())
 	if at < -room and m.vx < 0.0 or at > 0.0 and m.vx > 0.0:
 		m.vx = move_toward(m.vx, 0.0, PACKED / CarModel.MASS * (1.0 if at < 0.0 else 3.0) * dt)

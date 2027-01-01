@@ -4,10 +4,11 @@ extends Node
 ## numbers how a chase goes. Alone they are those of Sim; with others the server says where they are.
 
 ## In the order of Racer.CAST. `glow`: light under the car; `fogs`: yellow lamps below the bumper;
-## `bar`: metres above the road of the lamps on the roof; `says`: on the back, at this height and this far back.
+## `bar`: metres above the road of the lamps on the roof; `says`: on the back, at this height and this far back, so many
+## metres wide, and leaning forward by so many degrees if it sticks to the rear window.
 const TRIMS := [
 	{"bar": 1.98, "says": ["ТАНКИ ГРЯЗИ НЕ БОЯТСЯ", 1.44, 1.90, 1.00]},
-	{"fogs": true, "says": ["БЕЗ ТОРМОЗОВ", 0.80, 2.07, 0.70]},
+	{"fogs": true, "says": ["БЕЗ ТОРМОЗОВ", 1.245, 1.068, 0.56, 42.0]},
 	{"glow": Color(0.10, 0.30, 1.0), "says": ["УСПЕЮ", 0.80, 2.07, 0.42]},
 	{"fogs": true, "says": ["НЕ УВЕРЕН — НЕ ОБГОНЯЙ", 0.81, 2.08, 0.80]},
 	{"glow": Color(0.62, 0.10, 1.0), "says": ["КОТЛЕТА", 0.84, 2.08, 0.50]},
@@ -31,7 +32,7 @@ func _init(of: Node3D) -> void:
 func build(pattern: Texture2D) -> void:
 	for who in Racer.CAST.size():
 		var about: Dictionary = Racer.CAST[who]
-		var look := CarLook.new(game.town, game, about.car, about.paint, 0.13 + 0.17 * who, pattern)
+		var look := CarLook.new(game.town, game, about.car, about.paint, about.get("plate", 0.13 + 0.17 * who), pattern)
 		look.add_high_beams(game.town)
 		_trim(look, TRIMS[who])
 		# Drawn once behind the menu, or the first one to come by would make the picture stop for a moment.
@@ -45,7 +46,7 @@ func build(pattern: Texture2D) -> void:
 
 func _trim(look: CarLook, about: Dictionary) -> void:
 	var town: Town = game.town
-	var words := town.sign_text(about.says[0], Transform3D(Basis.IDENTITY, Vector3(0.0, about.says[1], about.says[2])), Color(0.85, 0.85, 0.82), 0.09, false)
+	var words := town.sign_text(about.says[0], Transform3D(Basis(Vector3.LEFT, deg_to_rad(about.says[4] if about.says.size() > 4 else 0.0)), Vector3(0.0, about.says[1], about.says[2])), Color(0.85, 0.85, 0.82), 0.09, false)
 	words.reparent(look.node, false)
 	words.pixel_size = about.says[3] / words.font.get_string_size(words.text, HORIZONTAL_ALIGNMENT_LEFT, -1, words.font_size).x
 	if about.has("glow"):
@@ -135,22 +136,22 @@ func names() -> Array:
 ## News of the player's own chase.
 func tell(who: int, state: int, gap: float, progress: float) -> void:
 	var before: int = chase.state if chase and chase.who == who else Pursuit.OFF
-	chase = {"who": who, "state": state, "gap": gap, "progress": progress} if state <= Pursuit.ON else {}
+	chase = {"who": who, "state": state, "gap": gap, "progress": progress} if state <= Pursuit.SHAKES else {}
 	if state == before:
 		return
 	_asked = true
 	var name: String = Racer.CAST[who].name
 	match state:
-		Pursuit.COMES:
-			game.hud.say("", "%s is in. Hold on, here comes the car from behind" % name, 3.5)
 		Pursuit.ON:
-			game.hud.say("", "%s is ahead. Go" % name if before == Pursuit.COMES else "%s is in. Catch up and pass" % name, 3.0)
+			game.hud.say("", "%s is past you again. Catch up" % name if before == Pursuit.SHAKES else "%s is in. Catch up and pass" % name, 3.0)
+		Pursuit.SHAKES:
+			game.hud.say("", "Now shake %s off" % name if before == Pursuit.ON else "%s is in, and right behind you. Get away" % name, 3.0)
 		Pursuit.PASSED:
 			beaten[who] = mini(beaten[who] + 1, Racers.MOST)
 			_person.beaten = beaten.duplicate()
 			game.records.remember("beaten", Array(beaten))
 			var times := "" if beaten[who] == 1 else ". That makes %d times" % beaten[who]
-			game.hud.say("Respect", ("You held %s off" if before == Pursuit.COMES else "%s honks to you") % name + times, 4.5)
+			game.hud.say("Respect", "You shook %s off" % name + times, 4.5)
 		Pursuit.LOST:
 			game.hud.say("", "%s got away. Another time" % name, 3.5)
 		Pursuit.TAKEN:

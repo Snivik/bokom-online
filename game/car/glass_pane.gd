@@ -23,6 +23,9 @@ var still := PackedFloat32Array() # where no blade reaches: ice, snow, water
 var swept := PackedFloat32Array() # under the blades: ice, snow, water, start of the stroke that wiped it last
 var before := PackedFloat32Array() # the same, just before that stroke
 
+## How much steam from a hot cup drifts against each tile, 0 to 1. Empty while there is none.
+var steam := PackedFloat32Array()
+
 var _blown: Array[PackedFloat32Array] = [] # what each reach of the blowers brings to every tile
 var _orders := [[], []] # tiles in the order the blades meet them, coming down and going up: [angle, tile, blade, segment]
 var _stroke := -1
@@ -85,6 +88,14 @@ func _map(reach: float) -> PackedFloat32Array:
 	return out
 
 
+## Something hot stands below this place of the glass. Its steam climbs, so it reaches further up than down.
+func steam_at(p: Vector2, wide: float) -> void:
+	steam.resize(across * up)
+	for i in steam.size():
+		var off := place(i) - p
+		steam[i] = exp(-0.5 * (off.x * off.x / (wide * wide) + off.y * off.y / (wide * wide * (2.6 if off.y > 0.0 else 0.5))))
+
+
 ## One step of all tiles from `from` up to `to`. `blow` is the heat of the fan, `vent` how warm
 ## its air is, `reach` how far it gets, `landing` the snow that falls on them a second.
 func step(dt: float, from: int, to: int, s: Dictionary, blow: float, vent: float, reach: float, cabin: float, speed: float, landing: float) -> void:
@@ -112,6 +123,8 @@ func step(dt: float, from: int, to: int, s: Dictionary, blow: float, vent: float
 	var land_chill: float = lands * s.snow_chill
 	var fogging: float = s.fogging
 	var drying: float = s.drying
+	var steams: float = s.steams
+	var steamed := not steam.is_empty()
 	var gone: float = 1.0 - exp(-s.alcohol_dries * (1.0 + speed * 0.05) * dt)
 	var washer_chill: float = s.washer_chill
 	var running: float = s.running * (0.25 + speed * 0.06)
@@ -174,7 +187,12 @@ func step(dt: float, from: int, to: int, s: Dictionary, blow: float, vent: float
 		air[a] = t
 		# Hot glass fogs up from there; as it cools, it dries.
 		var over := (t - hot) * 0.1
-		air[a + 1] = clampf(air[a + 1] + (fogging * minf(over, 1.5) if over > 0.0 else drying * maxf(over, -2.0)) * dt, 0.0, 1.0)
+		var fog := clampf(air[a + 1] + (fogging * minf(over, 1.5) if over > 0.0 else drying * maxf(over, -2.0)) * dt, 0.0, 1.0)
+		if steamed: # it settles on cold glass, and dry air from the blowers carries most of it away
+			var settles := steams * steam[i] * smoothstep(27.0, 8.0, t) * (1.0 - 0.75 * minf(warm_air, 1.0))
+			if fog < settles:
+				fog = minf(maxf(fog, air[a + 1]) + fogging * dt, settles)
+		air[a + 1] = fog
 	if not side:
 		for i in range(from, to): # nothing to compare with until the next stroke
 			if swept[i * 4 + 3] == before[i * 4 + 3]:
@@ -199,7 +217,7 @@ static func state_of(t: float, s: Dictionary) -> int:
 
 ## Tell the glass where the blades turn. A tile counts as wiped when a blade gets near it, so
 ## the shader, which knows exactly where the blade is, never has to wait for a tile.
-func meet_blades(hubs: Array, length: float) -> void:
+func meet_blades(hubs: Array, length: float, to := Wipers.TO) -> void:
 	var tile := Vector2(2.0 * half.x / across, half.y / up)
 	_orders = [[], []]
 	for i in across * up:
@@ -212,7 +230,7 @@ func meet_blades(hubs: Array, length: float) -> void:
 				for kx in 7:
 					var q: Vector2 = place(i) + tile * Vector2(kx / 3.0 - 1.0, ky / 3.0 - 1.0) - hubs[blade]
 					var a := q.angle()
-					if q.length() < 0.10 or q.length() > length or a < Wipers.FROM or a > Wipers.TO:
+					if q.length() < 0.10 or q.length() > length or a < Wipers.FROM or a > to:
 						continue
 					least = minf(least, a)
 					most = maxf(most, a)

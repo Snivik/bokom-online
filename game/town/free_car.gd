@@ -4,8 +4,6 @@ extends RefCounted
 ## drives it sets `steer`, `gas`, `brakes` and `handbrake`: you, a rival, or
 ## later a friend on another computer. Sim steps it at a fixed rate.
 
-const MASS := CarModel.MASS
-const INERTIA := CarModel.YAW_INERTIA
 const HALF_LONG := 2.15
 const HALF_WIDE := 0.85
 const HORN := 1 # what `signals` is made of
@@ -17,6 +15,8 @@ const DUG_OUT := 6.0 # seconds it costs to be put back on the road, a bit more t
 
 var plan: TownPlan
 var model := CarModel.new()
+var MASS := CarModel.MASS # as for everything that can be bumped into, see Bump
+var INERTIA := CarModel.YAW_INERTIA
 var snow: Snow # what lies on the roads; without it there is the same packed snow everywhere
 var tread := Tread.new()
 var bank := Snowbank.new()
@@ -55,16 +55,25 @@ func _init(on: TownPlan) -> void:
 	plan = on
 
 
+## From now on it drives like another car: the numbers that differ from CarModel's own, see CarKit.KINDS.
+func becomes(numbers: Dictionary) -> void:
+	if numbers == model.numbers:
+		return
+	model.takes(numbers)
+	MASS = model.mass
+	INERTIA = model.yaw_inertia
+
+
 func place(at: Vector2, forward: Vector2, speed := 0.0, on_level := 0) -> void:
-	model = CarModel.new()
+	model = CarModel.new(model.numbers)
 	model.x = at.x
 	model.z = at.y
 	model.yaw = atan2(forward.x, -forward.y)
 	model.vx = speed
 	model.speed = speed
 	model.wheel_speed = speed
-	model.gear = CarModel.gear_at(speed)
-	model.rpm = maxf(CarModel.IDLE, speed * CarModel.RPM * CarModel.GEARS[model.gear] * CarModel.FINAL_DRIVE)
+	model.gear = model.gear_at(speed)
+	model.rpm = maxf(CarModel.IDLE, speed * model.turns * model.gears[model.gear] * model.final_drive)
 	_was = Vector3(model.x, model.z, model.yaw)
 	level = on_level
 	high = plan.height(at, level)
@@ -103,7 +112,7 @@ func tick(dt: float) -> void:
 		model.push(-model.velocity().normalized() * MASS * WADES * through * clampf(model.speed / 18.0, 0.0, 1.2) * dt, 0.0, 0.0)
 	_climb()
 	if plan.relief:
-		model.push(-plan.climb(at(), level) * CarModel.MASS * 9.81 * dt, 0.0, 0.0) # rolls downhill
+		model.push(-plan.climb(at(), level) * MASS * 9.81 * dt, 0.0, 0.0) # rolls downhill
 	edge = plan.edge(at(), level)
 	bank.meet(self, dt)
 	_puddles(dt)
@@ -135,9 +144,9 @@ func tow(to: Vector2, forward_to: Vector2, speed: float, dt: float) -> void:
 	model.wheel_speed = speed
 	model.rear_slip = 0.0
 	model.drift_angle = 0.0
-	model.steer = atan2(2.65 * model.yaw_rate, maxf(speed, 3.0))
-	model.gear = CarModel.gear_at(speed * 1.3) # it is in no hurry
-	model.rpm = lerpf(model.rpm, maxf(CarModel.IDLE, speed * CarModel.RPM * CarModel.GEARS[model.gear] * CarModel.FINAL_DRIVE), dt * 8.0)
+	model.steer = atan2(model.wheelbase * model.yaw_rate, maxf(speed, 3.0))
+	model.gear = model.gear_at(speed * 1.3) # it is in no hurry
+	model.rpm = lerpf(model.rpm, maxf(CarModel.IDLE, speed * model.turns * model.gears[model.gear] * model.final_drive), dt * 8.0)
 	model.throttle = 0.35
 	bank.clear()
 	_climb()

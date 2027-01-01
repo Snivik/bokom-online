@@ -26,9 +26,35 @@ On 2026-12-25 the owner asked for a larger free-roam map and events to start fro
 
 After their first drive with all this (2026-12-27) the owner asked for much worse snow behind opponents that also slows you down, so that you have to pass in another lane: "The idea is to make racing harder". Built the same day; they have not driven it yet.
 
+On 2026-12-30 the owner found that the handbrake pulls "100%" at once, as only a hydraulic one does. It now pulls the harder the longer it is held, for the computer's drivers as well. The owner said to keep it as it is, with the full pull after 0.6 s.
+
 On 2026-12-27 a rare crash was mended: the game could vanish while a map loaded or the radio changed station, when several threads were the first to run the same line (`memory/godot-threads.md`). Copies given out before that still have it.
 
-**Next:** friends try the server in Frankfurt (`docs/multiplayer.md`), then races together: the owner wants to race with family (2026-12-25), and online there is only free roam so far.
+**Real cars** (asked for on 2026-12-30, `memory/real-cars.md`): a repeatable way from a car's name to a detailed car that can be driven, met in traffic and found under snow. The skill is `.claude/skills/build-car`, the first car the Lada 2101 (`docs/cars/2101/`):
+- [x] 1 to 3. Photos, numbers and sound are found
+- [x] 4. The owner's picks in the wizard (`node tools/car/wizard.mjs`), sent on 2026-12-30
+- [ ] 5 and 6. The full model and its check. **The outside is whole since 2026-12-30** (`tools/car/models/2101/car.py`, measures in `docs/cars/2101/parts.md`): a red 21011 on bare steel wheels and rally tyres, and the checker finds nothing wrong with it. The rear wing ends in a small fin with the lamp in it, which is ours; the owner drew it and likes it very much. Our own brand Амбар (Barn) replaces Lada, with its lettering in `tools/car/blender/brand.py`, an öre coin in `coin.py`, the logo in `docs/brand/` and the grille badge in `tools/car/blender/badge.py`. **It drives in the game: Лёха, one of the street racers, has it** (kind `ore` in `CarKit`). They found the first body sloppy up close, so **it was built again from parts, as in a factory** ("Round two" in `docs/cars/2101/brief.md`, `car.py` with `puzzle.json`). That body is in the game since 2026-12-31, with old paint and number plates. **The inside was built the same way in the night to 2026-12-31** ("The inside" in `docs/cars/2101/parts.md`). It has an underside, and its weight, gears and engine are its own ("friends have been under the bonnet"), since the same day. Left: tyres tuned with the owner
+- [x] A checklist for every pick and wish (`docs/cars/2101/checklist.json`), asked for by the owner on 2026-12-31 so that none gets lost
+- [x] A racing version with dents and rust, after the owner's own car (`docs/cars/2101/racing.md`). One can drive it since 2026-12-31: Menu > Car > Öre №9. The owner has not judged it yet
+- [ ] 8. The version to sit in. **One can drive it since 2026-12-31**: it is the car one starts in, and Menu > Car changes it. Friends see which car it is once the server in Frankfurt is updated, which waits for the owner's yes. Done: painted dials, odometer that flips, levers that move, six toys, duck, dog and a clock that shows the real time, change or a drink in the cup holder. Since the same day also: body and hands that hold what they use, the hand on the seat when one looks back, lamps that follow the electricity, a gear lever that rattles, and the engine from the recording they picked. And: friends see your toy (once the server is updated), a finger at the wiper stalk, a disc that throws the street lamps about, coffee that fogs cold glass, an aerial that swings. Left: inner door parts, which wait until doors open (see the checklist). The owner has not driven it yet
+- [ ] 9 and 10. The versions for traffic, with people inside, and for parking, under snow. Somebody sits in every Öre one meets since 2026-12-31, always alone
+- [ ] 11. Dirt that grows, odd panels, dead and blinding lamps
+
+**One world** (asked for on 2026-12-31, answered and built in the night to 2027-01-01, `docs/free-roam.md`). The owner drove it the same morning, alone: "Works amazing". It is version 0.0.1 (`CHANGELOG.md`):
+- [x] One server with all maps, 16 people, and the same code when one plays alone
+- [x] Lads at the roadside who gather races: ten places, honk to join, the leader starts, computer drivers fill up
+- [x] The world map, with the flight up and down and the next map loading behind it
+- [x] Highways out of every map that lead up to it
+- [x] More traffic, also during races
+- [x] Chases in which one has to shake the other off after passing
+- [ ] The rented server and packages for friends: they need the new version together (protocol 4), and wait for the owner's yes
+- [ ] Tried by people, over the internet, on a Mac and on a Steam Deck
+
+**Next:** the new server and packages for everybody, once the owner says so. They have said nothing about the chases or the traffic in particular. After that the family races (wished for on 2026-12-25).
+
+**Films** (asked for on 2026-12-31): short upright films from a list of shots, made with one command (`docs/films/README.md`). The first, 50 seconds with a pack of Öres, was finished the same day. The owner found it a parade rather than a race, so a second take followed (`docs/films/street_race.md`: their notes, ticked off), and after that a story cut to music, one evening of the racer in number 9 (`docs/films/one_evening.md`). They found its cuts chopped and brought a song of their own, so its second version is cut to the beat of that song, with ways from one shot into the next; made on 2026-12-31 and approved the same evening («Супер»). Nobody has said yet who may use the song, so it is not published. The owner decides whether it is published, and wants new ones now and then.
+
+**Later: the cabin by hand** (asked for on 2026-12-31, `docs/cabin-by-hand.md`): every car gets features of its own, keys stay only for driving, and the rest is done with the cursor: stereo, toy, heater, choke, drink, a rag against mist, an open window.
 
 **New maps** are made with the skill `.claude/skills/build-map`: the user draws a route, the agent walks it in street view, catalogues what is missing, has it built, and checks the result. The first one made for the owner with it is "Рублёвка" (`docs/maps/rublevka/`): 20 km of real hills, forest and villages, built and first driven by them on 2026-12-25. To play it online the server and everybody's copy of the game need the new version.
 
@@ -47,7 +73,7 @@ One street, one detailed cabin, a slow and a fast pass, no gameplay. The only mi
 ## Milestone 1 is done when
 - [x] Bokom's driving model runs in the engine and matches the reference test
 - [ ] The car handles bumps, ramps and snowbanks, not only flat ground (snowbanks done, the ground is still flat)
-- [ ] Starting the game alone launches a local server and joins it
+- [x] Starting the game alone launches a local server and joins it (2027-01-01, inside the game itself)
 - [ ] A second computer can join by address (works between programs on one Mac, not tried between two computers)
 - [x] Other cars look smooth at 100 ms of simulated delay (2026-12-25, 8 pretend players at 128 ms: at most 8 cm uneven)
 - [ ] Hitting another car feels fair on both screens (both feel it and agree on the result; people have not judged it)

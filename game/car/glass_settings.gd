@@ -43,6 +43,7 @@ const LIST := [
 	["Snow", "running", 0.9, 0.0, 4.0, "How fast hot water runs off"],
 	["Fog", "fogging", 0.050, 0.0, 0.30, "How fast hot glass fogs up"],
 	["Fog", "drying", 0.080, 0.0, 0.50, "How fast cooler glass dries"],
+	["Fog", "steams", 0.55, 0.0, 1.0, "How thick hot coffee fogs cold glass"],
 	["Wipers", "wipe_ice", 0.03, 0.0, 1.0, "Snow one stroke takes off ice"],
 	["Wipers", "wipe_slush", 0.14, 0.0, 1.0, "… off cold slush"],
 	["Wipers", "wipe_soft", 0.60, 0.0, 1.0, "… off soft slush"],

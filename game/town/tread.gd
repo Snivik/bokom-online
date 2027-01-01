@@ -3,7 +3,6 @@ extends RefCounted
 ## What lies under the four wheels of a car, what that does to the way it drives, and the
 ## tracks it presses into the snow. The numbers for it are in Surfaces.
 
-const AHEAD: Array[float] = [CarModel.FRONT_AXLE, CarModel.FRONT_AXLE, -CarModel.REAR_AXLE, -CarModel.REAR_AXLE]
 const ACROSS: Array[float] = [-Snow.TRACK, Snow.TRACK, -Snow.TRACK, Snow.TRACK]
 const WEIGHT := 0.5 # share of the loose snow that one wheel presses
 
@@ -46,7 +45,7 @@ func roll(car: FreeCar, ground: Snow) -> void:
 	var spinning := clampf(absf(car.model.wheel_speed - car.model.vx) / 6.0 - 0.15, 0.0, 1.0)
 	var news := false
 	for i in 4:
-		var arm := f * AHEAD[i] + r * ACROSS[i]
+		var arm := f * car.model.axles[i] + r * ACROSS[i]
 		var row := ground.row_at(place.road, place.u + arm.dot(place.ahead))
 		var d := place.d + arm.dot(_side)
 		if row == _row[i] and absf(d - _d[i]) < 0.17:
@@ -73,9 +72,9 @@ func roll(car: FreeCar, ground: Snow) -> void:
 func _climb(car: FreeCar, i: int, moved: float, rise: float, loose: float) -> void:
 	if absf(moved) < 0.12 or rise < 0.008:
 		return
-	var aside := absf(car.model.velocity_at(AHEAD[i], ACROSS[i]).dot(_side))
+	var aside := absf(car.model.velocity_at(car.model.axles[i], ACROSS[i]).dot(_side))
 	var strength := clampf(aside / 2.5, 0.0, 1.3) * minf(rise * 100.0, 4.0)
-	car.model.push(-_side * signf(moved) * strength * Surfaces.KICK, AHEAD[i], ACROSS[i])
+	car.model.push(-_side * signf(moved) * strength * Surfaces.KICK * car.model.weighs, car.model.axles[i], ACROSS[i])
 	kick = maxf(kick, minf(strength * 0.3, 1.0))
 	var thrown := clampf(strength * 0.25 + loose * aside * 0.25, 0.0, 1.0) * smoothstep(0.05, 0.3, loose)
 	if thrown > splash:
@@ -109,13 +108,13 @@ func pull(model: CarModel, dt: float) -> void:
 	for i in 2:
 		var held := Surfaces.DRAG.dot(Surfaces.mix_of(under[i])) + Surfaces.DRAG.dot(Surfaces.mix_of(under[i + 2]))
 		if held > 1.0:
-			model.push(back * held, 0.6, ACROSS[i])
+			model.push(back * held * model.weighs, 0.6, ACROSS[i])
 	if place.road < 0:
 		return
 	var share := clampf(model.speed / 8.0, 0.0, 1.0) * dt
 	for axle in 2:
 		if _slope[axle] != 0.0:
-			model.push(-_side * _slope[axle] * Surfaces.RUT * 2.0 * share, AHEAD[axle * 2], 0.0)
+			model.push(-_side * _slope[axle] * Surfaces.RUT * 2.0 * share * model.weighs, model.axles[axle * 2], 0.0)
 	var floats := Surfaces.FLOAT.dot(mix)
 	if floats > 0.05:
-		model.push(_side * sin(place.u * 0.31) * sin(place.u * 0.113 + 1.0) * Surfaces.WANDER * floats * share, CarModel.FRONT_AXLE, 0.0)
+		model.push(_side * sin(place.u * 0.31) * sin(place.u * 0.113 + 1.0) * Surfaces.WANDER * floats * share * model.weighs, model.front_axle, 0.0)

@@ -21,6 +21,10 @@ const FAST := 28.0 # m/s: 100 km/h
 const SPRAY := [Vector2(-0.38, 0.27), Vector2(-0.22, 0.31), Vector2(0.12, 0.31), Vector2(0.28, 0.27)] # where the washer hits
 const STEP_MOST := 0.25
 
+## The windows of the car. Other cars bring their own numbers: half the width and the height of the
+## windscreen and of the side windows, where the wipers turn, how far they reach and swing.
+var shape := {"front": FRONT, "beside": BESIDE, "hubs": HUBS, "blade": BLADE, "to": Wipers.TO}
+
 var settings := GlassSettings.new()
 var heater := HIGH
 var engine_heat := 0.0 # 0 is as cold as outside, 1 is up to temperature
@@ -47,18 +51,19 @@ var _owed := PackedFloat32Array()
 var _turn := 0
 
 
-func _init() -> void:
+func _init(windows := {}) -> void:
+	shape.merge(windows, true)
 	var fans := []
 	for way: float in [-1.0, 1.0]: # the driver's vent, and the passenger's mirrored
 		for jet: Array in [[-0.44, -0.66, 0.24, 0.80], [-0.37, -0.50, 0.42, 0.85], [-0.28, -0.28, 0.42, 0.90], [-0.19, -0.05, 0.42, 0.85], [-0.10, 0.20, 0.36, 0.75]]:
 			var from := Vector2(jet[0] * -way, 0.0)
 			fans.append([from, Vector2(jet[1] * -way, jet[2]) - from, 0.26, jet[3]])
-	front = GlassPane.new(Vector2i(26, 10), FRONT, fans)
+	front = GlassPane.new(Vector2i(26, 10), shape.front, fans)
 	# From the corner at the mirror: along the sill, and up and back.
 	var beside := [[Vector2(-0.38, 0.03), Vector2(1.0, 0.03), 0.20, 0.80], [Vector2(-0.38, 0.05), Vector2(1.0, 0.40), 0.24, 0.90], [Vector2(-0.38, 0.06), Vector2(1.0, 1.0), 0.26, 0.90]]
-	front.meet_blades(HUBS, BLADE)
-	left = GlassPane.new(Vector2i(10, 6), BESIDE, beside, 1.0, true)
-	right = GlassPane.new(Vector2i(10, 6), BESIDE, beside, 1.0, true)
+	front.meet_blades(shape.hubs, shape.blade, shape.to)
+	left = GlassPane.new(Vector2i(10, 6), shape.beside, beside, 1.0, true)
+	right = GlassPane.new(Vector2i(10, 6), shape.beside, beside, 1.0, true)
 	var middle := front.across * front.up / 2
 	_parts = [[front, 0, middle], [left, 0, 60], [front, middle, middle * 2], [right, 0, 60]]
 	_owed.resize(_parts.size())
@@ -107,6 +112,14 @@ func fill_fog(much: float) -> void:
 		var window := pane(which)
 		for i in window.across * window.up:
 			window.air[i * 4 + 1] = clampf(much * 0.45 + much * window._blown[4][i], 0.0, 1.0)
+
+
+## A hot cup below the windscreen, or none: where on the glass its steam arrives, in metres from the middle of the lower edge.
+func hot_cup(at := Vector2.INF) -> void:
+	if at == Vector2.INF:
+		front.steam.clear()
+	else:
+		front.steam_at(at, 0.115)
 
 
 ## One step warmer or cooler: off, low, high.

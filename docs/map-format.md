@@ -30,7 +30,10 @@ Two kinds of map:
 | `snow` | `clean`: names of the roads that start clean and that ploughs keep clean. `packs`: how many trucks each pack has at most, `[5, 4]` for two packs. `every` `[least, most]`: seconds between two packs on clean roads, usually `[30, 90]`; `elsewhere` the same for all other roads, usually `[240, 480]`. Without `snow` there is one pack of 2 and no road starts clean |
 | `roads`, `lots`, `islands`, `zones`, `buildings`, `infill`, `landmarks` | an invented map has these here; see `estate` |
 | `kinds` | changes road kinds for this map: `{"street": {"bank": 0.75}}`. The standard ones are in `game/town/road_kind.gd` |
-| `traffic` | models of the traffic cars; as many as there are names |
+| `traffic` | models of the traffic cars, in turn |
+| `busy` | how many cars each player has around, 20 to 32. Left out: as many as `traffic` has names |
+| `world` | `{"at": [x, y], "wide": 0.165}`: where the map lies on the world map (1600 by 900, the middle is 0, 0), and how many of its units a metre is. Maps without it stand in a row below |
+| `exits` | highways that lead out: `[{"at": [x, z], "facing": [x, z], "to": "rublevka", "board": ["↑ Рублёвка"]}]`. `at` lies on the lane that leads out, some 60 to 100 m before the road ends or turns round, and behind the last turning somebody may want to take. `to` is a map that has an exit leading back here; without it the road fades into the night. `board` is the blue sign before it |
 | `zone` | `city`, `blocks`, ... what the rules build where nothing is written |
 | `view`, `mist`, `banks` | metres until the haze has closed, how it thickens, low drifting mist. See [how-it-works.md](how-it-works.md#view-distance) |
 | `skyline` | `{"kind": "centre", "towers": [{"what": "city" or "stalin", "at": [x, z], "size": 1}]}`: painted, beyond the haze. `{"kind": "woods"}` for a map in the forest: a dark line of treetops and no lit windows |
@@ -63,6 +66,23 @@ Two kinds of map:
 | `rivals` | name, car, paint, `skill` 0.7 to 0.95 |
 | `traffic` | how many cars are about |
 | `place`, `back`, `hint`, `ending` | an errand: where to stop, for how many `seconds`, what is said |
+
+## meets.json
+
+`{"meets": [...]}`, the places where races are gathered. At least two for each map.
+
+| Field | What |
+|---|---|
+| `id`, `name`, `about` | |
+| `at` | where the lads stand, as a place near the road. They look for free ground beside it, and the grid is on the road there |
+| `stops`, `closed`, `start`, `laps` | the route, as in an event. `laps` is what the leader finds set |
+| `file` | cars start one behind another, where there is no room for two |
+
+`meets_test.gd -- places <id>` checks that they stand clear of the road and that the route can be driven.
+
+## overview.json
+
+The map as seen from far above, made by `tests/overview.gd`. Never edit it, and make it again when roads or lamps have changed.
 
 ## The recipe, `tools/maps/<id>.json`
 

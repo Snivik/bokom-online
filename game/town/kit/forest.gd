@@ -189,7 +189,7 @@ static func _reach(grown: Grown, at: Vector3) -> void:
 
 # --- Laying out ---------------------------------------------------------------------
 
-## Trees along lines. See USUAL for what a row may say and what it means if it does not.
+## Trees along lines. To be awaited: a picture may be drawn now and then. See USUAL for what a row may say and what it means if it does not.
 func fill(rows: Array) -> void:
 	var belts: Array[Belt] = []
 	for row: Dictionary in rows:
@@ -212,14 +212,14 @@ func fill(rows: Array) -> void:
 			for side: float in ([-1.0, 1.0] if belt.side == 0.0 else [belt.side]):
 				box = box.expand(a + belt.out[i] * far * side).expand(b + belt.out[i + 1] * far * side)
 			_mark(cells, box, number, i)
-	_plant(belts, cells)
+	await _plant(belts, cells)
 	var jobs := [] # tree lines, long ones in pieces
 	for belt in belts:
 		if belt.wall:
 			for i in range(0, belt.line.size() - 1, 40):
 				for side: float in ([-1.0, 1.0] if belt.side == 0.0 else [belt.side]):
 					jobs.append([belt, i, mini(i + 40, belt.line.size() - 1), side])
-	_raise(jobs, func(job: Array) -> Dictionary: return _line_up(job[0], job[1], job[2], job[3]))
+	await _raise(jobs, func(job: Array) -> Dictionary: return _line_up(job[0], job[1], job[2], job[3]))
 
 
 ## Trees all over areas, up to SIGHT from a road. options: as for a row of fill(), without its line.
@@ -238,8 +238,9 @@ func woods(areas: Array[PackedVector2Array], options := {}) -> void:
 		for p in ring:
 			box = box.expand(p)
 		if not belt.plain:
-			_find_roads()
+			await _find_roads()
 		for y in range(floori(box.position.y / CELL), floori(box.end.y / CELL) + 1):
+			await town.rest()
 			for x in range(floori(box.position.x / CELL), floori(box.end.x / CELL) + 1):
 				var near := belt.plain
 				for k in 16:
@@ -250,11 +251,11 @@ func woods(areas: Array[PackedVector2Array], options := {}) -> void:
 							parts.append([belt, part])
 				if near:
 					cells.get_or_add(Vector2i(x, y), {}).get_or_add(belts.size() - 1, PackedInt32Array())
-	_plant(belts, cells)
+	await _plant(belts, cells)
 	var jobs := []
 	for i in range(0, parts.size(), 64):
 		jobs.append(parts.slice(i, i + 64))
-	_raise(jobs, _line_far)
+	await _raise(jobs, _line_far)
 
 
 ## The edge of the road that runs under a line, on one side of it (-1 or 1): the `line` for a row whose
@@ -349,8 +350,9 @@ func _plant(belts: Array[Belt], cells: Dictionary) -> void:
 		return
 	_look_around()
 	var work := WorkerThreadPool.add_group_task(func(i: int) -> void: _strew(keys[i], grown[i], belts, cells[keys[i]]), keys.size(), -1, true)
-	WorkerThreadPool.wait_for_group_task_completion(work)
+	await town.rest_until_done(work)
 	for one in grown:
+		await town.rest()
 		for p in one.trunks:
 			town.taken.note("tree", "tree", PackedVector2Array([p + Vector2(-0.2, -0.2), p + Vector2(0.2, -0.2), p + Vector2(0.2, 0.2), p + Vector2(-0.2, 0.2)]), 0.0, 2.2)
 		told += one.trunks.size()
@@ -650,7 +652,7 @@ func _raise(jobs: Array, how: Callable) -> void:
 	var made := []
 	made.resize(jobs.size())
 	var work := WorkerThreadPool.add_group_task(func(i: int) -> void: made[i] = how.call(jobs[i]), jobs.size(), -1, true)
-	WorkerThreadPool.wait_for_group_task_completion(work)
+	await town.rest_until_done(work)
 	for some: Dictionary in made:
 		for cell: Vector2i in some:
 			var from: Strip = some[cell]
@@ -772,6 +774,7 @@ func _find_roads() -> void:
 	for ring in ceili(SIGHT / PART) + 1:
 		var next := {}
 		for cell: Vector2i in now:
+			await town.rest()
 			var near: Vector3 = _roads[cell]
 			for k in 9:
 				var other := cell + Vector2i(k % 3 - 1, k / 3 - 1)

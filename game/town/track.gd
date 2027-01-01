@@ -16,10 +16,10 @@ static func through(knots: PackedVector2Array, is_closed := false) -> Track:
 	var fine := PackedVector2Array()
 	var n := knots.size()
 	for i in (n if is_closed else n - 1):
-		var a := knots[(i - 1 + n) % n] if is_closed or i > 0 else knots[0] * 2.0 - knots[1]
+		var a := knots[posmod(i - 1, n)] if is_closed or i > 0 else knots[0] * 2.0 - knots[1]
 		var b := knots[i]
-		var c := knots[(i + 1) % n]
-		var e := knots[(i + 2) % n] if is_closed or i < n - 2 else c * 2.0 - b
+		var c := knots[posmod(i + 1, n)]
+		var e := knots[posmod(i + 2, n)] if is_closed or i < n - 2 else c * 2.0 - b
 		# Centripetal Catmull-Rom: never loops or overshoots.
 		var t1 := sqrt(maxf(a.distance_to(b), 0.01))
 		var t2 := t1 + sqrt(maxf(b.distance_to(c), 0.01))
@@ -95,7 +95,7 @@ func eased(tightest := 7.0) -> Track:
 					best = [a, b, going, leaving]
 		var whole := line.slice(0, best[0])
 		whole.append_array(turn_between(line[best[0]], best[2], line[best[1]], best[3]).points)
-		whole.append_array(line.slice(best[1] + 1))
+		whole.append_array(line.slice(int(best[1]) + 1))
 		line = whole
 	return even(line)
 

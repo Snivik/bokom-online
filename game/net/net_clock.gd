@@ -11,8 +11,20 @@ var _samples := [] # [delay, offset]
 var _due := 0.0
 
 
+static var _steps := -1.0 # below 0: the real time
+
+
 static func mine() -> float:
-	return Time.get_ticks_usec() / 1e6
+	return _steps if _steps >= 0.0 else Time.get_ticks_usec() / 1e6
+
+
+## A game on its own server lets the time pass itself, frame by frame. So it can stop, and a slow picture costs nothing.
+static func step_by(delta: float) -> void:
+	_steps = mine() + delta
+
+
+static func run_by_itself() -> void:
+	_steps = -1.0
 
 
 func now() -> float:

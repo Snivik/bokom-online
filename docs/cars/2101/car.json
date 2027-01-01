@@ -1,0 +1,1175 @@
+{
+	"name": "Эре",
+	"line": "VAZ-2101, 1970 to 1983. The first one, with fangs on its bumpers.",
+	"cover": "photos/p004.jpg",
+	"size": {
+		"long": 4.043,
+		"wide": 1.611,
+		"wheelbase": 2.424,
+		"tracks": [
+			1.349,
+			1.305
+		]
+	},
+	"views": {
+		"front": {
+			"name": "Front",
+			"note": "Looked at straight on, for widths and heights."
+		},
+		"front34": {
+			"name": "Front corner",
+			"note": ""
+		},
+		"side": {
+			"name": "Side",
+			"note": "The most important one: roof line, wheel arches and doors come from here."
+		},
+		"rear34": {
+			"name": "Rear corner",
+			"note": ""
+		},
+		"rear": {
+			"name": "Rear",
+			"note": ""
+		},
+		"detail": {
+			"name": "Details",
+			"note": "Lamps, handles and bumpers, close enough to model their edges."
+		},
+		"dash": {
+			"name": "Dashboard",
+			"note": ""
+		},
+		"inside": {
+			"name": "Inside",
+			"note": ""
+		},
+		"engine": {
+			"name": "Engine bay",
+			"note": ""
+		},
+		"under": {
+			"name": "Underneath",
+			"note": "Suspension, axle and exhaust. Seen when the car jumps or lies on its roof."
+		}
+	},
+	"facts": [
+		{
+			"what": "Size",
+			"value": "The 21011 is 4043 mm long (588 before the front axle, 1031 behind the rear one), 1611 mm wide, 2424 mm between the axles, 1440 mm high when empty and 1382 mm when loaded. The first 2101 is 4073 mm long, because of its fangs.",
+			"from": "https://www.vazbook.ru/en/01/21011/main/tech/osnovnye-gabaritnye-razmery-avtomobilya-vaz-21011 (drawing in the workshop manual) and https://www.cararac.com/spec/lada/2101/sedan-1970/"
+		},
+		{
+			"what": "Track",
+			"value": "1349 mm in front, 1305 mm behind.",
+			"from": "https://www.cararac.com/spec/lada/2101/sedan-1970/"
+		},
+		{
+			"what": "Weight",
+			"value": "955 kg empty, 1345 kg full.",
+			"from": "https://ru.wikipedia.org/wiki/ВАЗ-2101"
+		},
+		{
+			"what": "Engine",
+			"value": "1198 cc, four in a row, 64 hp at 5600 a minute, 87 Nm at 3400.",
+			"from": "https://ru.wikipedia.org/wiki/ВАЗ-2101"
+		},
+		{
+			"what": "Gears",
+			"value": "Four: 3.753, 2.303, 1.49 and 1.00, with 4.3 at the axle.",
+			"from": "https://ru.wikipedia.org/wiki/ВАЗ-2101 and https://www.zr.ru/archive/zr/1996/12/tiekhnika-2"
+		},
+		{
+			"what": "Speed",
+			"value": "140 to 142 km/h. 20 to 22 s to 100 km/h.",
+			"from": "https://ru.wikipedia.org/wiki/ВАЗ-2101"
+		},
+		{
+			"what": "Suspension",
+			"value": "Double wishbones in front. A live axle on coil springs behind, held by five rods. Discs in front, drums behind.",
+			"from": "https://ru.wikipedia.org/wiki/ВАЗ-2101"
+		},
+		{
+			"what": "Dashboard",
+			"value": "A strip speedometer to 160 km/h, fuel on the left, water on the right, a mechanical odometer and six warning lamps. No rev counter, no headrests and no cup holder.",
+			"from": "seen on the photos"
+		},
+		{
+			"what": "Not found",
+			"value": "The factory's highest revs, how its weight is split between the axles, its drag, and the factory's names for the colours.",
+			"from": ""
+		}
+	],
+	"numbers": [
+		{
+			"id": "works",
+			"name": "As from the factory",
+			"note": "65 hp. True to life and slow: the locals will leave you behind.",
+			"short": "factory",
+			"car": {
+				"MASS": 1030,
+				"YAW_INERTIA": 1480,
+				"FRONT_AXLE": 1.115,
+				"REAR_AXLE": 1.309,
+				"WEIGHT_TRANSFER": 0.22,
+				"WHEEL_RADIUS": 0.285,
+				"WHEEL_INERTIA": 72,
+				"ROLLING": 135,
+				"AIR": 0.6,
+				"GEARS": [
+					3.753,
+					2.303,
+					1.493,
+					1
+				],
+				"FINAL_DRIVE": 4.3,
+				"TORQUE": 87,
+				"BITE": 190,
+				"LIMIT": 6300,
+				"SHIFT_UP": 5700,
+				"SHIFTING": 0.45
+			}
+		},
+		{
+			"id": "friends",
+			"name": "Friends have been under the bonnet",
+			"note": "106 hp. Still four long gears and a light tail, but it can race.",
+			"short": "friends",
+			"suggest": true,
+			"car": {
+				"MASS": 1030,
+				"YAW_INERTIA": 1480,
+				"FRONT_AXLE": 1.115,
+				"REAR_AXLE": 1.309,
+				"WEIGHT_TRANSFER": 0.22,
+				"WHEEL_RADIUS": 0.285,
+				"WHEEL_INERTIA": 72,
+				"ROLLING": 135,
+				"AIR": 0.6,
+				"GEARS": [
+					3.753,
+					2.303,
+					1.493,
+					1
+				],
+				"FINAL_DRIVE": 4.3,
+				"TORQUE": 142,
+				"BITE": 300,
+				"LIMIT": 6800,
+				"SHIFT_UP": 6200,
+				"SHIFTING": 0.28
+			}
+		},
+		{
+			"id": "sleeper",
+			"name": "Sleeper",
+			"note": "129 hp. Looks like a Kopeyka and keeps up with the car you drive today.",
+			"short": "sleeper",
+			"car": {
+				"MASS": 1050,
+				"YAW_INERTIA": 1480,
+				"FRONT_AXLE": 1.115,
+				"REAR_AXLE": 1.309,
+				"WEIGHT_TRANSFER": 0.22,
+				"WHEEL_RADIUS": 0.285,
+				"WHEEL_INERTIA": 72,
+				"ROLLING": 135,
+				"AIR": 0.6,
+				"GEARS": [
+					3.242,
+					1.989,
+					1.289,
+					1
+				],
+				"FINAL_DRIVE": 4.44,
+				"TORQUE": 172,
+				"BITE": 360,
+				"LIMIT": 7000,
+				"SHIFT_UP": 6400,
+				"SHIFTING": 0.2
+			}
+		}
+	],
+	"voices": [
+		{
+			"id": "stock",
+			"name": "Well kept",
+			"note": "Closest to the recording: a soft four with tapping valves.",
+			"suggest": true,
+			"voice": {}
+		},
+		{
+			"id": "tired",
+			"name": "Rusty silencer",
+			"note": "Louder, lumpier at idle, with a torn edge under load.",
+			"voice": {
+				"rasp": 0.6,
+				"uneven": 0.7,
+				"exhaust": 1.5
+			}
+		},
+		{
+			"id": "sport",
+			"name": "Straight pipe from a friend's garage",
+			"note": "Loud and bright, and the whole yard knows you are home.",
+			"voice": {
+				"exhaust": 2.1,
+				"depth": 1.5,
+				"rasp": 0.85,
+				"valves": 0.2,
+				"uneven": 0.5,
+				"bright": 1.6
+			}
+		},
+		{
+			"id": "today",
+			"name": "The engine in the game today",
+			"note": "To compare with.",
+			"voice": "today"
+		}
+	],
+	"recordings": [
+		{
+			"name": "Lada 2101, engine and exhaust.",
+			"note": "The new voices are built from what was measured in this one.",
+			"page": "https://www.youtube.com/watch?v=yh69aBgYD30",
+			"credit": "Adrian _ (Adrijen), CC BY 3.0",
+			"file": "sounds/s002.opus"
+		},
+		{
+			"name": "Starting a Lada 1200L.",
+			"note": "The starter and the idle, from a phone.",
+			"page": "https://commons.wikimedia.org/wiki/File:Starting_up_Lada_1200L_Zhiguli_Engine.webm",
+			"credit": "Antti Makkonen, CC BY 3.0",
+			"file": "sounds/s001.webm"
+		},
+		{
+			"name": "A test drive of a 2101 from 2008.",
+			"note": "Only on its own page.",
+			"page": "https://rutube.ru/video/7461cd499576cddbba5edd66850ec162/",
+			"credit": "Rutube"
+		}
+	],
+	"steps": [
+		{
+			"id": "car",
+			"name": "Car",
+			"kind": "car",
+			"title": "Копейка, the first Zhiguli",
+			"lead": "What was found is already ticked the way I would build it. Change what you like, skip what you don't care about. Everything is saved as you go.",
+			"groups": [
+				{
+					"id": "version",
+					"kind": "one",
+					"title": "Which one",
+					"options": [
+						{
+							"id": "2101",
+							"name": "2101",
+							"note": "Fangs on chrome bumpers, separate reflectors under the tail lamps, smooth rear pillars.",
+							"suggest": true,
+							"photo": "p004"
+						},
+						{
+							"id": "21011",
+							"name": "21011 or 21013",
+							"note": "Rubber strips instead of fangs, vents in the rear pillars, wider tail lamps, black dials.",
+							"photo": "p131"
+						}
+					]
+				},
+				{
+					"id": "badge",
+					"kind": "one",
+					"title": "The badge",
+					"note": "The boat and the letters on the real car are registered marks, so the car in the game gets something of its own. This is caution, not legal advice.",
+					"options": [
+						{
+							"id": "coin",
+							"name": "A worn one-öre coin of our own",
+							"note": "In the grille, on the steering wheel and on the boot.",
+							"suggest": true
+						},
+						{
+							"id": "blank",
+							"name": "Blank",
+							"note": "Smooth chrome where the badge was, as if somebody had stolen it."
+						},
+						{
+							"id": "word",
+							"name": "The word «Эре»",
+							"note": "In handwriting like the one on the real boot lid."
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "photos",
+			"name": "Photos",
+			"kind": "photos",
+			"title": "What it must look like",
+			"lead": "The model is built from the ticked photos. Untick the ones that show something wrong, and star the one to go by for each side. The photos stay on this computer and never go into the game."
+		},
+		{
+			"id": "drive",
+			"name": "Driving",
+			"kind": "drive",
+			"title": "How it drives",
+			"lead": "The real one needs over 20 seconds to 100 km/h. The game is a race among friends, so I would let somebody tune it."
+		},
+		{
+			"id": "sound",
+			"name": "Sound",
+			"kind": "sound",
+			"title": "How it sounds",
+			"lead": "Built from measurements of a real 2101, not from its recording. I can measure these but not hear them, so trust your ears over my suggestion."
+		},
+		{
+			"id": "outside",
+			"name": "Outside",
+			"title": "Your own one, outside",
+			"lead": "This is the car you drive. Other people can choose their own colour, and the traffic mixes all of them.",
+			"groups": [
+				{
+					"id": "paint",
+					"kind": "one",
+					"title": "Colour",
+					"note": "Set by eye from the photos.",
+					"options": [
+						{
+							"id": "cherry",
+							"name": "Cherry",
+							"paint": "#5c2629",
+							"suggest": true
+						},
+						{
+							"id": "red",
+							"name": "Red",
+							"paint": "#c4161c"
+						},
+						{
+							"id": "orange",
+							"name": "Orange",
+							"paint": "#d9480f"
+						},
+						{
+							"id": "yellow",
+							"name": "Yellow",
+							"paint": "#f2c200"
+						},
+						{
+							"id": "ochre",
+							"name": "Ochre",
+							"paint": "#c8892b"
+						},
+						{
+							"id": "cream",
+							"name": "Cream",
+							"paint": "#e6e0c4"
+						},
+						{
+							"id": "white",
+							"name": "White",
+							"paint": "#e9eaea"
+						},
+						{
+							"id": "paleblue",
+							"name": "Pale blue",
+							"paint": "#bfe3ec"
+						},
+						{
+							"id": "greyblue",
+							"name": "Grey blue",
+							"paint": "#7e9298"
+						},
+						{
+							"id": "blue",
+							"name": "Blue",
+							"paint": "#1e4a70"
+						},
+						{
+							"id": "darkblue",
+							"name": "Dark blue",
+							"paint": "#1d2a6b"
+						},
+						{
+							"id": "green",
+							"name": "Green",
+							"paint": "#4f9a3a"
+						},
+						{
+							"id": "darkgreen",
+							"name": "Dark green",
+							"paint": "#17584a"
+						},
+						{
+							"id": "brown",
+							"name": "Dark brown",
+							"paint": "#35201c"
+						}
+					]
+				},
+				{
+					"id": "shape",
+					"kind": "one",
+					"title": "What life did to it",
+					"options": [
+						{
+							"id": "museum",
+							"name": "Straight from the museum",
+							"note": "Every chrome strip shines."
+						},
+						{
+							"id": "loved",
+							"name": "Loved for forty winters",
+							"note": "Straight and complete, with stone chips, dull chrome and a little rust at the arches.",
+							"suggest": true
+						},
+						{
+							"id": "beater",
+							"name": "It drives, doesn't it?",
+							"note": "Rust, primer, and one door in another colour."
+						}
+					]
+				},
+				{
+					"id": "stance",
+					"kind": "one",
+					"title": "How it stands",
+					"options": [
+						{
+							"id": "works",
+							"name": "As from the factory",
+							"note": "Tall and soft, leans into corners.",
+							"photo": "p196"
+						},
+						{
+							"id": "lower",
+							"name": "A little lower",
+							"note": "Same wheels, two fingers less air.",
+							"suggest": true
+						},
+						{
+							"id": "combat",
+							"name": "Combat classic",
+							"note": "Low, wide black steel wheels, front wheels leaning in.",
+							"photo": "p326"
+						}
+					]
+				},
+				{
+					"id": "wheels",
+					"kind": "one",
+					"title": "Wheels",
+					"options": [
+						{
+							"id": "caps",
+							"name": "Steel with small chrome caps",
+							"suggest": true,
+							"photo": "p004",
+							"crop": [
+								0.5,
+								0.58,
+								0.2,
+								0.3
+							]
+						},
+						{
+							"id": "walls",
+							"name": "Black steel with a coloured ring",
+							"photo": "p326",
+							"crop": [
+								0.42,
+								0.34,
+								0.27,
+								0.52
+							]
+						},
+						{
+							"id": "bare",
+							"name": "Bare steel",
+							"note": "Winter tyres, caps left at home.",
+							"photo": "p186",
+							"crop": [
+								0.4,
+								0.58,
+								0.18,
+								0.28
+							]
+						}
+					]
+				},
+				{
+					"id": "extras",
+					"kind": "many",
+					"title": "Added over the years",
+					"options": [
+						{
+							"id": "flaps",
+							"name": "Mud flaps",
+							"suggest": true,
+							"photo": "p022",
+							"crop": [
+								0.28,
+								0.6,
+								0.2,
+								0.34
+							]
+						},
+						{
+							"id": "curtains",
+							"name": "String curtains in the rear window",
+							"photo": "p022",
+							"crop": [
+								0.36,
+								0.14,
+								0.46,
+								0.28
+							]
+						},
+						{
+							"id": "rack",
+							"name": "Roof rack",
+							"note": "With skis or a fir tree under a rope."
+						},
+						{
+							"id": "fogs",
+							"name": "Yellow fog lamps on the bumper"
+						},
+						{
+							"id": "aerial",
+							"name": "Long whip aerial",
+							"note": "It bends in the wind and swings when you stop.",
+							"suggest": true
+						},
+						{
+							"id": "grille",
+							"name": "Quilt in front of the radiator",
+							"note": "What everybody does at minus twenty.",
+							"suggest": true
+						},
+						{
+							"id": "sticker",
+							"name": "Sun strip with a silly line",
+							"note": "Write the line below."
+						}
+					]
+				},
+				{
+					"id": "lamps",
+					"kind": "one",
+					"title": "Headlights",
+					"options": [
+						{
+							"id": "dim",
+							"name": "Dim yellow bulbs",
+							"note": "As from the factory. The left one flickers over bumps.",
+							"suggest": true
+						},
+						{
+							"id": "good",
+							"name": "Good halogens",
+							"note": "White and even."
+						},
+						{
+							"id": "xenon",
+							"name": "Xenons from the market",
+							"note": "You see everything, and everybody hates you."
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "cabin",
+			"name": "Cabin",
+			"title": "Your own one, inside",
+			"lead": "The dials become real ones: painted numbers, a red needle, lamps that light them unevenly, and an odometer whose drums turn over. The stereo and the phone stay as they are now.",
+			"groups": [
+				{
+					"id": "glow",
+					"kind": "one",
+					"title": "Light behind the dials",
+					"options": [
+						{
+							"id": "warm",
+							"name": "Two tired yellow bulbs",
+							"note": "Brighter near the bulbs, dark in the corners. The knob dims them.",
+							"suggest": true,
+							"photo": "p035",
+							"crop": [
+								0.32,
+								0.12,
+								0.27,
+								0.18
+							]
+						},
+						{
+							"id": "green",
+							"name": "Green",
+							"note": "The same bulbs with green caps."
+						},
+						{
+							"id": "ice",
+							"name": "Cold blue diodes",
+							"note": "From the market, too bright."
+						}
+					]
+				},
+				{
+					"id": "revs",
+					"kind": "one",
+					"title": "Rev counter",
+					"note": "The 2101 never had one.",
+					"options": [
+						{
+							"id": "round",
+							"name": "A round one bolted on top of the dashboard",
+							"note": "With its own lamp and a red mark set by hand.",
+							"suggest": true,
+							"photo": "p205",
+							"crop": [
+								0.18,
+								0.22,
+								0.22,
+								0.26
+							]
+						},
+						{
+							"id": "none",
+							"name": "None",
+							"note": "You change gear by ear, as it was."
+						}
+					]
+				},
+				{
+					"id": "wheel",
+					"kind": "one",
+					"title": "Steering wheel",
+					"options": [
+						{
+							"id": "laced",
+							"name": "Thin, with a chrome horn ring and a laced leather cover",
+							"suggest": true,
+							"photo": "p035",
+							"crop": [
+								0.28,
+								0.02,
+								0.5,
+								0.74
+							]
+						},
+						{
+							"id": "plain",
+							"name": "The same without the cover",
+							"note": "Hard black plastic, thin as a finger.",
+							"photo": "p301",
+							"crop": [
+								0.32,
+								0.35,
+								0.4,
+								0.6
+							]
+						},
+						{
+							"id": "sport",
+							"name": "Small sports wheel",
+							"note": "Three spokes and a wooden rim.",
+							"photo": "p347",
+							"crop": [
+								0.38,
+								0.38,
+								0.3,
+								0.42
+							]
+						}
+					]
+				},
+				{
+					"id": "knob",
+					"kind": "one",
+					"title": "Gear knob",
+					"options": [
+						{
+							"id": "rose",
+							"name": "Clear resin with a rose inside",
+							"suggest": true
+						},
+						{
+							"id": "crab",
+							"name": "Clear resin with a crab inside"
+						},
+						{
+							"id": "plain",
+							"name": "Plain black ball"
+						},
+						{
+							"id": "skull",
+							"name": "Chrome skull"
+						}
+					]
+				},
+				{
+					"id": "seats",
+					"kind": "one",
+					"title": "Seats",
+					"options": [
+						{
+							"id": "tan",
+							"name": "Tan leatherette",
+							"suggest": true,
+							"photo": "p035",
+							"crop": [
+								0.17,
+								0.56,
+								0.8,
+								0.44
+							]
+						},
+						{
+							"id": "black",
+							"name": "Black leatherette"
+						},
+						{
+							"id": "sheep",
+							"name": "Sheepskin covers"
+						},
+						{
+							"id": "beads",
+							"name": "Wooden bead covers",
+							"note": "They clack over bumps."
+						}
+					]
+				},
+				{
+					"id": "headrest",
+					"kind": "one",
+					"title": "For your right hand when you look back",
+					"note": "The first cars had no headrests, so the hand needs something to hold.",
+					"options": [
+						{
+							"id": "rest",
+							"name": "Headrests from a later car",
+							"note": "The hand takes the passenger's headrest, as you asked.",
+							"suggest": true,
+							"photo": "p206",
+							"crop": [
+								0,
+								0.03,
+								0.62,
+								0.55
+							]
+						},
+						{
+							"id": "back",
+							"name": "No headrests",
+							"note": "The hand lies on top of the seat back.",
+							"photo": "p307",
+							"crop": [
+								0.2,
+								0.28,
+								0.6,
+								0.38
+							]
+						}
+					]
+				},
+				{
+					"id": "toys",
+					"kind": "many",
+					"title": "What may hang from the mirror",
+					"note": "Each car gets one of the ticked ones. You can change yours in the car.",
+					"options": [
+						{
+							"id": "tree",
+							"name": "Fir tree",
+							"note": "The one from today.",
+							"suggest": true
+						},
+						{
+							"id": "dice",
+							"name": "Furry dice",
+							"suggest": true
+						},
+						{
+							"id": "disc",
+							"name": "A CD on a string",
+							"note": "Said to blind the radar. It throws spots of light about the cabin.",
+							"suggest": true
+						},
+						{
+							"id": "gloves",
+							"name": "Little boxing gloves",
+							"suggest": true
+						},
+						{
+							"id": "boots",
+							"name": "Tiny felt boots",
+							"suggest": true
+						},
+						{
+							"id": "bell",
+							"name": "A school-leaver's bell",
+							"note": "It rings over bumps."
+						},
+						{
+							"id": "devil",
+							"name": "A little devil woven from drip tubes",
+							"note": "Everybody's uncle made one.",
+							"suggest": true
+						}
+					]
+				},
+				{
+					"id": "dash",
+					"kind": "many",
+					"title": "On the dashboard",
+					"options": [
+						{
+							"id": "duck",
+							"name": "The duck",
+							"suggest": true
+						},
+						{
+							"id": "dog",
+							"name": "Nodding dog",
+							"note": "It really nods.",
+							"suggest": true
+						},
+						{
+							"id": "hula",
+							"name": "Hula dancer"
+						},
+						{
+							"id": "papers",
+							"name": "Parking tickets under the windscreen"
+						},
+						{
+							"id": "clock",
+							"name": "Stick-on clock and thermometer",
+							"note": "Shows the real time and the cold outside.",
+							"suggest": true
+						}
+					]
+				},
+				{
+					"id": "cup",
+					"kind": "many",
+					"title": "In the cup holder",
+					"note": "A holder from the market, clipped on to your right. One key swaps what is in it.",
+					"options": [
+						{
+							"id": "change",
+							"name": "Change",
+							"note": "The coins slide and ring, as they do in the tray today.",
+							"suggest": true
+						},
+						{
+							"id": "can",
+							"name": "Energy drink can",
+							"suggest": true
+						},
+						{
+							"id": "cola",
+							"name": "Fast-food cup with a straw",
+							"note": "The ice rattles.",
+							"suggest": true
+						},
+						{
+							"id": "coffee",
+							"name": "Coffee to go",
+							"note": "It steams, and fogs the windscreen a little.",
+							"suggest": true
+						},
+						{
+							"id": "seeds",
+							"name": "Sunflower seeds in a paper cone"
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "driver",
+			"name": "Driver",
+			"title": "You at the wheel",
+			"lead": "You will see your own chest, arms and hands. One hand leaves the wheel for the gear lever, the handbrake, the heater and the stereo. Your head turns as far as a neck does and no further.",
+			"groups": [
+				{
+					"id": "jacket",
+					"kind": "one",
+					"title": "What you wear",
+					"options": [
+						{
+							"id": "puffer",
+							"name": "Black puffer jacket",
+							"suggest": true
+						},
+						{
+							"id": "track",
+							"name": "Tracksuit with stripes"
+						},
+						{
+							"id": "leather",
+							"name": "Leather jacket with a fur collar"
+						},
+						{
+							"id": "sheepskin",
+							"name": "Sheepskin coat"
+						},
+						{
+							"id": "jumper",
+							"name": "Knitted jumper",
+							"note": "The heater works in this one."
+						}
+					]
+				},
+				{
+					"id": "hands",
+					"kind": "one",
+					"title": "Hands",
+					"options": [
+						{
+							"id": "bare",
+							"name": "Bare",
+							"suggest": true
+						},
+						{
+							"id": "fingerless",
+							"name": "Knitted gloves without fingertips"
+						},
+						{
+							"id": "leather",
+							"name": "Leather driving gloves"
+						}
+					]
+				},
+				{
+					"id": "wrist",
+					"kind": "one",
+					"title": "On the wrist",
+					"options": [
+						{
+							"id": "none",
+							"name": "Nothing"
+						},
+						{
+							"id": "watch",
+							"name": "Old mechanical watch",
+							"note": "Shows the real time.",
+							"suggest": true
+						},
+						{
+							"id": "thread",
+							"name": "A red thread"
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "traffic",
+			"name": "Traffic",
+			"title": "The others in the street",
+			"lead": "The same car in lighter versions. Each one is put together at random from what you tick here, and everybody in the game sees the same ones.",
+			"groups": [
+				{
+					"id": "kinds",
+					"kind": "many",
+					"title": "Who drives one",
+					"options": [
+						{
+							"id": "plain",
+							"name": "Ordinary people",
+							"suggest": true
+						},
+						{
+							"id": "taxi",
+							"name": "Taxi with a chequered stripe",
+							"suggest": true,
+							"photo": "p259"
+						},
+						{
+							"id": "militia",
+							"name": "Old militia car",
+							"note": "Yellow with a blue stripe, and a blue lamp on the roof.",
+							"suggest": true,
+							"photo": "p329"
+						},
+						{
+							"id": "school",
+							"name": "Driving school",
+							"note": "Slow, and stalls at the lights.",
+							"suggest": true
+						},
+						{
+							"id": "rally",
+							"name": "Old rally car",
+							"photo": "p025"
+						}
+					]
+				},
+				{
+					"id": "people",
+					"kind": "many",
+					"title": "People inside",
+					"note": "No more ghost cars. They look about, and turn their heads when you honk.",
+					"options": [
+						{
+							"id": "alone",
+							"name": "A driver alone",
+							"suggest": true
+						},
+						{
+							"id": "pair",
+							"name": "Somebody beside them",
+							"suggest": true
+						},
+						{
+							"id": "family",
+							"name": "A family with children in the back",
+							"suggest": true
+						},
+						{
+							"id": "granny",
+							"name": "Granny with bags on her knees",
+							"suggest": true
+						},
+						{
+							"id": "dog",
+							"name": "A dog at the window",
+							"suggest": true
+						},
+						{
+							"id": "smoker",
+							"name": "A smoker with the window a hand open",
+							"note": "The tip glows.",
+							"suggest": true
+						}
+					]
+				},
+				{
+					"id": "dirt",
+					"kind": "one",
+					"title": "How dirty the street is",
+					"note": "Your own car starts clean and gets dirtier as you drive.",
+					"options": [
+						{
+							"id": "light",
+							"name": "Most have been washed this month"
+						},
+						{
+							"id": "winter",
+							"name": "A Moscow winter",
+							"note": "Grey salt to the door handles, plates half hidden, wiper arcs on the glass.",
+							"suggest": true
+						},
+						{
+							"id": "mud",
+							"name": "What colour was it?",
+							"note": "Fingers have written on the boot lids."
+						}
+					]
+				},
+				{
+					"id": "faults",
+					"kind": "many",
+					"title": "What may be wrong with them",
+					"options": [
+						{
+							"id": "panel",
+							"name": "A wing or door in another colour",
+							"suggest": true
+						},
+						{
+							"id": "scrapes",
+							"name": "Scrapes and dents",
+							"suggest": true
+						},
+						{
+							"id": "bumper",
+							"name": "A bumper that hangs on wire",
+							"suggest": true
+						},
+						{
+							"id": "oneeye",
+							"name": "One headlight dead",
+							"suggest": true
+						},
+						{
+							"id": "dim",
+							"name": "Halogens gone dim and yellow",
+							"suggest": true
+						},
+						{
+							"id": "xenon",
+							"name": "Blinding xenons",
+							"suggest": true
+						},
+						{
+							"id": "cap",
+							"name": "A wheel cap missing",
+							"suggest": true
+						},
+						{
+							"id": "film",
+							"name": "A window of plastic sheet and tape",
+							"suggest": true
+						},
+						{
+							"id": "smoke",
+							"name": "Blue smoke from the exhaust",
+							"suggest": true
+						}
+					]
+				},
+				{
+					"id": "parked",
+					"kind": "many",
+					"title": "Parked ones",
+					"options": [
+						{
+							"id": "cap",
+							"name": "A thick cap of snow",
+							"suggest": true,
+							"photo": "p186"
+						},
+						{
+							"id": "buried",
+							"name": "Ploughed in up to the sills",
+							"suggest": true
+						},
+						{
+							"id": "wipers",
+							"name": "Wipers lifted off the glass",
+							"suggest": true
+						},
+						{
+							"id": "frost",
+							"name": "Frosted windows",
+							"suggest": true
+						},
+						{
+							"id": "dug",
+							"name": "Freshly dug out, with a black patch under it",
+							"suggest": true
+						},
+						{
+							"id": "dead",
+							"name": "On bricks, not moved for years",
+							"suggest": true
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "send",
+			"name": "Send",
+			"kind": "send",
+			"title": "Hand it over",
+			"lead": "This is what the car will be built from. You can come back and change it later."
+		}
+	]
+}

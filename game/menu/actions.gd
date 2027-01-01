@@ -41,6 +41,8 @@ const LIST := [
 	["In the car", "wipers_slower", "Wipers: slower", [KEY_Q], [JOY_BUTTON_DPAD_DOWN], PRESSED],
 	["In the car", "washer", "Washer fluid", [KEY_F], [JOY_BUTTON_LEFT_SHOULDER], HELD],
 	["In the car", "horn", "Horn, also for a race", [KEY_G], [JOY_BUTTON_LEFT_STICK], HELD],
+	["In the car", "cup", "Something else in the cup holder", [KEY_V], [], PRESSED],
+	["In the car", "toy", "Another toy on the mirror", [KEY_Y], [], PRESSED],
 	["The stereo", "music_next", "Stereo: next", [KEY_N], [JOY_BUTTON_X], PRESSED],
 	["The stereo", "music_back", "Stereo: back", [KEY_B], [], PRESSED],
 	["The stereo", "music_on", "Stereo: on and off", [KEY_O], [JOY_BUTTON_B], PRESSED],

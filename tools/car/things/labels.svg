@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" font-family="DejaVu Sans Condensed, DejaVu Sans, Arial, sans-serif">
+<!-- The can, twice round: 0..1024 by 0..400 --><rect width="1024" height="400" fill="#0b0b11"/><rect y="14" width="1024" height="8" fill="#e8b41a"/><rect y="372" width="1024" height="12" fill="#e8b41a"/>
+<g transform="translate(256 98) scale(0.82) translate(-256 -146)"><circle cx="172" cy="140" r="68" fill="#f3e9bd"/><g fill="none" stroke="#c8232a" stroke-width="4"><path d="M109 160 q16 3 28 -9"/><path d="M113 112 q9 13 27 13"/><path d="M233 164 q-10 -12 -28 -11"/><path d="M230 110 q-16 -1 -26 14"/><path d="M132 193 q15 -6 18 -24"/></g><circle cx="180" cy="146" r="30" fill="#e8b41a"/><circle cx="180" cy="146" r="19" fill="#08080b"/><circle cx="172" cy="136" r="6" fill="#fff"/><path d="M98 94 Q172 36 246 94" fill="none" stroke="#e8b41a" stroke-width="10"/><circle cx="340" cy="140" r="68" fill="#f3e9bd"/><g fill="none" stroke="#c8232a" stroke-width="4"><path d="M277 160 q16 3 28 -9"/><path d="M281 112 q9 13 27 13"/><path d="M401 164 q-10 -12 -28 -11"/><path d="M398 110 q-16 -1 -26 14"/><path d="M300 193 q15 -6 18 -24"/></g><circle cx="332" cy="146" r="30" fill="#e8b41a"/><circle cx="332" cy="146" r="19" fill="#08080b"/><circle cx="324" cy="136" r="6" fill="#fff"/><path d="M266 94 Q340 36 414 94" fill="none" stroke="#e8b41a" stroke-width="10"/></g><text x="256" y="296" font-size="86" font-weight="bold" fill="#e8b41a" text-anchor="middle" textLength="420" lengthAdjust="spacingAndGlyphs">НЕ СПАТЬ</text><text x="256" y="338" font-size="26" fill="#b8b3a4" text-anchor="middle">напиток водителя · 0,25 л</text>
+<g transform="translate(768 98) scale(0.82) translate(-768 -146)"><circle cx="684" cy="140" r="68" fill="#f3e9bd"/><g fill="none" stroke="#c8232a" stroke-width="4"><path d="M621 160 q16 3 28 -9"/><path d="M625 112 q9 13 27 13"/><path d="M745 164 q-10 -12 -28 -11"/><path d="M742 110 q-16 -1 -26 14"/><path d="M644 193 q15 -6 18 -24"/></g><circle cx="692" cy="146" r="30" fill="#e8b41a"/><circle cx="692" cy="146" r="19" fill="#08080b"/><circle cx="684" cy="136" r="6" fill="#fff"/><path d="M610 94 Q684 36 758 94" fill="none" stroke="#e8b41a" stroke-width="10"/><circle cx="852" cy="140" r="68" fill="#f3e9bd"/><g fill="none" stroke="#c8232a" stroke-width="4"><path d="M789 160 q16 3 28 -9"/><path d="M793 112 q9 13 27 13"/><path d="M913 164 q-10 -12 -28 -11"/><path d="M910 110 q-16 -1 -26 14"/><path d="M812 193 q15 -6 18 -24"/></g><circle cx="844" cy="146" r="30" fill="#e8b41a"/><circle cx="844" cy="146" r="19" fill="#08080b"/><circle cx="836" cy="136" r="6" fill="#fff"/><path d="M778 94 Q852 36 926 94" fill="none" stroke="#e8b41a" stroke-width="10"/></g><text x="768" y="296" font-size="86" font-weight="bold" fill="#e8b41a" text-anchor="middle" textLength="420" lengthAdjust="spacingAndGlyphs">НЕ СПАТЬ</text><text x="768" y="338" font-size="26" fill="#b8b3a4" text-anchor="middle">напиток водителя · 0,25 л</text>
+<!-- The paper cup: 400..700 --><rect y="400" width="1024" height="300" fill="#ece5d4"/><rect x="0" y="400" width="32" height="300" fill="#b5161c"/><rect x="64" y="400" width="32" height="300" fill="#b5161c"/><rect x="128" y="400" width="32" height="300" fill="#b5161c"/><rect x="192" y="400" width="32" height="300" fill="#b5161c"/><rect x="256" y="400" width="32" height="300" fill="#b5161c"/><rect x="320" y="400" width="32" height="300" fill="#b5161c"/><rect x="384" y="400" width="32" height="300" fill="#b5161c"/><rect x="448" y="400" width="32" height="300" fill="#b5161c"/><rect x="512" y="400" width="32" height="300" fill="#b5161c"/><rect x="576" y="400" width="32" height="300" fill="#b5161c"/><rect x="640" y="400" width="32" height="300" fill="#b5161c"/><rect x="704" y="400" width="32" height="300" fill="#b5161c"/><rect x="768" y="400" width="32" height="300" fill="#b5161c"/><rect x="832" y="400" width="32" height="300" fill="#b5161c"/><rect x="896" y="400" width="32" height="300" fill="#b5161c"/><rect x="960" y="400" width="32" height="300" fill="#b5161c"/>
+<rect x="60" y="414" width="392" height="102" rx="50" fill="#f0c437"/><rect x="68" y="420" width="376" height="90" rx="44" fill="none" stroke="#b5161c" stroke-width="5"/><text x="256" y="459" font-size="42" font-weight="bold" fill="#a01218" text-anchor="middle" textLength="250" lengthAdjust="spacingAndGlyphs">СЪЕЛ</text><text x="256" y="499" font-size="38" font-weight="bold" fill="#a01218" text-anchor="middle" textLength="300" lengthAdjust="spacingAndGlyphs">И ПОЕХАЛ</text>
+<rect x="572" y="414" width="392" height="102" rx="50" fill="#f0c437"/><rect x="580" y="420" width="376" height="90" rx="44" fill="none" stroke="#b5161c" stroke-width="5"/><text x="768" y="459" font-size="42" font-weight="bold" fill="#a01218" text-anchor="middle" textLength="250" lengthAdjust="spacingAndGlyphs">СЪЕЛ</text><text x="768" y="499" font-size="38" font-weight="bold" fill="#a01218" text-anchor="middle" textLength="300" lengthAdjust="spacingAndGlyphs">И ПОЕХАЛ</text>
+<!-- The sleeve of the coffee: 0..512 by 700..860 --><rect y="700" width="512" height="160" fill="#8b6238"/><rect x="0" y="700" width="3" height="160" fill="#7c5530"/><rect x="8" y="700" width="3" height="160" fill="#7c5530"/><rect x="16" y="700" width="3" height="160" fill="#7c5530"/><rect x="24" y="700" width="3" height="160" fill="#7c5530"/><rect x="32" y="700" width="3" height="160" fill="#7c5530"/><rect x="40" y="700" width="3" height="160" fill="#7c5530"/><rect x="48" y="700" width="3" height="160" fill="#7c5530"/><rect x="56" y="700" width="3" height="160" fill="#7c5530"/><rect x="64" y="700" width="3" height="160" fill="#7c5530"/><rect x="72" y="700" width="3" height="160" fill="#7c5530"/><rect x="80" y="700" width="3" height="160" fill="#7c5530"/><rect x="88" y="700" width="3" height="160" fill="#7c5530"/><rect x="96" y="700" width="3" height="160" fill="#7c5530"/><rect x="104" y="700" width="3" height="160" fill="#7c5530"/><rect x="112" y="700" width="3" height="160" fill="#7c5530"/><rect x="120" y="700" width="3" height="160" fill="#7c5530"/><rect x="128" y="700" width="3" height="160" fill="#7c5530"/><rect x="136" y="700" width="3" height="160" fill="#7c5530"/><rect x="144" y="700" width="3" height="160" fill="#7c5530"/><rect x="152" y="700" width="3" height="160" fill="#7c5530"/><rect x="160" y="700" width="3" height="160" fill="#7c5530"/><rect x="168" y="700" width="3" height="160" fill="#7c5530"/><rect x="176" y="700" width="3" height="160" fill="#7c5530"/><rect x="184" y="700" width="3" height="160" fill="#7c5530"/><rect x="192" y="700" width="3" height="160" fill="#7c5530"/><rect x="200" y="700" width="3" height="160" fill="#7c5530"/><rect x="208" y="700" width="3" height="160" fill="#7c5530"/><rect x="216" y="700" width="3" height="160" fill="#7c5530"/><rect x="224" y="700" width="3" height="160" fill="#7c5530"/><rect x="232" y="700" width="3" height="160" fill="#7c5530"/><rect x="240" y="700" width="3" height="160" fill="#7c5530"/><rect x="248" y="700" width="3" height="160" fill="#7c5530"/><rect x="256" y="700" width="3" height="160" fill="#7c5530"/><rect x="264" y="700" width="3" height="160" fill="#7c5530"/><rect x="272" y="700" width="3" height="160" fill="#7c5530"/><rect x="280" y="700" width="3" height="160" fill="#7c5530"/><rect x="288" y="700" width="3" height="160" fill="#7c5530"/><rect x="296" y="700" width="3" height="160" fill="#7c5530"/><rect x="304" y="700" width="3" height="160" fill="#7c5530"/><rect x="312" y="700" width="3" height="160" fill="#7c5530"/><rect x="320" y="700" width="3" height="160" fill="#7c5530"/><rect x="328" y="700" width="3" height="160" fill="#7c5530"/><rect x="336" y="700" width="3" height="160" fill="#7c5530"/><rect x="344" y="700" width="3" height="160" fill="#7c5530"/><rect x="352" y="700" width="3" height="160" fill="#7c5530"/><rect x="360" y="700" width="3" height="160" fill="#7c5530"/><rect x="368" y="700" width="3" height="160" fill="#7c5530"/><rect x="376" y="700" width="3" height="160" fill="#7c5530"/><rect x="384" y="700" width="3" height="160" fill="#7c5530"/><rect x="392" y="700" width="3" height="160" fill="#7c5530"/><rect x="400" y="700" width="3" height="160" fill="#7c5530"/><rect x="408" y="700" width="3" height="160" fill="#7c5530"/><rect x="416" y="700" width="3" height="160" fill="#7c5530"/><rect x="424" y="700" width="3" height="160" fill="#7c5530"/><rect x="432" y="700" width="3" height="160" fill="#7c5530"/><rect x="440" y="700" width="3" height="160" fill="#7c5530"/><rect x="448" y="700" width="3" height="160" fill="#7c5530"/><rect x="456" y="700" width="3" height="160" fill="#7c5530"/><rect x="464" y="700" width="3" height="160" fill="#7c5530"/><rect x="472" y="700" width="3" height="160" fill="#7c5530"/><rect x="480" y="700" width="3" height="160" fill="#7c5530"/><rect x="488" y="700" width="3" height="160" fill="#7c5530"/><rect x="496" y="700" width="3" height="160" fill="#7c5530"/><rect x="504" y="700" width="3" height="160" fill="#7c5530"/><text x="256" y="764" font-size="62" font-weight="bold" fill="#2a1a0e" text-anchor="middle" letter-spacing="6">КОФЕ</text><text x="256" y="836" font-size="22" fill="#2a1a0e" text-anchor="middle">осторожно, горячий</text>
+<!-- The disc: a square at 512..824 by 700..1012 --><rect x="512" y="700" width="312" height="312" fill="#b9bcc2"/><text x="668" y="768" font-size="30" font-weight="bold" fill="#20222a" text-anchor="middle">ШАНСОН</text><text x="668" y="800" font-size="22" fill="#20222a" text-anchor="middle">200 песен</text><text x="668" y="944" font-size="26" fill="#8a1c20" text-anchor="middle" font-style="italic">не ставить!</text>
+<!-- The newspaper: 0..512 by 860..1024 --><rect y="860" width="512" height="164" fill="#b7b09c"/><text x="256" y="892" font-size="29" font-weight="bold" fill="#26231e" text-anchor="middle" textLength="470" lengthAdjust="spacingAndGlyphs">ВЕЧЕРНИЙ ГОЛОЛЁД</text><rect x="14" y="899" width="484" height="2" fill="#26231e"/>
+<rect x="14" y="908" width="90" height="2.6" fill="#5b574c"/>
+<rect x="14" y="913" width="90" height="2.6" fill="#5b574c"/>
+<rect x="14" y="918" width="90" height="2.6" fill="#5b574c"/>
+<rect x="14" y="923" width="90" height="2.6" fill="#5b574c"/>
+<rect x="14" y="928" width="90" height="2.6" fill="#5b574c"/>
+<rect x="14" y="933" width="90" height="2.6" fill="#5b574c"/>
+<rect x="14" y="938" width="33" height="2.6" fill="#5b574c"/>
+<rect x="14" y="943" width="90" height="2.6" fill="#5b574c"/>
+<rect x="14" y="948" width="90" height="2.6" fill="#5b574c"/>
+<rect x="14" y="953" width="90" height="2.6" fill="#5b574c"/>
+<rect x="14" y="958" width="90" height="2.6" fill="#5b574c"/>
+<rect x="14" y="963" width="90" height="2.6" fill="#5b574c"/>
+<rect x="14" y="968" width="90" height="2.6" fill="#5b574c"/>
+<rect x="14" y="973" width="46" height="2.6" fill="#5b574c"/>
+<rect x="14" y="978" width="90" height="2.6" fill="#5b574c"/>
+<rect x="14" y="983" width="90" height="2.6" fill="#5b574c"/>
+<rect x="14" y="988" width="90" height="2.6" fill="#5b574c"/>
+<rect x="14" y="993" width="90" height="2.6" fill="#5b574c"/>
+<rect x="14" y="998" width="90" height="2.6" fill="#5b574c"/>
+<rect x="14" y="1003" width="53" height="2.6" fill="#5b574c"/>
+<rect x="14" y="1008" width="90" height="2.6" fill="#5b574c"/>
+<rect x="14" y="1013" width="90" height="2.6" fill="#5b574c"/>
+<rect x="112" y="908" width="90" height="2.6" fill="#5b574c"/>
+<rect x="112" y="913" width="90" height="2.6" fill="#5b574c"/>
+<rect x="112" y="918" width="90" height="2.6" fill="#5b574c"/>
+<rect x="112" y="923" width="90" height="2.6" fill="#5b574c"/>
+<rect x="112" y="928" width="90" height="2.6" fill="#5b574c"/>
+<rect x="112" y="933" width="65" height="2.6" fill="#5b574c"/>
+<rect x="112" y="938" width="90" height="2.6" fill="#5b574c"/>
+<rect x="112" y="943" width="90" height="2.6" fill="#5b574c"/>
+<rect x="112" y="948" width="90" height="2.6" fill="#5b574c"/>
+<rect x="112" y="953" width="90" height="2.6" fill="#5b574c"/>
+<rect x="112" y="958" width="90" height="2.6" fill="#5b574c"/>
+<rect x="112" y="963" width="90" height="2.6" fill="#5b574c"/>
+<rect x="112" y="968" width="90" height="2.6" fill="#5b574c"/>
+<rect x="112" y="973" width="90" height="2.6" fill="#5b574c"/>
+<rect x="112" y="978" width="90" height="2.6" fill="#5b574c"/>
+<rect x="112" y="983" width="90" height="2.6" fill="#5b574c"/>
+<rect x="112" y="988" width="90" height="2.6" fill="#5b574c"/>
+<rect x="112" y="993" width="90" height="2.6" fill="#5b574c"/>
+<rect x="112" y="998" width="90" height="2.6" fill="#5b574c"/>
+<rect x="112" y="1003" width="90" height="2.6" fill="#5b574c"/>
+<rect x="112" y="1008" width="90" height="2.6" fill="#5b574c"/>
+<rect x="112" y="1013" width="63" height="2.6" fill="#5b574c"/>
+<rect x="210" y="908" width="90" height="2.6" fill="#5b574c"/>
+<rect x="210" y="908" width="90" height="46" fill="#6e695d"/><circle cx="240" cy="930" r="13" fill="#3a372f"/><rect x="252" y="922" width="40" height="26" fill="#474339"/>
+<rect x="210" y="960" width="90" height="2.6" fill="#5b574c"/>
+<rect x="210" y="965" width="90" height="2.6" fill="#5b574c"/>
+<rect x="210" y="970" width="42" height="2.6" fill="#5b574c"/>
+<rect x="210" y="975" width="90" height="2.6" fill="#5b574c"/>
+<rect x="210" y="980" width="70" height="2.6" fill="#5b574c"/>
+<rect x="210" y="985" width="90" height="2.6" fill="#5b574c"/>
+<rect x="210" y="990" width="90" height="2.6" fill="#5b574c"/>
+<rect x="210" y="995" width="90" height="2.6" fill="#5b574c"/>
+<rect x="210" y="1000" width="90" height="2.6" fill="#5b574c"/>
+<rect x="210" y="1005" width="90" height="2.6" fill="#5b574c"/>
+<rect x="210" y="1010" width="90" height="2.6" fill="#5b574c"/>
+<rect x="210" y="1015" width="36" height="2.6" fill="#5b574c"/>
+<rect x="308" y="908" width="90" height="2.6" fill="#5b574c"/>
+<rect x="308" y="913" width="90" height="2.6" fill="#5b574c"/>
+<rect x="308" y="918" width="90" height="2.6" fill="#5b574c"/>
+<rect x="308" y="923" width="90" height="2.6" fill="#5b574c"/>
+<rect x="308" y="928" width="37" height="2.6" fill="#5b574c"/>
+<rect x="308" y="933" width="90" height="2.6" fill="#5b574c"/>
+<rect x="308" y="938" width="90" height="2.6" fill="#5b574c"/>
+<rect x="308" y="943" width="90" height="2.6" fill="#5b574c"/>
+<rect x="308" y="948" width="90" height="2.6" fill="#5b574c"/>
+<rect x="308" y="953" width="90" height="2.6" fill="#5b574c"/>
+<rect x="308" y="958" width="48" height="2.6" fill="#5b574c"/>
+<rect x="308" y="963" width="90" height="2.6" fill="#5b574c"/>
+<rect x="308" y="968" width="31" height="2.6" fill="#5b574c"/>
+<rect x="308" y="973" width="90" height="2.6" fill="#5b574c"/>
+<rect x="308" y="978" width="90" height="2.6" fill="#5b574c"/>
+<rect x="308" y="983" width="90" height="2.6" fill="#5b574c"/>
+<rect x="308" y="988" width="90" height="2.6" fill="#5b574c"/>
+<rect x="308" y="993" width="69" height="2.6" fill="#5b574c"/>
+<rect x="308" y="998" width="90" height="2.6" fill="#5b574c"/>
+<rect x="308" y="1003" width="90" height="2.6" fill="#5b574c"/>
+<rect x="308" y="1008" width="90" height="2.6" fill="#5b574c"/>
+<rect x="308" y="1013" width="48" height="2.6" fill="#5b574c"/>
+<rect x="406" y="908" width="90" height="2.6" fill="#5b574c"/>
+<rect x="406" y="913" width="90" height="2.6" fill="#5b574c"/>
+<rect x="406" y="918" width="51" height="2.6" fill="#5b574c"/>
+<rect x="406" y="923" width="90" height="2.6" fill="#5b574c"/>
+<rect x="406" y="928" width="90" height="2.6" fill="#5b574c"/>
+<rect x="406" y="933" width="90" height="2.6" fill="#5b574c"/>
+<rect x="406" y="938" width="90" height="2.6" fill="#5b574c"/>
+<rect x="406" y="943" width="90" height="2.6" fill="#5b574c"/>
+<rect x="406" y="948" width="66" height="2.6" fill="#5b574c"/>
+<rect x="406" y="953" width="90" height="2.6" fill="#5b574c"/>
+<rect x="406" y="958" width="57" height="2.6" fill="#5b574c"/>
+<rect x="406" y="963" width="37" height="2.6" fill="#5b574c"/>
+<rect x="406" y="968" width="90" height="2.6" fill="#5b574c"/>
+<rect x="406" y="973" width="90" height="2.6" fill="#5b574c"/>
+<rect x="406" y="978" width="90" height="2.6" fill="#5b574c"/>
+<rect x="406" y="983" width="90" height="2.6" fill="#5b574c"/>
+<rect x="406" y="988" width="90" height="2.6" fill="#5b574c"/>
+<rect x="406" y="993" width="90" height="2.6" fill="#5b574c"/>
+<rect x="406" y="998" width="90" height="2.6" fill="#5b574c"/>
+<rect x="406" y="1003" width="90" height="2.6" fill="#5b574c"/>
+<rect x="406" y="1008" width="37" height="2.6" fill="#5b574c"/>
+<rect x="406" y="1013" width="90" height="2.6" fill="#5b574c"/>
+<!-- The clock's own words: 824..1024 by 700..1024 --><rect x="824" y="700" width="200" height="324" fill="#7f8288"/>
+</svg>

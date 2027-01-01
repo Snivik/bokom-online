@@ -10,6 +10,13 @@
 # Words for the card on the dashboard, with a phone number: only on the owner's computer
 /game/night_drive/card.txt
 
+# Pictures of somebody's own car that are not for everybody (OWN in game/car/car_kit.gd)
+/game/car/models/*/own_*
+
 # Claude Code: only the skills belong to the project
 /.claude/*
 !/.claude/skills/
+
+# Photos and recordings of real cars: other people's, only for looking at (tools/car/gather.mjs)
+/reference/cars/
+__pycache__/

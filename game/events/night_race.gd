@@ -53,6 +53,7 @@ func prepare() -> void:
 			break
 		var who: Dictionary = locals[locals.size() - 1 - i]
 		var car := FreeCar.new(game.plan)
+		car.becomes(game.player.model.numbers) # a race among equals
 		car.place(at, on.heading(u), 0.0, on.level(u))
 		var driver := Rival.new(car, line, who.skill, out)
 		driver.laps = -1

@@ -197,6 +197,17 @@ func wander(way: PackedInt32Array, metres: float, dice: RandomNumberGenerator) -
 		metres -= length(choices[k])
 
 
+## Lengthens a way by at least so many metres, straight on wherever that is possible: what one expects of somebody else.
+func straight_on(way: PackedInt32Array, metres: float) -> void:
+	while metres > 0.0 and next[way[-1]]:
+		var best := next[way[-1]][0]
+		for leg in next[way[-1]]:
+			if absf(turn(way[-1], leg)) < absf(turn(way[-1], best)):
+				best = leg
+		way.append(best)
+		metres -= length(best)
+
+
 ## All legs from which one gets to the beginning of `goal` within so many metres: leg -> [metres from its end, the leg after it].
 func towards(goal: int, reach: float) -> Dictionary:
 	var found := {goal: [0.0, -1]}

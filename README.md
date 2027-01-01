@@ -4,7 +4,7 @@ A multiplayer, free-roam winter driving game set at night in a snowbound Moscow 
 
 It grows out of [Bokom](docs/reference-bokom.md), a single-player browser drift game.
 
-**Status:** a whole town to drive in, with a night race, a rally stage and a drift contest. Up to 8 friends can drive around together; races are for one so far. The engine is Godot 4.8, and the game is in `game/`.
+**Status:** three maps in one world, with races gathered at the roadside for up to 16 friends and computer drivers, street racers to chase, and a night race, a rally stage and a drift contest for one. The engine is Godot 4.8, and the game is in `game/`.
 
 | Read | For |
 |---|---|
@@ -15,6 +15,7 @@ It grows out of [Bokom](docs/reference-bokom.md), a single-player browser drift 
 | [docs/map-format.md](docs/map-format.md) | What a map is made of |
 | [.claude/skills/build-map/](.claude/skills/build-map/SKILL.md) | How Claude builds a map of real streets from a route you draw: paste a map link and ask for it |
 | [memory/MEMORY.md](memory/MEMORY.md) | Project memory for AI sessions |
+| [CHANGELOG.md](CHANGELOG.md) | What is new in each version |
 | [CREDITS.md](CREDITS.md) | Who made the car models, and their licences |
 
 ## Play
@@ -31,13 +32,15 @@ The game opens with a menu:
 
 | | |
 |---|---|
-| **Free roam** | Three maps. "Спальный район": 20 km of avenue, side streets, dacha lanes, garages and a dark forest road. "Покормить Серёгиных котанов": real streets between Улица 1905 года and Белорусский вокзал. "Рублёвка": a real ring of 20 km west of Moscow, with hills, forest, hairpins and motorcades. Snow piles up, wheels press it into tracks, junctions turn to ice, and packs of snow ploughs clear the main roads: slip through between two of them |
+| **Free roam** | Three maps, picked on a map of the whole world: every highway that leads out of one takes you up there, and so does "Another map" in the pause menu. "Спальный район": 20 km of avenue, side streets, dacha lanes, garages and a dark forest road. "Покормить Серёгиных котанов": real streets between Улица 1905 года and Белорусский вокзал. "Рублёвка": a real ring of 20 km west of Moscow, with hills, forest, hairpins and motorcades. Snow piles up, wheels press it into tracks, junctions turn to ice, and packs of snow ploughs clear the main roads: slip through between two of them |
 | **Night race** | Two laps of the estate, 2.2 km each, against five locals and ordinary traffic |
 | **Rally stage** | 4.7 km through the forest, the garages and the dachas against the clock, with every bend called out |
 | **Drift contest** | 90 seconds in the supermarket car park. Long, fast slides score, lamp posts count double, and changing sides without straightening counts more. The tail may touch the snow, a nose in it takes the points back |
-| **With friends** | Join a server and drive around together, see [docs/multiplayer.md](docs/multiplayer.md) |
+| **With friends** | Join a server, see who is on which map, drive around and race together, see [docs/multiplayer.md](docs/multiplayer.md) |
 
-**Street racers:** in free roam a few locals race about, with their names above their cars. Honk near one and they take it up. Catch them, pass them and stay in front for 3 seconds, and they honk with respect. If they get away, it is over, until you meet them again.
+**Races in free roam:** lads stand by a fire at the roadside, two or more places on each map (press M). Stop beside them and honk: the first one leads, others honk to join, and the leader picks laps and cars and starts. Computer drivers fill up the rest. The streets stay open and full of traffic.
+
+**Street racers:** in free roam a few locals race about, with their names above their cars. Honk near one and they take it up. Catch them, pass them, and then shake them off, because now they hunt you. Lose them for 12 seconds and they honk with respect. If they get away, it is over, until you meet them again.
 
 In an event, the phone on the dashboard shows the way. Best results are kept on your computer.
 
@@ -100,7 +103,7 @@ tools/build.sh windows
 tools/build.sh mac
 ```
 
-Each makes a zip in `builds/` with the game, a readme for players, the credits and all licences. The game in it opens straight in free roam on the cats map; Esc leads to the menu with the races and the other map. They need Godot's export templates of the same version (in Godot: Editor > Manage Export Templates). Share them for free only, and always with the credits inside. The phone number on the dashboard card is part of the builds.
+Each makes a zip in `builds/` with the game, a readme for players, the credits and all licences. The game in it opens on the world map, where one picks where to drive; Esc leads to the menu. They need Godot's export templates of the same version (in Godot: Editor > Manage Export Templates). Share them for free only, and always with the credits inside. The phone number on the dashboard card is part of the builds.
 
 The Mac build is for Apple silicon only.
 

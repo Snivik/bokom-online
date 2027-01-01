@@ -16,4 +16,6 @@ Their words, shortened only where they repeat:
 
 After the first drive (2026-12-27): "I'd make enemy spray much worse and I'd also make it slow you down a bit so you have to get out of the way and pass in the next lane or using a different lane. The idea is to make racing harder." So where racing and comfort pull in different directions, harder wins.
 
+After more driving (2026-12-30, on Linux): the game "works well", and "a minor fix of a handbrake mechanics. Right now it pulls 100%. That's only true if you have a hydraulic one, most of regular cars come with regular ones so the load is progressive to the held time." Built the same day with the full pull after 0.6 s, and the owner said to keep that.
+
 **How to apply:** these are the measure for the work. Where they leave something open, choose what is most fun, and note the choice. The list of map fixes for Рублёвка comes after this round.

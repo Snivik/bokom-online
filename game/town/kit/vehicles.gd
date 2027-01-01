@@ -131,7 +131,7 @@ const LAMP_WHITE := [Color(1.0, 0.97, 0.9), Color(0, 0.8, 1)]
 const SWATCHES := {"dark": DARK, "rubber": RUBBER, "plastic": PLASTIC, "paint": PAINT, "chrome": CHROME, "white": WHITE, "ink": INK, "steel": STEEL, "blue": BLUE, "cloth": CLOTH,
 	"pole": POLE, "floor": FLOOR, "skin": SKIN, "coat0": COATS[0], "coat1": COATS[1], "coat2": COATS[2], "felt": FELT, "beacon": BEACON, "white_lamp": LAMP_WHITE, "red": RED_BULB, "deep": [Color(0.80, 0.80, 0.80), Color(1, 0.55, 0)]}
 ## Route boards of the buses: number and where it goes.
-const ROUTES := [["т47", "Белорусская"], ["м1", "Беговая"], ["22", "Ул. 1905 года"], ["105", "Динамо"]]
+static var routes := [["т47", "Белорусская"], ["м1", "Беговая"], ["22", "Ул. 1905 года"], ["105", "Динамо"]] # four buses, and where they go. Films use invented ones
 
 ## Today's paints: white, black, graphite, silver, dark blue, white, black, brown, dark red, grey green.
 const PAINTS := [Color(0.60, 0.60, 0.58), Color(0.008, 0.008, 0.009), Color(0.060, 0.063, 0.068), Color(0.30, 0.31, 0.32), Color(0.010, 0.024, 0.080), Color(0.58, 0.58, 0.57), Color(0.012, 0.012, 0.013), Color(0.085, 0.055, 0.035), Color(0.150, 0.010, 0.012), Color(0.075, 0.090, 0.080)]
@@ -147,7 +147,7 @@ var _waiting := {} # kind -> cell -> Array of [place, colour, custom]
 func _init(on: Town) -> void:
 	town = on
 	if not town.plates:
-		town.plates = preload("res://car/plates.gd").new().texture(town, preload("res://car/plates.gd").SIZE)
+		town.plates = load("res://car/plates.png")
 
 
 ## A standing vehicle. Options: `seed`, `snow` (0 driven today, 1 buried), `paint`,
@@ -1599,12 +1599,12 @@ class Picture:
 
 	func _routes() -> void:
 		var from: Vector2 = shape.corner.routes
-		for i in ROUTES.size():
+		for i in KitVehicles.routes.size():
 			var at := from + Vector2(0, i * 76)
 			draw_rect(Rect2(at, Vector2(512, 72)), _ink(INK))
 			var ink := Color(0, 0.4, 0) if made else Color(1.0, 0.42, 0.03)
-			draw_string(face, at + Vector2(4, 60), ROUTES[i][0], HORIZONTAL_ALIGNMENT_CENTER, 128, 62, ink)
-			draw_string(face, at + Vector2(146, 53), ROUTES[i][1], HORIZONTAL_ALIGNMENT_CENTER, 360, 46, ink)
+			draw_string(face, at + Vector2(4, 60), KitVehicles.routes[i][0], HORIZONTAL_ALIGNMENT_CENTER, 128, 62, ink)
+			draw_string(face, at + Vector2(146, 53), KitVehicles.routes[i][1], HORIZONTAL_ALIGNMENT_CENTER, 360, 46, ink)
 			if not made: # rows of single diodes
 				for k in 128:
 					draw_line(at + Vector2(k * 4, 0), at + Vector2(k * 4, 72), Color(0.02, 0.01, 0.0, 0.75), 1.0)

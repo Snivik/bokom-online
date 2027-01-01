@@ -337,9 +337,15 @@ func _stereo() -> void:
 ## What this is all about: the music has to be heard at full speed.
 func _levels() -> void:
 	Volumes.all_usual()
-	var sound := CabinSound.new()
-	root.add_child(sound)
 	listen_to(&"Master")
+	for car: String in CarKit.DRIVEN:
+		await _levels_in(car)
+
+
+func _levels_in(car: String) -> void:
+	var sound := CabinSound.new()
+	sound.voice = EngineVoice.of(car)
+	root.add_child(sound)
 	var blades := Wipers.new()
 	for state: Array in [["standing", 0.0, 850.0, 0.0, 0.0, 14.0], ["at 60 km/h", 16.7, 3000.0, 0.45, 0.0, 9.0], ["at 120 km/h", 33.3, 4400.0, 0.7, 0.0, 8.0], ["sideways at 60 km/h", 16.7, 4500.0, 0.9, 0.8, 6.0]]:
 		for i in 60:
@@ -349,7 +355,7 @@ func _levels() -> void:
 		heard()
 		await wait(2.5)
 		var under := Stereo.LOUD - Loudness.of(heard())
-		check(under > state[5], "%s everything else together is %.1f LU below the music" % [state[0], under])
+		check(under > state[5], "%s: %s everything else together is %.1f LU below the music" % [car, state[0], under])
 	sound.free()
 
 

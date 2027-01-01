@@ -26,8 +26,7 @@ varying flat vec3 power;
 varying float thick;
 varying vec3 local;
 varying vec3 local_normal;
-varying vec3 world;
-varying vec3 world_normal;
+varying vec3 bed; // where on the car snow lies. Not where on the map: the pattern would run through it as the car drives, and flicker
 
 void vertex() {
 	bool single = own_paint.r >= 0.0;
@@ -36,17 +35,16 @@ void vertex() {
 	power = own_lamps + vec3(9.0, 4.0, 0.0) * state.w;
 	local = VERTEX;
 	local_normal = NORMAL;
-	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	bed = VERTEX + fract(state.z * vec3(3.7, 0.0, 9.1)) * 20.0;
 	// Drivers sweep their windows, unless the car has stood for days.
 	float swept = clamp(-UV2.y, 0.0, 1.0) * smoothstep(0.62, 0.50, state.x);
-	float lying = textureLod(noise, world.xz * 0.45, 0.0).r;
+	float lying = textureLod(noise, bed.xz * 0.45, 0.0).r;
 	thick = CUSTOM0.w * state.x * (0.72 + 0.55 * lying) * (1.0 - swept);
 	VERTEX.y += thick;
-	world.y += thick;
+	bed.y += thick;
 	float away = distance(MODEL_MATRIX[3].xyz, CAMERA_POSITION_WORLD);
 	if (away < own_range.x || away >= own_range.y) VERTEX = vec3(0.0);
 	NORMAL = normalize(mix(NORMAL, CUSTOM0.xyz, smoothstep(0.0, 0.05, thick)));
-	world_normal = mat3(MODEL_MATRIX) * NORMAL;
 }
 
 float grain_side(vec3 at) {
@@ -58,7 +56,7 @@ void fragment() {
 	vec3 c;
 	vec3 how;
 	if (UV2.y > 0.5 && UV2.y < 1.5) {
-		c = texture(plates, vec2(UV.x, (UV.y + floor(fract(state.y) * 8.0)) / 8.0)).rgb * 0.8;
+		c = texture(plates, vec2(UV.x, (UV.y + floor(fract(state.y) * 8.0)) / 9.0)).rgb * 0.8;
 		how = vec3(0.0, 0.45, 0.0);
 	} else {
 		if (UV2.y > 1.5 && UV2.y < 2.5) uv += sign_step * floor(fract(state.z) * 4.0);
@@ -84,8 +82,8 @@ void fragment() {
 
 	// Snow: the loaf, a dusting on every ledge, and what the wind stuck to the sides.
 	float up = normalize(local_normal).y;
-	vec3 facing = abs(normalize(world_normal));
-	vec2 flat_place = facing.y > 0.55 ? world.xz : (facing.x > facing.z ? world.zy : world.xy);
+	vec3 facing = abs(normalize(local_normal));
+	vec2 flat_place = facing.y > 0.55 ? bed.xz : (facing.x > facing.z ? bed.zy : bed.xy);
 	float grain = texture(noise, flat_place * 2.1).r;
 	float snow = smoothstep(0.004, 0.020, thick + (grain - 0.5) * min(0.022, thick * 1.5));
 	float dust = state.x * smoothstep(0.35, 0.80, up + (grain - 0.5) * 0.5) * step(local.y, 90.0) * (1.0 + min(UV2.y, 0.0));

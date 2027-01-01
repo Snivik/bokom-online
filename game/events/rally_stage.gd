@@ -12,14 +12,14 @@ var par := 240.0
 var locals := []
 var mine: Progress
 var passed := 0
-var _lamps := {} # headlight -> [energy, range, angle] as they were
+var _lamps := {} # headlight -> [range, angle] as they were
 
 
 func prepare() -> void:
 	route = route_of(game.plan, data)
 	start = data.get("start", start)
 	end = data.get("end", end)
-	par = data.get("par", route.length / 20.0)
+	par = data.get("par", route.length / 20.0) * CarKit.facts(game.car_id).get("slower", 1.0)
 	locals = data.get("times", [])
 	gate(start + 6.0, "СТАРТ", Color(0.15, 0.8, 0.25))
 	gate(route.length - end, "ФИНИШ", Color(1.0, 0.35, 0.08))
@@ -28,10 +28,10 @@ func prepare() -> void:
 	game.traffic.awake = 0 # the stage is closed
 	# A row of extra lamps on the bumper: the forest is dark and the bends come fast.
 	for beam: SpotLight3D in game.headlights:
-		_lamps[beam] = [beam.light_energy, beam.spot_range, beam.rotation]
-		beam.light_energy *= 3.2
+		_lamps[beam] = [beam.spot_range, beam.rotation]
 		beam.spot_range *= 1.7
 		beam.rotation.x += deg_to_rad(2.2)
+	game.more_lamps = 3.2 / CarKit.facts(game.car_id).get("lamps", {"strength": 1.0}).strength # they are the same on every car
 	game.hud.say(data.name, "%.1f km · %s · %s: %s" % [route.length / 1000.0, data.get("line", "against the clock"), locals[0].name, Look.time(par * locals[0].pace)], COUNTDOWN - 1.0)
 
 
@@ -75,9 +75,9 @@ func _results() -> void:
 
 func leave() -> void:
 	for beam: SpotLight3D in _lamps:
-		beam.light_energy = _lamps[beam][0]
-		beam.spot_range = _lamps[beam][1]
-		beam.rotation = _lamps[beam][2]
+		beam.spot_range = _lamps[beam][0]
+		beam.rotation = _lamps[beam][1]
+	game.more_lamps = 1.0
 
 
 func rescue() -> void:

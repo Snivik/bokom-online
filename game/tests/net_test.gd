@@ -1,17 +1,18 @@
 extends Check
 ## Playing together: messages, guessing where others are, the server and the real game.
-##   godot --headless --path game -s res://tests/net_test.gd -- wire guess hits host snow game web
+##   godot --headless --path game -s res://tests/net_test.gd -- wire guess hits host travel snow game web
 
 const FRAME := 1.0 / 60.0
 
 var port := 0
+var room: Room # the first one of the host that was opened last
 var _at := Time.get_ticks_usec()
 
 
 func _init() -> void:
 	var wanted := OS.get_cmdline_user_args()
 	port = 25000 + OS.get_process_id() * 3 % 20000 # each part adds 0 to 2, so tests side by side never meet
-	for part: String in ["wire", "guess", "hits", "host", "snow", "game", "web"]:
+	for part: String in ["wire", "guess", "hits", "host", "travel", "snow", "game", "web"]:
 		if wanted.is_empty() or part in wanted:
 			await call("_" + part)
 	done()
@@ -240,9 +241,10 @@ func _apart(shown: Friend, there: Sim, real: Bot) -> float:
 	return shown.car.at().distance_to(real.car.at() + real.car.model.velocity() * (there.shared - real.sim.shared))
 
 
-func _open_host(map: String, most := 8) -> Host:
+func _open_host(maps: Array, most := 8) -> Host:
 	var host := Host.new()
-	host.map_id = map
+	host.map_id = maps[0]
+	host.only = PackedStringArray(maps)
 	host.most = most
 	host.port = port
 	host.quiet = true
@@ -250,22 +252,23 @@ func _open_host(map: String, most := 8) -> Host:
 	await process_frame
 	await process_frame
 	host.set_process(false) # stepped here
+	room = host.rooms.values()[0]
 	Engine.max_fps = 0
 	return host
 
 
 func _host() -> void:
-	var host := await _open_host("cats")
-	var start := GameMap.spot(host.plan.map.data.start.at)
+	var host := await _open_host(["cats", "estate"])
+	var start := GameMap.spot(room.plan.map.data.start.at)
 	var bots: Array[Bot] = []
 	for i in 8:
-		var bot := Bot.new(host.plan, "Водитель", start + Vector2(i * 40.0, 0), i + 1) if i else Bot.new(host.plan, "Серёга", start, 1)
+		var bot := Bot.new(room.plan, "Водитель", start + Vector2(i * 40.0, 0), i + 1) if i else Bot.new(room.plan, "Серёга", start, 1)
 		bot.hello = {"key": "k%d" % i}
 		bot.link.call_up("127.0.0.1", port)
 		bots.append(bot)
 	await _pass_time(host, bots, 6.0)
 	check(bots.all(func(bot: Bot) -> bool: return bot.id > 0 and bot.others.size() == 7), "8 players are in and each knows the 7 others")
-	var names := host.players.values().map(func(one: Host.Player) -> String: return one.name)
+	var names := host.players.values().map(func(one: Room.Player) -> String: return one.name)
 	check(names.all(func(name: String) -> bool: return names.count(name) == 1), "and nobody has the same name: %s" % ", ".join(names))
 	var off := 0.0
 	var worst := 0.0
@@ -281,15 +284,15 @@ func _host() -> void:
 	for n: int in bots[0].cars:
 		same += int(bots[1].cars.has(n) and bots[1].cars[n].at.distance_to(bots[0].cars[n].at) < 1.0)
 	check(same >= 5, "and neighbours meet the same cars (%d shared)" % same)
-	var ninth := Bot.new(host.plan, "Ninth", start, 9)
+	var ninth := Bot.new(room.plan, "Ninth", start, 9)
 	ninth.link.call_up("127.0.0.1", port)
-	var old := Bot.new(host.plan, "Old", start, 9)
+	var old := Bot.new(room.plan, "Old", start, 9)
 	old.hello = {"protocol": 0}
 	old.link.call_up("127.0.0.1", port)
-	var elsewhere := Bot.new(host.plan, "Elsewhere", start, 9)
-	elsewhere.hello = {"map": "estate"}
+	var elsewhere := Bot.new(room.plan, "Elsewhere", start, 9)
+	elsewhere.hello = {"map": "../estate"}
 	elsewhere.link.call_up("127.0.0.1", port)
-	var changed := Bot.new(host.plan, "Changed", start, 9)
+	var changed := Bot.new(room.plan, "Changed", start, 9)
 	changed.hello = {"chart": "0"}
 	changed.link.call_up("127.0.0.1", port)
 	var all: Array[Bot] = [ninth, old, elsewhere, changed]
@@ -314,19 +317,100 @@ func _host() -> void:
 	bots[4].hello = {"key": "k5"} # the same game twice: only one place
 	await _pass_time(host, bots, 1.0)
 	check(host.players.size() == 8 and bots[0].others.size() == 7, "and comes back")
-	check(bots[0].chooser == bots[0].id, "whoever is here longest picks the map")
-	bots[1].link.tell(1, Wire.talk(Wire.PICK_MAP, {"map": "estate"}), true)
-	await _pass_time(host, bots, 0.4)
-	check(host.map_id == "cats" and bots[0].moving.is_empty(), "nobody else does")
-	bots[0].link.tell(1, Wire.talk(Wire.PICK_MAP, {"map": "../estate"}), true)
-	var before := {"plan": weakref(host.plan), "world": weakref(host.sim), "racers": weakref(host.sim.racers), "snow": weakref(host.sim.snow)}
-	bots[0].link.tell(1, Wire.talk(Wire.PICK_MAP, {"map": "estate"}), true)
-	await _pass_time(host, bots, 1.6)
-	check(host.map_id == "estate" and bots.all(func(bot: Bot) -> bool: return bot.moving == "estate") and host.players.is_empty(), "the map changes for all")
-	var plans := bots.map(func(bot: Bot) -> TownPlan: return bot.plan)
-	var stays := before.keys().filter(func(what: String) -> bool: return before[what].get_ref() and not before[what].get_ref() in plans)
-	check(stays.is_empty(), "and the old one leaves the server's memory %s" % [stays if stays else ""])
+	# One goes to the other map. The rest stay where they are, and hear of it.
+	var there: Room = host.rooms.estate
+	var heard := ["", ""]
+	bots[0].link.message.connect(func(_who: int, packet: PackedByteArray) -> void:
+		if packet[0] == Wire.ROOMS and Wire.heard(packet).has("to"):
+			heard[0] = Wire.heard(packet).who
+			heard[1] = Wire.heard(packet).to)
+	var traveller := Bot.new(there.plan, "Traveller", GameMap.spot(there.plan.map.data.start.at), 5)
+	traveller.hello = {"key": "k6"}
+	bots[6].link.hang_up()
+	await _pass_time(host, bots, 0.3)
+	traveller.link.call_up("127.0.0.1", port)
+	bots[6] = traveller
+	await _pass_time(host, bots, 1.5)
+	check(traveller.id > 0 and room.players.size() == 7 and there.players.size() == 1 and traveller.others.is_empty() and bots[0].others.size() == 6, "somebody goes to another map, alone")
+	check(heard == ["Traveller", there.title] and bots[0].rooms.map(func(one: Dictionary) -> int: return int(one.players)) == [7, 1], "and the others hear where: %s on %s" % heard)
+	check(traveller.cars.size() >= 5, "there the streets are full as well (%d cars)" % traveller.cars.size())
+	var ids := host.players.values().map(func(one: Room.Player) -> int: return one.id)
+	check(ids.all(func(one: int) -> bool: return ids.count(one) == 1), "nobody has the number of somebody on another map")
+	# Somebody who only looks at the world map.
+	var looker := Link.new()
+	var seen := [{}]
+	looker.message.connect(func(_who: int, packet: PackedByteArray) -> void:
+		if packet[0] == Wire.ROOMS:
+			seen[0] = Wire.heard(packet))
+	looker.call_up("127.0.0.1", port)
+	for i in 20:
+		looker.poll(0.1)
+		looker.tell(1, PackedByteArray([Wire.ASK_ROOMS]), true)
+		await _pass_time(host, bots, 0.1)
+	check(seen[0].get("rooms", []).map(func(one: Dictionary) -> int: return int(one.players)) == [7, 1] and host.players.size() == 8, "one can see how many are where without being in")
+	looker.hang_up()
 	for bot in all:
+		bot.leave()
+	host.link.hang_up()
+	host.queue_free()
+	await process_frame
+
+
+## People change maps while others race: one of those who race goes, and somebody else comes.
+func _travel() -> void:
+	var host := await _open_host(["estate", "cats"])
+	var town := host.rooms.estate as Room
+	var streets := host.rooms.cats as Room
+	var heard := {} # bot -> kind of message -> how many
+	var open := func(called: String, on: Room, at: Vector2, key: String) -> Bot:
+		var bot := Bot.new(on.plan, called, at, 3)
+		bot.hello = {"key": key}
+		bot.sim.autopilot = null
+		bot.car.place(at, Vector2.UP)
+		heard[bot] = {}
+		bot.link.message.connect(func(_who: int, packet: PackedByteArray) -> void: heard[bot][packet[0]] = heard[bot].get(packet[0], 0) + 1)
+		bot.link.call_up("127.0.0.1", port)
+		return bot
+	var fire := town.meets.all[0].at()
+	var first: Bot = open.call("First", town, fire + Vector2(5, 0), "t1")
+	await _pass_time(host, [first], 0.8)
+	var second: Bot = open.call("Second", town, fire + Vector2(-7, 0), "t2")
+	var far: Bot = open.call("Far", streets, GameMap.spot(streets.plan.map.data.start.at), "t3")
+	var bots: Array[Bot] = [first, second, far]
+	await _pass_time(host, bots, 0.8)
+	second.car.signals = FreeCar.HORN
+	await _pass_time(host, bots, 0.4)
+	second.car.signals = 0
+	first.link.tell(1, Wire.talk(Wire.WISH, {"do": "go", "n": 0}), true)
+	for i in 40: # the lines for the computer's drivers are worked out first
+		if town.meets.races.is_empty():
+			await _pass_time(host, bots, 0.5)
+	await _pass_time(host, bots, 0.5)
+	check(town.meets.races.size() == 1 and heard[first].get(Wire.START, 0) == 1 and heard[second].get(Wire.START, 0) == 1 and not heard[far].has(Wire.START), "two race on one map, and nobody on the other hears of it")
+	var race := town.meets.races[0]
+	# One of the two goes over to the other map.
+	second.link.hang_up()
+	await _pass_time(host, bots, 0.3)
+	second.traffic.free()
+	var moved: Bot = open.call("Second", streets, GameMap.spot(streets.plan.map.data.start.at) + Vector2(20, 0), "t2")
+	bots[1] = moved
+	await _pass_time(host, bots, 1.2)
+	check(not race.over and race.drivers.filter(func(one: Race.Entry) -> bool: return one.out).size() == 1 and race.drivers.size() == 4, "one goes to another map: out of the race, which goes on")
+	check(moved.id > 0 and moved.others.size() == 1 and far.others.size() == 1 and streets.meets.races.is_empty() and not heard[moved].has(Wire.START), "and meets whoever is there, without any race")
+	# And somebody comes from there.
+	far.link.hang_up()
+	await _pass_time(host, bots, 0.3)
+	far.traffic.free()
+	var come: Bot = open.call("Far", town, fire + Vector2(9, 0), "t3")
+	bots[2] = come
+	await _pass_time(host, bots, 1.5)
+	check(come.id > 0 and come.others.size() == 3 and not heard[come].has(Wire.START), "somebody comes in the middle of it, and sees everybody who races (%d cars)" % come.others.size())
+	check(not race.over and not race.has(host.players.values().filter(func(one: Room.Player) -> bool: return one.name == "Far")[0]), "without being in it")
+	check(town.meets.all[0].people.map(func(one: Room.Player) -> String: return one.name) == ["Far"], "but leads the next one at the same fire")
+	first.link.hang_up()
+	await _pass_time(host, bots, Race.WAITS + 1.0)
+	check(race.over and town.meets.races.is_empty(), "when the last person has gone the race is over")
+	for bot in bots:
 		bot.leave()
 	host.link.hang_up()
 	host.queue_free()
@@ -387,28 +471,28 @@ func _server_list(game: Node3D) -> void:
 ## Bots do not see the traffic press it, so here the server has to tell all of that.
 func _snow() -> void:
 	port += 2
-	var host := await _open_host("cats")
-	host.sim.racers.on = false # they come when they like; racers_test.gd looks at their tracks
-	host.traffic.awake = 0 # nor do pretend players know what the server's traffic and ploughs do; _game() looks at that
-	var start := GameMap.spot(host.plan.map.data.start.at)
-	var bots: Array[Bot] = [Bot.new(host.plan, "One", start, 1), Bot.new(host.plan, "Two", start, 2)]
+	var host := await _open_host(["cats"])
+	room.sim.racers.on = false # they come when they like; racers_test.gd looks at their tracks
+	room.traffic.awake = 0 # nor do pretend players know what the server's traffic and ploughs do; _game() looks at that
+	var start := GameMap.spot(room.plan.map.data.start.at)
+	var bots: Array[Bot] = [Bot.new(room.plan, "One", start, 1), Bot.new(room.plan, "Two", start, 2)]
 	for bot in bots:
 		bot.link.call_up("127.0.0.1", port)
 	await _pass_time(host, bots, 12.0)
-	var snow := host.sim.snow
-	for r in host.plan.roads.size(): # ploughs have been here before he comes
+	var snow := room.sim.snow
+	for r in room.plan.roads.size(): # ploughs have been here before he comes
 		for i in snow.usual.rows[r]:
-			if host.plan.roads[r].track.points[i].distance_to(start) < 200.0:
-				snow.plough(r, snow.usual.first[r] + i, 0.2, host.plan.roads[r].half - 2.0)
+			if room.plan.roads[r].track.points[i].distance_to(start) < 200.0:
+				snow.plough(r, snow.usual.first[r] + i, 0.2, room.plan.roads[r].half - 2.0)
 	await _pass_time(host, bots, 8.0)
-	bots.append(Bot.new(host.plan, "Late", start, 3))
+	bots.append(Bot.new(room.plan, "Late", start, 3))
 	bots[2].link.call_up("127.0.0.1", port)
 	var words := []
 	for part in 2:
 		await _pass_time(host, bots, 4.0 if part == 0 else 12.0)
 		for bot in bots:
 			words.append(snow_apart(snow, bot.sim.snow, bot.car.at()))
-	var usual := snow_apart(snow, Snow.new(host.plan), start)
+	var usual := snow_apart(snow, Snow.new(room.plan), start)
 	check(words.max() < 0.02 and usual > 0.1, "three computers have the same snow: at most %.1f%% of it lies differently, and it were %.0f%% if nobody told them" % [words.max() * 100.0, usual * 100.0])
 	var told := SharedSnow.new()
 	var bytes := 0
@@ -432,20 +516,44 @@ func _snow() -> void:
 ## The real game without a window joins the same server as two bots.
 func _game() -> void:
 	port += 1
-	var host := await _open_host("estate")
-	host.sim.racers.on = false # the cars are counted here; racers_test.gd has the racers
+	var host := await _open_host(["estate"])
+	room.sim.racers.on = false # the cars are counted here; racers_test.gd has the racers
 	var game := await open_game("estate")
 	game.set_process(false)
-	var start := GameMap.spot(host.plan.map.data.start.at)
-	var bots: Array[Bot] = [Bot.new(host.plan, "Серёга", start + Vector2(30, 0), 2), Bot.new(host.plan, "Лена", start - Vector2(30, 0), 3)]
+	var start := GameMap.spot(room.plan.map.data.start.at)
+	var bots: Array[Bot] = [Bot.new(room.plan, "Серёга", start + Vector2(30, 0), 2), Bot.new(room.plan, "Лена", start - Vector2(30, 0), 3)]
+	bots[1].hello = {"car": "ore9", "toy": "dice"} # the other says nothing, like a game from before there was a choice
 	for bot in bots:
 		bot.link.call_up("127.0.0.1", port)
 	await _pass_time(host, bots, 1.5)
 	game.records.remember("name", "Я")
+	game.car_id = "ore"
 	game.go_online("127.0.0.1", port)
 	check(game.menu.page == "calling", "the menu says that it is calling")
 	await _pass_time(host, bots, 2.0, game)
 	check(game.online and game.online.inside and not game.in_menu and game.online.friends.size() == 2 and game.looks.size() == 2, "the real game joins and has two more cars")
+	check([game.online.friends[bots[0].id].kind, game.online.friends[bots[1].id].kind, bots[0].others[game.online.me].kind] == ["2105", "ore9", "ore"], "everybody sees which car the others drive")
+	var mine: String = game.cabin.things.toy
+	var hers: Friend = game.online.friends[bots[1].id]
+	check([hers.toy, game.looks[hers.car]._charm.toy, game.online.friends[bots[0].id].toy, bots[0].others[game.online.me].toy] == ["dice", "dice", "", mine] and mine, "and what hangs on their mirrors")
+	game._do("toy")
+	bots[1].link.tell(1, Wire.talk(Wire.TOY, {"toy": "disc"}), true)
+	await _pass_time(host, bots, 0.4, game)
+	check(bots[1].others[game.online.me].toy == game.cabin.things.toy and game.cabin.things.toy != mine and game.looks[hers.car]._charm.toy == "disc", "another toy is seen by the others at once")
+	for made_up: Variant in ["bomb", 7, {"a": 1}, null]:
+		bots[1].link.tell(1, Wire.talk(Wire.TOY, {"toy": made_up}), true)
+	await _pass_time(host, bots, 0.4, game)
+	check(hers.toy == "" and host.players.size() == 3, "and one that does not exist is none")
+	var heard := [0]
+	bots[0].link.message.connect(func(_who: int, packet: PackedByteArray) -> void: heard[0] += int(packet[0] == Wire.TOY))
+	for k in 40:
+		bots[1].link.tell(1, Wire.talk(Wire.TOY, {"toy": Trinkets.TOYS.keys()[k % 6]}), true)
+	await _pass_time(host, bots, 0.4, game)
+	check(hers.toy == game.looks[hers.car]._charm.toy and heard[0] > 0 and heard[0] <= 16, "nobody can keep the others busy with it")
+	var weights := [game.online.friends[bots[0].id].car.MASS, game.online.friends[bots[1].id].car.MASS]
+	for player: Room.Player in host.players.values():
+		weights.append(player.friend.car.MASS - {"2105": 1420.0, "ore": 1030.0, "ore9": 985.0}[player.friend.kind])
+	check(weights == [1420.0, 985.0, 0.0, 0.0, 0.0], "and each weighs what it should, here and on the server: %s" % [weights])
 	var off := 0.0
 	for bot in bots:
 		off = maxf(off, _apart(game.online.friends[bot.id], game.sim, bot))
@@ -453,13 +561,13 @@ func _game() -> void:
 	check(game.traffic.cars.filter(func(car: Traffic.Car) -> bool: return car.out).size() >= 4, "with the server's traffic")
 	await _ploughs(host, bots, game)
 	check(bots[0].others[game.online.me].name == "Я" and bots[0].others[game.online.me].car.at().distance_to(game.player.at()) < 0.5, "and the others see it")
-	var unlike := snow_apart(host.sim.snow, game.sim.snow, game.player.at())
+	var unlike := snow_apart(room.sim.snow, game.sim.snow, game.player.at())
 	check(unlike < 0.03, "after traffic and ploughs the snow lies as on the server (%.1f%% differs)" % (unlike * 100.0))
 	# Drive into somebody who stands still.
 	var victim := bots[0]
 	victim.sim.autopilot = null
 	victim.car.towed = false
-	var towards := GameMap.spot(host.plan.map.data.start.facing).normalized()
+	var towards := GameMap.spot(room.plan.map.data.start.facing).normalized()
 	game.player.place(start - towards * 30.0, towards) # or the two would stand in one another and still be pushed apart later
 	await _pass_time(host, bots, 0.3, game)
 	victim.car.place(start, towards)
@@ -470,11 +578,15 @@ func _game() -> void:
 	check(game.online.friends[victim.id].car.at().distance_to(victim.car.at()) < 0.5, "and both agree where they are afterwards")
 	# The line breaks and heals.
 	host.link.show_out(host.players.keys()[-1])
-	await _pass_time(host, bots, 0.05, game)
-	var alone: bool = game.looks.is_empty() and not game.online.inside
+	var alone := false
+	for k in 100: # it calls again at once, so look after every frame: on a busy computer the line is back before one blinks
+		await _pass_time(host, bots, 0.001, game)
+		alone = game.looks.is_empty() and not game.online.inside
+		if alone:
+			break
 	var where: Vector2 = game.player.at()
 	await _pass_time(host, bots, 5.0, game)
-	check(alone and game.online.inside and game.looks.size() == 2 and game.player.at().distance_to(where) < 30.0, "a broken line heals by itself (by %s)" % game.online.link.way)
+	check(alone and game.online.inside and game.looks.size() == 2 and game.player.at().distance_to(where) < 30.0, "a broken line heals by itself (by %s, alone %s, inside %s, %d cars, moved %.1f m)" % [game.online.link.way, alone, game.online.inside, game.looks.size(), game.player.at().distance_to(where)])
 	game.pause(true)
 	await _pass_time(host, bots, 0.5, game)
 	check(game.online.friends[victim.id].guess.silent(game.online.now()) < 0.3, "time does not stop for the others behind the menu")
@@ -483,7 +595,13 @@ func _game() -> void:
 	check(game.online == null and game.looks.is_empty() and game.sim.cars.size() == 1 and bots[0].others.size() == 1 and not game.traffic.shared, "and leaving clears everything away")
 	game.play("roam")
 	await _pass_time(host, bots, 0.5, game)
-	check(game.traffic.cars.any(func(car: Traffic.Car) -> bool: return car.out), "alone again there is traffic again")
+	check(game.online.own != null and game.traffic.cars.any(func(car: Traffic.Car) -> bool: return car.out), "alone again there is traffic again, from a server of one's own")
+	var at: Vector2 = game.player.at()
+	var mine_at := NetClock.mine()
+	game.pause(true)
+	await _pass_time(null, [], 0.3)
+	check(NetClock.mine() == mine_at and game.player.at() == at and not game.online.own.rooms.estate.players.is_empty(), "where the time can stop")
+	game.pause(false)
 	host.link.hang_up()
 	game.go_online("127.0.0.1", port)
 	await _pass_time(null, [], Online.FIRST_CALL + 1.0, game)
@@ -497,13 +615,13 @@ func _game() -> void:
 
 ## The server's ploughs clear the same road in the game of whoever has them around.
 func _ploughs(host: Host, bots: Array, game: Node3D) -> void:
-	var pack: Ploughs = host.traffic.convoys.filter(func(one: Convoy) -> bool: return one is Ploughs)[0]
+	var pack: Ploughs = room.traffic.convoys.filter(func(one: Convoy) -> bool: return one is Ploughs)[0]
 	var u := -1.0
 	for way: Ploughs.Round in pack.ways:
 		if u < 0.0:
 			pack.way = way
 			u = Convoy.nearest_on(way, game.player.at())
-	for snow: Snow in [host.sim.snow, game.sim.snow]: # deep everywhere
+	for snow: Snow in [room.sim.snow, game.sim.snow]: # deep everywhere
 		var place := Snow.Place.new()
 		for gone in range(0, 160, 2):
 			snow.find(pack.way.track.at(u + gone), 0, place)
@@ -518,7 +636,7 @@ func _ploughs(host: Host, bots: Array, game: Node3D) -> void:
 		apart = maxf(apart, here[k].where.distance_to(pack.cars[k].where))
 	var truck := pack.cars[0]
 	var behind := truck.where - truck.forward() * 14.0
-	var there: Vector3 = host.sim.snow.look(behind)
+	var there: Vector3 = room.sim.snow.look(behind)
 	var mine: Vector3 = game.sim.snow.look(behind)
 	check(here.size() == pack._many and apart < 1.5 and there.x < 0.05 and mine.x < 0.05 and game.sim.snow.look(truck.where + truck.forward() * 14.0).x > 0.3, "%d snow ploughs of the server drive here too (%.1f m off) and leave the road clean in both (loose %.2f and %.2f)" % [here.size(), apart, there.x, mine.x])
 
@@ -526,11 +644,11 @@ func _ploughs(host: Host, bots: Array, game: Node3D) -> void:
 ## Somebody whose provider cuts UDP.
 func _web() -> void:
 	port += 2
-	var host := await _open_host("estate")
+	var host := await _open_host(["estate"])
 	var udp: MultiplayerPeer = host.link._ways.pop_front()[1]
 	udp.close()
-	var start := GameMap.spot(host.plan.map.data.start.at)
-	var bots: Array[Bot] = [Bot.new(host.plan, "Серёга", start, 2), Bot.new(host.plan, "Лена", start + Vector2(50, 0), 3)]
+	var start := GameMap.spot(room.plan.map.data.start.at)
+	var bots: Array[Bot] = [Bot.new(room.plan, "Серёга", start, 2), Bot.new(room.plan, "Лена", start + Vector2(50, 0), 3)]
 	for bot in bots:
 		bot.link.call_up("127.0.0.1", port)
 	await _pass_time(host, bots, Link.PATIENCE + 3.0)

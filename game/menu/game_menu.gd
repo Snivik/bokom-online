@@ -21,6 +21,7 @@ var _back := Callable() # one page back
 var _about := ""
 var _share := 0.0
 var _dark := 1.0
+var _keep := 0 # which button stays chosen when a page is written again
 
 
 func _ready() -> void:
@@ -49,7 +50,7 @@ func _fit() -> void:
 	if _sheet:
 		_sheet.position = Vector2(110, 270)
 		_sheet.size = _root.size - Vector2(220, 300)
-	_list.position = Vector2(110, 730 if page == "results" else 300 if page in ["online", "host", "address"] else 380 if page in ["main", "maps"] else 410)
+	_list.position = Vector2(110, 730 if page == "results" else 300 if page in ["online", "host", "address"] else 260 if page in ["main", "cars"] else 410)
 
 
 func loading(share: float) -> void:
@@ -60,6 +61,10 @@ func loading(share: float) -> void:
 
 func loaded() -> void:
 	page = ""
+
+
+func loaded_so_far() -> float:
+	return _share
 
 
 func open(which: String) -> void:
@@ -78,20 +83,19 @@ func open(which: String) -> void:
 	match which:
 		"main":
 			var map: GameMap = game.plan.map
-			_button("Free roam", func() -> void: _start("roam"), map.data.get("about", "") + ("     Raced and passed: " + game.racers.respect() if game.racers.respect() else ""))
+			_button("Free roam", func() -> void: pick_a_map(), map.data.get("about", "") + ("     Raced and passed: " + game.racers.respect() if game.racers.respect() else ""))
 			for event in map.events:
 				var best: float = game.records.best(Records.key(map.id, event.id))
 				var known := "" if is_nan(best) else ("     Best: %s" % (("%d points" % best) if event.type == "drift" else Look.time(best)))
 				_button(event.name, func() -> void: _start(event.id), event.get("about", "") + known)
 			_button("With friends", func() -> void: open("online"), "Join a server and drive together.")
-			_button("Map: " + map.data.name, func() -> void: open("maps"), "Drive somewhere else.")
+			_button("Map: " + map.data.name, func() -> void: pick_a_map(true), "Races and contests of another map.")
+			_button("Car: " + CarKit.DRIVEN[game.car_id][0], func() -> void: open("cars"), CarKit.DRIVEN[game.car_id][1])
 			_button("Settings", func() -> void: open("settings"), "Music, volumes, keys and gamepad buttons.")
 			_button("Quit", func() -> void: game.quit(), "")
-		"maps":
-			for id in GameMap.ids():
-				var other := GameMap.open(id)
-				if other:
-					_button(other.data.name, func() -> void: _go_to(id), other.data.get("about", ""))
+		"cars":
+			for id: String in CarKit.DRIVEN:
+				_button(CarKit.DRIVEN[id][0], func() -> void: _sit_in(id), CarKit.DRIVEN[id][1])
 			_way_back("Back", func() -> void: open("main"))
 		"online":
 			_field("Your name", Wire.line(game.records.remembered("name", "")), func(text: String) -> void: game.records.remember("name", Wire.line(text)))
@@ -112,19 +116,23 @@ func open(which: String) -> void:
 			_way_back("Back", func() -> void: open("online"))
 		"calling":
 			_way_back("Stop", func() -> void: _hang_up())
-		"pick":
-			for id in GameMap.ids():
-				var other := GameMap.open(id)
-				if other and id != game.plan.map.id:
-					_button(other.data.name, func() -> void: _pick(id), "Everybody goes there with you.")
-			_way_back("Back", func() -> void: open("pause"))
+		"meet":
+			var i: int = game.meets.leads()
+			var here: Dictionary = game.meets.now[i]
+			_button("Starting" if here.goes else "Start", func() -> void: game.meets.wish("go"), "The others are still looking at the road." if here.goes else "Everybody who waits here races. Computer drivers fill up the rest.")
+			if game.meets.way(i).closed:
+				_button("Laps: %d" % here.laps, func() -> void: _next_choice("laps", here.laps % Meet.LAPS + 1), "%.1f km each." % (game.meets.way(i).length / 1000.0))
+			_button("Cars: %d" % here.cars, func() -> void: _next_choice("cars", here.cars + 1 if here.cars < Meet.MOST else Meet.LEAST), "At least. People come first.")
+			_way_back("Not yet", func() -> void: _leave_meet())
 		"pause":
 			_way_back("Carry on", func() -> void: game.pause(false))
-			if game.online and game.online.inside and game.online.chooser == game.online.me:
-				_button("Another map", func() -> void: open("pick"), "")
-			if game.event:
+			if game.meets.run:
+				_button("Leave the race", func() -> void: _quit_race(), "The others drive on.")
+			if game.event and not game.meets.run:
 				_button("Start again", func() -> void: _start(game.event_name), "")
 			_button("Settings", func() -> void: open("settings"), "")
+			if game.online and game.online.inside and not game.meets.run:
+				_button("Another map", func() -> void: game.rise(), "")
 			_button("Main menu", func() -> void: game.to_main_menu(), "")
 			_button("Quit", func() -> void: game.quit(), "")
 		"settings":
@@ -140,7 +148,34 @@ func open(which: String) -> void:
 	var first := 0
 	while first < _list.get_child_count() - 1 and _list.get_child(first) is LineEdit and (_list.get_child(first) as LineEdit).text:
 		first += 1 # a name that is already there need not be typed
-	(_list.get_child(first) as Control).grab_focus()
+	(_list.get_child(mini(_keep, _list.get_child_count() - 1) if which == "meet" else first) as Control).grab_focus()
+	_keep = 0
+
+
+## The leader turns to the next choice. The server says it back, and then the page is written again.
+func _next_choice(what: String, n: int) -> void:
+	_keep = get_viewport().gui_get_focus_owner().get_index() if get_viewport().gui_get_focus_owner() else 0
+	game.meets.wish(what, n)
+
+
+func _leave_meet() -> void:
+	close()
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _quit_race() -> void:
+	game.meets.quit()
+	game.pause(false)
+
+
+## Everything is black at once, and comes back within a second.
+func cut() -> void:
+	_dark = 1.7
+
+
+## The same, but shorter.
+func blink() -> void:
+	_dark = 1.0
 
 
 ## Puts the servers that the lobby knows below the name, whenever it has news. The rest of the page stays as it is,
@@ -172,7 +207,8 @@ func _back_to_main() -> void:
 
 func _join(address: String, port: int, on_map := "") -> void:
 	note = ""
-	game.go_online(address, port, on_map if GameMap.open(on_map) else "")
+	var world := WorldMap.open(game, false, func(id: String) -> void: game.go_online(address, port, id))
+	world.look_at_server(address, port, on_map)
 
 
 func _join_typed() -> void:
@@ -187,11 +223,6 @@ func _hang_up() -> void:
 	game.leave_online()
 	game.stop_server()
 	open("online")
-
-
-func _pick(which: String) -> void:
-	game.online.pick_map(which)
-	game.pause(false)
 
 
 ## What friends in the same network have to type.
@@ -233,11 +264,18 @@ func _start(what: String) -> void:
 	game.play(what)
 
 
-func _go_to(id: String) -> void:
-	if id == game.plan.map.id:
+## The world map, where playing begins: free roam there, or the main menu with what that map has.
+func pick_a_map(only_look := false) -> void:
+	var world := WorldMap.open(game, false, game.change_map if only_look else game.travel)
+	world.to_menu = only_look
+	world.title = "MAP" if only_look else "FREE ROAM"
+
+
+func _sit_in(id: String) -> void:
+	if id == game.car_id:
 		open("main")
 	else:
-		game.change_map(id)
+		game.change_car(id)
 
 
 func _field(what: String, text: String, changed: Callable) -> void:
@@ -307,24 +345,30 @@ func _paint() -> void:
 		Look.write(_picture, Vector2(110, 190), page.to_upper(), 120, Look.PALE, 0.0, true)
 		Look.write(_picture, Vector2(114, 242), _sheet.said, 30, Look.LAMP)
 	match page:
-		"main", "maps":
-			Look.write(_picture, Vector2(110, 290), "BOKOM ONLINE", 150, Look.PALE, 0.0, true)
-			Look.write(_picture, Vector2(114, 340), "Sideways through a Moscow night", 30, Look.DIM)
+		"main", "cars":
+			Look.write(_picture, Vector2(110, 180), "BOKOM ONLINE", 150, Look.PALE, 0.0, true)
+			Look.write(_picture, Vector2(114, 230), "Sideways through a Moscow night", 30, Look.DIM)
 			_paint_about()
 		"settings":
 			Look.write(_picture, Vector2(110, 330), "SETTINGS", 120, Look.PALE, 0.0, true)
 			_paint_about()
-		"online", "address", "host", "pick", "calling":
-			var words: String = {"online": "WITH FRIENDS", "address": "AN ADDRESS", "host": "OPEN A SERVER", "pick": "ANOTHER MAP", "calling": "CALLING"}[page]
+		"online", "address", "host", "calling":
+			var words: String = {"online": "WITH FRIENDS", "address": "AN ADDRESS", "host": "OPEN A SERVER", "calling": "CALLING"}[page]
 			Look.write(_picture, Vector2(110, 190), words, 120, Look.PALE, 0.0, true)
 			var line := note if note else _lobby.said if page == "online" else ("By %s" % game.online.link.way) if page == "calling" and game.online and game.online.link.way else ""
 			Look.write(_picture, Vector2(114, 242), line, 30, Look.LAMP)
 			Look.write(_picture, Vector2(136, _list.position.y + _list.get_child_count() * 74.0 + 38.0), _about, 26, Look.PALE)
+		"meet":
+			var about: Dictionary = game.plan.map.meets[maxi(game.meets.leads(), 0)]
+			var waiting: Array = game.meets.now[maxi(game.meets.leads(), 0)]["in"]
+			Look.write(_picture, Vector2(110, 330), about.get("name", ""), 96, Look.PALE, 0.0, true)
+			Look.write(_picture, Vector2(114, 382), "You lead. " + ("Nobody else is here yet" if waiting.size() < 2 else "With you: " + ", ".join(waiting.slice(1).map(game.meets._name))), 30, Look.LAMP)
+			_paint_about()
 		"pause":
 			var online: Online = game.online
-			Look.write(_picture, Vector2(110, 330), online.title if online and online.inside else "PAUSED", 120 if not online else 84, Look.PALE, 0.0, true)
-			if online and online.inside:
-				Look.write(_picture, Vector2(114, 382), "%d of %d here     %d ms by %s" % [online.friends.size() + 1, online.most, roundi(online.time.delay * 1000.0), online.link.way], 30, Look.LAMP)
+			Look.write(_picture, Vector2(110, 330), online.title if online and online.title else "PAUSED", 120 if not online or not online.title else 84, Look.PALE, 0.0, true)
+			if online and online.inside and not online.own:
+				Look.write(_picture, Vector2(114, 382), "%d of %d here     %d ms by %s" % [online.people().size() + 1, online.most, roundi(online.time.delay * 1000.0), online.link.way], 30, Look.LAMP)
 			elif game.racers.respect():
 				Look.write(_picture, Vector2(114, 382), "Raced and passed: " + game.racers.respect(), 30, Look.LAMP)
 		"results":
@@ -342,6 +386,6 @@ func _paint() -> void:
 
 ## A few words on the chosen button, below the list.
 func _paint_about() -> void:
-	var where := Vector2(136, _list.position.y + _list.get_child_count() * 70.0 + 38.0)
+	var where := Vector2(136, _list.position.y + _list.get_child_count() * 73.0 + 38.0)
 	_picture.draw_multiline_string_outline(Look.face(), where, _about, HORIZONTAL_ALIGNMENT_LEFT, 500, 26, -1, 5, Color(0, 0, 0, 0.6)) # dark edge first
 	_picture.draw_multiline_string(Look.face(), where, _about, HORIZONTAL_ALIGNMENT_LEFT, 500, 26, -1, Look.PALE)

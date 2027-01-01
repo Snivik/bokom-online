@@ -320,11 +320,13 @@ void fragment() {
 	}
 	float soaked = smoothstep(0.12, 0.34, pool);
 	float water = smoothstep(0.36, 0.44, pool);
-	float floes = water * smoothstep(0.60, 0.68, fine * 0.7 + mid * 0.35);
+	// Thin dirty ice swims on it, frayed at the edges and grey, or it looks like camouflage from close by.
+	float crumbs = water > 0.0 ? texture(noise, at * 7.3).r : 0.5;
+	float floes = water * smoothstep(0.52, 0.80, fine * 0.62 + mid * 0.30 + (crumbs - 0.5) * 0.55 + 0.05);
 	ALBEDO = mix(ALBEDO, vec3(0.105, 0.098, 0.092) * (0.7 + 0.6 * fine), soaked);
 	ALBEDO = mix(ALBEDO, vec3(0.012, 0.011, 0.010), water);
-	ALBEDO = mix(ALBEDO, vec3(0.30, 0.30, 0.31), floes);
-	ROUGHNESS = mix(mix(ROUGHNESS, 0.34, soaked), mix(0.045, 0.5, floes), water);
+	ALBEDO = mix(ALBEDO, vec3(0.105, 0.108, 0.112) * (0.55 + 0.9 * crumbs), floes * 0.85);
+	ROUGHNESS = mix(mix(ROUGHNESS, 0.34, soaked), mix(0.045, 0.26 + 0.25 * crumbs, floes), water);
 	SPECULAR = mix(SPECULAR, 0.55, max(soaked, water));
 	bare = max(bare, water * (1.0 - floes));
 	grain *= 1.0 - water;

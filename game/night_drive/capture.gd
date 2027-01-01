@@ -10,11 +10,20 @@ extends RefCounted
 ##                               behind/2/9/1 follows car number 2 of the traffic, 9 m behind and 1 m to the right of it.
 ##                               pack/900/1/14/2 sends snow ploughs out at 900 m of their longest round and follows truck 1.
 ##                               eye/x/y/z/x/y/z looks from one point to another, without the car.
+##                               car/ore/60/2.5/0/7 puts a car of that kind there, 60 m along the tour and 2.5 m to the right,
+##                               turned by 0 degrees and in paint 7. A number instead of the kind takes that one of the
+##                               street racers, with all that is stuck to the car. After it near/-4/2/1.2/50 looks at it from 4 m behind its
+##                               middle, 2 m to its right and 1.2 m up, with a lens of 50 degrees; dark/ switches its lamps off, toy/dice hangs something on its mirror.
 ##                               glass/ready/1/25/60/2 changes the windows for the pictures after it: see age_glass().
 ##                               desk shows or hides the sliders for the windows.
 ##                               pops/300/90 tells what would appear suddenly on 90 m of road, seen from there.
 ##   --glass=frozen, slush, melting, clear, running, foggy, highway or refreezing, or as after glass/; --fog=0.4 puts that much breath on them
+##                               has/dice/coffee hangs another toy on the mirror and puts something else in the cup holder.
+##                               does/knob, does/brake, does/stalk, does/seat, does/stereo, does/heater or does/wheel says what the driver's right hand is doing; does/wheel/90 turns the wheel.
+##                               lamp/0.3 holds a work lamp under the roof, so that one can judge what is inside; lamp/0 takes it away.
+##                               in/x/y/z/x/y/z/40 looks from one place in the car to another, with a lens of 40 degrees: for parts that sit close.
 ##   --show-tiles                paints the temperature of every tile on the glass
+##   --own                       with the private pictures on a car, see OWN in CarKit
 ##   --bench=10                  frame rate, driving itself for so many seconds
 ##   --profile=130               what each effect costs, so many metres along the tour
 
@@ -33,6 +42,9 @@ var profile := false
 var profile_at := 130.0
 var show_reflection := false
 var tour: Track
+var steers := 0.0 # the steering wheel, in radians to the left
+var stands: CarLook # put there by car/
+var lamp := OmniLight3D.new() # put there by lamp/
 var tour_of := "" # the event whose route it is
 
 
@@ -64,8 +76,10 @@ static func from_arguments(on: Node3D) -> Capture:
 		elif arg == "--show-reflection":
 			made.show_reflection = true
 	if made.shots.is_empty() and made.bench <= 0.0 and not made.profile:
+		made.lamp.free()
 		return null
 	if made.shots:
+		Trinkets.ClockFace.fixed = "03:47"
 		on.clock = 5.0 # past the moment when every warning light is on
 		if on.glass_state.is_empty():
 			on.glass_state = "clear"
@@ -95,6 +109,7 @@ func ride(at: Vector2, forward: Vector2, speed: float, delta := 1.0 / 60.0, leve
 	game.player.high = game.plan.height(at, level)
 	game.player.tow(at, forward, speed, delta)
 	game.player._was = Vector3(game.player.model.x, game.player.model.z, game.player.model.yaw)
+	game.player.model.steer = -steers / 6.5
 	game._step(delta, game.NOTHING)
 
 
@@ -127,11 +142,70 @@ func _shots() -> void:
 		if shot[0].begins_with("glass/"): # other windows from here on
 			game.age_glass(shot[0].trim_prefix("glass/").split("/"))
 			continue
+		if shot[0].begins_with("does/"): # the right hand, with the wheel turned by so many degrees
+			game.cabin.driver.asks = shot[0].get_slice("/", 1)
+			steers = deg_to_rad(shot[0].get_slice("/", 2).to_float())
+			if game.cabin.driver.asks == "stalk":
+				game.cabin.flick()
+			if game.cabin.driver.asks in ["stereo", "heater"]:
+				game.cabin.press(game.cabin.driver.asks)
+				game.cabin.driver.asks = "press"
+			continue
+		if shot[0].begins_with("has/"): # a toy, and something in the cup holder
+			game.cabin.things.hang(shot[0].get_slice("/", 1))
+			game.cabin.things.pour(shot[0].get_slice("/", 2))
+			continue
+		if shot[0].begins_with("lamp/"):
+			lamp.light_energy = shot[0].get_slice("/", 1).to_float()
+			if not lamp.is_inside_tree():
+				lamp.position = Vector3(0.0, 1.25, -0.20)
+				lamp.omni_range = 2.4
+				lamp.light_cull_mask = Cabin.INSIDE
+				lamp.shadow_enabled = true
+				lamp.light_volumetric_fog_energy = 0.0
+				game.cabin.add_child(lamp)
+			continue
+		if shot[0].begins_with("in/"):
+			pictures.append(await _close(shot[0].trim_prefix("in/").split_floats("/"), i))
+			continue
 		if shot[0] == "desk": # the sliders on or off for the pictures after it
 			game.desk.toggle()
 			continue
 		if shot[0].begins_with("pops/"):
 			await _pops(shot[0].trim_prefix("pops/").split_floats("/"), pictures)
+			continue
+		if shot[0].begins_with("car/"):
+			var one := shot[0].trim_prefix("car/").split("/")
+			if one[0].is_valid_int() and one[0].to_int() < Racer.CAST.size(): # one of the street racers, with all that is stuck to the car
+				var who := one[0].to_int()
+				stands = CarLook.new(game.town, game, Racer.CAST[who].car, Racer.CAST[who].paint, Racer.CAST[who].get("plate", 0.5), game._beam_pattern())
+				game.racers._trim(stands, RacersView.TRIMS[who])
+			else:
+				stands = CarLook.new(game.town, game, one[0], CarKit.PAINTS[one[4].to_int()], 0.5, game._beam_pattern())
+			var there := tour.frame(one[1].to_float(), one[2].to_float(), 0.0, deg_to_rad(one[3].to_float()))
+			there.origin.y = game.plan.height(Vector2(there.origin.x, there.origin.z), tour.level(one[1].to_float()))
+			if one.size() > 5: # tipped over to its left by so many degrees, to show what is below
+				var tips := deg_to_rad(one[5].to_float())
+				there = there * Transform3D(Basis(Vector3.BACK, tips), Vector3(0.0, 0.81 * sin(tips), 0.0))
+			stands.show_at(there, 1.0, 0.0)
+			continue
+		if shot[0].begins_with("toy/"):
+			stands.hang(shot[0].get_slice("/", 1))
+			continue
+		if shot[0].begins_with("dark/"):
+			for lit in stands.node.find_children("*", "", true, false):
+				if lit is Light3D:
+					lit.visible = false
+				elif lit is MultiMeshInstance3D:
+					lit.visible = false
+				elif lit is MeshInstance3D and String(lit.name).begins_with("lamps"):
+					lit.set_instance_shader_parameter("own_lamps", Vector3.ZERO)
+			continue
+		if shot[0].begins_with("near/"):
+			var from := shot[0].trim_prefix("near/").split_floats("/")
+			var eye := stands.node.transform * Vector3(from[1], from[2], -from[0])
+			var at := stands.node.transform * Vector3(0, 0.62, 0)
+			pictures.append(await _from_outside(PackedFloat64Array([eye.x, eye.y, eye.z, at.x, at.y, at.z, from[3]]), i))
 			continue
 		if shot[0].begins_with("eye/"):
 			pictures.append(await _from_outside(shot[0].trim_prefix("eye/").split_floats("/"), i))
@@ -139,6 +213,7 @@ func _shots() -> void:
 		var speed := shot[3].to_float()
 		game.look_target = Vector2(deg_to_rad(shot[1].to_float()), deg_to_rad(shot[2].to_float()))
 		game.look = game.look_target
+		game.look_idle = -100.0 # it stays there
 		var spot := shot[0].split_floats("/")
 		var steps := 40
 		for k in steps + 1 + (shot[4].to_int() if shot.size() > 4 else 0):
@@ -245,7 +320,7 @@ func _pops(where: PackedFloat64Array, pictures: Array[Image]) -> void:
 ## For looking at the town itself.
 func _from_outside(spot: PackedFloat64Array, number: int) -> Image:
 	var eye := Camera3D.new()
-	eye.fov = 60.0
+	eye.fov = spot[6] if spot.size() > 6 else 60.0
 	eye.far = 3000.0
 	game.add_child(eye)
 	eye.look_at_from_position(Vector3(spot[0], spot[1], spot[2]), Vector3(spot[3], spot[4], spot[5]))
@@ -260,6 +335,24 @@ func _from_outside(spot: PackedFloat64Array, number: int) -> Image:
 	image.save_png("%s/shot_%02d.png" % [out_dir, number])
 	eye.queue_free()
 	game.cabin.show()
+	return small(image)
+
+
+func _close(spot: PackedFloat64Array, number: int) -> Image:
+	var eye := Camera3D.new()
+	eye.fov = spot[6] if spot.size() > 6 else 40.0
+	eye.near = 0.01
+	eye.cull_mask = game.camera.cull_mask
+	game.cabin.add_child(eye)
+	eye.transform = Transform3D(Basis.IDENTITY, Vector3(spot[0], spot[1], spot[2])).looking_at(Vector3(spot[3], spot[4], spot[5]))
+	for k in 20:
+		ride(tour.beside(60.0, 2.05), tour.heading(60.0), 0.0, 1.0 / 60.0, tour.level(60.0))
+		eye.make_current()
+		await RenderingServer.frame_post_draw
+	var image := game.get_viewport().get_texture().get_image()
+	image.save_png("%s/shot_%02d.png" % [out_dir, number])
+	eye.queue_free()
+	game.camera.make_current()
 	return small(image)
 
 

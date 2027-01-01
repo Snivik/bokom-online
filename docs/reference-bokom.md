@@ -23,6 +23,7 @@ The game drove exactly like Bokom until 2026-12-26. Then the owner asked for a r
 |---|---|---|---|
 | Engine | 330 Nm, 240 km/h on a very long straight | 215 Nm, 147 km/h | 180 on Leningradsky felt unreal |
 | Handbrake | Cuts the engine | Goes with the clutch: free revs, and a kick when it is let go | The engine died in the middle of every slide |
+| Handbrake's pull | All of it at once | Grows over 0.6 s while it is held | Only a hydraulic one bites at once; the owner wants an ordinary car's |
 | Grip | 0.76 to 0.83 | 0.64 on ice to 1.16 on asphalt | Too icy |
 | Brakes | 75 m from 100 km/h on packed snow | 47 m | Most walls were hit because it did not stop |
 | A sliding tyre | Loses grip | Digs into snow and holds a little more | A slide goes round the bend instead of straight on |

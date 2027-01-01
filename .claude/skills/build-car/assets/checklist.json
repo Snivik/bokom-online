@@ -1,0 +1,61 @@
+{
+	"1": {
+		"sides": "photos from every side, inside, below and close up",
+		"licences": "every photo and recording has author, link and licence, and none is in git",
+		"recording": "a recording of the engine was found and may be measured"
+	},
+	"2": {
+		"facts": "size, weight, power and gears have a source",
+		"sets": "three sets of numbers were driven in the forecast"
+	},
+	"3": {
+		"measured": "the voices come from a measured recording, not from a guess",
+		"idle": "idle was listened to alone and for long: nothing whistles or repeats"
+	},
+	"4": {
+		"tried": "the wizard was clicked through from start to end before the owner saw it",
+		"notes": "each wish in the owner's notes has a line of its own here"
+	},
+	"5": {
+		"puzzle": "every part is in puzzle.json: how it is made, what holds it, what it touches",
+		"guesses": "every guess stands in parts.md as a guess",
+		"marks": "no maker's badge, letters or model name anywhere on the car",
+		"below": "there is something under the floor"
+	},
+	"6": {
+		"floats": "nothing floats and the lamps are flush",
+		"photos": "renders were laid over photos from every side",
+		"near": "every lamp, handle and wheel was looked at from 30 cm"
+	},
+	"7": {
+		"numbers": "its picked numbers are in the game, and the other cars drive as before",
+		"voice": "its picked sound is in the game, from the seat and from the street",
+		"stance": "it stands as picked",
+		"lamps": "its lamps shine as picked, from the seat and for others",
+		"others": "friends online see, hear and bump into the right car",
+		"races": "races, chases and the rally can be won with it",
+		"frames": "the frame rate was measured against the other car",
+		"mac": "it was tried on a Mac",
+		"credits": "whatever was measured or used is in CREDITS.md"
+	},
+	"8": {
+		"dials": "every needle, lamp and drum shows something true",
+		"levers": "every lever and pedal moves with what it does",
+		"hands": "the hands hold what they use, and leave when they are done",
+		"round": "looking left, right, up and back shows no hole and nothing floating",
+		"apart": "nothing in the cabin sticks in anything else, with every drink and every toy: tests/apart_test.gd",
+		"glass": "frost, breath, drops and wipers fit the glass",
+		"toys": "every picked toy and drink can be chosen, and is remembered"
+	},
+	"9": {
+		"stages": "simpler models for further away, without a jump",
+		"driver": "nobody sees an empty driver's seat"
+	},
+	"10": {
+		"snow": "snow lies on it as it would"
+	},
+	"11": {
+		"differ": "no two neighbours in a street look alike",
+		"shared": "all players see the same dirt, damage and lamps"
+	}
+}

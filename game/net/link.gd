@@ -23,6 +23,21 @@ var _port := 0
 var _tries := 0
 var _waited := 0.0
 var _is_server := false
+var _other: Link # the other end, if that is in this very game
+var _as := 0 # who I am there
+var _post: Array[PackedByteArray] = [] # from there, not read yet
+var _said: Array[PackedByteArray] = [] # and what I said, that they have not read
+
+
+## A line to a server in this very game: nothing in between, so nothing gets lost or late.
+func call_here(server: Link) -> void:
+	hang_up()
+	_other = server
+	server._is_server = true
+	_as = server._next
+	server._next += 1
+	server._lines[_as] = [self, 0, "here"]
+	server.opened.emit(_as)
 
 
 ## Listen on both. Returns OK if at least UDP works.
@@ -96,6 +111,19 @@ func way_of(who: int) -> String:
 
 ## Read everything that has arrived.
 func poll(delta: float) -> void:
+	if _other:
+		if way.is_empty():
+			way = "here"
+			opened.emit(1)
+		var news := _post
+		_post = []
+		for packet in news:
+			received += packet.size()
+			message.emit(1, packet)
+		return
+	for who: int in _lines.keys():
+		if _lines.has(who) and _lines[who][0] is Link:
+			_read_here(who, _lines[who][0])
 	if not _is_server and way.is_empty() and _address:
 		_waited += delta
 		if _waited > PATIENCE:
@@ -128,12 +156,28 @@ func poll(delta: float) -> void:
 				return
 
 
+func _read_here(who: int, from: Link) -> void:
+	var news := from._said
+	from._said = []
+	for packet: PackedByteArray in news:
+		received += packet.size()
+		message.emit(who, packet)
+
+
 ## `sure`: it must arrive, and in order. Positions need not: the next one is better anyway.
 func tell(who: int, packet: PackedByteArray, sure := false) -> void:
 	var peer: MultiplayerPeer
 	var id := MultiplayerPeer.TARGET_PEER_SERVER
+	if _other:
+		_said.append(packet)
+		sent += packet.size()
+		return
 	if _is_server:
 		if not _lines.has(who):
+			return
+		if _lines[who][0] is Link:
+			_lines[who][0]._post.append(packet)
+			sent += packet.size()
 			return
 		peer = _lines[who][0]
 		id = _lines[who][1]
@@ -161,12 +205,31 @@ func show_out(who: int) -> void:
 		return
 	var line: Array = _lines[who]
 	_lines.erase(who)
-	_names.erase([line[0], line[1]])
-	(line[0] as MultiplayerPeer).disconnect_peer(line[1])
+	if line[0] is Link:
+		line[0]._cut()
+	else:
+		_names.erase([line[0], line[1]])
+		(line[0] as MultiplayerPeer).disconnect_peer(line[1])
 	closed.emit(who)
 
 
+## The server in this game has shown me out.
+func _cut() -> void:
+	_other = null
+	_post = []
+	_said = []
+	way = ""
+	closed.emit(1)
+
+
 func hang_up() -> void:
+	if _other:
+		var there := _other
+		_other = null
+		_post = []
+		_said = []
+		if there._lines.erase(_as):
+			there.closed.emit(_as)
 	for one: Array in _ways:
 		(one[1] as MultiplayerPeer).close()
 	_ways = []

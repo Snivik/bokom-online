@@ -106,6 +106,10 @@ static func of(which: String) -> TownPlan:
 	return _made[which]
 
 
+static func is_there(which: String) -> bool:
+	return _made.has(which)
+
+
 static func forget() -> void:
 	_made.clear()
 
@@ -138,7 +142,7 @@ func _init(from: GameMap, part := {}) -> void:
 	_place_puddles()
 	cover = Cover.new(size)
 	for house: Dictionary in map.data.get("buildings", []):
-		if house.style != "canopy" and house.floors > 1:
+		if str(house.style) != "canopy" and int(house.floors) > 1:
 			cover.add(GameMap.line(house.at))
 
 
@@ -151,14 +155,14 @@ func _lay_under(part: Dictionary) -> void:
 		mouths.append([GameMap.spot(one.at), GameMap.spot(one.out), float(one.wide), float(one.band)])
 	for row: Array in part.low:
 		var road := _road(map.data.roads[row[0]])
-		road.trim = Vector2(maxf(row[1] - 60.0, 0.0), maxf(road.track.length - row[2] - 60.0, 0.0))
+		road.trim = Vector2(maxf(float(row[1]) - 60.0, 0.0), maxf(road.track.length - float(row[2]) - 60.0, 0.0))
 		roads.append(road)
-	_lay_relief([{"line": part.line, "wide": part.wide + 8.0, "slope": part.slope, "leans": true}])
+	_lay_relief([{"line": part.line, "wide": float(part.wide) + 8.0, "slope": part.slope, "leans": true}])
 	_bake()
 
 
 static func _box(corners: Array) -> Rect2:
-	return Rect2(corners[0], corners[1], corners[2] - corners[0], corners[3] - corners[1])
+	return Rect2(corners[0], corners[1], float(corners[2]) - float(corners[0]), float(corners[3]) - float(corners[1]))
 
 
 ## What kind of place this is: blocks, forest, dacha, garages, works or city.
@@ -229,11 +233,11 @@ func _find_junctions() -> void:
 			var b := track.points[i + 1]
 			for cell: Vector2i in [Vector2i((a / 16.0).floor()), Vector2i((b / 16.0).floor())]:
 				for other: Array in cells.get(cell, []):
-					if other[0] == r:
+					if int(other[0]) == r:
 						continue
 					var theirs := roads[other[0]].track
-					var hit: Variant = Geometry2D.segment_intersects_segment(a, b, theirs.points[other[1]], theirs.points[other[1] + 1])
-					if hit != null:
+					var hit: Variant = Geometry2D.segment_intersects_segment(a, b, theirs.points[int(other[1])], theirs.points[int(other[1]) + 1])
+					if hit is Vector2:
 						_join(hit, r, other[0])
 				cells.get_or_add(cell, []).append([r, i])
 		if not track.closed:
@@ -244,7 +248,7 @@ func _find_junctions() -> void:
 					if roads[other].track.at(spot.x).distance_to(tip) < 1.0:
 						_join(tip, r, other)
 	for road in roads:
-		road.stops.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+		road.stops.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
 
 
 ## Junctions as the map lists them, for real streets: there, lines that cross
@@ -257,7 +261,7 @@ func _take_junctions() -> void:
 	for r in roads.size():
 		var meets: Array = map.data.roads[r].get("meets", [])
 		for end in meets.size():
-			if meets[end] >= 0:
+			if int(meets[end]) >= 0:
 				roads[r].stops.append([0.0 if end == 0 else roads[r].track.length, int(meets[end])])
 
 
@@ -271,7 +275,7 @@ func _join(at: Vector2, one: int, other: int) -> void:
 		junctions.append(Junction.new())
 		junctions[id].at = at
 	for r: int in [one, other]:
-		if not roads[r].stops.any(func(stop: Array) -> bool: return stop[1] == id):
+		if not roads[r].stops.any(func(stop: Array) -> bool: return int(stop[1]) == id):
 			roads[r].stops.append([roads[r].track.locate(junctions[id].at).x, id])
 		junctions[id].gap = maxf(junctions[id].gap, roads[r].half + 6.0)
 
@@ -282,11 +286,11 @@ func _make_edges() -> void:
 			continue
 		var marks := road.stops.duplicate()
 		if road.track.closed:
-			marks.append([marks[0][0] + road.track.length, marks[0][1]])
+			marks.append([float(marks[0][0]) + road.track.length, marks[0][1]])
 		else:
-			if marks.is_empty() or marks[0][0] > 20.0:
+			if marks.is_empty() or float(marks[0][0]) > 20.0:
 				marks.push_front([0.0, -1])
-			if marks[-1][0] < road.track.length - 20.0:
+			if float(marks[-1][0]) < road.track.length - 20.0:
 				marks.append([road.track.length, -1])
 		for i in marks.size() - 1:
 			var edge := Edge.new()
@@ -317,6 +321,9 @@ func _make_edges() -> void:
 				edge.lanes[way].append(middle.shifted(d, way == 1).eased())
 	if network:
 		_find_flows()
+	else: # on a highway that leads out traffic only comes in: it would have to vanish at the end
+		for edge in edges:
+			edge.flows = [edge.b >= 0, edge.a >= 0]
 
 
 ## Which ways lead somewhere? Those among the largest set of junctions where
@@ -413,7 +420,7 @@ func _bake() -> void:
 		_find_pages(blocks)
 	else:
 		const BAND := 32
-		for i in size.y / BAND:
+		for i in floori(size.y / float(BAND)):
 			blocks.append(Rect2i(0, i * BAND, size.x, BAND))
 	var bands := []
 	bands.resize(blocks.size())
@@ -433,11 +440,11 @@ func _bake() -> void:
 	var across := ceili(sqrt(blocks.size()))
 	picture = Image.create(across * WIDE, ceili(blocks.size() / float(across)) * WIDE, false, Image.FORMAT_RGBAH)
 	for i in blocks.size():
-		picture.blit_rect(Image.create_from_data(WIDE, WIDE, false, Image.FORMAT_RGBAH, bands[i][2]), Rect2i(0, 0, WIDE, WIDE), Vector2i(i % across, i / across) * WIDE)
-	pages = Image.create(_pages_wide, _page_of.size() / _pages_wide, false, Image.FORMAT_RGF)
+		picture.blit_rect(Image.create_from_data(WIDE, WIDE, false, Image.FORMAT_RGBAH, bands[i][2]), Rect2i(0, 0, WIDE, WIDE), Vector2i(posmod(i, across), floori(i / float(across))) * WIDE)
+	pages = Image.create(_pages_wide, floori(_page_of.size() / float(_pages_wide)), false, Image.FORMAT_RGF)
 	for i in _page_of.size():
 		var n := _page_of[i]
-		pages.set_pixel(i % _pages_wide, i / _pages_wide, Color(n % across, n / across, 0) if n >= 0 else Color(-1, -1, 0))
+		pages.set_pixel(posmod(i, _pages_wide), floori(i / float(_pages_wide)), Color(posmod(n, across), floori(n / float(across)), 0) if n >= 0 else Color(-1, -1, 0))
 
 
 ## The squares of a big map that come within reach of a road, each with one metre of its neighbours around it.
@@ -447,13 +454,13 @@ func _find_pages(blocks: Array[Rect2i]) -> void:
 	_page_of.fill(-1)
 	var corner := centre - Vector2(size) * 0.5
 	for i in _page_of.size():
-		var at := Vector2i(i % _pages_wide, i / _pages_wide) * PAGE
+		var at := Vector2i(posmod(i, _pages_wide), floori(i / float(_pages_wide))) * PAGE
 		var middle := corner + Vector2(at) + Vector2.ONE * PAGE * 0.5
 		var near := lots.any(func(lot: Array) -> bool: return _comes_near(lot, middle, FAR + PAGE * 0.75))
 		for y in range(floori((middle.y - PAGE * 0.5) / 64.0), floori((middle.y + PAGE * 0.5) / 64.0) + 1):
 			for x in range(floori((middle.x - PAGE * 0.5) / 64.0), floori((middle.x + PAGE * 0.5) / 64.0) + 1):
 				for s: int in _near.get(Vector2i(x, y), []) if not near else []:
-					near = near or Geometry2D.get_closest_point_to_segment(middle, _segments[s][0], _segments[s][1]).distance_to(middle) < _segments[s][3] + FAR + PAGE * 0.75
+					near = near or Geometry2D.get_closest_point_to_segment(middle, _segments[s][0], _segments[s][1]).distance_to(middle) < float(_segments[s][3]) + FAR + PAGE * 0.75
 		if near:
 			_page_of[i] = blocks.size()
 			blocks.append(Rect2i(at - Vector2i.ONE, Vector2i.ONE * (PAGE + 2)))
@@ -600,7 +607,7 @@ func _holds(p: Vector2) -> bool:
 	if away.x > size.x * 0.5 - 3.0 or away.y > size.y * 0.5 - 3.0:
 		return false
 	for mouth: Array in mouths:
-		if (p - mouth[0]).dot(mouth[1]) > 0.0 and p.distance_to(mouth[0]) > mouth[2] + 24.0:
+		if _past(mouth, p) > 0.0 and p.distance_to(mouth[0]) > float(mouth[2]) + 24.0:
 			return false
 	return edge(p) < 4.0
 
@@ -689,7 +696,7 @@ func _place_puddles() -> void:
 		var u := 30.0
 		while u < road.track.length - 20.0:
 			var hole := dice.randf() < 0.35 # short and deep, or long and shallow
-			var lane: float = road.kind.lanes[dice.randi() % road.kind.lanes.size()]
+			var lane: float = road.kind.lanes[posmod(dice.randi(), int(road.kind.lanes.size()))]
 			var d := (1.0 if dice.randf() < 0.5 else -1.0) * (lane + (0.76 if dice.randf() < 0.5 else -0.76) + dice.randf_range(-0.15, 0.15))
 			var puddle := {"long": dice.randf_range(0.7, 1.1) if hole else dice.randf_range(1.8, 4.2), "wide": dice.randf_range(0.42, 0.55) if hole else dice.randf_range(0.45, 0.85),
 				"deep": dice.randf_range(0.8, 1.0) if hole else dice.randf_range(0.35, 0.6), "hole": hole}
@@ -697,7 +704,7 @@ func _place_puddles() -> void:
 				var at := road.track.beside(u + nudge, d)
 				var cell := Vector2i((at / PUDDLE_CELL).floor())
 				var room := Vector2(cell) * PUDDLE_CELL + Vector2.ONE * PUDDLE_CELL * 0.5
-				if not _puddle_in.has(cell) and not road.is_low(u + nudge) and maxf(absf(at.x - room.x), absf(at.y - room.y)) + puddle.long * 1.3 < PUDDLE_CELL * 0.5 and edge(at) < -0.6:
+				if not _puddle_in.has(cell) and not road.is_low(u + nudge) and maxf(absf(at.x - room.x), absf(at.y - room.y)) + float(puddle.long) * 1.3 < PUDDLE_CELL * 0.5 and edge(at) < -0.6:
 					puddle.at = at
 					puddle.along = road.track.heading(u + nudge)
 					puddles.append(puddle)
@@ -918,7 +925,7 @@ func _corners(e: int, way: int, lane: int) -> Array:
 	if junction >= 0:
 		for arm: Array in junctions[junction].arms:
 			var next := edges[arm[0]]
-			if (arm[0] == e and arm[1] != way) or next.lanes[arm[1]].is_empty() or not next.road.kind.traffic:
+			if (arm[0] == e and arm[1] != way) or next.lanes[arm[1]].is_empty() or not next.road.kind.traffic or not next.flows[arm[1]]:
 				continue
 			var lanes: Array = next.lanes[arm[1]]
 			var turn := going.angle_to((lanes[0] as Track).heading(0.0)) # right is positive
@@ -1085,8 +1092,8 @@ func _lay_relief(ground: Array, hills := {}) -> void:
 		_level_roads(rows)
 		_base = _heights
 		for under in lower: # it knows only its own heights, which count from the same ground
-			under._lay_relief([under.words.merged({"line": under.words.line.map(func(p: Array) -> Array: return [p[0], p[1], p[2] + _soft(_base, Vector2(p[0], p[1]))]), "wide": under.words.wide + 8.0, "leans": true}, true)])
-		ground = ground.filter(func(one: Dictionary) -> bool: return not one.get("before", false))
+			under._lay_relief([under.words.merged({"line": under.words.line.map(func(p: Array) -> Array: return [p[0], p[1], float(p[2]) + _soft(_base, Vector2(p[0], p[1]))]), "wide": float(under.words.wide) + 8.0, "leans": true}, true)])
+		ground = ground.filter(func(one: Dictionary) -> bool: return not bool(one.get("before", false)))
 	_raise(ground, rows)
 	_base = PackedFloat32Array()
 	if mouths.is_empty() and hills:
@@ -1110,7 +1117,7 @@ func _lay_hills(hills: Dictionary, rows: int) -> void:
 	land.resize(int(hills.wide) * int(hills.tall))
 	var run := 0
 	for i in land.size():
-		run = raw.decode_s16(i * 2) + (run if i % int(hills.wide) else 0)
+		run = raw.decode_s16(i * 2) + (run if posmod(i, int(hills.wide)) else 0)
 		land[i] = run * 0.01
 	_land = Image.create_from_data(int(hills.wide), int(hills.tall), false, Image.FORMAT_RF, land.to_byte_array())
 	_land.resize(_wide, rows, Image.INTERPOLATE_CUBIC)
@@ -1314,11 +1321,24 @@ func _relief_row(row: int, shapes: Array) -> PackedFloat32Array:
 	return out
 
 
+## How far a place lies outside of a mouth, along the road, and how far to its side. A mouth is [where, which way out, half width].
+static func _past(mouth: Array, p: Vector2) -> float:
+	var at: Vector2 = mouth[0]
+	var out: Vector2 = mouth[1]
+	return (p - at).dot(out)
+
+
+static func _beside(mouth: Array, p: Vector2) -> float:
+	var at: Vector2 = mouth[0]
+	var out: Vector2 = mouth[1]
+	return (p - at).cross(out)
+
+
 ## Is this under another road, where no snow falls?
 func sheltered(p: Vector2, level := 0) -> bool:
 	if level > 0:
 		return lower[level - 1].sheltered(p)
-	return not mouths.is_empty() and mouths.all(func(mouth: Array) -> bool: return (p - mouth[0]).dot(mouth[1]) < 0.0 and absf((p - mouth[0]).cross(mouth[1])) < mouth[2] + 6.0)
+	return not mouths.is_empty() and mouths.all(func(mouth: Array) -> bool: return _past(mouth, p) < 0.0 and absf(_beside(mouth, p)) < float(mouth[2]) + 6.0)
 
 
 ## Is this the open end of a road that runs under others, where the lower ground shows?

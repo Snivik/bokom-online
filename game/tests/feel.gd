@@ -1,7 +1,9 @@
 extends SceneTree
 ## How the car drives, in numbers, for whoever tunes it. Checks nothing.
 ##   godot --headless --path game -s res://tests/feel.gd -- numbers
+##   godot --headless --path game -s res://tests/feel.gd -- car=ore numbers     another car than the 2105, for everything here
 ##   godot --headless --path game -s res://tests/feel.gd -- slides
+##   godot --headless --path game -s res://tests/feel.gd -- handbrake
 ##   godot --headless --path game -s res://tests/feel.gd -- pull
 ##   godot --headless --path game -s res://tests/feel.gd -- corners [stick]
 ##   godot --headless --path game -s res://tests/feel.gd -- laps cats ring [stick]
@@ -13,6 +15,9 @@ const CORNERS := {"right angle": ["cats", "ring", 2502.0], "hairpin": ["rublevka
 
 func _init() -> void:
 	var args := OS.get_cmdline_user_args()
+	if args[0].begins_with("car="):
+		OpenField.numbers = CarKit.numbers(args[0].trim_prefix("car="))
+		args = args.slice(1)
 	call("_" + args[0], args.slice(1))
 	quit()
 
@@ -96,6 +101,31 @@ func _slide(surface: String, kmh: float, way: Array) -> String:
 	return words
 
 
+## The handbrake held for longer and longer with the wheel turned in and the gas down: when the rear wheels
+## stand, how far sideways the car goes within three seconds, and how fast it still is when it is let go.
+func _handbrake(_args: PackedStringArray) -> void:
+	for surface: String in OpenField.ONES:
+		for kmh: float in [45.0, 80.0]:
+			var words := ""
+			for hold: float in [0.1, 0.2, 0.35, 0.5, 0.75, 1.2]:
+				var car := OpenField.car_on(surface, kmh)
+				car.gas = 1.0
+				car.steer = 1.0
+				var stand := INF
+				var angle := 0.0
+				var left := 0.0
+				for i in 120 * 3:
+					car.handbrake = i * T < hold
+					car.tick(T)
+					if car.handbrake:
+						left = car.model.speed * 3.6
+						if stand == INF and car.model.wheel_speed < 0.1:
+							stand = (i + 1) * T
+					angle = maxf(angle, rad_to_deg(absf(car.model.drift_angle)))
+				words += " | %.2f s: %s %3.0f° %3.0f km/h" % [hold, "locks %.2f" % stand if stand < INF else "    rolls ", angle, left]
+			print("%-12s %3d km/h%s" % [surface, kmh, words])
+
+
 ## Second by second flat out: speed, gear and revs.
 func _pull(_args: PackedStringArray) -> void:
 	for surface: String in OpenField.ONES:
@@ -120,6 +150,7 @@ func _corners(args: PackedStringArray) -> void:
 			var sums := {}
 			for dice in 12:
 				var car := FreeCar.new(plan)
+				car.becomes(OpenField.numbers)
 				var sim := Sim.new(plan)
 				if surface != "as it lies":
 					_cover(plan, sim.snow, line.at(where[2]), OpenField.ONES[surface])
@@ -147,6 +178,7 @@ func _laps(args: PackedStringArray) -> void:
 	var sums := {}
 	for lap in 3:
 		var car := FreeCar.new(plan)
+		car.becomes(OpenField.numbers)
 		car.place(line.at(20.0), line.heading(20.0), 10.0, line.level(20.0))
 		_add(sums, _run(Sim.new(plan), car, line, lap, line.length, "stick" in args))
 	_tell("%s, a lap of %.1f km" % [args[0], line.length / 1000.0], sums)

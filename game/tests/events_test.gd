@@ -66,7 +66,7 @@ func _race(game: Node3D) -> void:
 		races += 1
 	check(best_place <= 4, "a good driver can fight from 6th up to place %d (race %d of at most 3)" % [best_place, races])
 	game.to_main_menu()
-	check(game.sim.cars.size() == 1 and game.looks.is_empty() and game.traffic.awake == 9, "leaving the race clears it away")
+	check(game.sim.cars.size() == 1 and game.looks.is_empty() and game.traffic.awake == game.plan.map.busy(), "leaving the race clears it away")
 
 
 func _rally(game: Node3D) -> void:
@@ -128,13 +128,22 @@ func _drift(game: Node3D) -> void:
 
 
 func _menu(game: Node3D) -> void:
-	check(game.in_menu and game.menu.page == "main" and game.menu._list.get_child_count() == 8, "the game opens with a menu of eight")
+	check(game.in_menu and game.menu.page == "main" and game.menu._list.get_child_count() == 9, "the game opens with a menu of nine")
 	var at: Vector2 = game.player.at()
 	for i in 60:
 		game._step(FRAME)
 	check(game.player.at().distance_to(at) < 0.1, "the car stays parked behind the menu")
 	(game.menu._list.get_child(0) as Button).pressed.emit()
-	check(not game.in_menu and game.menu.page == "" and game.event == null, "Free roam starts from its button")
+	var world := WorldMap.of(self)
+	check(world != null and world.chosen == world.home and not game.menu.visible, "Free roam begins on the world map")
+	for i in 90:
+		world.step(FRAME)
+	world.pick()
+	for i in 600:
+		if is_instance_valid(world) and not world.is_queued_for_deletion():
+			world.step(FRAME)
+			game._step(FRAME)
+	check(not game.in_menu and game.menu.page == "" and game.menu.visible and game.event == null and game.online.own != null, "and goes on in the car")
 	# Without a window the mouse is never captured, so see whether its movement gets past the menu and the words.
 	var seen := Unhandled.new()
 	root.add_child(seen)

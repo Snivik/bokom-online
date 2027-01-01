@@ -4,6 +4,7 @@ extends Control
 
 const BIG := Color(0.46, 0.44, 0.40)
 const SMALL := Color(0.30, 0.33, 0.38)
+const SIGN := Color(0.25, 0.48, 0.86) # the blue of a road sign
 const COLOURS := {"lane": Color(0.24, 0.31, 0.27), "yard": Color(0.23, 0.25, 0.28), "forest": Color(0.21, 0.29, 0.34), "alley": Color(0.31, 0.26, 0.31)}
 
 var plan: TownPlan
@@ -11,6 +12,8 @@ var at := Vector2.ZERO
 var facing := Vector2.UP
 var others: Array = []
 var named: Array = [] # [place, name] of other players
+var meets: Array = [] # where races can be had: [place, name, a few words, whether somebody waits or races there]
+var highways: Highways # that lead out
 var route: Track
 var _lines := []
 var _bounds := Rect2()
@@ -53,6 +56,36 @@ func paint_route(width: float, colour := Look.LAMP) -> void:
 		draw_polyline(line, colour, width)
 
 
+## A fire burns there.
+func paint_meets(size_: float) -> void:
+	for one: Array in meets:
+		var p: Vector2 = one[0]
+		draw_set_transform_matrix(_upright(p))
+		draw_circle(Vector2.ZERO, size_ * 1.25, Color(Look.NIGHT, 0.85))
+		var flame := PackedVector2Array()
+		for k in 17: # a drop, wide below and pointed above
+			var a := k / 16.0 * TAU
+			flame.append(Vector2(sin(a) * size_ * 0.62 * (1.0 - 0.45 * maxf(cos(a), 0.0)), -cos(a) * size_ * (1.0 if cos(a) > 0.0 else 0.72)))
+		draw_colored_polygon(flame, Look.LAMP if one[3] else Color(0.86, 0.36, 0.10))
+		draw_set_transform_matrix(_as_it_was)
+
+
+## An arrow where a road leads out.
+func paint_exits(size_: float) -> void:
+	for way in highways.all if highways else []:
+		draw_set_transform_matrix(_as_it_was)
+		var r := Track.right_of(way.out)
+		draw_colored_polygon(PackedVector2Array([way.at + way.out * size_ * 2.2, way.at + r * size_ - way.out * size_ * 0.2, way.at - r * size_ - way.out * size_ * 0.2]), SIGN)
+
+
+var _as_it_was := Transform2D.IDENTITY # how the map is turned and scaled now
+
+
+## The same scale around a place, but never upside down.
+func _upright(p: Vector2) -> Transform2D:
+	return Transform2D(0.0, _as_it_was.get_scale(), 0.0, _as_it_was * p)
+
+
 func paint_car(where: Vector2, forward: Vector2, size: float, colour: Color) -> void:
 	var r := Track.right_of(forward)
 	draw_colored_polygon(PackedVector2Array([where + forward * size, where + r * size * 0.65 - forward * size * 0.7, where - forward * size * 0.35, where - r * size * 0.65 - forward * size * 0.7]), colour)
@@ -71,14 +104,26 @@ func _draw() -> void:
 	var fit := minf(size.x / shown.size.x, size.y / shown.size.y) * 0.94
 	var middle := size * 0.5 - shown.get_center() * fit
 	draw_set_transform(middle, 0.0, Vector2.ONE * fit)
+	_as_it_was = Transform2D(0.0, Vector2.ONE * fit, 0.0, middle)
 	paint_roads(1.7)
 	paint_route(16.0)
+	paint_exits(maxf(22.0, 7.0 / fit))
+	paint_meets(maxf(17.0, 8.0 / fit)) # seen on a map of many kilometres as well
 	for other: Vector2 in others:
 		draw_circle(other, 13.0, Look.RED)
 	paint_car(at, facing, 34.0, Look.PALE)
 	draw_set_transform(Vector2.ZERO)
 	for label: Dictionary in plan.map.data.get("labels", []):
 		Look.write(self, middle + GameMap.spot(label.at) * fit, label.text, int(clampf(24.0 * fit * 1.7, 11.0, 24.0)), Look.DIM, 0.5)
+	for way in highways.all if highways else []:
+		if way.board:
+			var to: Vector2 = middle + way.at * fit + way.out * (22.0 + 44.0 * absf(way.out.x) + maxf(48.0 * fit, 15.0))
+			Look.write(self, Vector2(clampf(to.x, 90.0, size.x - 90.0), clampf(to.y + 5.0, 22.0, size.y - 30.0)), str(way.board[-1]).trim_prefix("↑ "), 17, SIGN.lightened(0.35), 0.5)
+	for one: Array in meets:
+		var spot: Vector2 = middle + (one[0] as Vector2) * fit
+		Look.write(self, spot + Vector2(0, 32), one[1], 22, Look.LAMP, 0.5)
+		if one[2]:
+			Look.write(self, spot + Vector2(0, 54), one[2], 18, Look.PALE, 0.5)
 	for one: Array in named:
 		Look.write(self, middle + (one[0] as Vector2) * fit + Vector2(0, -12), one[1], 20, Look.LAMP, 0.5)
 	if plan.map.data.get("credit", ""):

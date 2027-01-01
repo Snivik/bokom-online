@@ -2,15 +2,16 @@ class_name Online
 extends Node
 ## Your side of a game with others: joins a server, tells it where you are, and puts the
 ## others and the shared traffic on your streets. If the line breaks, you drive on
-## alone while it calls again.
+## alone while it calls again. Whoever plays alone does the same with a server of their own,
+## which is part of the game: see `join_own`.
 
 const STATES := 30.0 # how often a second the others hear where I am
 const KEEP_TRYING := 30.0 # seconds to call again after the line broke
 const FIRST_CALL := 16.0 # seconds before giving up on a server that does not answer
-const LOADING := 60.0 # and after it went to another map, which can take a small computer 20 seconds
+const LOADING := 90.0 # and on one that has just been started: it loads all maps first
 const SILENCE := 5.0 # seconds without a word: the line is dead, whatever it says
 const WHY := {"full": "The server is full", "old": "Your game is older than this server. Ask for the new version", "new": "This server is older than your game",
-	"chart": "Your version of this map is different. Ask for the new version", "gone": "The server does not answer", "nomap": "Your game does not have this map: %s"}
+	"chart": "Your version of this map is different. Ask for the new version", "gone": "The server does not answer", "map": "The server does not have this map"}
 
 static var _key := "" # tells the server that it is me again
 
@@ -22,7 +23,8 @@ var title := "" # the server's name
 var me := 0
 var my_name := ""
 var most := 0
-var chooser := 0 # who may pick the map
+var rooms := [] # every map of the server: {map, name, players}
+var own: Host # the server, if it is part of this game
 var friends := {} # id -> Friend
 var racers: SharedRacers
 var inside := false
@@ -34,7 +36,6 @@ var _tried := 0.0
 var _heard := 0.0 # seconds since the last word
 var _last := NetClock.mine()
 var _state_due := 0.0
-var _moving := "" # the map the server is changing to
 
 
 static func paint_of(name: String) -> int:
@@ -42,16 +43,39 @@ static func paint_of(name: String) -> int:
 
 
 func join(on: Node3D, to: String, at_port: int) -> void:
-	game = on
-	racers = SharedRacers.new(game.sim)
 	address = to
 	port = at_port
+	_listen(on)
+	link.call_up(address, port)
+
+
+## Alone: the same game on a server that nobody else can reach. It is there at once.
+func join_own(on: Node3D) -> void:
+	NetClock.step_by(0.0)
+	_last = NetClock.mine()
+	own = Host.own(on.plan)
+	add_child(own)
+	_listen(on)
+	link.call_here(own.link)
+	while not inside and game.online == self:
+		_pass(0.0)
+
+
+## The server's turn, and then mine.
+func _pass(delta: float) -> void:
+	NetClock.step_by(delta)
+	own.tick(delta)
+	link.poll(delta)
+
+
+func _listen(on: Node3D) -> void:
+	game = on
+	racers = SharedRacers.new(game.sim)
 	if _key.is_empty():
 		_key = Crypto.new().generate_random_bytes(12).hex_encode()
 	link.opened.connect(_hello)
 	link.closed.connect(func(_who: int) -> void: _lost())
 	link.message.connect(_heard_from)
-	link.call_up(address, port)
 
 
 ## The server's time.
@@ -62,12 +86,14 @@ func now() -> float:
 func _hello(_who: int) -> void:
 	_heard = 0.0
 	time.start_again()
-	link.tell(1, Wire.talk(Wire.HELLO, {"protocol": Wire.PROTOCOL, "name": my_name, "paint": paint_of(my_name), "map": game.plan.map.id, "chart": Wire.chart_of(game.plan.map), "key": _key, "beaten": Array(game.racers.beaten)}), true)
+	link.tell(1, Wire.talk(Wire.HELLO, {"protocol": Wire.PROTOCOL, "name": my_name, "paint": paint_of(my_name), "car": game.car_id, "toy": game.cabin.things.toy, "map": game.plan.map.id, "chart": Wire.chart_of(game.plan.map), "key": _key, "beaten": Array(game.racers.beaten)}), true)
 
 
 ## Before the cars move, every frame, by `moved` seconds. A slow computer moves them by less than has
 ## really passed, so this looks at the clock itself.
 func tick(moved: float) -> void:
+	if own:
+		_pass(moved)
 	var delta := NetClock.mine() - _last
 	_last += delta
 	link.poll(delta)
@@ -76,9 +102,6 @@ func tick(moved: float) -> void:
 	_heard += delta
 	if not inside:
 		_tried += delta
-		if _moving and link.way.is_empty() and _tried > 0.5:
-			game.go_online(address, port, _moving)
-			return
 		if _tried > (KEEP_TRYING if been_inside else patience):
 			give_up("gone")
 			return
@@ -91,6 +114,9 @@ func tick(moved: float) -> void:
 			link.tell(1, question)
 	if inside:
 		racers.sweep(now())
+		for one: Friend in friends.values():
+			if one.bot and one.is_here() and now() - one.guess.last.time > 1.5: # the server only tells about those nearby
+				one.lose()
 		game.sim.shared = now() - (game.sim._left + moved) # so that it is right after the last step
 
 
@@ -131,36 +157,48 @@ func _heard_from(_who: int, packet: PackedByteArray) -> void:
 		Wire.WELCOME:
 			_welcome(Wire.heard(packet))
 		Wire.REFUSED:
-			var said := Wire.heard(packet)
-			if said.get("why") == "map":
-				_go_to_map(str(said.get("map", "")))
-			else:
-				give_up(str(said.get("why", "gone")))
+			give_up(str(Wire.heard(packet).get("why", "gone")))
 		Wire.JOINED:
 			var who := _add(Wire.heard(packet))
-			if who:
+			if who and not who.bot:
 				game.hud.say("", "%s is here" % who.name, 3.0)
 		Wire.LEFT:
 			var id := Wire.whole(Wire.heard(packet), "id")
 			if friends.has(id):
-				game.hud.say("", "%s has gone" % friends[id].name, 3.0)
+				if not friends[id].bot:
+					game.hud.say("", "%s has gone" % friends[id].name, 3.0)
 				_remove(id)
-		Wire.CHOOSER:
-			chooser = Wire.whole(Wire.heard(packet), "id")
-		Wire.MOVING:
-			_go_to_map(str(Wire.heard(packet).get("map", "")))
+		Wire.ROOMS:
+			var said := Wire.heard(packet)
+			rooms = read_rooms(said.get("rooms"))
+			if said.get("who") and said.get("to"):
+				game.hud.say("", "%s is on “%s” now" % [Wire.line(said.who), Wire.line(said.to, 60)], 3.0)
+		Wire.MEET:
+			if inside:
+				game.meets.heard(Wire.heard(packet))
+		Wire.START:
+			if inside:
+				game.meets.start(Wire.heard(packet))
+		Wire.PLACES:
+			if inside:
+				game.meets.places(packet)
+		Wire.RESULTS:
+			if inside:
+				game.meets.results(Wire.heard(packet))
+		Wire.TOY:
+			var said := Wire.heard(packet)
+			var id := Wire.whole(said, "id")
+			if inside and friends.has(id):
+				_hang(friends[id], said.get("toy"))
 
 
-func _go_to_map(which: String) -> void:
-	if not GameMap.open(which):
-		give_up("nomap", which.left(40))
-	elif not _moving:
-		_moving = which
-		game.hud.say("", "On to another map", 4.0)
-		link.hang_up()
-		if inside:
-			_lost()
-		_tried = 0.0
+## The maps of a server as it tells them, checked.
+static func read_rooms(said: Variant) -> Array:
+	var found := []
+	for one: Variant in said.slice(0, 60) if said is Array else []:
+		if one is Dictionary and Wire.line(one.get("map"), 40):
+			found.append({"map": Wire.line(one.map, 40), "name": Wire.line(one.get("name"), 60), "chart": Wire.line(one.get("chart"), 64), "players": Wire.whole(one, "players")})
+	return found
 
 
 func _welcome(said: Dictionary) -> void:
@@ -170,6 +208,7 @@ func _welcome(said: Dictionary) -> void:
 	my_name = Wire.line(said.get("you"))
 	title = Wire.line(said.get("name"), 40)
 	most = Wire.whole(said, "max")
+	rooms = read_rooms(said.get("rooms"))
 	time.first(said.get("time"))
 	inside = true
 	_tried = 0.0
@@ -185,15 +224,25 @@ func _welcome(said: Dictionary) -> void:
 			var at: Variant = one.get("at")
 			if at is Array and at.size() == 2 and at[0] is float and at[1] is float:
 				taken.append(Vector2(at[0], at[1]))
+	for one: Variant in said.get("meets").slice(0, 60) if said.get("meets") is Array else []:
+		game.meets.heard(one)
 	if not game.has_place:
 		game.has_place = true
 		_find_place(taken)
-	game.hud.say(title, Actions.hint(["map", "controls", "menu"]) if friends.is_empty() else "Here already: " + ", ".join(friends.values().map(func(one: Friend) -> String: return one.name)), 6.0)
+	game.hud.say(title if title else str(game.plan.map.data.get("name", "Free roam")), Actions.hint(["map", "controls", "menu"]) if people().is_empty() else "Here already: " + ", ".join(people().map(func(one: Friend) -> String: return one.name)), 6.0)
 
 
 ## The start of the map, or the nearest place to it where nobody stands.
 func _find_place(taken: Array[Vector2]) -> void:
 	var plan: TownPlan = game.plan
+	var by: Highways.Way = game.highways.way_from(game.came_from)
+	if by: # from another map: in by the road that leads from there
+		for i in 8:
+			var at: Vector2 = game.highways.inwards(by, i * 9.0)[0]
+			if taken.all(func(other: Vector2) -> bool: return other.distance_to(at) > 8.0):
+				game.came_from = ""
+				game.come_in(by, i * 9.0)
+				return
 	var start := GameMap.spot(plan.map.data.start.at)
 	var f := GameMap.spot(plan.map.data.start.facing).normalized()
 	var r := Track.right_of(f)
@@ -221,16 +270,38 @@ func _find_place(taken: Array[Vector2]) -> void:
 
 func _add(said: Dictionary) -> Friend:
 	var id := Wire.whole(said, "id")
-	if id < 1 or id >= SharedRacers.FIRST or id == me or friends.has(id) or friends.size() > 64:
+	var is_bot: bool = said.get("bot") == true
+	if id < 1 or id >= SharedRacers.FIRST and not is_bot or SharedRacers.is_one(id) or id == me or friends.has(id) or friends.size() > 64:
 		return null
 	var one := Friend.new(game.plan, id)
 	one.name = Wire.line(said.get("name"))
+	one.bot = is_bot
 	one.paint = absi(Wire.whole(said, "paint")) % CarKit.PAINTS.size()
+	one.kind = CarKit.driven(said.get("car"))
 	friends[id] = one
 	game.sim.friends.append(one)
 	game.sim.cars.append(one.car)
-	game.looks[one.car] = CarLook.new(game.town, game, one.kind, CarKit.PAINTS[one.paint], fmod(id * 0.137, 1.0), game._beam_pattern())
+	# Ours stay red, as they came: whoever sits inside sees that too.
+	var paint: Color = Color.BLACK if CarKit.facts(one.kind).has("ours") else CarKit.PAINTS[one.paint]
+	game.looks[one.car] = CarLook.new(game.town, game, one.kind, paint, fmod(id * 0.137, 1.0), game._beam_pattern())
+	_hang(one, said.get("toy"))
 	return one
+
+
+## Those who sit at a computer of their own.
+func people() -> Array:
+	return friends.values().filter(func(one: Friend) -> bool: return not one.bot)
+
+
+func _hang(one: Friend, toy: Variant) -> void:
+	one.toy = Trinkets.known(toy)
+	game.looks[one.car].hang(one.toy)
+
+
+## I have hung something else on my mirror.
+func show_toy() -> void:
+	if inside:
+		link.tell(1, Wire.talk(Wire.TOY, {"toy": game.cabin.things.toy}), true)
 
 
 func _remove(id: int) -> void:
@@ -259,13 +330,13 @@ func _clear() -> void:
 	for id: int in friends.keys():
 		_remove(id)
 	racers.leave()
+	game.meets.clear()
 	game.racers.chase = {}
 	if _shared:
 		_shared.leave()
 		_shared = null
 	game.hud.tags.clear()
 	inside = false
-	chooser = 0
 
 
 ## The line broke. Call again, the other way first: this one may be the trouble.
@@ -274,10 +345,8 @@ func _lost() -> void:
 	if inside:
 		_clear()
 		_tried = 0.0
-		if not _moving:
-			game.hud.say("", "The line to the server broke. Trying again", 6.0)
-	if not _moving:
-		link.call_up(address, port, "web" if was != "web" else "UDP")
+		game.hud.say("", "The line to the server broke. Trying again", 6.0)
+	link.call_up(address, port, "web" if was != "web" else "UDP")
 
 
 func give_up(why: String, what := "") -> void:
@@ -293,10 +362,10 @@ func give_up(why: String, what := "") -> void:
 func leave() -> void:
 	_clear()
 	link.hang_up()
-
-
-func pick_map(which: String) -> void:
-	link.tell(1, Wire.talk(Wire.PICK_MAP, {"map": which}), true)
+	if own:
+		own.queue_free()
+		own = null
+		NetClock.run_by_itself()
 
 
 ## For the names above the cars.

@@ -32,6 +32,8 @@ class Person:
 	var beaten := PackedInt32Array() # how often, for everybody in the cast
 	var chase: Pursuit
 	var due := 0.0 # seconds until somebody comes by
+	var busy := false # in a race of their own: nobody comes by, and nobody answers
+	var elsewhere := Callable() # says whether their horn is meant for somebody else here
 	var far_off := 0.0 # metres more from which they are heard: on a slow line things are not where they look
 	var _honked := false
 	var _since := 9.0 # seconds since they honked
@@ -96,6 +98,16 @@ func remove(one: Person) -> void:
 	one.chase = null
 
 
+## Somebody races elsewhere now, or is back from it.
+func busy(one: Person, now: bool) -> void:
+	one.busy = now
+	if now and one.chase:
+		one.chase.state = Pursuit.OFF
+		news.emit(one, one.chase)
+		one.chase = null
+	one.due = maxf(one.due, rng.randf_range(FIRST[0], FIRST[1]))
+
+
 ## How often somebody has beaten everybody in the cast, as they or a file say. That may be nonsense.
 static func tallies(said: Variant) -> PackedInt32Array:
 	var found := PackedInt32Array()
@@ -137,7 +149,7 @@ func _listen(one: Person, dt: float) -> void:
 	var honks := one.car.signals & FreeCar.HORN != 0
 	if honks and not one._honked and one._since > APART:
 		one._since = 0.0
-		if not _challenge(one):
+		if not one.busy and not (one.elsewhere.is_valid() and one.elsewhere.call()) and not _challenge(one):
 			_wake(one)
 	one._honked = honks
 
@@ -158,11 +170,24 @@ func _challenge(one: Person) -> bool:
 	if best.rests > 0.0:
 		best.honk(HELLO)
 		return true
+	if not people.any(func(other: Person) -> bool: return other.chase and other.chase.racer == best):
+		best.car.becomes(_engine_for(one.car.model.numbers, Pursuit.ENGINE))
 	one.chase = Pursuit.new(best, one.car, one.beaten[best.who])
 	best.mate = null
 	best.honk(BACK[0], true)
 	news.emit(one, one.chase)
 	return true
+
+
+## They have the engine of whoever chases them, or a weaker car would never win. One with its own numbers gets a little less:
+## uphill a weak engine runs flat out, and then nothing is left of what they hold back for the chase (see Pursuit.SPARES).
+## While they hunt they hold nothing back.
+func _engine_for(numbers: Dictionary, share: float) -> Dictionary:
+	if numbers.is_empty():
+		return numbers
+	var theirs := numbers.duplicate()
+	theirs.TORQUE = numbers.get("TORQUE", CarModel.TORQUE) * share
+	return theirs
 
 
 ## Somebody in the traffic may honk back.
@@ -202,6 +227,8 @@ func _drive(racer: Racer, dt: float) -> void:
 	racer.rests = maxf(racer.rests - dt, 0.0)
 	racer.pressed = 0.0
 	racer.chased = false
+	var prey: FreeCar
+	var near := INF
 	racer.hurries = not _met.get(racer, true) # until it is where somebody can see it
 	if racer.hurries:
 		pace = 1.0
@@ -212,6 +239,12 @@ func _drive(racer: Racer, dt: float) -> void:
 			racer.pressed = maxf(racer.pressed, one.chase.pressure())
 			racer.hard = maxf(racer.hard, float(one.chase.beaten) / Pursuit.MOST)
 			racer.chased = true
+			if one.chase.state == Pursuit.SHAKES and -one.chase.gap < near:
+				near = -one.chase.gap
+				prey = one.car
+	if prey != racer.prey and racer.chased:
+		racer.car.becomes(_engine_for((prey if prey else racer.prey).model.numbers, Pursuit.ENGINE_HUNTING if prey else Pursuit.ENGINE))
+	racer.hunt(prey)
 	if not racer.chased and racer.mate:
 		var before := racer.mate.car.at() - racer.car.at()
 		var far := before.length()
@@ -275,7 +308,7 @@ func _bring_out(dt: float) -> void:
 		_get_ready()
 		return
 	for one in people:
-		if one.chase or cast.any(func(racer: Racer) -> bool: return racer.out and racer.car.at().distance_to(one.car.at()) < NEAR):
+		if one.chase or one.busy or cast.any(func(racer: Racer) -> bool: return racer.out and racer.car.at().distance_to(one.car.at()) < NEAR):
 			continue
 		one.due -= dt
 		if one.due > 0.0:

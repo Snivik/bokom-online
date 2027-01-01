@@ -25,6 +25,7 @@ static var file := "user://sound.cfg"
 static var keeps := false # write changes down; tests and pictures do not
 
 static var _now := {} # only what the player has changed
+static var _heard := 1.0 # see `fade`
 
 
 ## The name of the bus for a kind of sound.
@@ -43,6 +44,14 @@ static func put(id: String, value: int) -> void:
 	if _now[id] == USUAL:
 		_now.erase(id)
 	_tell_godot()
+
+
+## Everything but the music becomes quieter, down to nothing at 0: one leaves the car and the street, see WorldMap.
+static func fade(heard: float) -> void:
+	heard = clampf(heard, 0.0, 1.0)
+	if absf(heard - _heard) > 0.004 or heard != _heard and (heard == 0.0 or heard == 1.0):
+		_heard = heard
+		_tell_godot()
 
 
 static func all_usual() -> void:
@@ -91,5 +100,6 @@ static func _make() -> void:
 static func _tell_godot() -> void:
 	for row: Array in LIST:
 		var at := AudioServer.get_bus_index(bus(row[0]))
-		AudioServer.set_bus_volume_db(at, row[3] + maxf(decibels(now(row[0])), -80.0))
+		var fades: bool = not row[0] in [EVERYTHING, MUSIC]
+		AudioServer.set_bus_volume_db(at, row[3] + maxf(decibels(now(row[0])) + (linear_to_db(maxf(_heard, 1e-4)) if fades else 0.0), -80.0))
 		AudioServer.set_bus_mute(at, now(row[0]) == 0)

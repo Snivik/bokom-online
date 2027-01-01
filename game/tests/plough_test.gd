@@ -265,8 +265,8 @@ func _held_by(traffic: Traffic, car: Traffic.Car) -> String:
 	for other in traffic.cars:
 		if other.out and other != car and traffic._room(car, other.where, other.velocity, other.half.x, other.forward()) < 1.0:
 			found += "%s %.0f m ahead (%s, %.1f m/s) " % [other.kind, car.where.distance_to(other.where), "loose" if other.loose else "plough" if other.blade > 0.0 else "", other.speed]
-	var edge := plan.edges[car.lane[0]]
-	var j: int = edge.b if car.lane[1] == 0 else edge.a
-	if traffic._held.has(j) and traffic._held[j] != car:
-		found += "junction of " + traffic._held[j].kind + " %.0f m from it" % traffic._held[j].where.distance_to(plan.junctions[j].at)
+	var j := traffic.crossings.next_of(car)
+	for other in traffic.crossings.on(j) if j >= 0 else [] as Array[Traffic.Car]:
+		if other != car:
+			found += "junction of %s %.0f m from it" % [other.kind, other.where.distance_to(plan.junctions[j].at)]
 	return found

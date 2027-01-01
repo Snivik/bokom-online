@@ -35,7 +35,11 @@ func steps() -> Array[Callable]:
 	# Whatever stands on the ground notes it in town.taken and asks there first, so the order
 	# says who gives way: houses and walls stand where they are, lamps move a little, cars may be left out.
 	return [_houses, _slopes, _tunnels, _flyovers, _barriers, _islands, _rails, scenery._landmarks, dresser.dress.bind(Dresser.MARKS), dresser.dress.bind(Dresser.WALLS), _parapets, dresser.dress.bind(Dresser.BIG), _fences,
-		dresser.dress.bind(Dresser.POSTS), scenery._crossings, scenery._lamps, _bus_stops, dresser.dress.bind(Dresser.CARS), _parked_cars, dresser.dress.bind(Dresser.SMALL), _trees, scenery._wires, _harden, dresser.finish, flyovers.finish]
+		dresser.dress.bind(Dresser.POSTS), _highways, scenery._crossings, scenery._lamps, _bus_stops, dresser.dress.bind(Dresser.CARS), _parked_cars, dresser.dress.bind(Dresser.SMALL), _trees, scenery._wires, _harden, dresser.finish, flyovers.finish]
+
+
+func _highways() -> void:
+	Highways.new(plan).put_boards(town, dresser.props)
 
 
 # --- Houses -----------------------------------------------------------------------
@@ -52,6 +56,7 @@ func _houses() -> void:
 		rings.append(ring)
 	var told := dresser.looks_of(rings)
 	for i in rows.size():
+		await town.rest()
 		var ring := rings[i]
 		if ring.size() < 3:
 			continue
@@ -582,11 +587,11 @@ func _trees() -> void:
 	for pair: Array in data.get("trees", []):
 		put.call(GameMap.spot(pair), rng.randf_range(0.9, 1.7))
 	if dresser.groves:
-		dresser.kit("forest").fill(dresser.groves)
+		await dresser.kit("forest").fill(dresser.groves)
 	if rules.has("forest"):
 		var areas: Array[PackedVector2Array] = []
 		areas.assign(data.get("woods", []).map(func(row: Array) -> PackedVector2Array: return GameMap.line(row)))
-		dresser.kit("forest").woods(areas, rules.forest)
+		await dresser.kit("forest").woods(areas, rules.forest)
 	for row: Array in [] if rules.has("forest") else data.get("woods", []):
 		var ring := GameMap.line(row)
 		var box := Rect2(ring[0], Vector2.ZERO)
