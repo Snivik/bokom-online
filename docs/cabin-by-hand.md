@@ -22,6 +22,21 @@ The rag needs mist as a state of its own: on a warm window water settles bit by 
 
 In their words, 10:14: «в разных автомобилях должны быть разные фичи. Кнопки нужны только для универсальных действий нужных для движения, все остальные лучше сделать курсором и мышкой. […] Это всё надо записать и отложить на потом в плане, наверное.»
 
+## The driver's condition
+Two more ideas of the owner's, from 2027-01-01, 23:12, for the same list: «Запиши в список идей к тыканью форточек и всему остальному, потом как-нибудь добавим» (put it on the list of ideas with poking the small windows and all the rest, we will add it some time). They had asked whether the driver has any state of their own in this game. Not yet.
+
+| What breaks | What it does to the driver |
+| --- | --- |
+| The exhaust has burnt through | Fumes get into the cabin. The driver slowly loses consciousness: the view narrows and darkens |
+| The heater is broken | Not only the glass freezes, the driver does too: the hands obey badly, and health drops |
+
+In their words: «выхлоп прогорел и теперь […] в салон и ты постепенно теряешь сознание, поле зрения сужается и темнеет, например», and «печка сломалась и не только стекло замерзает, но и ты дубеешь, руки плохо слушаются, хп падает».
+
+Suggestions of the owner's assistant, not decisions:
+- **Against fumes, open the window.** The price is a cold cabin, so one trouble is traded for the other.
+- **Against the cold, hot coffee or tea, and a stop to warm up.**
+- **Both belong to the one system** of mist, heater, open window and cabin air (see the open questions below). Fumes would be one more thing in that air, and the driver would feel the same warmth as the glass.
+
 ## Open questions
 Notes of the two agents, not decisions.
 
