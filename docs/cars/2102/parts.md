@@ -26,3 +26,6 @@ The estate is 8 cm shorter than the Öre, but takes its origin (`MIDDLE` in `car
 - The doors open in the model only. In the game they stay shut.
 - The clear half of the corner lamp stands 3.5 mm off its neighbour.
 - The glass beside the load is bent both ways, which a real glass works would not like.
+
+## How it drives
+0 to 60 km/h in 4.1 s and 145 km/h at most on asphalt, where the Öre needs 3.9 s and does 150. The rally takes the computer's driver 253 s and 251 s. Racers on the roadside, an average driver: of the 15 chases in `racers_test.gd` the estate happens to win 6, and of 45 others 11, where the Öre won 16 (2027-01-01). So it is the harder car, and the test lets it have 6.
