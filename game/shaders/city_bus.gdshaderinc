@@ -21,8 +21,8 @@ vec4 printed(sampler2D livery, int which, vec3 at, vec3 out_) {
 	} else {
 		bool ahead = out_.z < 0.0;
 		across = 1.3 + (ahead ? -at.x : at.x);
-		there = abs(at.z) > 5.6 && abs(out_.z) > 0.5 && abs(at.x) < 1.25 && (ahead ? at.y > 0.625 && at.y < 1.015 : at.y > 1.045 && at.y < 1.735);
-		down = 2.62 + (ahead ? 1.02 - at.y : 2.14 - at.y);
+		there = abs(at.z) > 5.6 && abs(out_.z) > 0.5 && abs(at.x) < 1.25 && (ahead ? at.y > 0.625 && at.y < 1.015 : at.y > 0.955 && at.y < 1.425);
+		down = 2.62 + (ahead ? 1.02 - at.y : 1.83 - at.y);
 		across += float(which) * 2.6;
 	}
 	float along = side ? at.z : at.x;

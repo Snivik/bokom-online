@@ -413,6 +413,8 @@ func _start_afresh(car: Car, eye: Vector2, nearest := NEAREST, unseen := true) -
 		var but := Vector2.INF if unseen else eye
 		if minf(away, _nearest(spot[4], eye)) < nearest or away > far or _is_seen_by_any(spot[4], eye, but):
 			continue
+		if car.driver and not BusDriver.starts_in(plan, spot[0], spot[1], spot[2]):
+			continue
 		var lane: Track = plan.edges[spot[0]].lanes[spot[1]][spot[2]]
 		if _is_seen_by_any(lane.at(spot[3] + 4.0), eye, but): # nor a moment later
 			continue

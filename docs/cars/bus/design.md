@@ -1,6 +1,6 @@
 # The city bus
 
-Asked for by the owner on 2027-01-01: a bus with children who notice racers and wave. It must strongly remind one of Moscow's electric buses; the livery is a parody. State: in the game with its passengers; stops, lanes and doors in traffic come next.
+Asked for by the owner on 2027-01-01: a bus with children who notice racers and wave. It must strongly remind one of Moscow's electric buses; the livery is a parody. State: in the traffic of all three maps with its passengers, its stops and its lanes.
 
 ## Whose it is
 Everything is ours. Photos of Moscow's electric buses were looked at for proportions and habit: the black face in a blue frame, lamps in slanting rows, a high wall round the roof, white lettering between the axles, a line along the roof. None is in the repository. No logo, name or slogan of the city, the operator or the maker is used. In their place stand a cat in a drop, "Мургортранс", and our own texts. The fleet number 003003 and all plates are made up.
@@ -13,7 +13,7 @@ The owner chose on 2027-01-01, from three: «машем всем можно уб
 | purr | Это котобус. | paw prints | едет воняет |
 | horns | Это не троллейбус. | a cord that looks for its socket | Рогов нет. |
 
-The big letters end below the panes, because children sit behind those. Over the glass of the middle door one sees through them.
+The big words stand in two lines on the blue between the rear wheel and the middle door, and end below the panes: no door cuts them, and no child sits behind them. Behind, everything is on the blue below the black of the rear window, and it shines back at whoever follows.
 
 ## Files
 | File | What it does |
@@ -26,8 +26,9 @@ The big letters end below the panes, because children sit behind those. Over the
 | `game/shaders/city_bus*.gdshader*`, `bus_folk.gdshader` | how it looks; heads and arms are turned in the shader |
 | `game/town/bus_folk.gd` | what the passengers do. It draws nothing and can be tested: `bus_test.gd -- folk` |
 | `game/town/bus_life.gd` | ties both to a car of the traffic |
+| `game/town/bus_driver.gd` | how it is driven: along the kerb, in to every stop, out again |
 | `game/town/bus_stops.gd` | where buses stop and where a lane is theirs |
-| `docs/films/bus.json` | the clip: overtaking it, and following it |
+| `docs/films/bus.json` | the clips: overtaking it, following it, and a stop |
 
 Build it again, in this order, then let Godot import:
 
@@ -45,3 +46,19 @@ About 20 to 30, mostly children, at the windows on both sides and in the last ro
 Who sits where and what they are like comes from the number of the bus, and what they do from where the cars are. So all who play together see about the same, and nothing is sent: the protocol stays at 5.
 
 What it costs: 0.06 ms of computing for a bus (measured alone on the Linux computer, 2027-01-01), and two draws for all passengers, only within 56 m.
+
+## Stops and lanes
+- **Where.** `BusStops` takes the stops from the street data, or from `bus_stops` in `map.json`, and looks for a lane beside each. A stop that no bus can reach is left out and named in `left_out`: 53 of 60 are used on cats, 32 of 32 on the estate, 27 of 32 on rublevka.
+- **Pulling in.** From 46 m before the stop the bus goes to the kerb and brakes gently, because people stand in it. It comes to rest within about 0.2 m of its place; in bends it may be a metre off.
+- **Standing.** 9 to 14 s, the same each time for the same bus at the same stop. Then it signals, lets faster cars past for up to 5 s, and pulls out.
+- **Doors and indicators** are not sent: `BusLife` sees from where the bus stands what they must be doing. So the protocol stays at 5.
+- **Bus lanes.** A bus keeps to the lane at the kerb, which is where the data has lanes for buses. At a junction it is five times as likely to take a street with stops or a lane of its own. Other cars are not kept out of bus lanes.
+- **Narrow streets.** It stays out of streets less than 8 m wide (`NARROW`) if there is another way. None of them has a stop, and it hit whoever waited at their corners.
+- **Appearing.** It is put only into the lane at the kerb (`starts_in`). When it was moved there afterwards, it could appear in plain sight, since only the first lane had been looked at.
+
+Nobody gets on or off.
+
+## Parked
+No map has a parked one yet. A real map puts one with `{"car": "bus", "at": [x, y], "front": [x, y], "snow": 0.9}` in `yard.json`, or with `"kinds": ["bus"]` in a row of `cars`.
+
+Tests: `bus_test.gd` with `stops`, `folk`, `serves-<map>` (every stop once), `route-<map>` (five minutes of traffic) and `clear-<map>` (nothing stands where buses stop).

@@ -9,6 +9,7 @@ const EASES := 15.0 # metres in which most of a step to the side is done; cars t
 const BRAKES := 1.5 # metres per second squared: people stand in it
 const LETS_BY := 24.0 # metres behind it in which somebody faster is let past before it pulls out
 const PATIENT := 5.0 # seconds that it does so at most
+const NARROW := 4.0 # half a street that is no place for a bus: it has no stops, and who comes the other way has no room at its corners
 const LIKES := 5.0 # times as likely as another way is one with stops or a lane of its own
 
 var stands := 0.0 # seconds at this stop
@@ -40,7 +41,7 @@ func prefer(plan: TownPlan, choices: Array, dice: float) -> Array:
 		var last: int = plan.edges[one[0]].lanes[one[1]].size() - 1
 		var lane := [one[0], one[1], last]
 		var value := LIKES if _stops.has_any(lane) or _stops.has_bus_lane(lane) else 1.0
-		if plan.edges[one[0]].road.half < 3.0:
+		if plan.edges[one[0]].road.half < NARROW:
 			value = 0.05
 		worth.append(value)
 		sum += value
@@ -56,6 +57,11 @@ func prefer(plan: TownPlan, choices: Array, dice: float) -> Array:
 static func kerb_lane(plan: TownPlan, e: int, way: int, lane: int) -> int:
 	var last: int = plan.edges[e].lanes[way].size() - 1
 	return last if plan.is_through(e, way, last) else lane
+
+
+## May a bus appear in this lane? Only where it stays: whoever put it there has looked whether anybody sees this lane, not the next.
+static func starts_in(plan: TownPlan, e: int, way: int, lane: int) -> bool:
+	return plan.edges[e].road.half >= NARROW and lane == kerb_lane(plan, e, way, lane)
 
 
 ## Traffic has worked out how fast it may go for everything else. Returns how fast it goes, and sets how far to the side.

@@ -14,11 +14,12 @@ TALL = 3.4
 SIDE, END = 12.0, 2.6
 DOT = 1000 / 3.0  # dots for a metre
 FONT = "Noto Sans"
+# The big words stand in two lines on the blue between the arch of the rear wheel and the middle door, so that no door cuts them.
 SAYS = {
-    "purr": {"high": 0.37, "big": "Это котобус.", "small": [["Не гудит,", "а мурлычет"], ["Усы, лапы", "и аккумулятор"]], "ornament": "paws", "back": "едет воняет"},
-    "horns": {"high": 0.315, "big": "Это не троллейбус.", "small": [["Рога", "отпали сами"], ["Не привязан,", "просто гуляет"]], "ornament": "plugs", "back": "Рогов нет."},
-}
-BIG = 0.685  # foot of the big letters: they end below the panes where the children sit
+    "purr": {"big": [("Это", 0.895, 0.165), ("котобус.", 0.495, 0.342)], "small": [["Не гудит,", "а мурлычет"], ["Усы, лапы", "и аккумулятор"]], "ornament": "paws", "back": "едет воняет"},
+    "horns": {"big": [("Это не", 0.820, 0.229), ("троллейбус.", 0.495, 0.229)], "small": [["Рога", "отпали сами"], ["Не привязан,", "просто гуляет"]], "ornament": "plugs", "back": "Рогов нет."},
+}  # big: words, height of their foot over the road, height of a capital letter
+PANEL, AHEAD_OF_DOOR = 3.74, 7.06  # where the blue before and behind the middle door begins
 
 
 def text(x, z, high, words, weight=500, anchor="start", fill="white"):
@@ -82,12 +83,11 @@ def ornament(kind, x0, x1, z):
 
 def side(says):
     """Both sides read from left to right, so they get the same picture: on the right one its left end is the tail, on the left one the nose."""
-    out = [text(SIDE / 2, BIG, says["high"], says["big"], 500, "middle")]
-    (a, b), (c, d) = says["small"]
-    for x, lines in ((3.86, (a, b)), (7.02, (c, d))):
+    out = [text(PANEL, foot, high, words, 500) for words, foot, high in says["big"]]
+    for z, lines in zip((0.90, 0.56), says["small"]):
         for i, line in enumerate(lines):
-            out.append(text(x, 0.465 - i * 0.125, 0.078, line, 500))
-    out += [at(5.02, 0.440, 0.088, emblem(ground="#1a86d8")), text(5.15, 0.405, 0.060, "Мургортранс", 500)]
+            out.append(text(AHEAD_OF_DOOR, z - i * 0.140, 0.090, line, 500))
+    out += [at(PANEL + 0.09, 0.325, 0.080, emblem(ground="#1a86d8")), text(PANEL + 0.22, 0.290, 0.060, "Мургортранс", 500)]
     return out + [ornament(says["ornament"], 1.0, 11.0, 2.89)]
 
 
@@ -100,9 +100,9 @@ def front(says):
 
 
 def back(says):
+    """All of it on the blue, which ends 1.43 m above the road, where the black of the rear window begins."""
     x = END / 2
-    return [text(x, 1.285, 0.165 if says["back"].islower() else 0.140, says["back"], 600, "middle"), at(x, 1.135, 0.080, emblem(ground="#1a86d8")), text(x + 0.13, 1.105, 0.055, "Мургортранс", 500), text(x + 0.88, 1.20, 0.050, "003003", 600, "end"),
-        text(x - 0.86, 1.105, 0.055, "Машем в ответ", 500)]
+    return [text(x, 1.165, 0.208, says["back"], 700, "middle"), at(x - 0.80, 1.045, 0.062, emblem(ground="#1a86d8")), text(x - 0.70, 1.015, 0.055, "Мургортранс", 600), text(x + 0.88, 1.015, 0.055, "003003", 600, "end")]
 
 
 def save(file, wide, drawn):
@@ -112,7 +112,7 @@ def save(file, wide, drawn):
 
 # What the game gets: of every picture only the bands where something is printed, one below the other. The same numbers stand in city_bus.gdshader.
 FINE = 256  # dots for a metre
-LOW, HIGH, AHEAD, BEHIND = (0.20, 1.20), (2.74, 3.05), (0.62, 1.02), (1.04, 1.74)  # metres above the road
+LOW, HIGH, AHEAD, BEHIND = (0.20, 1.20), (2.74, 3.05), (0.62, 1.02), (0.95, 1.43)  # metres above the road
 
 
 def atlas(file):

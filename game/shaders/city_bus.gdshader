@@ -110,7 +110,7 @@ void fragment() {
 	float fine = texture(noise, local.zy * 2.1 + local.x * 1.3 + state.z * 3.0).r;
 	float rear = smoothstep(0.35, 0.95, flat_normal.z);
 	float low = mix(smoothstep(mud, mud * 0.15, local.y + (big - 0.5) * mud * 0.75), 0.45, wheel);
-	float film = paint.a * clamp(low * (0.35 + 0.6 * fine) + rear * (0.12 + 0.35 * big) * (1.0 - wheel) + 0.10 * big, 0.0, 1.0) * outside;
+	float film = paint.a * clamp(low * (0.35 + 0.6 * fine) + rear * (0.12 + 0.35 * big) * (1.0 - wheel) + 0.10 * big, 0.0, 1.0) * outside * (1.0 - print * rear * 0.7); // somebody wipes the joke at the back
 	base = mix(base, vec3(0.098, 0.090, 0.081), film * 0.72);
 	rough = mix(rough, 0.88, film);
 
@@ -152,5 +152,5 @@ void fragment() {
 		lit = vec3(1.0, 0.94, 0.82) * on * mix(0.55, 1.1, smoothstep(1.1, 2.4, local.y)) * (1.0 - dark * 0.75) * 0.8;
 		ALBEDO = vec3(0.02);
 	}
-	EMISSION = lit * (1.0 - film * 0.5) * (1.0 - snow) + ALBEDO * (wash + print * (rear > 0.5 ? 0.16 : 0.07)) * (1.0 - inside);
+	EMISSION = lit * (1.0 - film * 0.5) * (1.0 - snow) + ALBEDO * (wash + print * (rear > 0.5 ? 0.42 : 0.09)) * (1.0 - inside);
 }

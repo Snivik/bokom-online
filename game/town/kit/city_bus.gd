@@ -121,11 +121,11 @@ func _skin(which: String) -> ShaderMaterial:
 	tone.resize(64)
 	how.resize(64)
 	var glass := which.ends_with("glass")
-	var skin := town.shader("city_bus_glass" if glass else "city_bus", {"noise": town.noise, "tone": tone, "livery": load(HOME + "livery.png"), "leaves": float(which.begins_with("leaf"))})
+	var skin := town.shader("city_bus_glass" if glass else "city_bus", {"noise": town.noise, "tone": tone, "leaves": float(which.begins_with("leaf"))})
 	if glass:
 		skin.set_shader_parameter("window_stuff", number.window)
 	else:
-		for value: Array in [["how", how], ["plates", town.plates], ["pictures", load(HOME + "inside.png")], ["routes", load(HOME + "routes.png")], ["wheel", float(which == "wheel")]]:
+		for value: Array in [["how", how], ["plates", town.plates], ["livery", load(HOME + "livery.png")], ["pictures", load(HOME + "inside.png")], ["routes", load(HOME + "routes.png")], ["wheel", float(which == "wheel")]]:
 			skin.set_shader_parameter(value[0], value[1])
 		for name: String in ["snow", "plate", "paint", "black", "route", "print", "strip", "aglow"]:
 			skin.set_shader_parameter(name + "_stuff", number[name])
@@ -138,7 +138,8 @@ static func livery_of(dice: float) -> int:
 	return 0 if one < 0.67 else 1
 
 
-## For tools/pictures.sh kits city_bus: both liveries, with a racer beside it, behind it, and nobody about.
+## For tools/pictures.sh kits city_bus: both liveries, with a racer beside it, behind it, and nobody about. Then two that are parked,
+## cleared and buried, from near and from where the far one takes over.
 func demo() -> Array:
 	var shots := []
 	for i in 3:
@@ -166,4 +167,9 @@ func demo() -> Array:
 		shots.append(["%d-close" % i, Vector3(1.7, 1.25, z + 2.6), Vector3(-1.4, 1.45, z + 0.3)])
 		shots.append(["%d-back" % i, Vector3(-1.0, 1.25, z + 12.0), Vector3(-2.2, 1.6, z + 6.0)])
 		shots.append(["%d-front" % i, Vector3(1.9, 1.5, z - 13.0), Vector3(-2.1, 1.5, z - 4.0)])
+	for i in 2:
+		var z := -124.0 - i * 20.0
+		parked(KIND, Transform3D(Basis.IDENTITY, Vector3(5.6, 0.0, z)), {"seed": i * 7 + 2, "snow": float(i)})
+		shots.append(["parked-%d" % i, Vector3(-2.4, 1.6, z + 9.0), Vector3(5.0, 1.4, z)])
+		shots.append(["parked-%d-far" % i, Vector3(-4.0, 1.6, z + STANDS + 3.0), Vector3(4.0, 1.4, z)])
 	return shots
