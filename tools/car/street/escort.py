@@ -162,9 +162,10 @@ def rails(rows, stuff="beam", far=0.030):
 
 # --- The face of Амбар (docs/decisions/0008): round headlamps, slats in the shape of a roof, the barn on red ---------
 
-def round_lamp(w, x, z, r, many=20):
-    """A headlamp in the lamp glass, drawn from the front."""
-    return [w.f(x + r * math.cos(a), z + r * math.sin(a)) for a in np.linspace(0, math.tau, many, endpoint=False)]
+def round_lamp(w, x, z, r, many=22):
+    """A headlamp behind the lamp glass, drawn from the front: a bright rim, the glass, and the cap over the bulb within."""
+    ring = lambda by, n: [w.f(x + by * math.cos(a), z + by * math.sin(a)) for a in np.linspace(0, math.tau, n, endpoint=False)]
+    return [(ring(r + 0.011, many), "chrome", 0.030), (ring(r, many), "led_head", 0.027), (ring(r * 0.50, 14), "bowl", 0.024), (ring(r * 0.34, 12), "led_head", 0.021)]
 
 
 def roof_slats(w, half, low, high, many, slope=0.28, thick=0.014, stuff="chrome", far=0.004):
@@ -262,7 +263,7 @@ def words(bag, text, high, chart, skin, at, along, up, stuff="ring", narrow=0.86
     p[:, 1] -= high / 2
     for _ in range(3):  # small pieces, or they cut through the bend of the metal
         long = max(np.linalg.norm(p[a] - p[b]) for f in faces for a, b in ((f[0], f[1]), (f[1], f[2]), (f[2], f[0])))
-        if long < 0.035:
+        if long < 0.055:
             break
         new, points, mids = [], list(p), {}
         for a, b, c in faces:
@@ -285,7 +286,7 @@ def words(bag, text, high, chart, skin, at, along, up, stuff="ring", narrow=0.86
 
 
 def patch(bag, one, chart, line, stuff, far=0.003, close=0.3):
-    sheet(bag, deeper(one.skin, -far), chart, line, stuff, gap=0, hem=0, cell=close, turn=8 if close < 0.1 else 25, sag=0.001 if close < 0.1 else 0.003)
+    sheet(bag, deeper(one.skin, -far), chart, line, stuff, gap=0, hem=0, cell=close, turn=14, sag=0.0025)
 
 
 # The head of a drake, looking to +u, one unit high.
@@ -315,7 +316,7 @@ def livery(strip, to, name, bonnet, tail, emblem=0.15):
         for a, b in zip(stops[:-1], stops[1:]):
             a, b = a - 0.012, b + 0.012
             for lo, hi, stuff in ((low, up, "police"), (low - 0.045, low - 0.018, "bill")):
-                patch(half, one, w, [w.s(a, lo), w.s(b, lo), w.s(b, hi), w.s(a, hi)], stuff)
+                patch(half, one, w, [w.s(a, lo), w.s(b, lo), w.s(b, hi), w.s(a, hi)], stuff, 0.005)
         if fine:  # the duck in a white field on the front door
             at = (doors[0] + doors[1]) / 2 - 0.01
             z, r = (low + up) / 2, emblem

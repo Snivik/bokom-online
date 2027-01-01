@@ -175,7 +175,8 @@ class Car:
         S = lambda *pts: [w.s(*q) for q in pts]
         F = lambda *pts: [w.f(*q) for q in pts]
         B = lambda *pts: [w.b(*q) for q in pts]
-        cut = lambda outline, stuff, holes=(), chart=w, **how: sheet(bag, f, chart, outline, stuff, holes, fine=fine, **how)
+        turn = p.get("turn", 13.0)  # a square car has tighter folds, and would be made of twice as many triangles
+        cut = lambda outline, stuff, holes=(), chart=w, **how: sheet(bag, f, chart, outline, stuff, holes, fine=fine, turn=turn, **how)
         (fa, ra), r, R = p["axles"], p["r"], p["arch"]
         sill, skirt = p["sill"], p["under"] + 0.012
         low = lambda z: math.degrees(math.asin(np.clip((r - z) / R, -1, 1)))  # where the arch meets a height, below its middle
@@ -232,7 +233,7 @@ class Car:
                 with st.picked("lamp", i):
                     st.light_up(bag, f, w, self.lamp_pick(i))
         else:
-            st.lamp(bag, f, w, lamp, planks, fine=False)
+            st.lamp(bag, f, w, lamp, [one for one in planks if one[1].startswith("led_")][:4], fine=False)
         for one in mouths:
             sheet(bag, deeper(f, 0.055 if fine else 0.0), w, one, "dark", gap=0, hem=0, cell=0.2, fine=fine)
         if fine:
@@ -430,14 +431,14 @@ class Car:
         S = lambda *pts: [w.s(*q) for q in pts]
         belt = float(curve(*p["belt"])(0)) - 0.02
         sheet(bag, deeper(self.skin, 0.022), w, [*S(*arc((p["axles"][0], r), R + 0.01, 90, 180, 8)), (w.s(p["axles"][0] - R - 0.01, 0)[0], p["under"] + 0.03), (w.s(p["axles"][1] + R + 0.01, 0)[0], p["under"] + 0.03),
-            *S(*arc((p["axles"][1], r), R + 0.01, 0, 90, 8)), w.s(p["axles"][1], belt - 0.03), w.s(p["door_front"][0][0], belt - 0.03), w.s(p["axles"][0], self.front_edge[:, 2].max() - 0.16)], "dark", gap=0, hem=0, cell=0.25, turn=25, sag=0.006)
+            *S(*arc((p["axles"][1], r), R + 0.01, 0, 90, 8)), w.s(p["axles"][1], belt - 0.03), w.s(p["door_front"][0][0], belt - 0.03), w.s(p["axles"][0], self.front_edge[:, 2].max() - 0.16)], "dark", gap=0, hem=0, cell=0.25, turn=p.get("turn", 13.0) * 1.9, sag=0.006)
         # The lining of the roof, or one would look at the sky through the rim of each window
         roof = trimmed([*TOP.flat(self._head_of_screen(self.pillar[-1], self.roof_edge[0])[::-1]), *TOP.flat(self.roof_edge[1:]), *TOP.flat(self._back_of_roof()[1:])], 0.02)
         sheet(bag, deeper(self.skin, 0.035), TOP, roof, "cloth", gap=0, hem=0.05, cell=0.3, turn=25, sag=0.006)
         for a, b in (((0, 0), w.s(p["axles"][0] + R + 0.02, 0)), (w.s(p["axles"][1] - R - 0.02, 0), (w.ends[4], 0))):
             lowz, high = p["under"] + 0.115, self.front_edge[0, 2] - 0.14 if a[0] == 0 else p["gate"][0][1] + 0.06
             line = [(a[0], lowz), (b[0], lowz), (b[0], high), (a[0], high)]
-            sheet(bag, deeper(self.skin, 0.085), w, line, "dark", gap=0, hem=0, cell=0.3, turn=30, sag=0.01)
+            sheet(bag, deeper(self.skin, 0.085), w, line, "dark", gap=0, hem=0, cell=0.3, turn=p.get("turn", 13.0) * 2.3, sag=0.01)
         root = p["mirror"]
         z = float(curve(*p["belt"])(root)) + 0.012
         x = lift(self.skin, w, [w.s(root, z + 0.03)])[0][0]

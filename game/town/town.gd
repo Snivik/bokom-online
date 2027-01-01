@@ -58,7 +58,7 @@ var _rested := 0
 
 ## Size, lamps and wheels of a car that one of the kits builds; empty for those one can drive.
 static func about_car(kind: String) -> Dictionary:
-	return StreetCars.facts(kind) if StreetCars.has(kind) else KitVehicles.SIZES.get(kind, KitEscort.CARS.get(kind, {}))
+	return StreetCars.facts(kind) if StreetCars.has(kind) else KitVehicles.SIZES.get(kind, KitEscort.about(kind))
 
 
 ## The kit that builds a car.
