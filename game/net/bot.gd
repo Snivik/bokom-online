@@ -56,7 +56,7 @@ func _init(on: TownPlan, called: String, start: Vector2, dice := 1) -> void:
 func _add(one: Dictionary) -> void:
 	var friend := Friend.new(plan, int(one.id))
 	friend.name = one.name
-	friend.kind = CarKit.driven(one.get("car"))
+	friend.kind = CarKit.heard(one)
 	friend.toy = Trinkets.known(one.get("toy"))
 	others[int(one.id)] = friend
 	sim.friends.append(friend)

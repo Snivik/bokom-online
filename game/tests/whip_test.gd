@@ -41,7 +41,7 @@ func _init() -> void:
 		var about := CarKit.facts(which)
 		if not about.has("whip"):
 			continue
-		var scene: Node = (load("res://car/models/%s/car.gltf" % which) as PackedScene).instantiate()
+		var scene: Node = (load("res://car/models/%s/car.gltf" % CarKit.model(which)) as PackedScene).instantiate()
 		var body: MeshInstance3D = scene.find_child("body", true, false)
 		var foot := Vector3(about.whip.x, about.whip.y, about.whip.z)
 		var long: float = about.whip.w

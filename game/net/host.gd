@@ -226,7 +226,7 @@ func _hello(who: int, said: Dictionary) -> void:
 	player.friend = Friend.new(room.plan, player.id)
 	player.friend.name = player.name
 	player.friend.paint = clampi(Wire.whole(said, "paint"), 0, 255)
-	player.friend.kind = CarKit.driven(said.get("car"))
+	player.friend.kind = CarKit.heard(said)
 	player.friend.toy = Trinkets.known(said.get("toy"))
 	player.heard = time
 	player.beaten = Racers.tallies(said.get("beaten"))

@@ -3,7 +3,8 @@
     blender -b --factory-startup -P tools/car/models/2101/fir_twigs.py -- game/car/models/fir
 
 Writes twigs.png (colour, and in alpha where there is something) and twigs_bumps.png (which way it faces). Each of the four fields
-is 40 cm wide, with the cut end of the twig in the middle of its lower edge.
+is 40 cm wide, with the cut end of the twig in the middle of its lower edge. The third holds four single twigs instead. There is air between the
+twigs on purpose: seen small, a closed picture has lobes like a leaf.
 """
 import math
 import os
@@ -17,9 +18,10 @@ import kit  # noqa: E402
 
 bpy = kit.bpy
 SIDE, DOTS = 0.40, 2048  # metres across one field, and dots across all of the picture
-GREEN, YOUNG, DRY, WOOD = np.array([0.020, 0.062, 0.026]), np.array([0.060, 0.135, 0.040]), np.array([0.19, 0.10, 0.035]), np.array([0.105, 0.060, 0.034])
+GREEN, YOUNG, DRY, WOOD = np.array([0.017, 0.048, 0.030]), np.array([0.095, 0.165, 0.075]), np.array([0.19, 0.10, 0.035]), np.array([0.105, 0.060, 0.034])
 # how long the stem is, how long its longest side twigs are, how steeply they leave it, how often they fork again
-KINDS = [(0.375, 0.190, 52, 0.75), (0.365, 0.165, 44, 0.60), (0.380, 0.095, 40, 0.30), (0.290, 0.170, 58, 0.65)]
+KINDS = [(0.370, 0.170, 50, 0.30), (0.365, 0.140, 42, 0.18), None, (0.330, 0.120, 36, 0.10)]
+SINGLE = [(0.36, 0.0), (0.31, 0.1), (0.26, -0.1), (0.34, 0.05)]  # the third field holds four single twigs side by side, 10 cm each
 
 
 def bent(start, way, long, rng, curl, steps=14):
@@ -32,24 +34,26 @@ def bent(start, way, long, rng, curl, steps=14):
 
 
 def grow(kind, rng):
+    if kind is None:
+        return [(bent(((k - 1.5) * 0.1, 0, 0), 0.0, long, rng, curl), 0.0018, 0.6) for k, (long, curl) in enumerate(SINGLE)]
     long, widest, lean, forks = kind
     stem = bent((0, 0, 0), 0.0, long, rng, rng.normal(0, 0.16))
     lines = [(stem, 0.0024, 0.25)]
     t, side = 0.10, 1
     while t < 0.95:
         at = stem[min(int(t * 14), 13)] + (stem[min(int(t * 14) + 1, 14)] - stem[min(int(t * 14), 13)]) * (t * 14 % 1)
-        for s in (side, -side) if rng.random() < 0.7 else (side,):
+        for s in (side, -side) if rng.random() < 0.8 else (side,):
             size = widest * min(1.0, 0.55 + t * 2.0) * (1.05 - t) ** 0.75 * rng.uniform(0.72, 1.1)
             way = s * math.radians(lean * rng.uniform(0.85, 1.15))
             twig = bent(at, way, size, rng, -s * 0.35)
             lines.append((twig, 0.0013, 0.55))
             if size > 0.06:
-                for u in np.arange(0.28, 0.86, 0.17):
+                for u in np.arange(0.30, 0.80, 0.25):
                     for q in (-1, 1):
                         if rng.random() < forks:
                             k = int(u * 14)
                             lines.append((bent(twig[k], way + q * 0.75, size * 0.50 * (1.1 - u), rng, -q * 0.3, 8), 0.0009, 0.8))
-        t += 0.072 * rng.uniform(0.85, 1.15)
+        t += 0.118 * rng.uniform(0.85, 1.15)
         side = -side
     return lines
 
@@ -79,7 +83,7 @@ def needles(lines, rng):
         steps = np.diff(line, axis=0)
         long = np.linalg.norm(steps, axis=1).sum()
         made.append(sticks(line[:-1], line[1:], np.linspace(thick, thick * 0.6, len(steps)), np.linspace(thick, thick * 0.5, len(steps)), np.tile(WOOD * rng.uniform(0.7, 1.2), (len(steps), 1)), 6))
-        n = int(long * 1350)
+        n = int(long * 1250)
         t = rng.random(n) * len(steps)
         k = np.minimum(t.astype(int), len(steps) - 1)
         root = line[k] + steps[k] * (t - k)[:, None]
@@ -89,12 +93,12 @@ def needles(lines, rng):
         lean = np.radians(rng.normal(56, 9, n)) * (1.0 - 0.45 * (t / len(steps)) ** 3)  # closer to the twig near its tip
         out = aside * np.cos(turn)[:, None] + np.array([0, 0, 1.0]) * (np.sin(turn) * 0.62 + 0.12)[:, None]
         out /= np.linalg.norm(out, axis=1, keepdims=True)
-        size = rng.uniform(0.0125, 0.0175, n)
+        size = rng.uniform(0.0130, 0.0185, n)
         tip = root + (way * np.cos(lean)[:, None] + out * np.sin(lean)[:, None]) * size[:, None]
         share = np.clip((t / len(steps)) ** 2 * young + rng.normal(0, 0.12, n), 0, 1)[:, None]
         colour = (GREEN * (1 - share) + YOUNG * share) * rng.uniform(0.7, 1.35, n)[:, None]
         colour[rng.random(n) < 0.018] = DRY
-        made.append(sticks(root, tip, np.full(n, 0.00075), np.full(n, 0.00022), colour))
+        made.append(sticks(root, tip, np.full(n, 0.00080), np.full(n, 0.00028), colour))
     corners, faces, colours, first = [], [], [], 0
     for c, f, paint in made:
         corners.append(c)

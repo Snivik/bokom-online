@@ -39,6 +39,7 @@ var _was := [0.0, 0.0] # which way it looked, and how far it had rolled
 var _low := 0.0 # see CarKit
 var _whip: Whip # its aerial, if that is one that swings
 var _whips: MeshInstance3D # and the part of the car that it is on
+var load: RoofLoad # what is tied to its roof
 var _charm: Charm # the toy on its mirror, if somebody hung one there
 var _rolled := 0.0
 var _went := [0.0, Vector2.ZERO] # how fast it was, and what pulled at it
@@ -66,6 +67,8 @@ func _init(town: Town, parent: Node3D, what: String, paint: Color, plate: float,
 		_wheel_size = kit.radius
 		_low = kit.low
 		about = kit.about
+		if made.load:
+			load = RoofLoad.new(made.load)
 		if about.has("whip"):
 			_whip = Whip.new()
 			_whips = node.get_node("body")
@@ -152,7 +155,7 @@ func _light_tail(about: Dictionary) -> void:
 ## `level` is how bright the tail lamps are (1 driving, 2.4 braking), `rolled` metres driven. `steer` is where the front wheels
 ## point, in radians to the right. Without it they follow the bend the car drives.
 func show_at(place: Transform3D, level: float, rolled: float, blinkers := 0.0, steer := NAN) -> void:
-	if _whip or _charm:
+	if _whip or _charm or load:
 		_swing(place, rolled)
 	if is_nan(steer):
 		var heading := atan2(-place.basis.z.x, place.basis.z.z)
@@ -192,13 +195,18 @@ func _swing(place: Transform3D, rolled: float) -> void:
 		return
 	var speed: float = lerpf(_went[0], far / delta, 1.0 - exp(-delta * 12.0))
 	var turn := place.basis.z.signed_angle_to(node.transform.basis.z, Vector3.UP) / delta # to the right
-	var push := Vector2(-speed * turn, (speed - _went[0]) / delta).limit_length(9.0)
+	var push := Vector2(-speed * turn, (speed - _went[0]) / delta)
+	var knock := maxf(push.length() - 16.0, 0.0) * 0.1 # no tyre pulls like that: it ran into something
+	push = push.limit_length(9.0)
 	_went = [speed, (_went[1] as Vector2).lerp(push, 1.0 - exp(-delta * 8.0))]
 	if _whip:
 		_whip.tick(delta, _went[1], speed)
 		_whip.bend(_whips)
 	if _charm:
 		_charm.tick(delta, _went[1])
+	if load:
+		load.tick(delta, _went[1], speed, 0.0, knock)
+		load.show()
 
 
 ## Another toy on the mirror, for a car that has one: a friend's, who has told us.

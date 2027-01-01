@@ -24,6 +24,12 @@ const SHOULD := {
 		"loose snow": [4.7, 60.0, 100.0, 17.0, 46.0, 29.0],
 		"ice": [5.8, 12.1, 148.0, 25.0, 68.0, 50.0],
 	},
+	"ore9fir": { # that one with fir branches on its roof: a little slower, and no better for it
+		"asphalt": [3.8, 9.4, 148.0, 15.0, 39.0, 23.0],
+		"packed snow": [4.1, 10.4, 145.0, 17.0, 45.0, 27.0],
+		"loose snow": [4.8, 60.0, 99.0, 17.0, 45.0, 29.0],
+		"ice": [5.8, 12.2, 146.0, 24.0, 67.0, 49.0],
+	},
 }
 
 var which := "2105"

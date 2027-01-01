@@ -59,6 +59,12 @@ Add to this after each car.
 - **The phone was drowned in the dashboard and nobody noticed for days**, because every picture was dark and the owner's own screen was not. Things that a cabin shares have places measured for another car. Run `apart_test.gd` with every new cabin, and look at it once with a work lamp (`lamp/0.35`).
 - **A check that finds nothing has to be shown a fault first.** That one was half blind: small triangles do not count for the engine in metres. The old place of the phone proved it.
 
+## Branches on a roof (1 January 2027)
+
+- **Needles became leaves at three metres.** Each needle was modelled, and up close the picture was fine. Seen smaller, a dense picture closes up into lobes. Leave air between the twigs, and judge from where players stand.
+- **A build that failed left the old model standing**, and the pictures showed that one with new paint. Run Blender with `--python-exit-code 3` and stop there.
+- **Shiny metal is black at night**, since there is little to mirror. Glass balls needed paint under the shine.
+
 ## The small things (31 December 2026)
 
 - **A light with a picture in it stayed black.** Godot shows a `light_projector` only while the shadow of that light is on. Leave it on and let nothing cast one: that costs nothing.

@@ -490,17 +490,64 @@ func _racing_version() -> void:
 	check(bare > 500, "%d corners of its metal know that an accident took their paint" % bare)
 
 
+## The same car with something on its roof: only that is new, and it stays clear of the car.
+func _loaded_version() -> void:
+	var plain := CarKit.of("ore9", game.town.noise, game.town.plates)
+	var kit := CarKit.of("ore9fir", game.town.noise, game.town.plates)
+	check(["body", "doors", "glass", "stickers", "wheel"].all(func(part: String) -> bool: return kit.parts[part] == plain.parts[part]) and kit.about.plate == plain.about.plate and CarKit.family("ore9fir") == "ore", "the one with the load is number 9 itself, down to its plate and engine")
+	check(not plain.parts.keys().any(func(part: String) -> bool: return part.begins_with("load_")), "and number 9 carries nothing")
+	var light := CarKit.numbers("ore9fir").merged({"MASS": 0, "YAW_INERTIA": 0, "WEIGHT_TRANSFER": 0, "AIR": 0, "PRESS": 0}, true)
+	check(light == CarKit.numbers("ore9").merged({"MASS": 0, "YAW_INERTIA": 0, "WEIGHT_TRANSFER": 0, "AIR": 0, "PRESS": 0}, true), "only weight and wind make it drive otherwise")
+	var bare := Cabin.of("ore9")
+	var lit := Cabin.of("ore9fir")
+	check(kit.parts.has("load_garland") and bare.glows.size() + 2 == lit.glows.size(), "a string of lights lies on its dashboard, and two weak lights do for all its bulbs")
+	lit.build(game.town.noise, game.town.plates)
+	var tired := Electrics.new()
+	tired.settle(750.0, {"fan": 2, "wipers": 2.0})
+	lit.dim(tired)
+	var string: ShaderMaterial = (lit.get_node("garland") as MeshInstance3D).material_override if (lit.get_node("garland") as MeshInstance3D).material_override else (lit.get_node("garland") as MeshInstance3D).get_active_material(0)
+	check(tired.light < 0.8 and is_equal_approx(string.get_shader_parameter("power"), tired.light), "and it gets dimmer with the headlamps, at idle down to %.2f" % tired.light)
+	bare.free()
+	lit.free()
+	var whip: Vector4 = kit.about.whip
+	var near_whip := INF
+	var lowest := INF
+	for part: String in ["load_needles", "load_trim", "load_snow"]:
+		for p: Vector3 in (kit.parts[part] as Mesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			var up := p.y - whip.y
+			var share := clampf(up / whip.w, 0.0, 1.0)
+			var back := 0.17 * share * share * (3.0 - share) * 0.5 # as far as the wind of 100 km/h ever bends it, see whip_test.gd
+			if up < whip.w:
+				near_whip = minf(near_whip, Vector2(p.x - whip.x, maxf(0.0, p.z - whip.z - up * 0.032 - back)).length())
+			if absf(p.x) < 0.5 and p.z < -0.6:
+				lowest = minf(lowest, p.y)
+	check(near_whip > 0.02, "the aerial swings %d mm clear of it" % roundi(near_whip * 1000.0))
+	check(lowest > 1.24, "nothing hangs lower before the windscreen than %.2f m, where its sun strip ends" % lowest)
+	var load := RoofLoad.new([] as Array[MeshInstance3D])
+	for i in 600:
+		load.tick(1.0 / 60.0, Vector2(2.0, -3.0), 20.0)
+	check(load.kept == 1.0 and load.take() == 0.0 and load.swing.is_finite() and load.shiver > 0.1, "driving as usual leaves the snow where it is")
+	load.tick(1.0 / 60.0, Vector2(0.0, -6.0), 20.0, 0.0, 6.0)
+	check(load.kept < 0.8 and load.ahead == 1.0 and load.take() > 0.2 and load.take() == 0.0, "a crash throws some of it ahead, once")
+	for i in 400:
+		load.tick(0.2, Vector2(9.0, 9.0), 45.0, 1.0, 9.0)
+	check(load.kept >= 0.0 and load.swing.length() <= RoofLoad.MOST and load.swing.is_finite(), "and there is never less than none")
+	for i in 3100:
+		load.tick(0.1, Vector2.ZERO, 0.0)
+	check(load.kept == 1.0 and load.swing.length() < 0.01 and load.shiver < 0.01, "in five minutes it is white again, and stands still")
+
+
 func _init() -> void:
 	game = (load("res://night_drive/night_drive.tscn") as PackedScene).instantiate()
 	game.records = Records.new("user://records_cabin_test.cfg")
 	game.map_id = GameMap.DEFAULT
-	game.car_id = "ore9" if "ore9" in OS.get_cmdline_user_args() else "ore"
+	game.car_id = "ore9fir" if "ore9fir" in OS.get_cmdline_user_args() else "ore9" if "ore9" in OS.get_cmdline_user_args() else "ore"
 	root.add_child(game)
 	for i in 2000:
 		if game.ready_to_play:
 			break
 		await process_frame
-	check(game.cabin.kind == game.car_id and game.player.MASS == CarKit.numbers(game.car_id).MASS and game.cabin.has_node("stickers") == (game.car_id == "ore9"), "%s: one sits in the car that was chosen" % game.car_id)
+	check(game.cabin.kind == game.car_id and game.player.MASS == CarKit.numbers(game.car_id).MASS and game.cabin.has_node("stickers") == (game.car_id != "ore"), "%s: one sits in the car that was chosen" % game.car_id)
 	check(game.cabin is OreCabin and Cabin.of("2105") is not OreCabin, "each car has its own cabin")
 	check(CarKit.driven("ore") == "ore" and CarKit.driven("tank") == "2105" and CarKit.driven(7) == "2105" and CarKit.driven(null) == "2105", "nobody can bring a car that does not exist")
 	cabin = game.cabin
@@ -542,6 +589,7 @@ func _init() -> void:
 	game.menu.open("cars")
 	await process_frame
 	var words: Array = game.menu._list.get_children().map(func(one: Control) -> String: return one.text if one is Button else "")
-	check(words == [CarKit.DRIVEN.ore[0], CarKit.DRIVEN.ore9[0], CarKit.DRIVEN["2105"][0], "Back"], "the menu offers every car: %s" % [words])
+	check(words == [CarKit.DRIVEN.ore[0], CarKit.DRIVEN.ore9[0], CarKit.DRIVEN.ore9fir[0], CarKit.DRIVEN["2105"][0], "Back"], "the menu offers every car: %s" % [words])
 	_racing_version()
+	_loaded_version()
 	done()

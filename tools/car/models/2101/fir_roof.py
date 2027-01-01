@@ -26,6 +26,7 @@ import kit  # noqa: E402
 bpy = kit.bpy
 BED = dict(wide=0.690, front=-0.750, back=0.960, high=0.185)  # of the lower tier, over the roof
 HEAP = dict(z=0.42, x=0.02, wide=0.50, long=0.47, high=0.215)  # of the upper one, over the lower
+OPEN = (0, 1, 3)  # the fields of the picture with a whole twig
 ROPES = (-0.43, 0.10, 0.60)  # where they cross the roof
 GUTTER = (0.652, 1.362)  # what their hooks hold on to
 CLEAR = 0.012  # metres between the load and the car
@@ -129,7 +130,7 @@ class Heap:
         self.out.append(out)
         self.uv.append(np.broadcast_to(uv, (n, 2)))
         self.swing.append(np.broadcast_to(swing, (n, 2)))
-        self.paint.append(np.broadcast_to(paint, (n, 4)))
+        self.paint.append(np.array(np.broadcast_to(paint, (n, 4)), float))
         self.faces.append(np.asarray(faces) + self.n)
         self.n += n
 
@@ -184,6 +185,17 @@ def stay_off(at, car):
     return at
 
 
+def trimmed(at, car):
+    """It reaches a little over the edges. Past that the tips are bent down."""
+    for axis, least, most in ((0, -0.76, 0.76), (2, -0.83, 1.05)):
+        over = np.maximum(at[:, axis] - most, 0) - np.maximum(least - at[:, axis], 0)
+        at[:, axis] -= over * 0.62
+        at[:, 1] -= abs(over) * 0.35
+    ahead = at[:, 2] < -0.72  # over the windscreen nothing hangs lower than its upper edge and a hand's breadth
+    at[ahead, 1] = np.where(at[ahead, 1] < 1.34, 1.34 + (at[ahead, 1] - 1.34) * 0.25, at[ahead, 1])
+    return stay_off(at, car)
+
+
 def spray(heap, car, root, heading, tilt, roll, size, droop, kind, rng, sheet=(4, 7), depth=1.0, limp=1.0):
     """One twig: a sheet with its picture, bent as its own weight bends it. `root` is its cut end, `heading` where it points, seen from
     above (0 ahead, right positive), `tilt` how steeply it goes up, `droop` how far it has bent down at its tip, both in radians."""
@@ -202,17 +214,13 @@ def spray(heap, car, root, heading, tilt, roll, size, droop, kind, rng, sheet=(4
     z = ahead - side_up * np.sin(pitch)
     s, c = math.sin(heading), math.cos(heading)
     at = np.stack([root[0] + z * s + x * c, root[1] + y, root[2] - z * c + x * s], 1)
-    for axis, least, most in ((0, -0.76, 0.76), (2, -0.83, 1.05)):  # it reaches a little over the edges, and past that the tips are trimmed back
-        over = np.maximum(at[:, axis] - most, 0) - np.maximum(least - at[:, axis], 0)
-        at[:, axis] -= over * 0.62
-        at[:, 1] -= abs(over) * 0.35
-    at = stay_off(at, car)
+    at = trimmed(at, car)
     # Lit like a part of the heap and like the twig that it is, half and half, or the sheets show.
     e = np.stack([-np.sin(pitch) * s - math.sin(roll) * c, np.cos(pitch) * math.cos(roll), np.sin(pitch) * c - math.sin(roll) * s], 1)
     e[e[:, 1] < 0] *= -1
     out = e * 0.8 + way_up(at[:, 0], at[:, 2]) + np.array([0, 0.15, 0])
     deep = np.clip((bed(at[:, 0], at[:, 2], False) - at[:, 1]) / 0.11, 0, 1)
-    light = (1 - 0.86 * deep) * depth
+    light = (1 - 0.90 * deep) * depth
     hang = np.clip((roof(at[:, 0], at[:, 2]) + 0.02 - at[:, 1]) / 0.10, 0, 1)
     light *= 1 - 0.35 * hang
     field = np.array([(kind % 2) * 0.5, (kind // 2) * 0.5])
@@ -221,6 +229,31 @@ def spray(heap, car, root, heading, tilt, roll, size, droop, kind, rng, sheet=(4
     tone, beat = rng.random(), rng.random()
     heap.add(at, out, uv, np.stack([flex, np.full(len(a), beat)], 1), np.stack([light, np.full(len(a), tone), np.clip(1.2 - deep * 2 - hang, 0, 1), np.ones(len(a))], 1), faces)
     return at
+
+
+def single(heap, car, root, heading, tilt, size, droop, rng, along=5):
+    """One straight twig, needles all round: two sheets across each other, each with the same picture."""
+    which, turn = rng.integers(0, 4), rng.uniform(0, math.pi)
+    a, b, faces = grid(1, along)
+    long = 0.40 * size
+    fine = np.linspace(0, 1, 41)
+    lean = tilt - droop * ((fine[:-1] + fine[1:]) / 2) ** 1.4
+    ahead = np.interp(b, fine, np.concatenate([[0], np.cumsum(np.cos(lean)) / 40])) * long
+    up = np.interp(b, fine, np.concatenate([[0], np.cumsum(np.sin(lean)) / 40])) * long
+    pitch = tilt - droop * b ** 1.4
+    s, c = math.sin(heading), math.cos(heading)
+    tone, beat = rng.random(), rng.random()
+    for roll in (turn, turn + math.pi / 2):
+        wide = (a - 0.5) * 0.10 * size
+        x, h = wide * math.cos(roll), wide * math.sin(roll)
+        y, z = up + h * np.cos(pitch), ahead - h * np.sin(pitch)
+        at = trimmed(np.stack([root[0] + z * s + x * c, root[1] + y, root[2] - z * c + x * s], 1), car)
+        out = way_up(at[:, 0], at[:, 2]) + np.array([s, 0.6, -c]) * 0.6
+        deep = np.clip((bed(at[:, 0], at[:, 2], False) - at[:, 1]) / 0.11, 0, 1)
+        hang = np.clip((roof(at[:, 0], at[:, 2]) + 0.02 - at[:, 1]) / 0.10, 0, 1)
+        uv = np.stack([(which + a) * 0.125, 0.5 + b * 0.5], 1)
+        flex = np.clip(b * 1.1 - 0.1, 0, 1) ** 1.5 * 0.026 * size * (1 - 0.8 * deep)
+        heap.add(at, out, uv, np.stack([flex, np.full(len(a), beat)], 1), np.stack([(1 - 0.86 * deep) * (1 - 0.3 * hang), np.full(len(a), tone), np.clip(1.2 - deep * 2 - hang, 0, 1), np.ones(len(a))], 1), faces)
 
 
 def tube(heap, line, thick, paint, swing=(0, 0), sides=6, ends=None, shine=0.0):
@@ -389,7 +422,7 @@ def twigs(heap, car, rng, far=False):
     rim = []
     x0, z0, z1 = BED["wide"], BED["front"], BED["back"]
     # around the edge: place, and where it points
-    for row, (inset, tilt, many) in enumerate(((0.225, 0.02, 84), (0.25, 0.20, 72), (0.27, 0.42, 62))):
+    for row, (inset, tilt, many) in enumerate(((0.225, 0.02, 112), (0.25, 0.20, 100), (0.27, 0.42, 88))):
         many = many // 2 if far else many
         for k in range(many):
             t = (k + rng.uniform(-0.3, 0.3)) / many * 2 * (x0 * 2 + z1 - z0) % (2 * (x0 * 2 + z1 - z0))
@@ -408,8 +441,8 @@ def twigs(heap, car, rng, far=False):
             root = (p[0] - math.sin(heading) * back, 0, p[1] + math.cos(heading) * back)
             high = float(roof(root[0], root[2])) + 0.022 + row * 0.058 + rng.uniform(0, 0.012)
             rim.append((root[0], high, root[2]))
-            spray(heap, car, (root[0], high, root[2]), heading, tilt + rng.normal(0, 0.06), rng.normal(0, 0.28), size, rng.uniform(0.45, 0.95) + row * 0.12, rng.integers(0, 4), rng, sheet)
-    for p in scattered(rng, 80 if far else 290, 0.120 if far else 0.054):
+            spray(heap, car, (root[0], high, root[2]), heading, tilt + rng.normal(0, 0.06), rng.normal(0, 0.28), size, rng.uniform(0.45, 0.95) + row * 0.12, rng.choice(OPEN), rng, sheet)
+    for p in scattered(rng, 120 if far else 430, 0.095 if far else 0.043):
         over = float(bed(*p))
         out = math.atan2(p[0] - HEAP["x"], -(p[1] - HEAP["z"]))
         heading = out + rng.normal(0, 0.75)
@@ -419,7 +452,21 @@ def twigs(heap, car, rng, far=False):
         root = (p[0] - math.sin(heading) * 0.13 * size, over - 0.050, p[1] + math.cos(heading) * 0.13 * size)
         under = float(bed(root[0], root[2])) - 0.045
         root = (root[0], max(under, float(roof(root[0], root[2])) + 0.02), root[2])
-        spray(heap, car, root, heading, 0.30 - down * 0.85 + rng.normal(0, 0.14), rng.normal(0, 0.45), size, rng.uniform(0.35, 0.95), rng.integers(0, 4), rng, sheet)
+        spray(heap, car, root, heading, 0.30 - down * 0.85 + rng.normal(0, 0.14), rng.normal(0, 0.45), size, rng.uniform(0.35, 0.95), rng.choice(OPEN), rng, sheet)
+
+    # And single ones that stick out of it all over, most of them round the rim and outwards: they make the outline
+    for k in range(70 if far else 520):
+        if k % 5 < 3:
+            t = rng.uniform(0, math.tau)
+            p = np.array([math.sin(t), -math.cos(t)])
+            p = p / max(abs(p)) * np.array([x0, (z1 - z0) / 2]) * rng.uniform(0.72, 0.92) + [0, (z0 + z1) / 2]
+            lift, droop = rng.uniform(0.0, 0.9), rng.uniform(0.5, 1.5)
+        else:
+            p = np.array([rng.uniform(-x0, x0), rng.uniform(z0, z1)]) * 0.9
+            lift, droop = rng.uniform(0.2, 1.0), rng.uniform(0.4, 1.2)
+        base, top = float(roof(*p)) + 0.03, float(bed(*p)) - 0.02
+        heading = math.atan2(p[0] - HEAP["x"] * 0.5, -(p[1] - 0.15)) + rng.normal(0, 0.5)
+        single(heap, car, (p[0], base + (top - base) * rng.uniform(0.3, 1.0), p[1]), heading, lift, rng.uniform(0.45, 0.85) * (1.5 if far else 1), droop, rng, 2 if far else 5)
 
 
 def hull(car, inset, across, along, name, paint):
@@ -433,7 +480,7 @@ def hull(car, inset, across, along, name, paint):
     at = np.stack([x, y, z], 1)
     at[:, 1] = np.maximum(at[:, 1], np.where(edge, 0, car.over(at) + 0.004))
     heap = Heap()
-    heap.add(at, way_up(x, z), (0.0, 0.0), (0, 0), (*paint, 0.0), faces)
+    heap.add(at, way_up(x, z), (0.0, 0.0), (0, 0), (*paint, 0.15), faces)
     return heap
 
 
@@ -459,20 +506,28 @@ def soft(field, times):
     return field
 
 
-def snow(needles, rng, step=1):
+def snow(needles, rng, step=1, dusted=()):
     """Lumps of it, where twigs carry it: round at the edge, and each with a number, by which it slides off."""
     high = surface_of(needles)
     there = high > 1.36
-    base = soft(np.where(there, high, 1.38), 9) - 0.002
+    base = soft(np.where(there, high, 1.38), 22)
     nx, nz = high.shape
     x, z = np.meshgrid(np.arange(nx) * 0.015 - 0.8625, np.arange(nz) * 0.015 - 0.9425, indexing="ij")
-    flat = np.hypot(*np.gradient(soft(base, 4), 0.015))
-    much = soft(rng.normal(0, 1, (nx, nz)), 9)
-    much = much / much.std() + 0.45 * lump(x, z, 9) / 0.3
-    want = much * 0.6 - 0.34 - np.clip(flat - 0.55, 0, 2) * 1.5 - (soft(there.astype(float), 3) < 0.97) * 3.0
+    flat = np.hypot(*np.gradient(soft(base, 2), 0.015))
+    much = soft(rng.normal(0, 1, (nx, nz)), 12)
+    fine = soft(rng.normal(0, 1, (nx, nz)), 2)
+    much = much / much.std() + 0.45 * lump(x, z, 9) / 0.3 + 0.16 * fine / fine.std()
+    want = much * 0.6 + 0.12 - np.clip(flat - 0.42, 0, 3) * 3.0 - (soft(there.astype(float), 3) < 0.97) * 3.0
+    want += np.clip((high - base) / 0.03, -1, 0.3) * 0.5  # none in the holes between twigs
     for at in ROPES:
-        want -= 1.2 * np.exp(-((z - at) / 0.022) ** 2)
-    want = soft(want, 3)
+        want -= 1.0 * np.exp(-((z - at) / 0.022) ** 2)
+    want = soft(want, 4)
+    # Needles near the snow are white with it, and those further away hardly.
+    for heap in dusted:
+        for at, paint in zip(heap.at, range(len(heap.paint))):
+            i, k = np.clip(((at[:, 0] + 0.87) / 0.015).astype(int), 0, nx - 1), np.clip(((at[:, 2] + 0.95) / 0.015).astype(int), 0, nz - 1)
+            below = np.clip(1 - (base[i, k] - 0.03 - at[:, 1]) / 0.05, 0, 1)
+            heap.paint[paint][:, 2] *= (0.12 + 0.88 * np.clip(want[i, k] * 1.1 + 0.86, 0, 1)) * below
     on = want > 0
     # how far each place is from the edge of its lump
     deep, left = np.zeros((nx, nz)), on.copy()
@@ -480,7 +535,8 @@ def snow(needles, rng, step=1):
         deep += left
         left = left & np.roll(left, 1, 0) & np.roll(left, -1, 0) & np.roll(left, 1, 1) & np.roll(left, -1, 1)
     deep = soft(deep, 2)
-    thick = 0.034 * (1 - np.exp(-deep / 2.2)) * (1 + 0.25 * lump(x * 2, z * 2, 12))
+    thick = 0.038 * (1 - np.exp(-np.maximum(deep - 0.6, 0) / 2.6)) * (1 + 0.35 * lump(x * 2, z * 2, 12)) + 0.0025 * fine / fine.std() * np.clip(deep / 3, 0, 1)
+    base = base - 0.004  # it has sunk in, and twigs stick out of it
     number, seen = np.zeros((nx, nz)), np.zeros((nx, nz), bool)
     wide = soft(soft(on.astype(float), 1), 1) > 0
     for i, k in zip(*np.nonzero(wide)):
@@ -495,7 +551,7 @@ def snow(needles, rng, step=1):
                 if 0 <= s < nx and 0 <= t < nz and wide[s, t] and not seen[s, t]:
                     seen[s, t] = True
                     todo.append((s, t))
-    y = np.where(on, base + thick, base - 0.010)
+    y = np.where(on, base + thick, base - 0.006)
     # The corners outside move to where the snow really ends, or its edge is a row of teeth.
     lean = np.stack(np.gradient(want))
     step_in = np.clip(-want / np.maximum((lean ** 2).sum(0), 1e-6), 0, None)[None] * lean
@@ -580,12 +636,12 @@ def main():
         rope(trim, car, z, np.random.default_rng(int(z * 100) + 90))
     dark = hull(car, 0.055, 18, 22, "dark", (0.0015, 0.004, 0.002))
     trim.add(*[np.concatenate(one) for one in (dark.at, dark.out, dark.uv, dark.swing, dark.paint)], dark.faces[0])
-    lying = snow(near, np.random.default_rng(11))
+    lying = snow(near, np.random.default_rng(11), dusted=(near,))
     far, far_trim = Heap(), Heap()
     twigs(far, car, np.random.default_rng(7), True)
     decorate(far_trim, car, np.random.default_rng(8), True)
     far_trim.add(*[np.concatenate(one) for one in (dark.at, dark.out, dark.uv, dark.swing, dark.paint)], dark.faces[0])
-    far_snow = snow(near, np.random.default_rng(11), 3)
+    far_snow = snow(near, np.random.default_rng(11), 3, (far,))
     parts = [near.made("fir_needles", paints["needles"]), trim.made("fir_trim", paints["trim"]), lying.made("fir_snow", paints["snow"])]
     parts += [far.made("fir_far_needles", paints["needles"]), far_trim.made("fir_far_trim", paints["trim"]), far_snow.made("fir_far_snow", paints["snow"])]
     parts.append(hull(car, 0.030, 9, 12, "shade", (0, 0, 0)).made("fir_shade", paints["shade"]))
@@ -601,4 +657,5 @@ def main():
     kit.stamp(out)
 
 
-main()
+if __name__ == "__main__":
+    main()

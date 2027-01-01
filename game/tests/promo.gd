@@ -523,6 +523,8 @@ func _look_on(t: float) -> void:
 	mine.power.tick(step, car.model.rpm, {"brakes": float(car.brakes > 0.1)}, 0.1)
 	mine.show_at(car.pose(game.sim.between()), 2.4 if car.brakes > 0.1 else 1.0, car.rolled, 0.0, car.model.steer)
 	game.spray.follow_traffic(game._others() + [[mine, car]], car.pose(1.0).origin)
+	if mine.load and outside:
+		game.spray.shed(mine.node.global_transform, -mine.node.global_basis.z * car.model.speed, mine.load)
 	var seen := cast[int(_cut.get("sees", 0))]
 	var from: Vector3
 	if _cut.from == "road": # it stands so many metres along the way, to the right and up

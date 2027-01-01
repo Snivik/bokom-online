@@ -51,6 +51,10 @@ blender -b --factory-startup -P tools/car/into_game.py -- <race.glb> game/car/mo
 
 The plate, the race on the sun strip («Долгая ночь») and all sponsors: Боком Автоспорт, garages «За углом», motor oil «Авось», tea «Термос на всех», towing «Дёрнем. Буксир 24», and НИИЧЁ, whose tyres it has anyway. On 2026-12-31 a web search found no oil, towing firm or race of these names. The registers of trademarks were not searched.
 
+## With fir branches
+
+Since 2027-01-01 there is a winter version with a load on its roof: [fir.md](fir.md).
+
 ## Left out or not decided
 
 - The latches of the boot and the chalk marks on the tyres are simple or missing. The seats are a little angular at the shoulders.

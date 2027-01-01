@@ -4,6 +4,12 @@ What changed for somebody who plays, newest first. The reasons are in `docs/deci
 
 Numbers go up like this: the last one for repairs and small things, the middle one for something new to play. Packages from before this list were called 0.3; counting starts again here.
 
+## Not given out yet
+
+### New
+- "Öre №9 с ёлкой": number 9 with a load of fir branches, glass balls, ribbons and snow on its roof. It trembles as you drive, and hard braking or a crash throws the snow off. They say it presses the car down. It does, a little, and the wind takes that back. Inside, a string of small lights lies on the dashboard.
+- Friends who still have 0.0.1 see number 9 without the branches.
+
 ## 0.0.1 (2027-01-01)
 
 The first version with a number of its own. "New" means since copies made before 2026-12-30.

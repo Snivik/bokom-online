@@ -26,15 +26,23 @@ void fragment() {
 		vec2 e = vec2(0.02, 0.0);
 		float h = texture(noise, spot).r;
 		vec3 lean = vec3(h - texture(noise, spot + e.xy).r, 0.0, h - texture(noise, spot + e.yx).r);
+		// Its edge is thin and has holes where needles come through.
+		ALPHA = clamp(COLOR.g * 2.6 + (texture(noise, local.xz * 9.0).r - 0.5) * 0.9 + 0.38, 0.0, 1.0);
+		ALPHA_SCISSOR_THRESHOLD = 0.5;
 		NORMAL = normalize(NORMAL + (VIEW_MATRIX * MODEL_MATRIX * vec4(lean * 2.2, 0.0)).xyz);
 		ALBEDO = vec3(0.70, 0.73, 0.79) * (0.88 + 0.24 * fine);
+		ALBEDO *= mix(0.62, 1.0, smoothstep(0.05, 0.75, COLOR.g)); // thin at its edge: the dark twigs show through
 		ROUGHNESS = 0.92;
 		SPECULAR = 0.25;
 	} else {
 		float shine = COLOR.a;
 		vec3 paint = COLOR.rgb;
 		float on_top = smoothstep(0.55, 0.9, normalize(local_normal).y + (fine - 0.5) * 0.7);
-		if (shine < 0.1) { // two strands, twisted
+		if (shine > 0.1 && shine < 0.2) { // the dark inside of the heap
+			ROUGHNESS = 1.0;
+			SPECULAR = 0.0;
+			on_top = 0.0;
+		} else if (shine < 0.1) { // two strands, twisted
 			float strand = sin(UV.y * 420.0 + UV.x * 12.566);
 			paint *= 0.72 + 0.28 * strand;
 			ROUGHNESS = 0.95;

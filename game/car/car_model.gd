@@ -21,6 +21,7 @@ const SUBSTEP_HZ := 480.0
 const GRAVITY := 9.81
 const AIR := 0.60 # newtons at 1 m/s, growing with the square
 const ROLLING := 170.0
+const PRESS := 0.0 # newtons at 1 m/s that the air presses the car down with, growing with the square
 
 # The engine of a VAZ that friends have tuned: strong low down, out of breath early, and short gears.
 const GEARS: Array[float] = [3.30, 2.12, 1.54, 1.22, 1.01]
@@ -43,7 +44,7 @@ const PULLING := 0.6 # seconds that takes: a hand and a cable, nothing hydraulic
 
 ## What one car may have otherwise than another.
 const OWN := {"MASS": MASS, "YAW_INERTIA": YAW_INERTIA, "FRONT_AXLE": FRONT_AXLE, "REAR_AXLE": REAR_AXLE, "WEIGHT_TRANSFER": WEIGHT_TRANSFER, "WHEEL_RADIUS": WHEEL_RADIUS,
-	"WHEEL_INERTIA": WHEEL_INERTIA, "AIR": AIR, "ROLLING": ROLLING, "GEARS": GEARS, "FINAL_DRIVE": FINAL_DRIVE, "TORQUE": TORQUE, "BITE": BITE, "LIMIT": LIMIT, "SHIFT_UP": SHIFT_UP, "SHIFTING": SHIFTING, "HOLDS": HOLDS}
+	"WHEEL_INERTIA": WHEEL_INERTIA, "AIR": AIR, "ROLLING": ROLLING, "PRESS": PRESS, "GEARS": GEARS, "FINAL_DRIVE": FINAL_DRIVE, "TORQUE": TORQUE, "BITE": BITE, "LIMIT": LIMIT, "SHIFT_UP": SHIFT_UP, "SHIFTING": SHIFTING, "HOLDS": HOLDS}
 
 const PEAK := 0.2 # slip at which a tyre holds best
 
@@ -59,6 +60,7 @@ var wheel_radius := WHEEL_RADIUS
 var wheel_inertia := WHEEL_INERTIA
 var air := AIR
 var rolling := ROLLING
+var press := PRESS
 var gears: Array[float] = GEARS
 var final_drive := FINAL_DRIVE
 var torque := TORQUE
@@ -201,8 +203,8 @@ func step(steering: float, gas: float, brakes: float, handbrake: bool, reverse: 
 		var steer_target := clampf(steering * lock + travel * (0.35 + 0.55 * drifting), -0.74, 0.74)
 		steer += clampf(steer_target - steer, -h * 5.2, h * 5.2)
 
-		var load_front := (mass * GRAVITY * rear_axle) / wheelbase - mass * ax * weight_transfer
-		var load_rear := (mass * GRAVITY * front_axle) / wheelbase + mass * ax * weight_transfer
+		var load_front := (mass * GRAVITY * rear_axle) / wheelbase - mass * ax * weight_transfer + press * vx * vx * 0.5
+		var load_rear := (mass * GRAVITY * front_axle) / wheelbase + mass * ax * weight_transfer + press * vx * vx * 0.5
 		var roll_speed := maxf(3.0, absf(vx))
 
 		# Front tyre: sideways force, a little less while braking.

@@ -31,7 +31,8 @@ const KINDS := {
 		"sprayed": {"bonnet": Color(0.012, 0.012, 0.013)}, "wheels": {1.0: Color(0.115, 0.050, 0.018)}, # what is painted from a can, and the steel of the wheels on one side
 		"drive": {"MASS": 985, "YAW_INERTIA": 1400}},
 	# The same with fir branches on its roof (docs/cars/2101/fir.md). `load` is what lies on top of the car that it is `like`; of its own it has nothing else.
-	"ore9fir": {"like": "ore9", "load": "fir"},
+	"ore9fir": {"like": "ore9", "load": "fir",
+		"drive": {"MASS": 1009, "YAW_INERTIA": 1420, "WEIGHT_TRANSFER": 0.235, "AIR": 0.67, "PRESS": 0.45}}, # 24 kg high up, more wind, and the downforce it is said to make. PRESS 0 switches that off
 	"uaz469": {"head": Vector3(0.610, 0.900, -1.74), "tail": Vector3(0.720, 0.830, 1.80), "paint": {}, "plates": []},
 }
 ## Those one can sit in, the usual one first: name and a line about it in the menu. Each has a Cabin.
@@ -62,6 +63,7 @@ const GLASS := ["glass", "glass_front", "glass_side", "glass_back"]
 ## and so do pictures, films and tests, unless somebody asks for these with --own: a picture is soon passed on.
 const OWN := "own_"
 const LOADS := ["needles", "trim", "snow"] # what a load is made of: each part is there for near, and as "far_…" for further away
+const GARLAND := ["load_garland", "load_garland_pools"] # and the lights on the dashboard that come with it: the string itself, and what it throws on things
 const LOAD_FAR := 26.0 # metres: from here on the simple one
 
 
@@ -81,6 +83,22 @@ var resting := false # parked, with no lamp on
 ## `which` if one can drive it, or else what everybody drove before there was a choice.
 static func driven(which: Variant) -> String:
 	return which if which is String and DRIVEN.has(which) else "2105"
+
+
+## What others are told about a car, and what they make of it. One with a load goes by the name of the car under it, and the load is
+## said beside that: a game or a server that is older than the load then shows the car without it, and not some other car.
+static func told(which: String) -> Dictionary:
+	return {"car": KINDS[which].like, "load": KINDS[which].load} if KINDS[which].has("load") else {"car": which}
+
+
+static func heard(said: Dictionary) -> String:
+	var car := driven(said.get("car"))
+	var carries: Variant = said.get("load")
+	if carries is String:
+		for which: String in DRIVEN:
+			if KINDS[which].get("load", "") == carries and KINDS[which].like == car:
+				return which
+	return car
 
 
 ## How it drives: what differs from CarModel's own numbers, under the same names.
@@ -241,6 +259,12 @@ func _take_load(noise: Texture2D) -> void:
 		else:
 			dressed[part] = [StandardMaterial3D.new()]
 	scene.free()
+	if ResourceLoader.exists(folder + "garland.gltf"): # lights on the dashboard belong to it
+		scene = (load(folder + "garland.gltf") as PackedScene).instantiate()
+		for node: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
+			parts["load_" + String(node.name)] = node.mesh
+			dressed["load_" + String(node.name)] = [_shader(String(node.name), {})]
+		scene.free()
 
 
 ## Puts only the load on a car that is there already. Returns what of it moves, for RoofLoad.
@@ -255,8 +279,7 @@ func put_load(parent: Node3D, seen_from := 0.0) -> Array[MeshInstance3D]:
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			node.visibility_range_begin = LOAD_FAR if far else 0.0
 			node.visibility_range_end = seen_from if far else LOAD_FAR
-			if not far:
-				moves.append(node)
+			moves.append(node)
 	return moves
 
 
@@ -307,6 +330,11 @@ func assemble(parent: Node3D, paint: Color, plate: float, with_inside := true, s
 		if part in INSIDE:
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			node.visibility_range_end = 45.0
+	if with_inside and parts.has("load_garland"):
+		for part: String in GARLAND:
+			var lights := put(part, parent)
+			lights.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			lights.visibility_range_end = 45.0
 	for name: String in ["wheel_fl", "wheel_fr", "wheel_bl", "wheel_br"]:
 		var hub := Node3D.new()
 		hub.position = places[name].origin

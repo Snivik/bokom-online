@@ -125,6 +125,9 @@ func _look(which: String, town: Town) -> void:
 	}
 	for name: String in cabin.standing:
 		on[name] = faces([things.get_node(name)])
+	if cabin.has_node("garland"): # it lies on the strap of the cup holder too
+		on["garland"] = faces([cabin.get_node("garland")])
+		clear("garland and strap of the cup holder", moved(on.garland, Vector3(0, LIFT, 0)), faces([things.holder.get_node("holder_strap")]))
 	var cup := faces([things.holder.get_node("holder")])
 	var free := {"phone": faces([cabin.get_node("phone"), cabin.get_node("phone_arm")]), "stereo": faces([cabin.get_node("stereo")])}
 	if cabin.tray_at:

@@ -17,26 +17,26 @@ void vertex() {
 }
 
 void fragment() {
-	vec4 seen = texture(picture, UV);
+	vec4 seen = texture(picture, UV, -1.2);
 	vec2 dots = UV * vec2(textureSize(picture, 0));
 	float lod = max(0.5 * log2(max(dot(dFdx(dots), dFdx(dots)), dot(dFdy(dots), dFdy(dots)))), 0.0);
 	vec3 way = texture(bumps, UV).rgb * 2.0 - 1.0;
 	float light = COLOR.r;
-	vec3 paint = seen.rgb * mix(vec3(0.80, 0.92, 1.05), vec3(1.25, 1.12, 0.78), COLOR.g);
-	float wide = texture(noise, local.xz * 1.7 + local.y).r;
-	float fine = texture(noise, local.xz * 9.0 + local.y * vec2(5.0, 7.0)).r;
-	// Powder that stayed on top of the needles.
+	vec3 paint = seen.rgb * mix(vec3(0.60, 0.72, 0.66), vec3(1.05, 0.90, 0.48), COLOR.g);
+	// Powder that stayed on top of the needles. Its pattern is laid along the twig: one from above would run down the steep ones in stripes.
+	float wide = texture(noise, UV * 2.3 + COLOR.g * 7.0).r;
+	float fine = texture(noise, UV * 13.0 + COLOR.g * 3.0).r;
 	float up = normalize(out_way).y;
-	float snow = smoothstep(0.76, 1.10, wide * 0.70 + fine * 0.55 + (way.z - 0.6) * 0.75 + 0.14 + up * 0.20 - 0.33) * COLOR.b * (0.35 + 0.65 * own_kept);
-	ALBEDO = mix(paint * 1.5, vec3(0.66, 0.70, 0.77), snow * 0.9) * (0.12 + 0.88 * light);
+	float snow = smoothstep(0.50, 0.78, wide * 0.45 + fine * 0.35 + (way.z - 0.6) * 0.5 + COLOR.b * 0.42 + up * 0.10 - 0.16) * smoothstep(0.02, 0.35, COLOR.b) * (0.35 + 0.65 * own_kept);
+	ALBEDO = mix(paint, vec3(0.66, 0.70, 0.77), snow * 0.9) * (0.06 + 0.94 * light * light);
 	// The sheet leans every needle its own way.
 	vec3 lean = TANGENT * way.x + BINORMAL * way.y;
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(out_way), 0.0)).xyz + lean * 0.9 * smoothstep(4.0, 0.0, lod));
 	ROUGHNESS = mix(0.58, 0.9, snow);
-	SPECULAR = mix(0.40, 0.25, snow) * light;
-	BACKLIGHT = paint * 0.5 * light;
+	SPECULAR = mix(0.30, 0.25, snow) * light;
+	BACKLIGHT = paint * 0.25 * light;
 	AO = light;
 	AO_LIGHT_AFFECT = 0.4;
-	ALPHA = seen.a * (1.0 + lod * 0.22);
-	ALPHA_SCISSOR_THRESHOLD = 0.45;
+	ALPHA = seen.a * (1.0 + lod * 0.06); // hardly more: closed up, a twig gets lobes like a leaf
+	ALPHA_SCISSOR_THRESHOLD = 0.52;
 }

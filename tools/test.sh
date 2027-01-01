@@ -17,7 +17,7 @@ run() { # name, then the command
 }
 pids=""
 run bokom node --test reference/bokom/car-model.test.mjs & pids="$pids $!"
-for car in 2105 ore ore9; do
+for car in 2105 ore ore9 ore9fir; do
 	run "model-$car" "$GODOT" --headless --path game -s res://tests/car_model_test.gd -- "$car" & pids="$pids $!"
 	run "apart-$car" "$GODOT" --headless --path game -s res://tests/apart_test.gd -- "$car" & pids="$pids $!"
 done
@@ -37,7 +37,7 @@ run music-text "$GODOT" --headless --path game -s res://tests/music_test.gd -- t
 	run controls "$GODOT" --headless --fixed-fps 60 --path game -s res://tests/controls_test.gd; one=$?
 	run controls-ore "$GODOT" --headless --fixed-fps 60 --path game -s res://tests/controls_test.gd -- --car=ore && exit "$one"
 ) & pids="$pids $!"
-for car in ore ore9; do
+for car in ore ore9 ore9fir; do
 	run "cabin-$car" "$GODOT" --headless --fixed-fps 60 --path game -s res://tests/cabin_test.gd -- "$car" & pids="$pids $!"
 done
 for part in roads slides keen crashes rivals; do
@@ -77,7 +77,7 @@ done
 for part in race rally drift menu; do
 	run "$part" "$GODOT" --headless --path game -s res://tests/events_test.gd -- "$part" & pids="$pids $!"
 done
-for car in 2105 ore ore9; do
+for car in 2105 ore ore9 ore9fir; do
 	for how in good average; do
 		run "chases-$car-$how" "$GODOT" --headless --path game -s res://tests/racers_test.gd -- chases "$car" "$how" & pids="$pids $!"
 	done
