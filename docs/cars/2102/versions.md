@@ -26,4 +26,10 @@ The owner: «можно сделать вариант с колхозными д
 - It is the ordinary estate with another `lamps_rear`, 0.4 MB. `load` in `CarKit.KINDS` brings it, so a game from before shows the ordinary estate.
 
 ## How they drive
-Racers on the roadside, 15 chases each (`racers_test.gd`): number 2 wins 7 with a good driver and 5 with an average one, the fir 7 and 4. With so few chases one or two either way mean nothing.
+Racers on the roadside, 15 chases each (`racers_test.gd`): number 2 wins 7 with a good driver and 5 with an average one, the fir 7 and 4. With so few chases one or two either way mean nothing. The one with diodes drives exactly as the ordinary estate.
+
+## For whoever merges this
+- This branch grew out of the fir branch, and `main` has become 0.1.0 meanwhile (network protocol 5, here still 4: take `main`'s). Both have the fir of number 9, so git sees it as added twice. Code to look at by hand: `car_kit.gd`, `car_look.gd`, `night_drive.gd`, `cabin_ore.gd`, `racers_test.gd`, `cabin_test.gd`, `net_test.gd`, `drive_test.gd`, `test.sh`.
+- `game/car/models/fir/load.*` differs between the two: take the one from here, which was built on the car with the new front.
+- The server and all packages need renewing. A game from before shows `tvaa` and `tvaa2` as the 2105, and those with a `load` as the 2105 too, since it does not know the car under it.
+- Run the whole `tools/test.sh` after it: bots that fight and the new cars have never met.
