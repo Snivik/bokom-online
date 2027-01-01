@@ -24,6 +24,7 @@ const COLOURS := [Color(0.60, 0.60, 0.58), Color(0.60, 0.60, 0.58), Color(0.008,
 const WEATHER := ["paint", "black", "plastic", "rubber", "alloy", "alloy_dark", "steel", "red", "sign", "plate", "board", "chrome"] # what gets dirty and snowed on
 const STANDS := 34.0 # metres from which a parked car is the far one
 const DRIVES := 52.0 # and one that drives
+const CLOSE := 16.0 # metres of the groups in which parked cars show their fine model: every car of a group passes through the graphics card, also those that the shader then hides
 const PEOPLE := 40.0 # up to here one sees who is inside
 
 static var _models := {} # kind -> {"about": ..., "parts": name -> Mesh, "places": name -> Vector3}
@@ -131,28 +132,33 @@ func finish() -> void:
 				if one[2].r > 0.6:
 					heaps.get_or_add(kind, []).append(one[0])
 			var home := town.home((list[0][0] as Transform3D).origin)
-			# Every car picks its own mesh in the shader, so the groups can stay large.
+			# Every car picks its own mesh in the shader, so a group holds all colours and rims.
+			var close := {}
+			for one: Array in list:
+				(close.get_or_add(Vector2i((Vector2(one[0].origin.x, one[0].origin.z) / CLOSE).floor()), []) as Array).append(one)
 			for part: Array in [["stand", "stand", Vector2(0.0, STANDS)], ["stand_glass", "glass", Vector2(0.0, STANDS)], ["far", "far", Vector2(STANDS, 9999.0)], ["far", "shade", Vector2(0.0, 9999.0)]]:
-				var many := MultiMesh.new()
-				many.transform_format = MultiMesh.TRANSFORM_3D
-				many.use_colors = true
-				many.use_custom_data = true
-				many.mesh = parts[part[0]]
-				many.instance_count = list.size()
-				for i in list.size():
-					many.set_instance_transform(i, list[i][0])
-					many.set_instance_color(i, list[i][1])
-					many.set_instance_custom_data(i, list[i][2])
-				var node := MultiMeshInstance3D.new()
-				node.multimesh = many
-				node.material_override = _skin(part[1])
-				node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if part[1] == "shade" else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				if part[1] != "shade":
-					node.set_instance_shader_parameter("own_range", part[2])
-				node.visibility_range_end = FAR if part[1] == "far" else STANDS + Town.CELL * 0.75
-				if part[1] != "far": # its cars swap one by one, so the group as a whole must not fade
-					node.visibility_range_end_margin = 0.01
-				home.add_child(node)
+				var fine: bool = part[2].y == STANDS
+				for group: Array in close.values() if fine else [list]:
+					var many := MultiMesh.new()
+					many.transform_format = MultiMesh.TRANSFORM_3D
+					many.use_colors = true
+					many.use_custom_data = true
+					many.mesh = parts[part[0]]
+					many.instance_count = group.size()
+					for i in group.size():
+						many.set_instance_transform(i, group[i][0])
+						many.set_instance_color(i, group[i][1])
+						many.set_instance_custom_data(i, group[i][2])
+					var node := MultiMeshInstance3D.new()
+					node.multimesh = many
+					node.material_override = _skin(part[1])
+					node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if part[1] == "shade" else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					if part[1] != "shade":
+						node.set_instance_shader_parameter("own_range", part[2])
+					node.visibility_range_end = FAR if part[1] == "far" else STANDS + (CLOSE if fine else Town.CELL) * 0.75
+					if part[1] != "far": # its cars swap one by one, so the group as a whole must not fade
+						node.visibility_range_end_margin = 0.01
+					home.add_child(node)
 	for kind: String in heaps:
 		town.scatter(Shape.heap_round(facts(kind)), town.shader("snowy", {"noise": town.noise, "base": Color(0.62, 0.65, 0.70), "cover": 1.0}), heaps[kind], false, 90.0)
 	_waiting.clear()
