@@ -47,7 +47,8 @@ On 2026-12-27 a rare crash was mended: the game could vanish while a map loaded 
 - [x] Highways out of every map that lead up to it
 - [x] More traffic, also during races
 - [x] Chases in which one has to shake the other off after passing
-- [ ] The rented server and packages for friends: they need the new version together (protocol 4), and wait for the owner's yes
+- [x] Bots that race like people and cope with traffic, and 40% more cars on highways (asked for on 2027-01-01, `memory/race-bots.md`, [decision 0006](decisions/0006-bots-fight.md)): measured on all ten routes with scripted drivers; the owner has not driven it yet
+- [ ] The rented server and packages for friends: they need the new version together (protocol 5), and wait for the owner's yes
 - [ ] Tried by people, over the internet, on a Mac and on a Steam Deck
 
 **Next:** the new server and packages for everybody, once the owner says so. They have said nothing about the chases or the traffic in particular. After that the family races (wished for on 2026-12-25).

@@ -46,6 +46,8 @@ var backing := 0.0
 var lost_for := 0.0 # seconds without getting any further
 var done := false # has finished: rolls on and stops
 
+var nimble := 2.6 # metres per second that it moves sideways between ploughs
+
 var _wait := 0.0
 var _furthest := -INF
 var _tries := 0 # to get free by backing up
@@ -117,7 +119,7 @@ func think(dt: float, others: Array[FreeCar]) -> void:
 	var clear := _look_out(others)
 	var want := clear.x
 	var behind := clear.y
-	aside = move_toward(aside, want, since * (4.0 if want != 0.0 else 1.5))
+	aside = move_toward(aside, want, since * _sideways(want))
 	var goal := _goal(5.5 + speed * 0.52) - car.at()
 	var sliding := absf(car.model.drift_angle) > 0.14
 	var angle := car.forward().angle_to(goal)
@@ -163,6 +165,11 @@ func think(dt: float, others: Array[FreeCar]) -> void:
 		stuck = 0.0
 		backing = 1.5 + _tries
 		_tries = mini(_tries + 1, 3)
+
+
+## How fast it moves over to where it wants to be, in metres per second.
+func _sideways(want: float) -> float:
+	return 4.0 if want != 0.0 else 1.5
 
 
 ## How fast the road and its own courage let it go.
@@ -268,7 +275,7 @@ func _is_level(_there: Vector2, high: float) -> bool:
 ## Is there a snow plough ahead that will have to be passed?
 func _is_behind_ploughs() -> bool:
 	return traffic.near(car.at(), 90.0).any(func(other: Traffic.Car) -> bool:
-		if other.blade == 0.0 or not _is_level(other.where, other.high):
+		if other.blade == 0.0 or not _is_level(other.where, other.high) or other.forward().dot(car.forward()) < 0.0: # those that come towards it are traffic like any other
 			return false
 		var ahead := (other.where - car.at()).dot(car.forward())
 		return ahead > -9.0 and ahead < 75.0)
@@ -279,7 +286,6 @@ func _is_behind_ploughs() -> bool:
 func _slip(others: Array[FreeCar]) -> Vector2:
 	const LONG := 0.8 # metres of air ahead and behind
 	const WIDE := 0.25 # and to the side
-	const ACROSS := 2.6 # metres per second it moves sideways
 	var track := line.line
 	var mine := track.locate(car.at(), u, 20.0).y
 	var blocks := [] # each: metres on, metres off the line, its speed, how near it may be along and across
@@ -297,7 +303,7 @@ func _slip(others: Array[FreeCar]) -> Vector2:
 	var longest := -1.0
 	for i in range(-14, 15):
 		var x := i * 0.75
-		if plan_room(u + 8.0, x) < 1.0 or plan_room(u + 25.0, x) < 1.0:
+		if plan_room(u + 8.0, x) < 1.0 or plan_room(u + 25.0, x) < 1.0 or plan_room(u + 12.0 + car.model.speed * 1.4, x) < 1.0:
 			continue
 		var clear := 5.0 # seconds until it would hit something on the way there
 		var pace := here
@@ -306,12 +312,12 @@ func _slip(others: Array[FreeCar]) -> Vector2:
 			if block[0] < -block[3]:
 				continue
 			if gap <= 0.0: # beside it, or right behind: do not come any nearer
-				if absf(x - block[1]) < block[4] and absf(x - block[1]) <= absf(mine - block[1]):
+				if absf(x - block[1]) < block[4] and absf(x - block[1]) <= absf(mine - block[1]) or (x - block[1]) * (mine - block[1]) < 0.0: # nor to the other side, through it
 					clear = 0.0
 				continue
 			var closing := maxf(car.model.speed - block[2], 0.5)
-			var a := move_toward(mine, x, gap / closing * ACROSS)
-			var b := move_toward(mine, x, (block[0] + block[3]) / closing * ACROSS)
+			var a := move_toward(mine, x, gap / closing * nimble)
+			var b := move_toward(mine, x, (block[0] + block[3]) / closing * nimble)
 			if maxf(a, b) > block[1] - block[4] and minf(a, b) < block[1] + block[4] and gap / closing < clear:
 				clear = gap / closing
 				pace = minf(here, _close_up(block))

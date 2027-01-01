@@ -66,7 +66,7 @@ func _race(game: Node3D) -> void:
 		races += 1
 	check(best_place <= 4, "a good driver can fight from 6th up to place %d (race %d of at most 3)" % [best_place, races])
 	game.to_main_menu()
-	check(game.sim.cars.size() == 1 and game.looks.is_empty() and game.traffic.awake == game.plan.map.busy(), "leaving the race clears it away")
+	check(game.sim.cars.size() == 1 and game.looks.is_empty() and game.traffic.awake == game.plan.map.busy() + game.plan.map.busy_highways(), "leaving the race clears it away")
 
 
 func _rally(game: Node3D) -> void:

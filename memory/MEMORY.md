@@ -20,3 +20,4 @@ One line per memory. Details are in the linked file.
 - [Godot threads](godot-threads.md): some maths on a thread can crash the engine: type everything there, and never divide whole numbers
 - [Godot memory](godot-memory.md): objects that hold each other never leave, and a stored function counts as holding; it cost 140 MB for each change of map
 - [Free roam](free-roam.md): one world of all maps, a world map as in GTA, and races gathered at the roadside; built in the night to 2027-01-01, "Works amazing"; they want driving harder, not easier
+- [Race bots](race-bots.md): the player in an eternal fight, bots that are better the further behind they are, and recover like people; the owner's words of 2027-01-01

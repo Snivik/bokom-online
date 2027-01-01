@@ -4,6 +4,20 @@ What changed for somebody who plays, newest first. The reasons are in `docs/deci
 
 Numbers go up like this: the last one for repairs and small things, the middle one for something new to play. Packages from before this list were called 0.3; counting starts again here.
 
+## 0.1.0 (not given out yet)
+
+### New: races that stay a fight
+- Computer drivers keep up with you, whoever you are. Far behind they drive better, far ahead they take it easy and make mistakes. Close to you each is simply itself, and a better driver still wins more often.
+- They get through the traffic: they look for a gap, flash at whoever holds them up, and pass snow ploughs one after the other instead of into their backs.
+- Stuck in the snow or against a car, they back off, go round it and drive on.
+- Four sorts of drivers, each with habits of their own: bold, clean, careful and wild.
+- After the finish they drive home instead of standing at the line.
+- More cars on highways and big avenues, 40% more. Yards and small streets are as they were.
+- Flash or honk at a car ahead on a wide road and it may move to the right for you.
+
+### Known
+- It does not get along with 0.0.1: everybody, and the server, needs the same version.
+
 ## 0.0.1 (2027-01-01)
 
 The first version with a number of its own. "New" means since copies made before 2026-12-30.

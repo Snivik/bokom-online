@@ -91,6 +91,8 @@ ssh root@45.151.74.128 journalctl -u bokom-game -n 40 --no-pager -o cat
 
 **With all maps, gatherings and more traffic (2027-01-01, protocol 4, on the Linux computer, i5-13600KF):** 16 pretend players on one map take 7% (estate), 12% (1905) and 11% (Rublyovka) of one core. Three maps in one program took 947 MB. Not measured in Frankfurt yet, where the version before still runs.
 
+**With more cars on highways (2027-01-01, protocol 5, same computer):** old and new server side by side, each with 16 pretend players on one map, six servers at once. The old one took 27% (estate), 31% (1905) and 38% (Rublyovka) of a core, the new one 32%, 36% and 41%, so a tenth to a fifth more. (Alone on the machine the old one needed 7 to 12%; only the difference counts here.) Each player gets 3 to 8% more data. A race costs as much as before: with four cars 6 to 8% of a core together with the streets around one player, with eight cars 10%. Old and new do not get along, because both sides must have the same number of cars.
+
 **Changing the map, until protocol 3:** the old one leaves the memory (it did not before 2026-12-30: 180 to 310 MB stayed each time). The server in Frankfurt needs at most 800 MB of its 4 GB with Rublyovka, but 17 s to load it, where the owner's Mac needs 2 s. Meanwhile it answers nobody, so the games call for up to a minute (`Online.LOADING`).
 
 ## Not there yet

@@ -7,6 +7,7 @@ extends RefCounted
 const PLACES := ["res://maps", "user://maps"]
 const DEFAULT := "estate"
 const FORMAT := 1
+const MORE := 0.4 # of the usual traffic comes on top on big roads
 
 var id: String
 var folder: String
@@ -91,6 +92,16 @@ func view() -> float:
 ## How many cars of the traffic one has around. The owner wants it full: dodging them is what makes it hard.
 func busy() -> int:
 	return data.get("busy", maxi(9, data.get("traffic", []).size()))
+
+
+## And how many more where one drives on a big road: there one has to weave.
+func busy_highways() -> int:
+	return data.get("busy_highways", roundi(busy() * MORE))
+
+
+## Two lanes or more in a direction, or one of those the map calls so.
+func is_highway(road: TownPlan.Road) -> bool:
+	return road.kind.lanes.size() > (2 if road.kind.one_way else 1) or road.name in data.get("highways", [])
 
 
 static func read(path: String) -> Dictionary:

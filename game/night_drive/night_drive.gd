@@ -261,7 +261,7 @@ func _build() -> void:
 	_lights()
 	await breathe.call(0.9)
 	add_child(traffic)
-	traffic.setup(plan, plan.map.busy(), GameMap.spot(plan.map.data.start.at))
+	traffic.setup(plan, plan.map.busy(), GameMap.spot(plan.map.data.start.at), 5, 1, false, plan.map.busy_highways())
 	traffic.build(town, _beam_pattern())
 	await breathe.call(0.93)
 	add_child(spray)

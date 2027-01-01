@@ -189,7 +189,7 @@ func finished(race: Race, one: Race.Entry) -> void:
 			_room.sim.racers.busy(one.player.person, false)
 		one.player.raced = race
 	if one.rival:
-		one.rival.pace = 0.55 # home, without hurry
+		one.rival.go_home(_room.sim.racers.roads)
 	var now := race.starts + (one.took if one.took < INF else 0.0)
 	_tell_table(race, maxf(now, _room.time))
 
@@ -219,7 +219,8 @@ func _end(race: Race, now: float) -> void:
 			one.player.raced = race
 			one.out = true
 		if one.rival:
-			one.rival.pace = 0.55
+			if not one.rival.home:
+				one.rival.go_home(_room.sim.racers.roads)
 			_leaving.append([one, now])
 	_tell_table(race, now)
 	races.erase(race)

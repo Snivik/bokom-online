@@ -53,7 +53,7 @@ func _init(on: TownPlan, by: Link, most: int, dice: int) -> void:
 	chart = Wire.chart_of(plan.map)
 	traffic = Traffic.new()
 	add_child(traffic)
-	traffic.setup(plan, plan.map.busy(), Vector2(1e6, 1e6), dice, mini(most, GROUPS), true)
+	traffic.setup(plan, plan.map.busy(), Vector2(1e6, 1e6), dice, mini(most, GROUPS), true, plan.map.busy_highways())
 	traffic.clear()
 	_yaws.resize(traffic.cars.size())
 	sim = Sim.new(plan, traffic)
