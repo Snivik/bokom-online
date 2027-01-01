@@ -59,7 +59,7 @@ class Car:
         belly = meet(meet(belly, over, r=p.get("shoulder", 0.055)), under, r=0.03)
         base, lean, bow = curve(*p["cabin"]), p["lean"], p.get("bow", 0.10)
         foot = p["foot"]
-        self.pane = face_of("x", lambda y, z: base(y) - lean * (z - foot) - bow * np.clip(z - foot, 0, 9) ** 2)
+        self.pane = face_of("x", lambda y, z: base(y) - lean * (z - foot) - bow * np.clip(z - foot, 0, 9) ** 2 - p.get("tucks", 7.0) * np.clip(foot - z, 0, 9) ** 2)  # below its foot it draws in, so that it ends inside the belly
         roof, rc = curve(*p["roof"]), p.get("roof_crown", 0.05)
         self.roof = face_of("z", lambda x, y: roof(y) - rc * x ** 2 - 0.05 * x ** 4)
         ws, rs = curve(*p["screen"]), curve(*p["rear_screen"])
@@ -69,7 +69,7 @@ class Car:
         cabin = meet(meet(self.pane, self.screen, r=0.045), self.rear, r=p.get("rear_r", 0.06))
         cabin = meet(cabin, self.roof, r=p.get("roof_r", 0.085))
         above = cabin
-        cabin = lambda q: np.maximum(above(q), foot - p.get("sinks", 0.10) - q[..., 2])  # below the window line there is only the belly
+        cabin = lambda q: np.maximum(above(q), foot - 0.10 - 0.30 * st.step((np.abs(q[..., 0]) - 0.60) / 0.12) - q[..., 2])  # its floor: deep inside at the doors, as a cut within reach of the fillet is a ragged line there
         self.skin = fillet(belly, cabin, r=p.get("join", 0.022))
         self.belly, self.cabin = belly, cabin
 
@@ -153,7 +153,7 @@ class Car:
             at = lift(self.skin, self.wrap, np.stack([us, z], 1))
             below = self.belly(at) < self.cabin(at)
             low, high = np.where(below, z, low), np.where(below, high, z)
-        return [np.stack([us, z + by], 1) for by in (-0.024, -0.008, 0.008, 0.024)]
+        return [np.stack([us, z + by], 1) for by in (-0.045, -0.015, 0.015, 0.045)]
 
     def soft(self, points, r):
         """Rounded corners, but not in the middle of the car, where the other half goes on."""

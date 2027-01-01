@@ -501,7 +501,7 @@ def block(bag, size, at, stuff, r=0.02, turn=None, swell=None, glass=False, fine
     h = np.asarray(size, float) / 2
     r = min(r, h.min() * 0.98)
     turn = np.eye(3) if turn is None else np.asarray(turn, float)
-    fine = fine and (EASE[0] == 1 or stuff in ("paint", "black"))
+    fine = fine and (EASE[0] == 1 or stuff in ("paint", "black", "cloth"))
     for axis in range(3):
         b, c = (axis + 1) % 3, (axis + 2) % 3
         for side in (-1, 1):

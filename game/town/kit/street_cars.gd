@@ -49,6 +49,7 @@ static func model(kind: String) -> Dictionary:
 			if about[key] is Array and about[key].size() == 3:
 				about[key] = Vector3(about[key][0], about[key][1], about[key][2])
 		about.merge(STREET[kind], true)
+		about.ours = true # its tail lamps are deep and bright by themselves: see CarLook._light_tail
 		var parts := {}
 		var places := {}
 		var scene: Node = (load(folder + "/car.gltf") as PackedScene).instantiate()
@@ -77,6 +78,7 @@ func parked(kind: String, place: Transform3D, options := {}) -> void:
 ## about x to roll and the front ones about y to steer. The lamps follow `own_lamps` of "body" and "far", see KitVehicles.show_lamps.
 func moving(kind: String, options := {}) -> Node3D:
 	var state := _state(kind, options, 1)
+	state[1].r *= 0.5 # the wind takes most of it, and a thick dust makes blotches on black glass
 	var made := model(kind)
 	var node := Node3D.new()
 	node.name = kind
