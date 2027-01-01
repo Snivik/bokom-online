@@ -56,7 +56,7 @@ func _init(which := "ore") -> void:
 
 
 func build(shared_noise: NoiseTexture2D, plates: Texture2D) -> void:
-	var scene: Node = (load("res://car/models/%s/inside.gltf" % kind) as PackedScene).instantiate()
+	var scene: Node = (load("res://car/models/%s/inside.gltf" % CarKit.model(kind)) as PackedScene).instantiate()
 	for node: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
 		if String(node.name) in WHOLE:
 			meshes[String(node.name)] = node.mesh
