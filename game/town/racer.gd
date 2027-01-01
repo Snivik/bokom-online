@@ -217,6 +217,8 @@ func leave() -> void:
 
 ## Knows the way as well as this other one does.
 func see_with(other: Racer) -> void:
+	_maker = null # whatever it was planning began on another line
+	_starts_with = []
 	line = other.line
 	way = other.way
 	starts = other.starts

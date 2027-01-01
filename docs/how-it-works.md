@@ -116,7 +116,7 @@ A few locals race through every map in free roam. Honk near one and they take it
 - On the highways of the invented town traffic only comes in (`Edge.flows`): a car that drove out would have to vanish where one can see it. On real maps the big roads turn round in a loop beyond the exit.
 - **What the extra cars cost the picture** (RTX 3060 Ti, 1080p, v-sync off, `--bench=3`, the version before and this one by turns on a quiet computer, 2027-01-01, the Öre): over the estate 73 to 105 pictures a second on average (80 to 105 before) and on Rublyovka 66 to 91 (67 to 91 before). The cats map does not reach 60 everywhere, with or without them: 54 to 65 now, 54 to 65 with the same code and no extra cars; the avenue and the interchange lose 1 to 4, the rest is within what two runs differ. Not measured on a Steam Deck or a Mac.
 - The limit there is the processor: one core is full while the graphics card is at 65 to 70 %. So what is far away does less. Further than 90 m (`CLOSE`) a car's wheels stand still and it looks for no puddles; lamps are told to the engine only when they change; a plume of snow is put away when its car is more than 100 m off. One tick of the traffic takes 0.34 ms with 54 cars, as much as with 41 before. Whoever wants more there should begin with `Traffic.move` (0.22 ms).
-- **A second look, for 0.1.1** (the same evening, the 1905 map, 0.1.0 and 0.1.1 by turns): 1 to 3 pictures a second more at all seven places, 55 to 66 now. Of the 18 ms of a picture the scripts take 3.3, and all traffic together 4, most of it drawing. So further than `CLOSE` a car loses its wheels and the volume that keeps the fog off its lamps (no fog is worked out beyond 90 m). To move distant cars half as often, twice as far, was tried and taken out: it saved 0.2 ms, and some came and went in plain sight. Headlamp shadows that begin nearer gained nothing. Other programs on the same computer spoil these numbers by 20 and more: compare only runs by turns, and throw away those that were disturbed.
+- **A second look, for 0.1.1** (the same evening, the 1905 map, 0.1.0 and 0.1.1 by turns): 1 to 2 pictures a second more at six of the seven places and the same on the avenue, 54 to 64 now. Of the 18 ms of a picture the scripts take 3.3, and all traffic together 4, most of it drawing. So further than `CLOSE` a car loses its wheels and the volume that keeps the fog off its lamps (no fog is worked out beyond 90 m). To move distant cars half as often, twice as far, was tried and taken out: it saved 0.2 ms, and some came and went in plain sight. Headlamp shadows that begin nearer gained nothing. Other programs on the same computer spoil these numbers by 20 and more: compare only runs by turns, and throw away those that were disturbed.
 - **More on highways** (`setup(…, more)`, asked for on 2027-01-01): each player has 40% more cars around as long as they are near a road with two lanes or more each way, or one that the map names in `highways`. They only come onto such roads and leave when the player turns off, so small streets and yards are as they were. Game and server must agree on the number.
 - Many cars make queues, and a queue that never dissolves is the first thing to look for after a change. `tests/traffic_test.gd` counts who stands and for how long.
 
@@ -152,17 +152,17 @@ The second round, the same evening (0.1.0 against 0.1.1, the same 80 races; 0.1.
 
 | | before 0.1.0 | 0.1.0 | 0.1.1 |
 |---|---|---|---|
-| somebody near | 36% | 65%, again 66% | 64% |
-| seconds from getting stuck to driving on, average and slowest tenth | 11 and 24 | 10 and 20, again 10 and 23 | 8 and 15 |
-| stops that take longer than 20 s | | 74 | 30 |
-| seconds that a bot stands in a race | 6 | 11 | 7 |
-| knocks near ploughs | 11 | 18, again 12 | 12 |
-| bots that finish, of 240 | 227 | 221, again 218 | 221 |
+| somebody near | 36% | 65%, again 66% | 66% |
+| seconds from getting stuck to driving on, average and slowest tenth | 11 and 24 | 10 and 20, again 10 and 23 | 7 and 14 |
+| stops that take longer than 20 s | | 74 | 27 |
+| seconds that a bot stands in a race | 6 | 11 | 6 |
+| knocks near ploughs | 11 | 18, again 12 | 7 |
+| bots that finish, of 240 | 227 | 221, again 218 | 225 |
 | moved by the server, in sight | 301, 185 | 29, 0; again 48, 0 | 18, 0 |
 
-- **Who does not finish is not stuck.** The race is over once the last person is in or has given up. Of the 19 in the last run 13 were still driving 360 to 960 m behind a fast person, and 6 were in two races that the scripted person gave up after standing for 75 s.
+- **Who does not finish is not stuck.** The race is over once the last person is in or has given up. Of the 15 in the last run 6 were still driving 380 to 540 m behind a fast person, and 9 were in three races that the scripted person gave up after standing for 75 s. Three runs of nearly the same code gave 221, 232 and 225.
 - **The engine could catch itself** (`CarModel._drive`, `SPINS`): on full gas at walking pace in first gear the clutch let go and bit again in every step, and the car stayed at 12 km/h. A quarter of all slow rolling starts did that, for players as well, and a bot could crawl through a whole race. `car_model_test.gd` tries them all.
-- **Ploughs scatter**: 8 to 23 knocks in runs of nearly the same code. What is certain is that nobody slips past a plough that is turning any more (`TURNS` in `_slip`): 0 knocks with those in 48 races on the three routes with most ploughs, 6 before.
+- **Ploughs scatter**: 7 to 23 knocks in runs of nearly the same code. What is certain is that nobody slips past a plough that is turning any more (`TURNS` in `_slip`): 0 knocks with those in 48 races on the three routes with most ploughs, 6 before.
 
 **To tune:** `tools/field.py` runs the races of all gatherings with a scripted person (weak, average, good, ace) and prints how close it was, who won, how long bots stood and for what. A change is only better if that says so: one race proves nothing, and single numbers jump by a third between two runs. To change things while it runs, give it a copy: `GAME=/some/copy/of/game tools/field.py`. `tests/field_test.gd -- cats ring good tell` tells the story of one race, and `tests/race_bots_test.gd` holds the rules. `tools/film.sh name race/podushkino/25/20` films such a race from the seat (`MAP=rublevka`). The person in these tests has eyes of its own (`person_eyes.gd`, those of a racer of 2027-01-01), so it does not get better along with the bots.
 

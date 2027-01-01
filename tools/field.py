@@ -91,6 +91,8 @@ def main():
     for map_ in sorted(os.listdir(os.path.join(GAME, "maps"))):
         path = os.path.join(GAME, "maps", map_, "meets.json")
         for one in json.load(open(path))["meets"] if os.path.exists(path) else []:
+            if one.get("kind"): # a rally, a contest or an errand: nobody races there
+                continue
             if not a.only or any(w in (map_, f"{map_}/{one['id']}") for w in a.only.split(",")):
                 jobs += [(map_, one["id"], how, d, a.more) for how in a.how.split(",") for d in a.dice.split(",")]
     jobs.sort(key=lambda j: j[:2] != ("rublevka", "ring")) # the longest first

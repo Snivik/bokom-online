@@ -704,7 +704,7 @@ func _room(car: Car, there: Vector2, moving: Vector2, long: float, along: Vector
 		return INF
 	var found := INF
 	for part: float in ([0.0] if far > 30.0 else [-0.8, 0.0, 0.8]): # up close its corners count too
-		var p := there + along * long * part - car.right() * clampf(car.d, 0.0, 1.9) # it may be keeping to the edge of the road
+		var p := there + along * long * part - car.right() * clampf(car.d, 0.0, car.aside) # it may be keeping to the edge of the road
 		var to := p.distance_to(car.where)
 		var on_way := car.ahead_at(to)
 		if on_way.distance_to(p) > 1.95:
