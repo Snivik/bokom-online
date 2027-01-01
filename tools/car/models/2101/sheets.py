@@ -52,26 +52,6 @@ def met(a, b, see):
     return np.concatenate([a[:i + 1], [at]]), np.concatenate([[at], b[k + 1:]])
 
 
-def unlooped(line, see, far=30):
-    """An open line without the small loops and hooks that come of moving it aside round a tight corner."""
-    k = 0
-    while k < len(line) - 3:
-        for i in range(min(len(line) - 2, k + far), k + 1, -1):
-            a, b = met(line[k: k + 2], line[i: i + 2], see)
-            if len(a) == 2 and not np.array_equal(a[-1], line[k + 1]):
-                line = np.concatenate([line[: k + 1], a[-1:], line[i + 1:]])
-                break
-        k += 1
-    p = see(line)
-    while True:  # and no point from which it turns back
-        ways = np.diff(p, axis=0)
-        ways /= np.maximum(np.linalg.norm(ways, axis=1), 1e-12)[:, None]
-        back = np.flatnonzero((ways[1:] * ways[:-1]).sum(1) < -0.3) + 1
-        if not len(back):
-            return line
-        line, p = np.delete(line, back, 0), np.delete(p, back, 0)
-
-
 def turned(a, b, r):
     """Two lines that meet in a corner, the corner rounded off from `r` before it to `r` behind it."""
     back = lambda line: np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))])
@@ -151,7 +131,6 @@ class Sheets:
         self.weld_nose = on([line["arch_front"][-1], (0.60, 1.66, 0.50), *behind_ring, (0.512, 1.71, 0.77), (0.511, 1.71, 0.80)], AHEAD)
         self.weld_foot = on([base[0], self.hole[np.argmax(self.hole[:, 0])]], (0.6, 0.6, 0.5))
         self.weld_head = self.pillar_head()
-        self.seam_ridge = self.ridge_seam()
         self.welds_rear()
         self.folds = metal.rows()
 
@@ -165,31 +144,6 @@ class Sheets:
         up, out = self.seam_tail[np.abs(self.seam_tail[:, 2] - 0.745).argmin()], line["wing_edge"][0, 2]
         self.seam_fin = on([(0.645, -1.70, out), (0.666, -1.71, out), (0.674, -1.73, out), (0.674, -2.14, out), (0.674, -2.14, up[2]), up], (0, -1, 1), 0.005)
         self.seam_deck = on(np.concatenate([self.hole_rear[np.argmax(self.hole_rear[:, 0])][None], line["seam_deck"][1:]]), UP)
-
-    def ridge_seam(self):
-        """No press gets under the inner side of the front fin, so the wing is two sheets, as at the rear. They meet across the
-        strip where the fin begins, along its ridge, and down the front edge of its inner side to the bonnet."""
-        car, skin = self.metal.car, self.skin
-        n = car.n["fin"]
-        gap = self.metal.lines["bonnet_side"]
-        ys = np.linspace(n["from"] + 0.10, n["tip"][0] + 0.06, 120)
-        top = car.ridge(ys)
-        top = top[self.metal.fin_fore(top) < -5 * MM]  # up to the tip
-        top = f.onto(skin, top - [0, 0, 1 * MM], UP)
-        z = np.linspace(top[-1, 2] - 9 * MM, 0.783, 44)
-        down = np.c_[0 * z + 0.70, 0 * z + 1.65, z]
-        for _ in range(8):  # where the front of the fin turns into its inner side, a little on the front's side of it
-            down = f.onto(self.metal.fin_fore, down, AHEAD)
-            down[:, 0] += self.metal.fin_wall(down) + 4 * MM
-        down = f.onto(skin, down, AHEAD)
-        start = [np.interp(-(ys[0] - 0.02), -gap[:, 1], gap[:, 0]) - 0.02, ys[0] - 0.02, 1.0]
-        first = f.lay(skin, [start, top[0] + [-0.004, -0.004, 0.02]], UP)
-        last = f.lay(skin, [down[-1], (0.608, 1.75, 0.790)], AHEAD, 0.004)
-        top, down = turned(top, np.concatenate([top[-1:], down]), 5 * MM)
-        top = f.onto(skin, top, (0, 0.5, 1))
-        down, last = turned(down, last, 9 * MM)
-        down = f.onto(skin, down, AHEAD)
-        return np.concatenate([first, top, down, last])
 
     def rows(self, *names, even=False):
         rows = [row for name in names for row in self.folds[name]]
@@ -211,8 +165,7 @@ class Sheets:
     # --- The corner ------------------------------------------------------------------------------------
 
     def wing(self):
-        line, on = self.metal.lines, self.on
-        way = (1, 0.8, 0.9)  # from there one sees the nose as well, and the ridge of the fin
+        line, on, way = self.metal.lines, self.on, (1, 0.8, 0.35)  # from there one sees the nose as well
         behind = self.behind_door(self.beside_wing, line["arch_front"][0, 2], -GAP / 2)
         arch = line["arch_front"]
         inner = rim(self.skin, self.weld_nose, way, -1)
@@ -220,40 +173,12 @@ class Sheets:
         beside = on(np.concatenate([lid[::-1], line["bonnet_side"][::-1][1:]]), (0, 0.5, 1))
         # In front the gap lies in the turn from the bonnet to the nose, where the same way over the metal is a shorter one.
         beside = f.aside(self.skin, beside, -GAP / 2 - 1.5 * MM * s.smooth((0.622 - beside[:, :1]) / 0.012))
-        inside, beside = self.beside_fin(beside, way)
         outline = chain([behind, on([behind[-1], arch[0]], WING), on(arch, WING), inner, beside, rim(self.skin, f.aside(self.skin, self.weld_long, -1.4 * MM), way, 1)[::-1]], way)
         lamp = self.metal.car.n["ring"]
         t = np.linspace(0, 2 * np.pi, 60, endpoint=False)
         hole = np.array(lamp["middle"]) + 0.098 * np.stack([np.cos(t), 0 * t, np.sin(t)], -1)
         hole = f.onto(self.metal.wing_front, hole, AHEAD)
-        n = self.metal.car.n["intake"]
-        corners = f.cornered(n["points"], n["round"])
-        intake = f.onto(self.metal.wing_front, np.c_[corners[:, 0], 0 * corners[:, 0] + 1.75, corners[:, 1]], AHEAD)
-        made = f.press("wing_fr", self.metal.wing_front, way, outline, self.paint, holes=[hole, intake], rows=self.rows("wing", "ridge_fin", "corner", "bonnet_side", "crease", "arches", "band"), thin=True)
-        return f.kit.join("wing_fr", [made, inside])
-
-    def beside_fin(self, beside, press):
-        """The inner sheet of the front fin, and what is left of the outer one's edge along the bonnet. `beside` runs from the
-        nose back to the corner at the scuttle."""
-        way = (-0.42, 0.30, 0.86)
-        seam = self.seam_ridge
-        see = flat((0, 0.5, 1))
-        p, q = see(beside), see(seam)
-        far = np.linalg.norm(p[:, None] - q[None], axis=-1)
-        ahead = np.arange(len(p)) < len(p) // 2
-        near = np.where(ahead, far.min(1), 9).argmin(), np.where(~ahead, far.min(1), 9).argmin()
-        gap = beside[max(near[0] - 5, 0): near[1] + 6]
-        inner = chain([gap, f.aside(self.skin, seam, 0.6 * OVER)], way)  # the ridge is too sharp to reach further over it
-        made = f.press("inner", self.skin, way, inner, self.paint, lip=WELD, rows=self.rows("ridge_fin", "bonnet_side", "wall_fin"), thin=True)
-        seam = unlooped(f.aside(self.skin, seam, 0.5 * MM), flat(press))  # `rim` would look for the metal beyond the ridge, where there is none
-        return made, unlooped(self.joined(beside, near, seam[::-1], see), flat(press))
-
-    @staticmethod
-    def joined(line, near, detour, see):
-        """`line` with the stretch between two of its places replaced by `detour`, cut where they cross."""
-        a, rest = met(line[: near[0] + 8], detour, see)
-        rest, b = met(rest, line[near[1] - 7:], see)
-        return np.concatenate([a[:-1], rest, b[1:]])
+        return f.press("wing_fr", self.metal.wing_front, way, outline, self.paint, holes=[hole], rows=self.rows("wing", "bonnet_side", "crease", "arches", "band"))
 
     def panel_front(self):
         """The opening of the grille, whose frame lies on its edge, and under it the band with four slots."""

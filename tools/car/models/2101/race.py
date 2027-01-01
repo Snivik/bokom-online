@@ -3,7 +3,7 @@
     blender -b --factory-startup -P tools/car/models/2101/race.py -- <car.glb> <race.glb>
 
 `car.glb` is what car.py wrote. Then into_game.py makes the game's files out of race.glb, as from the clean car. The numbers were read off
-the photos 47 to 52 with the wheel as the ruler, so they are good to two or three centimetres. The fin with the lamp is ours, and so is what happened to it.
+the photos 47 to 52 with the wheel as the ruler, so they are good to two or three centimetres. The lamps on the corners are ours, and so is what happened to them.
 """
 import os
 import subprocess
@@ -45,8 +45,7 @@ BLOWS = [
     # The flaps behind the wheels have been bent back by every rut.
     Push((-0.625, -1.480, 0.150), (0.170, 0.130, 0.170), (0.15, -1, 0.25), 0.055, flat=0.1, ragged=0.3, seed=151),
     Push((0.625, -1.480, 0.150), (0.170, 0.130, 0.170), (0.25, -1, 0.15), 0.040, flat=0.1, ragged=0.3, seed=161),
-    # In front only the lower edge, one wing and the tip of one fin.
-    Push((0.690, 1.600, 0.960), (0.090, 0.130, 0.075), (-0.80, -0.55, -0.20), 0.030, flat=0.10, folds=0.006, ragged=0.25, seed=171),
+    # In front only the lower edge, and one wing.
     Push((0.350, 1.690, 0.400), (0.180, 0.110, 0.080), (0, -1, 0.25), 0.026, flat=0.15, folds=0.006, seed=101),
     Push((-0.500, 1.690, 0.380), (0.140, 0.110, 0.070), (0.2, -1, 0.2), 0.018, flat=0.15, folds=0.004, seed=111),
     Push((0.790, 1.470, 0.690), (0.110, 0.130, 0.080), (-1, 0, 0), 0.014, flat=0.1, folds=0.003, seed=121),
@@ -93,8 +92,6 @@ SCRAPES = [
     # In front and at the doors
     Scrape([(0.25, 1.68, 0.365), (0.44, 1.68, 0.370)], 0.011, 0.9, None, 41),
     Scrape([(-0.58, 1.67, 0.360), (-0.44, 1.68, 0.355)], 0.010, 0.9, None, 42),
-    Scrape([(0.69, 1.61, 0.945), (0.71, 1.50, 0.930), (0.72, 1.38, 0.905)], 0.011, 1.0, None, 50),
-    Scrape([(-0.69, 1.60, 0.950), (-0.71, 1.46, 0.925)], 0.006, 0.85, None, 51),
     Scrape([(0.80, 1.45, 0.700), (0.79, 1.52, 0.690)], 0.006, 0.8, None, 43),
     Scrape([(0.80, -0.50, 0.545), (0.80, -0.74, 0.560)], 0.0035, 0.7, RIGHT, 44),
     Scrape([(-0.80, 0.09, 0.500), (-0.80, 0.27, 0.520)], 0.0040, 0.7, LEFT, 45),

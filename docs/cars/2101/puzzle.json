@@ -42,7 +42,7 @@
     "held_by": [["arch_fr", "weld"], ["arch_fl", "weld"]],
     "edges": ["grille"],
     "photos": ["p358", "p019"], "note": "Frame of the radiator, behind grille and slots. Nobody sees through the nose."},
-  "wing_fr": {"made": "sheet", "of": "steel, 0.9 mm", "press": [[1, 0.35, 0.35], [-1, 0.1, 0.6]], "both": true,
+  "wing_fr": {"made": "sheet", "of": "steel, 0.9 mm", "press": [1, 0.35, 0.35], "both": true,
     "held_by": [["arch_fr", "weld along its top"], ["side_r", "weld"]],
     "gaps": {"bonnet": 4, "panel_front": 0, "sill_r": 0, "scuttle": 0},
     "level_with": {"bonnet": [0, 65], "sill_r": 0, "scuttle": [0, 20]},
@@ -355,6 +355,5 @@
   "housing_corner_r": {"made": "cast", "of": "zinc, chromed edge", "both": true, "held_by": [["wing_fr", "2 screws from behind"]], "photos": []},
   "lamp_park_r": {"made": "cast", "of": "clear plastic, ribbed", "both": true, "held_by": [["housing_corner_r", "2 screws"]], "photos": [], "note": "The upper part of the upright lamp at the corner."},
   "lamp_turn_r": {"made": "cast", "of": "amber plastic, ribbed", "both": true, "held_by": [["housing_corner_r", "2 screws"]], "photos": [], "note": "The lower part of the upright lamp at the corner."},
-  "bulb_corner_r": {"made": "turned", "of": "two bulbs", "both": true, "held_by": [["housing_corner_r", "socket"]], "photos": []},
-  "intake_r": {"made": "cast", "of": "black plastic with a wire mesh", "both": true, "held_by": [["wing_fr", "clips"]], "photos": [], "note": "The triangle in the fin. Blind: nothing breathes through it."}
+  "bulb_corner_r": {"made": "turned", "of": "two bulbs", "both": true, "held_by": [["housing_corner_r", "socket"]], "photos": []}
 }

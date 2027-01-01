@@ -196,7 +196,7 @@ def front_plate(paints):
 
 def make(metal, paints):
     pairs = headlamp(metal, paints)
-    pairs += [*face_.corner_lamp(metal, paints), *face_.intake(metal, paints)]
+    pairs += face_.corner_lamp(metal, paints)
     blade, rubber, holder = bumper(metal, paints)
     pairs.append(holder)
     return [*pairs, *[f.mirrored(one) for one in pairs], *grille(paints), *our_badge(paints), *quilt(paints), blade, rubber, *front_plate(paints)]

@@ -327,7 +327,6 @@ Built on 2026-12-31 (`tools/car/models/2101/below.py`), because a car on its nos
 - The floor has a hump over the gearbox, so that lever and bellows stand on something from below as well.
 
 ## The front of our make (2027-01-01)
-The wings grow into pointed fins with an air intake, an upright lamp stands on each corner, and the grille has slats like a roof ([decision 0008](../../decisions/0008-the-face-of-ambar.md)). `FRONT` in `skeleton.py` has its measures, `face.py` its parts. What is said above about the turn lamps under the headlamps, the round lamps on the wings and the slats of the grille describes the car before that day. The estate takes this front from here, so build and look at both after a change.
+An upright lamp stands on each corner, and the grille has slats like a roof ([decision 0008](../../decisions/0008-the-face-of-ambar.md)). `LAMP` in `face.py` has the measures of the lamp, and `flare` in `skeleton.py` makes room for it: ahead of y 750 the wing falls in a little less than the real car's. What is said above about the turn lamps under the headlamps, the round lamps on the wings and the slats of the grille describes the car before that day. The estate takes this front from here, so build and look at both after a change.
 
-- The fin rises from y 840 to its tip at y 1600, 155 over the edge of the wing. The wing is two sheets now, joined along the ridge.
-- From the driver's seat the right fin shows as a small triangle at the edge of the bonnet, the left one is behind the steering wheel.
+For some hours the front wings had pointed fins with an air intake. The owner took them back when they saw the car. They are in the history, in commit 21ffbda.

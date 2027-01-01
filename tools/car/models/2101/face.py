@@ -1,8 +1,8 @@
-"""The face of our make: the upright lamp on each corner, the air intake in each fin, and the slats in the shape of a roof.
+"""The face of our make: the upright lamp on each corner, and the slats in the shape of a roof.
 
-    corner_lamp(metal, paints), intake(metal, paints), roof_slats(paints) -> parts of the right side, and the grille's slats
+    corner_lamp(metal, paints), roof_slats(paints) -> parts of the right side, and the grille's slats
 
-The owner drew it (docs/decisions/0008). Every measure here is ours. nose.py asks for these if the car has a fin.
+The owner drew it (docs/decisions/0008). Every measure here is ours.
 """
 import math
 import os
@@ -107,62 +107,6 @@ def corner_lamp(metal, paints):
         at, way = on([(0.0, z)], -1 * MM)[0], unit(on.look(on.ways, [(0.0, z)]))[0]
         bulbs.append(lathe("bulb", f.kit.rounded([(0.0055, 0.0), (0.0066, 0.004), (0.0050, 0.0070), (0.0, 0.0078)], 0.002, 2), at, paints["bulb"], way, 14))
     return [group("housing_corner_r", [seal, edge, back, floor, web]), *lenses, group("bulb_corner_r", bulbs)]
-
-
-def intake(metal, paints):
-    """The air intake in the fin: a bright frame on the edge of the hole, a dark funnel going in, and a mesh of wire across it."""
-    n = CAR.n["intake"]
-    corners = np.array(n["points"])
-
-    def row(by, high):
-        line = f.cornered(moved(corners, by), max(n["round"] + by * 0.5, 0.0012), step=0.006)
-        return line, high
-    skin = lambda line: np.c_[line[:, 0], metal.front(line[:, 0], line[:, 1]), line[:, 1]]
-    out = metal.out(skin(corners.mean(0)[None]))[0]
-    count = 60
-
-    def ring(by, high):
-        line = f.cornered(moved(corners, by), max(n["round"] + by * 0.5, 0.0012), step=0.003)
-        far = np.r_[0, np.cumsum(np.linalg.norm(np.diff(np.r_[line, line[:1]], axis=0), axis=1))]
-        start = int(line[:, 1].argmax())
-        line = np.roll(line, -start, 0)
-        far = np.r_[0, np.cumsum(np.linalg.norm(np.diff(np.r_[line, line[:1]], axis=0), axis=1))]
-        t = np.linspace(0, far[-1], count, endpoint=False)
-        line = np.stack([np.interp(t, far, np.r_[line[:, k], line[:1, k]]) for k in (0, 1)], 1)
-        return skin(line) + out * high
-    frame = loft("frame", [ring(3.2 * MM, -0.5 * MM), ring(3.2 * MM, 1.6 * MM), ring(2.2 * MM, 2.8 * MM), ring(0.4 * MM, 3.0 * MM), ring(-1.2 * MM, 2.0 * MM), ring(-1.6 * MM, 0.0), ring(-1.6 * MM, -5 * MM)], paints["chrome"], look=tuple(out), caps=False)
-    deep = np.array([0, -1.0, -0.12])
-    mouth = ring(-1.2 * MM, -3 * MM)
-    centre = mouth.mean(0)
-    rows = [mouth, mouth + deep * 0.02, centre + (mouth - centre) * 0.80 + deep * 0.045, centre + (mouth - centre) * 0.45 + deep * 0.062]
-    funnel = loft("funnel", rows, paints["under"], look=tuple(out), caps=False)
-    end = loft("end", [rows[-1], np.broadcast_to(rows[-1].mean(0), rows[-1].shape)], paints["under"], look=tuple(out), caps=False)
-    # The mesh: wires crossing at a slant, 7 mm apart, a finger behind the frame.
-    line = moved(corners, -1.0 * MM)
-    wires, pitch = [], 7.5 * MM
-    for slant in (1, -1):
-        way = np.array([math.cos(math.radians(45)), slant * math.sin(math.radians(45))])
-        across = np.array([-way[1], way[0]])
-        reach = line @ across
-        for at in np.arange(reach.min() + pitch / 2, reach.max(), pitch):
-            hits = []
-            for a, b in zip(line, np.roll(line, -1, 0)):
-                u, v = a @ across - at, b @ across - at
-                if u * v < 0:
-                    hits.append(a + (b - a) * u / (u - v))
-            if len(hits) == 2 and np.linalg.norm(hits[1] - hits[0]) > 4 * MM:
-                wires.append(sweep("wire", skin(np.array(hits)) - out * (5.0 + slant * 0.5) * MM, outline(-0.55 * MM, 0.55 * MM, -0.55 * MM, 0.55 * MM, 0.2 * MM, 1), paints["iron"], up=tuple(out), caps=False, smooth=None))
-    return [group("intake_r", [frame, funnel, end, *wires])]
-
-
-def moved(corners, by):
-    """A flat shape with straight sides, every side `by` further out."""
-    corners = np.asarray(corners, float)
-    ahead = unit(np.roll(corners, -1, 0) - corners)
-    out = np.stack([ahead[:, 1], -ahead[:, 0]], 1)
-    out *= np.sign(((corners - corners.mean(0)) * out).sum())
-    lines = [(out[k - 1], out[k], corners[k]) for k in range(len(corners))]
-    return np.array([np.linalg.solve([a, b], [a @ p + by, b @ p + by]) for a, b, p in lines])
 
 
 SLOPE = math.tan(math.radians(14))  # as steep as a roof that still holds its snow

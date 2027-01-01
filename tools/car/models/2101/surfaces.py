@@ -49,32 +49,6 @@ def edge(a, b, r, close=0.0):
     return one
 
 
-def faces(surface, places, far, h=1e-5):
-    """Which way a surface faces, from what is known of it already and three more looks instead of six."""
-    return f.unit(np.stack([surface(places + e) - far for e in np.eye(3) * h], -1))
-
-
-def true_edge(a, b, r, bare):
-    """An outer edge that looks up for itself how the two surfaces face, place by place. Slower, but right also where one
-    edge runs through many angles, as along a fin that grows out of a wing. `bare` says which way b faces at a place,
-    without its own roundings: where one of those begins, that turns too suddenly for a thin ridge."""
-    def one(places):
-        places = np.asarray(places, float)
-        by = np.broadcast_to(r(places) if callable(r) else r, places.shape[:-1])
-        one_, two = a(places), b(places)
-        u, v = one_ + by, two + by
-        out = np.maximum(u, v) - by
-        near = (np.maximum(u, v) > 0) & (np.abs(out) < 0.015) & (np.minimum(u, v) > -np.maximum(u, v) - 1e-9)
-        if near.any():
-            those = places[near]
-            c = np.clip(np.sum(faces(a, those, one_[near]) * bare(those), -1), -0.95, 0.995)
-            u, v, by = u[near], v[near], by[near]
-            round_ = np.sqrt(np.maximum(u * u + v * v - 2 * c * u * v, 0) / (1 - c * c)) - by
-            out[near] = np.where((u > c * v) & (v > c * u), round_, out[near])
-        return out
-    return one
-
-
 def nook(a, b, r, close=0.0):
     """An inner edge, made the same way."""
     outer = edge(lambda p: -a(p), lambda p: -b(p), r, close)
@@ -304,7 +278,10 @@ class Metal:
         fold, soft, begins, full = n["top"]["edge"]
         beside = lambda places: smooth((places[..., 1] - begins) / (full - begins))
         self.crisp = lambda places: fold + (soft - fold) * beside(places)
-        ahead_of, plain = self.with_fin(nose, front)
+        edge_ = line["wing_edge"]
+        along = measured(self.flank, self.front, edge_[edge_[:, 1] > -0.35], 1)
+        close = lambda places: along(places) + (0.10 - along(places)) * beside(places)  # round the nose the two stand square
+        ahead_of, plain = (edge(self.flank, one, self.crisp, close) for one in (self.front, front(lambda places: nose(places, plain=True))))
         self.rear(n)
 
         def whole(rear, ahead_of=ahead_of):
@@ -355,96 +332,6 @@ class Metal:
         self.wing_skin = both(nook(whole(self.outer), self.house, self.fold, close))
         # The front wing ends where the band under the grille begins. Without the band the press finds the metal from the side.
         self.wing_front = both(nook(whole(self.behind, self.ahead_plain), self.house, self.fold, close))
-
-    def with_fin(self, nose, front):
-        """The front wing with its pointed fin. The side of the car runs on up into the outer side of the fin and leans in to the
-        ridge. Inside a wall falls back down to the strip beside the bonnet, and in front the plane of the headlamps goes on
-        upwards and leans back. Gives the whole front, and the same without the band under the grille."""
-        car, n, lamp = self.car, self.car.n["fin"], self.car.n["ring"]["middle"]
-        begins, soft, tan = n["bends"][0], n["bends"][1], n["back"]
-
-        def outer(places):
-            """How far outside of the flank, which leans in above the height where the fin begins to grow."""
-            y, z = places[..., 1], places[..., 2]
-            high, inside = car.fin_rises(y)
-            start = car.edge_z(y) - 0.055
-            long, side = high + 0.055, car.flank(y, start)
-            leans = (car.flank(y, start - 0.002) - side) / 0.002
-            t = np.maximum(z - start, 0) / long
-            rest = side - car.edge_x(y) + inside - leans * long
-            slope = np.where(t > 0, leans + 2 * rest * t / long, 0)
-            under = places * [1, 1, 0]
-            under[..., 2] = np.minimum(z, start)
-            return self.flank(under) + (leans * long * t + rest * t**2) / np.sqrt(1 + slope**2)
-        self.fin_outer = outer
-
-        def sloping(places):
-            top = car.ridge(places[..., 1])
-            return (top[..., 0] - (top[..., 2] - places[..., 2]) * n["wall"] - places[..., 0]) / np.sqrt(1 + n["wall"]**2)
-        wall = edge(sloping, lambda places: n["foot"] - places[..., 0], 0.03, 1 / np.sqrt(1 + n["wall"]**2))
-        self.fin_wall = wall
-
-        up, turn = np.tan(np.radians(car.n["ring"]["lean"]))
-        behind, ahead, high, under, low = car.n["top"]["nose"]
-        most_ = 0.035  # so far above `high` the plane of the headlamps comes ahead more and more, then it goes on straight
-
-        def fore(places):
-            """The plane of the headlamps, which leans back above the lamps."""
-            x, z = places[..., 0], places[..., 2]
-            over, below, by = np.maximum(z - high, 0), np.maximum(low - z, 0), z - begins
-            long, bent = np.sqrt(by**2 + soft**2), np.minimum(over, most_)
-            y = lamp[1] - behind + up * (z - lamp[2]) - turn * (x - lamp[0]) + ahead * bent * (2 * over - bent) - under * below**2 - tan * (by + long) / 2
-            slope = up + 2 * ahead * bent + 2 * under * below - tan * (1 + by / long) / 2
-            return (places[..., 1] - y) / np.sqrt(1 + slope**2)
-        self.fin_fore = fore
-
-        def between(places):
-            """How nearly those two face the same way. Both are all but flat, so this needs no measuring."""
-            slope = up - tan * smooth((places[..., 2] - begins) / soft / 2 + 0.5)
-            return -(turn + n["wall"] * slope) / np.sqrt((1 + n["wall"]**2) * (1 + turn**2 + slope**2))
-        block = edge(wall, fore, n["ridge"], between)
-
-        def crisp(places):
-            """Sharp along the ridge, rounder down the corner beside the lamp."""
-            down = smooth((0.86 - places[..., 2]) / 0.06) * smooth((places[..., 1] - 1.50) / 0.10)
-            plain = smooth((1.05 - places[..., 1]) / 0.2)
-            return n["ridge"] + (n["corner"] - n["ridge"]) * down + (self.car.n["top"]["edge"][0] - n["ridge"]) * plain
-
-        def whole(front):
-            def body(places):
-                plain, far = front(places), places[..., 1] < n["from"]
-                own = block(places)
-                stands = np.maximum(plain - fore(places), 0)
-                high, _ = car.fin_rises(places[..., 1])
-                self_r = np.clip(np.minimum(0.8 * stands, 0.35 * high), 1e-5, n["nook"])
-                u, v = self_r - plain, self_r - own
-                out = np.minimum(plain, own)
-                near = ~far & (np.maximum(u, v) > 0) & (np.minimum(u, v) > -0.5 * np.maximum(u, v)) & (np.abs(out) < 0.015)
-                if near.any():
-                    those = places[near]
-                    c = np.clip(np.sum(faces(front, those, plain[near]) * faces(wall, those, wall(those)), -1), -0.95, 0.995)
-                    a, b, by = u[near], v[near], self_r[near]
-                    round_ = by - np.sqrt(np.maximum(a * a + b * b - 2 * c * a * b, 0) / (1 - c * c))
-                    out[near] = np.where((a > c * b) & (b > c * a), np.maximum(round_, out[near] - 0.5 * by), out[near])  # no deeper, for below the lamp the two are one plane
-                return np.where(far, plain, out)
-
-            def inward(places):
-                """Which way the metal inside of the ridge faces: that of the strip where the fin is still low, then that of its wall."""
-                steep = lambda some: np.maximum(wall(some), fore(some))
-                much = smooth((car.fin_rises(places[..., 1])[0] - 1 * MM) / (13 * MM))[..., None]
-                return f.unit(faces(front, places, front(places)) * (1 - much) + faces(steep, places, steep(places)) * much)
-            with_fin, plain = true_edge(outer, body, crisp, inward), edge(self.flank, front, self.crisp, measured(self.flank, front, self.lines["wing_edge"][20:110], 1))
-
-            def one(places):
-                out, ahead = np.empty(places.shape[:-1]), places[..., 1] > n["from"]
-                out[ahead], out[~ahead] = with_fin(places[ahead]), plain(places[~ahead])
-                both_ = ahead & (places[..., 1] < n["from"] + 0.10)  # where it begins, the one goes over into the other
-                if both_.any():
-                    much = smooth((places[both_][:, 1] - n["from"]) / 0.10)
-                    out[both_] = out[both_] * much + plain(places[both_]) * (1 - much)
-                return out
-            return one
-        return whole(self.front), whole(front(lambda places: nose(places, plain=True)))
 
     def rear(self, n):
         """Lid, fin and tail. The strip along the wing's edge ends level and carries the lamp: there it is the fin, and the lid
@@ -537,7 +424,6 @@ class Metal:
         edge_ = line["wing_edge"]
         out["wing"] = rows_between(self.flank, self.front, self.crisp, edge_[edge_[:, 1] > -0.25])
         self.rows_rear(out)
-        self.rows_fin(out)
         out["bonnet_side"] = rows_between(self.strip, self.folded, 0.25, line["bonnet_side"][line["bonnet_side"][:, 1] < 1.55], 3)
         out["crease"] = f.rows_of_crease(self.flank, line["crease"][line["crease"][:, 1] < 1.0], "x", STEP["crease"][1], 10)
         out["arches"] = [row for arch, _ in self.arches for row in f.rows_of_crease(self.flank, arch, "x", STEP["arch"][1])]
@@ -595,25 +481,6 @@ class Metal:
             row = f.cornered([(x + by, 0.84), (x + by, z - by), (0, z - by)], [0, corner + by, 0], closed=False)
             row = f.dense(np.c_[row[:, 0], 0 * row[:, 0] - 2.14, row[:, 1]], 0.012, sharp=60)
             out["panel"].append(f.onto(self.panel_skin, row, -AHEAD))
-
-    def rows_fin(self, out):
-        """Along the ridge of the front fin and round its front, where the metal turns sharply."""
-        n, line = self.car.n["fin"], self.lines["wing_edge"]
-        out["wing"] = rows_between(self.flank, self.front, self.crisp, line[(line[:, 1] > -0.25) & (line[:, 1] < n["from"])])
-        y = np.linspace(n["from"] + 0.08, n["tip"][0] - 0.015, 90)
-        top = self.car.ridge(y)
-        out["ridge_fin"] = rows_between(self.fin_outer, self.fin_wall, self.crisp, self.car.ridge(y), 5)
-        y = np.linspace(n["from"] - 0.010, n["from"] + 0.085, 20)  # where it begins the edge is neither the wing's nor the fin's
-        out["ridge_fin"] += [f.onto(self.outside, self.car.ridge(y) + np.array([aside, 0, -aside]) * MM, (1, 0, 1)) for aside in (-7, -4, -2, 0, 2, 4, 7, 11)]
-        # Where its inner side stands on the strip beside the bonnet
-        y = np.linspace(n["from"] + 0.22, 1.60, 50)
-        foot = self.car.ridge(y) - np.c_[0.045 + 0 * y, 0 * y, 0 * y]
-        foot = where_meet(self.front, self.fin_wall, foot - [0, 0, 0.10], 1)
-        out["wall_fin"] = rows_between(lambda p: -self.front(p), lambda p: -self.fin_wall(p), lambda p: np.minimum(0.35 * self.car.fin_rises(p[..., 1])[0], n["nook"]), foot, 4)
-        z = np.linspace(0.50, 0.95, 70)
-        line = np.c_[0 * z + 0.74, 0 * z + 1.66, z]
-        line = where_meet(self.fin_outer, self.fin_fore, line, 2)
-        out["corner"] = rows_between(self.fin_outer, self.fin_fore, self.crisp, line, 6)
 
     def through(self, name, axis, places, many, **more):
         made = f.Height.through(axis, places, many, **more)
