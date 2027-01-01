@@ -250,7 +250,7 @@ class EscortLook:
 		_light_tail(about)
 		escort.town.halo(back, Color(1.0, 0.05, 0.02), 1.3, 0.8, node)
 		escort.town.halo(front, Color(0.72, 0.86, 1.0), 2.2, 1.2, node)
-		var beam := SpotLight3D.new()
+		var beam := _beam # every CarLook comes with one
 		beam.light_color = Color(0.86, 0.93, 1.0)
 		beam.light_energy = 480.0
 		beam.spot_range = 85.0

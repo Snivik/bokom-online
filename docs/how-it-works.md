@@ -145,6 +145,8 @@ See [multiplayer.md](multiplayer.md).
 - Packages open on the world map, because both presets have the custom feature `free_roam`. Take it out of `custom_features` to start in the menu.
 - `tools/build.sh windows|mac` makes the zips; `game/export_presets.cfg` describes both builds. Tests are left out. `night_drive/card.txt` is included on purpose, but it is not in the repository (see `memory/dashboard-note.md`). Without it the card on the dashboard says only "Скоро вернусь".
 - The Mac build is for Apple silicon only and carries every texture in two formats. Godot refuses to export it unless `import_etc2_astc` is on in the project settings, even though the game does not need it.
+- All three builds can be made on Linux too. Godot signs the Mac app itself there, but only a Mac can say whether it starts.
+- **Run what you hand out before you hand it out.** The program that players get has faults that tests and the editor do not show. To run a package's contents on Linux, put Godot's `linux_release.x86_64` and the `.pck` into one folder under the same name (`game`, `game.pck`) and start it with a `HOME` of its own.
 - The Mac app is signed "ad hoc", without a paid Apple account, so players must allow it once in System Settings.
 - A Mac cannot run the Windows build, but it can come close: `--rendering-driver vulkan` uses the graphics path Windows uses, and `--export-pack` makes the same game contents, which `--main-pack` then runs.
 - Fonts come from the computer, so each list of names needs one that Windows has (Bahnschrift, Arial, Consolas) and one for Linux (DejaVu).

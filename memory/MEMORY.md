@@ -19,4 +19,5 @@ One line per memory. Details are in the linked file.
 - [The mechanics round](mechanics-round.md): the owner's six wishes of 2026-12-26 in their own words, and the order they are built in
 - [Godot threads](godot-threads.md): some maths on a thread can crash the engine: type everything there, and never divide whole numbers
 - [Godot memory](godot-memory.md): objects that hold each other never leave, and a stored function counts as holding; it cost 140 MB for each change of map
+- [Godot lost nodes](godot-lost-nodes.md): a lamp that is made and never used can crash the game as it closes; run the real package before handing it out
 - [Free roam](free-roam.md): one world of all maps, a world map as in GTA, and races gathered at the roadside; built in the night to 2027-01-01, "Works amazing"; they want driving harder, not easier, and nothing to play in the menu but free roam
