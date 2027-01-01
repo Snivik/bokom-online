@@ -15,6 +15,8 @@ class Stop:
 	var lane := Vector3i.ZERO # edge, way, lane
 	var u := 0.0 # metres along that lane, where the bus has its front axle
 	var number := 0
+	var spot := Vector2.ZERO # where the front axle stands when the bus lies along the kerb
+	var ahead := Vector2.ZERO # and which way it looks
 
 
 var plan: TownPlan
@@ -85,6 +87,8 @@ func _add(at: Vector2) -> void:
 		if absf(other.u - one.u) < TWINS:
 			return
 	one.number = all.size()
+	one.ahead = lane.heading(one.u)
+	one.spot = lane.at(one.u) + Track.right_of(one.ahead) * BusDriver.kerb(plan.edges[best.x].road, best.y)
 	all.append(one)
 	_on.get_or_add(best, []).append(one)
 

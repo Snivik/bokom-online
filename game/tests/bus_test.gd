@@ -1,13 +1,25 @@
 extends Check
-## City buses. Arguments: `stops` for where they stop on every map, `folk` for what their passengers do.
+## City buses. Arguments: `stops` for where they stop on every map, `folk` for what their passengers do,
+## `clear-cats` for what stands in its way at a stop, `serves-cats` for a bus that comes to every stop there, `route-cats` for buses among the traffic.
 
 
 func _init() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
 	var wanted := OS.get_cmdline_user_args()
 	if wanted.is_empty() or "stops" in wanted:
 		_stops()
 	if wanted.is_empty() or "folk" in wanted:
 		_folk()
+	for id in wanted:
+		if id.begins_with("serves-"):
+			_serves(id.trim_prefix("serves-"))
+		elif id.begins_with("clear-"):
+			await _clear(id.trim_prefix("clear-"))
+		elif id.begins_with("route-"):
+			_route(id.trim_prefix("route-"), "plain" in wanted)
 	done()
 
 
@@ -104,3 +116,128 @@ func _folk() -> void:
 		twin.folk.pack(true)
 		twin.folk.pack(false)
 	print("one bus full of people costs %.2f ms a picture" % ((Time.get_ticks_usec() - from) / 200000.0))
+
+
+## A bus comes to every stop of a map, alone: it has to lie along the kerb with its doors open, and go on again.
+func _serves(id: String) -> void:
+	var plan := TownPlan.of(id)
+	plan.map.data.traffic = ["bus"]
+	var traffic := Traffic.new()
+	root.add_child(traffic)
+	traffic.setup(plan, 1, Vector2(1e6, 1e6), 5)
+	traffic.awake = 1
+	traffic.escorted = false
+	traffic.facing = Vector2(0, -1)
+	var car := traffic.cars[0]
+	var stops := BusStops.of(plan)
+	var missed := PackedStringArray()
+	var worst := 0.0
+	var askew := 0.0
+	var usual := PackedFloat32Array()
+	var off := 0
+	for one in stops.all:
+		traffic.put(car, one.lane.x, one.lane.y, one.lane.z, maxf(one.u - 60.0, 4.0))
+		car.driver._served = -1
+		car.driver._at = null
+		car.driver._looked = traffic.crossings.now
+		var life := BusLife.new(car, plan)
+		var stood := 0.0
+		var opened := 0.0
+		var shut := true
+		var right := false
+		var left := false
+		var gone := false
+		for k in 120 * 50:
+			traffic.tick(DT * 0.5, [], car.where + Vector2(30, 0))
+			if k % 2:
+				life._attend(DT)
+			var front := car.where + car.forward() * car.axle()
+			off += int(plan.edge(car.where, car.level) > 0.9)
+			if car.speed < 0.05 and front.distance_to(one.spot) < 2.0:
+				stood += DT * 0.5
+				worst = maxf(worst, front.distance_to(one.spot)) if stood > 1.0 else worst
+				askew = maxf(askew, absf(car.forward().angle_to(one.ahead))) if stood > 1.0 else askew
+				opened = maxf(opened, life.doors)
+				left = left or life.signals == CarLook.LEFT
+			elif stood == 0.0:
+				right = right or life.signals == CarLook.RIGHT
+			elif front.distance_to(one.spot) > 12.0:
+				gone = true
+				break
+			if absf(stood - 3.0) < 0.003:
+				usual.append(front.distance_to(one.spot))
+			if car.speed > 0.4 and life.doors > 0.02:
+				shut = false
+		if not (gone and opened > 0.99 and shut and right and left and stood > 8.0 and stood < 16.0):
+			missed.append("%d at %s: stood %.1f s, doors %.2f%s, right %s, left %s, went on %s" % [one.number, one.spot, stood, opened, "" if shut else " open while it drove", right, left, gone])
+	check(missed.size() <= stops.all.size() / 12, "%s: %d of %d stops served. Not: %s" % [id, stops.all.size() - missed.size(), stops.all.size(), missed])
+	usual.sort()
+	var middle := usual[usual.size() / 2] if usual else 9.0
+	check(middle < 0.35 and worst < 1.3 and askew < 0.26, "%s: it stands %.2f m from its place as a rule, %.2f m and %.1f degrees at worst, in bends" % [id, middle, worst, rad_to_deg(askew)])
+	check(off == 0, "%s: a bus left the road for %d moments" % [id, off])
+	traffic.free()
+
+
+## Ten minutes among the ordinary traffic.
+func _route(id: String, plain := false) -> void:
+	var plan := TownPlan.of(id)
+	plan.map.data.traffic = ["saloon", "van" if plain else "bus", "crossover", "van"]
+	var traffic := Traffic.new()
+	root.add_child(traffic)
+	var eye := GameMap.spot(plan.map.data.start.at)
+	traffic.setup(plan, plan.map.busy(), eye, 5)
+	var stops := BusStops.of(plan)
+	var served := {}
+	var kerb := 0
+	var driven := 0
+	var longest := 0.0
+	var still := {}
+	var knocks := {}
+	for k in 120 * 300:
+		if k % 7200 == 0 and stops.all: # where the stops are, and somewhere else each minute
+			eye = stops.all[(k / 7200 * 7) % stops.all.size()].spot + Vector2(0, 60)
+		traffic.tick(1.0 / 120.0, [], eye)
+		if k % 12:
+			continue
+		for car in traffic.cars:
+			if not car.out or car.convoy:
+				continue
+			if car.loose and not knocks.has([car, k / 1200]):
+				knocks[[car, k / 1200]] = "%s at %s, %d s" % [car.kind, car.where.round(), k / 120]
+			still[car] = still.get(car, 0.0) + 0.1 if car.speed < 0.3 else 0.0
+			longest = maxf(longest, still[car])
+			if car.driver:
+				if car.speed > 3.0 and not car.joining:
+					driven += 1
+					kerb += int(car.lane[2] == plan.edges[car.lane[0]].lanes[car.lane[1]].size() - 1)
+				if car.driver.stands > 5.0:
+					served[[car.number, car.driver._served, car.driver._at]] = true
+	check(served.size() > 8 or stops.all.is_empty(), "%s: buses stood at %d stops in 5 minutes" % [id, served.size()])
+	check(kerb > driven * 0.8, "%s: buses drove %d%% of the time along the kerb" % [id, kerb * 100 / maxi(driven, 1)])
+	check(longest < 75.0, "%s: nobody waited longer than %.0f s" % [id, longest])
+	print("%s: knocked about: %s" % [id, knocks.values()])
+	traffic.free()
+
+
+## Nothing stands where a bus stops, and on the estate, whose shelters the game itself puts up, its data knows all of them.
+func _clear(id: String) -> void:
+	var plan := TownPlan.of(id)
+	var town := Town.new(plan)
+	root.add_child(town)
+	var scenery := Scenery.new(town)
+	for step in scenery.steps():
+		await step.call()
+	var stops := BusStops.of(plan)
+	if not plan.map.data.has("stops"):
+		var written: Array = plan.map.data.get("bus_stops", []).map(func(one: Array) -> Vector2: return GameMap.spot(one))
+		var strangers := Array(scenery.shelters).filter(func(at: Vector2) -> bool: return not written.any(func(one: Vector2) -> bool: return one.distance_to(at) < 1.0))
+		check(strangers.is_empty() and written.size() == scenery.shelters.size(), "%s: its data knows its %d shelters: [%s]" % [id, scenery.shelters.size(), ", ".join(Array(scenery.shelters).map(func(at: Vector2) -> String: return "[%.1f, %.1f]" % [at.x, at.y]))])
+	var full := PackedStringArray()
+	for one in stops.all:
+		var back := one.ahead * 9.6
+		var ring := Taken.strip(one.spot + one.ahead * 2.4, one.spot - back, 1.25)
+		var thing: Taken.Thing = town.taken.in_the_way("bus", ring, 0.3, 3.0)
+		if thing:
+			full.append("%d at %s: %s %s" % [one.number, one.spot.round(), thing.what, thing.name])
+	check(full.is_empty(), "%s: nothing stands where buses stop: %s" % [id, full])
+	town.free()

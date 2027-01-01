@@ -43,6 +43,8 @@ class Car:
 	var yaw_rate := 0.0
 	var rolled := 0.0
 	var node: Node3D
+	var driver: BusDriver # of a city bus, which has stops to go to
+	var eases := 9.0 # metres in which most of a step to the side is done
 	var look: CarLook
 	var bus: BusLife # its passengers and doors, if it is one and is to be seen
 	var blink := 0.0
@@ -224,6 +226,9 @@ func setup(on: TownPlan, count := 9, eye := Vector2.ZERO, dice := 5, groups := 1
 ## What the body of this kind means for the way it drives.
 func dress_car(car: Car, kind: String) -> void:
 	car.kind = kind
+	if kind == CityBus.KIND:
+		car.driver = BusDriver.new(plan)
+		car.eases = BusDriver.EASES
 	var size := Town.about_car(kind)
 	if size:
 		car.half = Vector2(size.length, size.width) * 0.5
@@ -244,6 +249,8 @@ func _of_convoys() -> int:
 
 
 func put(car: Car, e: int, way: int, lane: int, u: float) -> void:
+	if car.driver:
+		lane = BusDriver.kerb_lane(plan, e, way, lane)
 	var track: Track = plan.edges[e].lanes[way][lane]
 	var f := track.heading(u)
 	car.where = track.at(u)
@@ -426,7 +433,10 @@ func _start_afresh(car: Car, eye: Vector2, nearest := NEAREST, unseen := true) -
 
 func _choose(car: Car) -> void:
 	var choices := plan.onward(car.lane[0], car.lane[1], car.lane[2])
-	car.next = choices[rng.randi() % choices.size()] if choices else []
+	if car.driver and choices:
+		car.next = car.driver.prefer(plan, choices, rng.randf())
+	else:
+		car.next = choices[rng.randi() % choices.size()] if choices else []
 	car.track_after = plan.edges[car.next[0]].lanes[car.next[1]][car.next[2]] if choices else null
 
 
@@ -675,7 +685,7 @@ func _think(car: Car) -> void:
 		if car.yields > 0.0 and car.ends() - car.u > 15.0:
 			car.aside = clampf(road.kind.half - absf(road.kind.ways[car.lane[1]][-1]) - car.half.y - 0.5, 0.0, 1.3)
 			target = minf(target, car.cruise * road.kind.pace * 0.8)
-	car.target = target
+	car.target = car.driver.think(self, car, target) if car.driver and not pressed else target
 
 
 ## Does somebody right behind it honk or flash?
@@ -727,7 +737,7 @@ func move(car: Car, dt: float) -> void:
 	var gone := car.speed * dt
 	car.u += gone
 	car.rolled += gone
-	car.d = car.aside + (car.d - car.aside) * exp(-(gone if car.aside == 0.0 else maxf(gone, dt * 3.0)) / 9.0)
+	car.d = car.aside + (car.d - car.aside) * exp(-(gone if car.aside == 0.0 else maxf(gone, dt * 3.0)) / car.eases)
 	var last := car.ends()
 	if car.u >= last and not car.next.is_empty():
 		car.u -= last
@@ -848,7 +858,7 @@ func build(town: Town, beam_pattern: Texture2D) -> void:
 		car.look = town.look_of(self, car.kind, CarKit.PAINTS[i % CarKit.PAINTS.size()], i / 9.0 + 0.05, beam_pattern, car.flashing)
 		car.node = car.look.node
 		if car.kind == CityBus.KIND:
-			car.bus = BusLife.new(car)
+			car.bus = BusLife.new(car, plan)
 	draw()
 
 
@@ -864,4 +874,6 @@ func draw() -> void:
 		var blinkers := 0.0
 		if car.loose: # the amber ones only: were the red ones to flash too, so would your whole cabin when you are right behind
 			blinkers = CarLook.BOTH if fmod(car.blink, 0.8) < 0.4 else 0.0
+		elif car.bus:
+			blinkers = car.bus.blinkers(KitEscort.clock)
 		car.look.show_at(plan.settle(Transform3D(Basis(Vector3.UP, -car.yaw), Vector3(car.where.x, 0.0, car.where.y)), car.level), bright, car.rolled, blinkers, NAN, car.where.distance_squared_to(_eye) < CLOSE * CLOSE)

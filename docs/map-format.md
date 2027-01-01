@@ -31,6 +31,7 @@ Two kinds of map:
 | `roads`, `lots`, `islands`, `zones`, `buildings`, `infill`, `landmarks` | an invented map has these here; see `estate` |
 | `kinds` | changes road kinds for this map: `{"street": {"bank": 0.75}}`. The standard ones are in `game/town/road_kind.gd` |
 | `traffic` | models of the traffic cars, in turn |
+| `bus_stops` | `[x, y]` of bus stops, for a map without `stops` in its street data. Buses pull in at all of them, see `game/town/bus_stops.gd`. On the estate they are the shelters that `scenery.gd` puts up: if its dice fall another way, `bus_test.gd -- clear-estate` prints the new list |
 | `busy` | how many cars each player has around, 20 to 32. Left out: as many as `traffic` has names |
 | `busy_highways` | how many more on highways. Left out: 40% of `busy` (`GameMap.MORE`) |
 | `highways` | names of roads that count as highways although they have fewer than two lanes each way. All wider ones do by themselves |
