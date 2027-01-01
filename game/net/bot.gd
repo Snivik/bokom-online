@@ -33,6 +33,7 @@ func _init(on: TownPlan, called: String, start: Vector2, dice := 1) -> void:
 	sim = Sim.new(plan, traffic)
 	racers = SharedRacers.new(sim)
 	car = FreeCar.new(plan)
+	car.becomes(CarKit.numbers(CarKit.heard({}))) # it says nothing about its car, so this is what the others take it for
 	sim.cars.append(car)
 	var places := [] # where on the streets a car can begin
 	for spots: Array in traffic._spots.values():

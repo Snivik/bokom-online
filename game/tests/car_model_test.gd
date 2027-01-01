@@ -6,13 +6,7 @@ extends Check
 const T := Sim.TICK
 # Per surface: seconds to 60 and to 100 km/h, top speed, metres to stop from 60 and from 100, radius of a circle at 60.
 const SHOULD := {
-	"2105": {
-		"asphalt": [3.5, 8.1, 147.0, 15.0, 41.0, 24.0],
-		"packed snow": [3.8, 8.8, 144.0, 17.0, 47.0, 27.0],
-		"loose snow": [4.4, 13.2, 129.0, 18.0, 47.0, 30.0],
-		"ice": [6.6, 11.7, 146.0, 26.0, 71.0, 44.0],
-	},
-	"ore": { # weaker, lighter, and in loose snow it never gets to 100
+	"ore": { # in loose snow it never gets to 100
 		"asphalt": [3.9, 9.5, 150.0, 15.0, 40.0, 23.0],
 		"packed snow": [4.2, 10.7, 146.0, 17.0, 46.0, 27.0],
 		"loose snow": [5.3, 60.0, 94.0, 17.0, 44.0, 27.0],
@@ -51,7 +45,7 @@ const SHOULD := {
 	},
 }
 
-var which := "2105"
+var which := "ore"
 
 
 func _init() -> void:
@@ -78,7 +72,7 @@ func _numbers() -> void:
 		for i in is_now.size():
 			off = maxf(off, absf(is_now[i] / SHOULD.get(which, SHOULD.get(CarKit.model(which)))[surface][i] - 1.0))
 		check(off < 0.10, "%s: 0 to 60 in %.1f s and to 100 in %.1f s, %.0f km/h at most, stops from 60 in %.0f m and from 100 in %.0f m, a circle of %.0f m at 60" % ([surface] + is_now))
-	var bend := 12.0 if which == "2105" else 14.0 # the first gear of the Öre is too long to pull it round tighter
+	var bend := 14.0 # the first gear is too long to pull it round tighter
 	check(_circle("packed snow", 40.0) < bend, "a street corner of %.0f m can be taken at 40 km/h on packed snow" % bend)
 	# A tap on a key is a small correction, also when it goes fast.
 	var car := OpenField.car_on("packed snow", 110.0)

@@ -1,9 +1,8 @@
 class_name Cabin
 extends Node3D
 ## A car from the driver's seat, and what all of them share: glass and its weather, wipers, mirrors,
-## stereo, phone, loose things and light. As it stands here it is the VAZ-2105, a downloaded model
-## (see CREDITS.md) with our own live dials. A car of our own changes the measures and puts its parts
-## in instead: see cabin_ore.gd. Ask `of()` for the one you want.
+## stereo, phone, loose things and light. It is no car by itself: one fills in the measures and puts its
+## parts in, see cabin_ore.gd. Ask `of()` for the one you want.
 ## Origin is on the ground at the middle of the car, -Z forward, +X right.
 
 const INSIDE := 2 # render layer for the interior
@@ -11,25 +10,25 @@ const GLASS := 4 # render layer for the glass
 const PHONE_BALL := 0.028 # metres from the glass of the phone back to the ball of its holder, and from the dashboard up to the other one: see things.py
 const CARD_WORDS := "res://night_drive/card.txt" # not in the repository; builds get it, where it is there, through export_presets.cfg
 
-# Measures of the car.
-var eye_at := Vector3(-0.336, 1.135, -0.02)
+# Measures of the car, which it fills in.
+var eye_at: Vector3
 ## The windscreen: half its width, height and depth below and above, how much the last two bend towards the sides, and how far it bulges.
-var screen := [[0.625, 0.997, 0.012, -0.974, 0.070], [0.560, 1.340, 0.020, -0.655, 0.028], Vector3(0, 0.005, -0.012)]
+var screen: Array
 ## The other windows: middles of the front and rear side window, what separates them, their foot; foot of the rear one, and its slope.
-var panes := {"middles": [-0.364, 0.40], "split": 0.04, "foot": 0.945, "back": 0.964, "slope": 1.33}
-var card_at := Vector3(0.37, 0.9575, -0.850)
-var tray_at := Vector3(0.165, 0.9505, -0.800) # for the change; a car without a tray has it in the cup holder
-var cup_at := Transform3D(Basis.from_euler(Vector3(0.112, 0, 0)), Vector3(0.232, 0.9520, -0.805)) # the foot of the cup holder
-var standing := {"duck": [Vector3(-0.60, 0.9503, -0.840), 0.109]} # on the dashboard: thing of Trinkets -> where it stands, and how steeply the dashboard rises there
-var dash_slope := 0.112 # the top of the dashboard rises towards the windscreen: for the card and the tray
-var stereo_at := Transform3D(Basis.from_euler(Vector3(-0.22, -0.34, 0.0)), Vector3(0.045, 0.822, -0.735))
-var phone_at := Transform3D(Basis.from_euler(Vector3(-0.16, -0.46, 0.0)).scaled(Vector3.ONE * 1.22), Vector3(0.075, 1.000, -0.700)) # turned to the left, where the driver sits, and tilted up a little
-var phone_foot := Transform3D(Basis.from_euler(Vector3(0.05, 0, 0)), Vector3(0.115, 0.9608, -0.905)) # where its holder stands on the dashboard, flat on it
+var panes: Dictionary
+var card_at: Vector3
+var tray_at := Vector3.ZERO # for the change; a car without a tray has it in the cup holder
+var cup_at: Transform3D # the foot of the cup holder
+var standing: Dictionary # on the dashboard: thing of Trinkets -> where it stands, and how steeply the dashboard rises there
+var dash_slope: float # the top of the dashboard rises towards the windscreen: for the card and the tray
+var stereo_at: Transform3D
+var phone_at: Transform3D # turned to the left, where the driver sits, and tilted up a little
+var phone_foot: Transform3D # where its holder stands on the dashboard, flat on it
 var load: RoofLoad # what is tied to its roof, if anything
-var charm_at: Vector3 = CarKit.facts("2105").charm
+var charm_at: Vector3
 ## Light of the dials and of the stereo in the cabin: where, colour, strength, reach.
 var bulbs: Array[OmniLight3D] = [] # the lights those make
-var glows := [[Vector3(-0.334, 0.93, -0.66), Color(1.0, 0.45, 0.16), 0.010, 0.8], [Vector3(0.02, 0.84, -0.65), Color(0.25, 1.0, 0.7), 0.0035, 0.6]]
+var glows: Array
 
 var wheel := Node3D.new()
 var wipers: Array[Node3D] = []
@@ -63,7 +62,6 @@ var show_tiles := 0.0 # paint the temperatures on the glass, for tuning
 var ran := 0.0 # how far hot water has run up the windscreen
 var kit: CarKit
 var _tile_pictures := []
-var sliders: Array[Node3D] = []
 
 var plastic: StandardMaterial3D
 var cloth: StandardMaterial3D
@@ -77,7 +75,7 @@ func part(mesh: Mesh, material: Material, at := Vector3.ZERO, turn := Vector3.ZE
 
 ## The cabin of one of CarKit.DRIVEN.
 static func of(which: String) -> Cabin:
-	return OreCabin.new(which) if CarKit.family(which) == "ore" else Cabin.new()
+	return OreCabin.new(which)
 
 
 ## A point on the windscreen. `u` runs from -1 left to 1 right, `v` from 0 at the
@@ -105,8 +103,9 @@ func build(shared_noise: NoiseTexture2D, plates: Texture2D) -> void:
 	_somebody()
 
 
+## Loads what one sees from the street: `kit`.
 func _outside(plates: Texture2D) -> void:
-	kit = CarKit.of("2105", noise, plates)
+	pass
 
 
 func _somebody() -> void:
@@ -117,32 +116,9 @@ func _somebody() -> void:
 
 
 ## The model itself. The outside is lit by the street like any other car; the
-## inside only by the lights that shine in through the windows.
+## inside (INSIDE) only by the lights that shine in through the windows.
 func _car() -> void:
-	for name: String in ["body", "bonnet"]:
-		kit.put(name, self)
-	kit.put("doors", self).layers = 1 | INSIDE # their window frames are seen from both sides
-	kit.put("inside", self).layers = INSIDE
-	var column := Node3D.new()
-	column.transform = kit.places.steering
-	add_child(column)
-	column.add_child(wheel)
-	kit.put("steering", wheel).layers = INSIDE
-	# The model has both heater knobs in one piece: warmth above, fan below.
-	var pair := kit.parts["knobs"] as Mesh
-	var from := pair.surface_get_arrays(0)
-	var points: PackedVector3Array = from[Mesh.ARRAY_VERTEX]
-	var order: PackedInt32Array = from[Mesh.ARRAY_INDEX]
-	for above: bool in [true, false]:
-		var mine := PackedInt32Array()
-		for i in range(0, order.size(), 3):
-			if (points[order[i]].y > 0.0) == above:
-				mine.append_array(order.slice(i, i + 3))
-		var arrays := from.duplicate()
-		arrays[Mesh.ARRAY_INDEX] = mine
-		var mesh := ArrayMesh.new()
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		sliders.append(MeshKit.add(self, mesh, kit.dressed["knobs"][0], kit.places["knobs"], INSIDE))
+	pass
 
 
 ## What the owner left lying about.
@@ -212,14 +188,13 @@ func _display(texture: Texture2D, size: Vector2, energy: float, at: Vector3, til
 	lid.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
+## Makes the `gauges` and hangs up the stereo.
 func _instruments() -> void:
-	gauges = preload("res://night_drive/gauges.gd").new()
-	_display(_screen(gauges, gauges.SIZE), Vector2(0.322, 0.103), 1.5, Vector3(-0.334, 0.914, -0.7145), -0.112)
-	_mount_stereo()
+	pass
 
 
 ## The stereo hangs under the dashboard in a frame of its own, turned to the driver, as many owners
-## had it: in the console of the model nobody would see it.
+## had it.
 func _mount_stereo() -> void:
 	var box := Node3D.new()
 	box.name = "stereo"
@@ -370,45 +345,9 @@ func _glass() -> void:
 	_wiper_arms()
 
 
-## They sit just outside the glass.
+## Puts two into `wipers`. They sit just outside the glass.
 func _wiper_arms() -> void:
-	for pivot: Vector2 in weather.shape.hubs:
-		var u: float = pivot.x / screen[0][0]
-		var origin := glass_at(u, 0.0)
-		var x_axis := (glass_at(u + 0.35, 0.05) - glass_at(u, 0.05)).normalized()
-		var y_axis := (glass_at(u, 0.6) - glass_at(u, 0.0)).normalized()
-		var z_axis := x_axis.cross(y_axis).normalized()
-		y_axis = z_axis.cross(x_axis).normalized()
-		var mount := Node3D.new()
-		mount.transform = Transform3D(Basis(x_axis, y_axis, z_axis), origin - z_axis * 0.016 - y_axis * 0.02)
-		add_child(mount)
-		var arm := Node3D.new()
-		mount.add_child(arm)
-		part(MeshKit.rounded_box(Vector3(0.27, 0.009, 0.006), 0.0028), rubber, Vector3(0.135, 0, -0.012), Vector3.ZERO, arm)
-		part(MeshKit.rounded_box(Vector3(weather.shape.blade - 0.10, 0.007, 0.012), 0.003), rubber, Vector3(0.05 + weather.shape.blade * 0.5, 0.004, 0.002), Vector3.ZERO, arm)
-		wipers.append(arm)
-
-
-static func _rounded_outline(size: Vector2, radius: float, z: float) -> PackedVector3Array:
-	var ring := PackedVector3Array()
-	for k in 33:
-		var a := TAU * k / 32.0 + 0.0001
-		var corner := Vector2(signf(cos(a)), signf(sin(a))) * (size * 0.5 - Vector2.ONE * radius)
-		ring.append(Vector3(corner.x + cos(a) * radius, corner.y + sin(a) * radius, z))
-	return ring
-
-
-## Flat rounded panel facing +Z, with UVs running 0 to 1 across it.
-static func _mirror_face(size: Vector2, radius: float) -> ArrayMesh:
-	var ring := _rounded_outline(size, radius, 0.0)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for k in ring.size() - 1:
-		for p: Vector3 in [Vector3.ZERO, ring[k + 1], ring[k]]:
-			st.set_normal(Vector3.BACK)
-			st.set_uv(Vector2(p.x / size.x + 0.5, 0.5 - p.y / size.y))
-			st.add_vertex(p)
-	return st.commit()
+	pass
 
 
 func _mirror() -> void:
@@ -439,16 +378,8 @@ func _mirror() -> void:
 
 
 ## What shows the picture: `inside` is the paint for the mirror over the windscreen, `beside(side)` those of the doors.
-func _mirror_faces(inside: Material, beside: Callable) -> void:
-	var holder := Node3D.new()
-	holder.transform = Transform3D(Basis.from_euler(Vector3(0.06, -0.27, 0)), kit.places.mirror.origin)
-	add_child(holder)
-	kit.put("mirror", holder).layers = INSIDE
-	var quad := QuadMesh.new()
-	quad.size = Vector2(0.166, 0.054)
-	part(quad, inside, Vector3(0, 0, 0.014), Vector3.ZERO, holder)
-	for side: float in [-1.0, 1.0]:
-		part(_mirror_face(Vector2(0.126, 0.078), 0.012), beside.call(side), Vector3(0.811 * side, 0.988, -0.7325))
+func _mirror_faces(_inside: Material, _beside: Callable) -> void:
+	pass
 
 
 static var _grains := {}
@@ -632,9 +563,8 @@ func _give_tiles() -> void:
 	windscreen.set_shader_parameter("began", blades.began)
 
 
-func _sweep(angle: float) -> void:
-	for arm in wipers:
-		arm.rotation.z = angle
+func _sweep(_angle: float) -> void:
+	pass
 
 
 ## What the wind and the road do outside, where it is seen from the seat. `push` as in Trinkets.
@@ -651,9 +581,9 @@ func flick() -> void:
 	driver.flick(_wiper_stalk)
 
 
-## Where a finger touches the stalk of the wipers. This car has none that one could see: it is behind the wheel.
+## Where a finger touches the stalk of the wipers.
 func _wiper_stalk() -> Vector3:
-	return Vector3(-0.128, 0.909, -0.620)
+	return Vector3.ZERO
 
 
 func _stereo_button() -> Vector3:
@@ -661,15 +591,12 @@ func _stereo_button() -> Vector3:
 
 
 func _heater_button() -> Vector3:
-	return sliders[0].transform * (sliders[0] as MeshInstance3D).mesh.get_aabb().get_center()
+	return Vector3.ZERO
 
 
 ## Whatever hands and dials move, besides the wheel.
 func _move_things(_time: float) -> void:
-	var push := weather.heater / 2.0
-	# The driver pushes the knobs towards the plus on the left.
-	sliders[0].position.x = lerpf(sliders[0].position.x, lerpf(0.049, -0.044, push), 0.12)
-	sliders[1].position.x = lerpf(sliders[1].position.x, lerpf(0.026, -0.074, push), 0.10)
+	pass
 
 
 ## What the driver is doing: `use` is what the hands and feet want, `gear` counts from 0. For cars whose levers move.

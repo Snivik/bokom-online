@@ -16,8 +16,9 @@ run() { # name, then the command
 	[ "$code" -eq 0 ] || { echo "[$name] FAILED"; return 1; }
 }
 pids=""
+if tools/own_cars.sh; then echo "[own-cars] PASS  every car is ours"; bad_cars=0; else echo "[own-cars] FAILED"; bad_cars=1; fi
 run bokom node --test reference/bokom/car-model.test.mjs & pids="$pids $!"
-for car in 2105 ore ore9 ore9fir tvaa tvaa2 tvaafir tvaaled; do
+for car in ore ore9 ore9fir tvaa tvaa2 tvaafir tvaaled; do
 	run "model-$car" "$GODOT" --headless --path game -s res://tests/car_model_test.gd -- "$car" & pids="$pids $!"
 	run "apart-$car" "$GODOT" --headless --path game -s res://tests/apart_test.gd -- "$car" & pids="$pids $!"
 done
@@ -83,7 +84,7 @@ run field "$GODOT" --headless --path game -s res://tests/field_test.gd -- estate
 for part in rally drift errand car menu; do
 	run "$part" "$GODOT" --headless --path game -s res://tests/events_test.gd -- "$part" & pids="$pids $!"
 done
-for car in 2105 ore ore9 ore9fir tvaa tvaa2 tvaafir tvaaled; do
+for car in ore ore9 ore9fir tvaa tvaa2 tvaafir tvaaled; do
 	for how in good average; do
 		run "chases-$car-$how" "$GODOT" --headless --path game -s res://tests/racers_test.gd -- chases "$car" "$how" & pids="$pids $!"
 	done
@@ -102,7 +103,7 @@ run maps tools/map/same.sh & pids="$pids $!"
 for part in wire guess hits; do
 	run "net-$part" "$GODOT" --headless --path game -s res://tests/net_test.gd -- "$part" & pids="$pids $!"
 done
-bad=0
+bad=$bad_cars
 for pid in $pids; do wait "$pid" || bad=1; done
 # These go by the real clock, so they wait until the computer has time for them.
 pids=""

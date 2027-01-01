@@ -24,7 +24,7 @@ For parts that move with the car's metal, `node tools/car/puzzle.mjs <car.glb> d
 
 On a car made of real sheets it also names places nobody sees: welded flanges that lie on each other, a strip on the rubber it presses down. Read the list from the top, look at each place once, and write in `parts.md` which are meant.
 
-The game's older, downloaded cars fail nearly all of them, so a FAIL is not by itself proof of an ugly car. For a car of our own there is no excuse for one. If something is right in spite of a complaint, make the checker cleverer rather than getting used to the red word, and add the case to `tools/car/car.test.mjs`.
+The downloaded cars that the game once had failed nearly all of them. For a car of our own there is no excuse for one. If something is right in spite of a complaint, make the checker cleverer rather than getting used to the red word, and add the case to `tools/car/car.test.mjs`.
 
 **It does not see through gaps.** Open every door and the boot in a render and look at the edges: between the two sheets of a door one could see the inside of the metal, and no check had said so.
 

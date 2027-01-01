@@ -1,7 +1,7 @@
 #!/bin/sh
 # Films the game being driven, with its sound: for what a picture cannot show. Writes captures/name.mp4. Needs ffmpeg.
 #   tools/film.sh lever 0/0/-14/-34,3/1/-14/-34,9/0.3/0/-4,13/0/0/0
-# Each item is second/gas/yaw/pitch, and a fifth part for the handbrake or a key, see game/tests/film.gd. CAR=2105 and MAP=cats pick others; HEAR=inside leaves only
+# Each item is second/gas/yaw/pitch, and a fifth part for the handbrake or a key, see game/tests/film.gd. CAR=tvaa and MAP=cats pick others; HEAR=inside leaves only
 # that kind of sound, see game/music/volumes.gd.
 #   tools/film.sh fight race/ring/60/25      a race of a gathering, see game/tests/film_race.gd
 #   MAP=rublevka tools/film.sh ram motorcade/0/3/10/30    somebody tries to get past a motorcade, see game/tests/film_motorcade.gd

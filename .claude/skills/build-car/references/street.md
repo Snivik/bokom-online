@@ -33,6 +33,8 @@ Add `rough` for plain clay. Several cars can be built at the same time.
 4. Full build with `look=front,back,side,wheel,lamp,tail_lamp,corner,cowl,inside`, and look at each.
 5. Put its name into `STREET` in `game/town/kit/street_cars.gd`. Then see it in the game, parked and driving, at night and by day.
 
+A new folder needs its name in `tools/own_cars.sh`, or tests and builds refuse it.
+
 In the game: `town.fleet(kind)` gives the kit, `.parked(kind, place, options)` stands one somewhere, `town.look_of(...)` gives one that drives, `Town.about_car(kind)` its size. `tools/pictures.sh kits street_cars` shows all of them. A bus or a truck made this way needs the same names in its file, and then only its line in `STREET`; what flashes or shines around it is `flash` in its facts, see CarLook.
 
 `extras` is a list of functions `(car, bag, fine)` that add what only this car has, such as a sign on the roof. `blind` lists the windows that are metal. For something that isn't a passenger car (bus, truck), use the kit without `car.py`: `st.Bag()`, `st.wheel(...)`, `st.sheet(...)`, `st.block(...)`, and `st.write(...)` at the end.
