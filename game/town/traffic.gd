@@ -7,6 +7,10 @@ extends Node3D
 
 const NEAREST := 110.0 # new cars appear no closer than this, even out of sight
 const BEHIND := 170.0 # further back than this nobody notices either
+const HEARS := 38.0 # metres from which somebody notices who honks or flashes behind them
+const YIELDS := 3.5 # seconds that they keep to the right then
+const GATHERS := 3.5 # seconds after a knock until they drive on
+const CLOSE := 90.0 # metres from which nobody sees its wheels turn, or is splashed by it
 const LEFT := 230.0 # cars further away than this may be needed more elsewhere
 
 
@@ -54,6 +58,8 @@ class Car:
 	var came := [] # the lane and the turn by which it came into this lane
 	var pushy := 0.0 # seconds that it still squeezes past whoever stands across its way
 	var number := 0 # in the traffic
+	var yields := 0.0 # seconds that it still keeps to the right, because somebody behind it honks or flashes
+	var highway := false # one of those that are only about where somebody drives on a big road
 	var life := 0 # goes up whenever it starts afresh somewhere
 	var high := 0.0
 	var place := Snow.Place.new() # on the roads, when it last pressed a track
@@ -147,6 +153,8 @@ var shared: SharedTraffic # in a game with others, where the server moves the ca
 var reach := 420.0 # metres from which everything is lost in the haze
 var rng := RandomNumberGenerator.new()
 var _spots := {} # 64 m cell -> places a car can start from: [edge, way, lane, u, position]
+var _highway_spots := {} # the same for big roads only
+var _eye := Vector2.ZERO # where the player is now
 var _was := Vector2.INF # where the player was a tick ago
 var crossings: Crossings # who may drive over a junction
 var _cells := {} # 72 m cell -> cars that are out there, a moment ago
@@ -160,8 +168,8 @@ var _others: Array = []
 const KINDS := ["2101", "2108", "uaz452", "2105", "2105", "uaz469", "2108", "2101", "2105"]
 
 
-## `count` cars and the motorcades of the map. A server wants a few `groups` of them.
-func setup(on: TownPlan, count := 9, eye := Vector2.ZERO, dice := 5, groups := 1, on_server := false) -> void:
+## `count` cars and the motorcades of the map, and `more` for its big roads. A server wants a few `groups` of them.
+func setup(on: TownPlan, count := 9, eye := Vector2.ZERO, dice := 5, groups := 1, on_server := false, more := 0) -> void:
 	plan = on
 	rng.seed = dice
 	reach = plan.map.view()
@@ -176,13 +184,16 @@ func setup(on: TownPlan, count := 9, eye := Vector2.ZERO, dice := 5, groups := 1
 				while u < lane.length - 12.0:
 					var at := lane.at(u)
 					_spots.get_or_add(Vector2i((at / 64.0).floor()), []).append([e, way, i, u, at])
+					if more > 0 and plan.map.is_highway(plan.edges[e].road):
+						_highway_spots.get_or_add(Vector2i((at / 64.0).floor()), []).append([e, way, i, u, at])
 					u += 25.0
 	var told: Dictionary = plan.map.data.get("convoys", {})
 	var both := Convoy.ways_of(plan)
 	var rounds := Ploughs.rounds_of(plan)
 	for group in groups:
-		for i in count:
+		for i in count + more:
 			var car := Car.new()
+			car.highway = i >= count
 			car.cruise = 11.0 + (i * 5 % 9) * 0.75
 			var kinds: Array = plan.map.data.get("traffic", KINDS)
 			dress_car(car, kinds[i % kinds.size()])
@@ -328,7 +339,7 @@ func _share_out(i: int) -> void:
 		var away := _nearest(car.where, Vector2.ZERO)
 		var hidden := away > NEAREST and not _is_seen_by_any(car.where, Vector2.ZERO)
 		car.lost = car.lost + 1 if hidden and away > LEFT else 0
-		if away > reach + 60.0 or car.lost > 5 or (hidden and _has_twin(i, car.where)):
+		if away > reach + 60.0 or car.lost > 5 or (hidden and (_has_twin(i, car.where) or car.highway and not watchers.any(func(one: Array) -> bool: return one[0].distance_to(car.where) < reach + 60.0 and is_by_highway(one[0])))):
 			_send_away(car)
 	if not car.out:
 		var first := rng.randi() % watchers.size()
@@ -337,6 +348,17 @@ func _share_out(i: int) -> void:
 			if not _has_twin(i, eye):
 				_start_afresh(car, eye)
 				return
+
+
+## Is there a big road right here?
+func is_by_highway(there: Vector2) -> bool:
+	var cell := Vector2i((there / 64.0).floor())
+	for y in range(-1, 2):
+		for x in range(-1, 2):
+			for spot: Array in _highway_spots.get(cell + Vector2i(x, y), []):
+				if there.distance_squared_to(spot[4]) < 625.0:
+					return true
+	return false
 
 
 ## On a server: somebody has just come to this place, or was put there.
@@ -360,13 +382,17 @@ func _start_afresh(car: Car, eye: Vector2, nearest := NEAREST, unseen := true) -
 	car.lost = 0
 	if car.out and (car.loose or car.where.distance_to(eye) > reach + 60.0):
 		_send_away(car)
+	if car.highway and not is_by_highway(eye):
+		if car.out and not _is_seen_by_any(car.where, eye):
+			_send_away(car)
+		return
 	var near := []
 	var cell := Vector2i((eye / 64.0).floor())
 	var far := reach + 30.0 if unseen else minf(LEFT + 30.0, reach)
 	var wide := ceili(far / 64.0)
 	for y in range(-wide, wide + 1):
 		for x in range(-wide, wide + 1):
-			near.append_array(_spots.get(cell + Vector2i(x, y), []))
+			near.append_array((_highway_spots if car.highway else _spots).get(cell + Vector2i(x, y), []))
 	var second := [] # a place in the haze will do if there is none nearer, or one that they have behind them
 	var looking := _facing_of(eye)
 	for attempt in mini(near.size(), 20):
@@ -457,6 +483,7 @@ func _follow_lane(car: Car) -> void:
 ## One fixed step. `others` are the cars with a driver; `eye` is where the player is.
 func tick(dt: float, others: Array, eye: Vector2) -> void:
 	_others = others
+	_eye = eye
 	if shared:
 		shared.step(dt, others)
 		return
@@ -491,6 +518,7 @@ func tick(dt: float, others: Array, eye: Vector2) -> void:
 		if not car.out:
 			continue
 		car.honks = maxf(car.honks - dt, 0.0)
+		car.yields = maxf(car.yields - dt, 0.0)
 		if car.loose:
 			_slide(car, dt, eye)
 			_climb(car)
@@ -500,7 +528,8 @@ func tick(dt: float, others: Array, eye: Vector2) -> void:
 		move(car, dt)
 		if watchers.is_empty(): # a server has nobody to splash
 			splash(car)
-		_climb(car)
+		if (_thinking + i) % 2: # a hand's breadth further on the road is no higher
+			_climb(car)
 	for car in cars:
 		if not car.out or not (car.number < awake or car.convoy):
 			continue
@@ -557,6 +586,8 @@ func _clear(car: Car) -> void:
 
 
 func splash(car: Car) -> void:
+	if car.where.distance_squared_to(_eye) > CLOSE * CLOSE:
+		return
 	var deep := maxf(plan.puddle_at(car.where + car.right() * 0.7, car.level), plan.puddle_at(car.where - car.right() * 0.7, car.level))
 	if deep > 0.1 and not car.in_puddle:
 		car.splashed = maxf(car.splashed, clampf(deep * car.speed / 12.0, 0.0, 1.0))
@@ -633,7 +664,23 @@ func _think(car: Car) -> void:
 		var straight := absf(car.forward().cross(car.track.heading(car.u)))
 		target = minf(target, 2.0 if car.d > car.aside * 0.85 and straight < 0.05 else 6.0)
 		target = minf(target, sqrt(8.0 * maxf(car.ends() - car.u - 3.0, 0.0)))
+	if not pressed and not car.joining and car.lane[2] == road.kind.ways[car.lane[1]].size() - 1:
+		if _is_hurried(car):
+			car.yields = YIELDS
+		if car.yields > 0.0 and car.ends() - car.u > 15.0:
+			car.aside = clampf(road.kind.half - absf(road.kind.ways[car.lane[1]][-1]) - car.half.y - 0.5, 0.0, 1.3)
+			target = minf(target, car.cruise * road.kind.pace * 0.8)
 	car.target = target
+
+
+## Does somebody right behind it honk or flash?
+func _is_hurried(car: Car) -> bool:
+	for other: FreeCar in _others:
+		if other.signals & (FreeCar.HORN | FreeCar.FLASH) and absf(other.high - car.high) < 4.0:
+			var back := car.where - other.at()
+			if back.length_squared() < HEARS * HEARS and back.dot(car.forward()) > 3.0 and absf(back.dot(car.right())) < 4.5 and other.forward().dot(car.forward()) > 0.7:
+				return true
+	return false
 
 
 ## The speed that still lets it stop behind something that long, whose nose points `along`.
@@ -708,7 +755,7 @@ func glide(car: Car, dt: float) -> void:
 func _slide(car: Car, dt: float, eye: Vector2) -> void:
 	glide(car, dt)
 	var again := car.rest > 9.0 and fmod(car.rest, 4.0) < dt # it turns round on the spot rather than block the road
-	if again or (car.rest > 5.0 and car.rest - dt <= 5.0):
+	if again or (car.rest > GATHERS and car.rest - dt <= GATHERS):
 		var spot := plan.lane_at(car.where, car.forward(), car.level)
 		if spot and absf(spot[4]) < 6.0 and plan.edges[spot[0]].road.kind.traffic:
 			var lane: Track = plan.edges[spot[0]].lanes[spot[1]][spot[2]]
@@ -750,4 +797,4 @@ func draw() -> void:
 		var blinkers := 0.0
 		if car.loose: # the amber ones only: were the red ones to flash too, so would your whole cabin when you are right behind
 			blinkers = CarLook.BOTH if fmod(car.blink, 0.8) < 0.4 else 0.0
-		car.look.show_at(plan.settle(Transform3D(Basis(Vector3.UP, -car.yaw), Vector3(car.where.x, 0.0, car.where.y)), car.level), bright, car.rolled, blinkers)
+		car.look.show_at(plan.settle(Transform3D(Basis(Vector3.UP, -car.yaw), Vector3(car.where.x, 0.0, car.where.y)), car.level), bright, car.rolled, blinkers, NAN, car.where.distance_squared_to(_eye) < CLOSE * CLOSE)

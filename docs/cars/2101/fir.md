@@ -2,7 +2,7 @@
 
 Alexander, 2027-01-01, 13:46: «давай добавим ещё вариант с ёлкой к тому, что номер 9, т.к. зимний вайб и все такое» (let's add one more variant with a fir tree to the number 9, because winter vibe and all that). With it came a photo of an old Zhiguli in the snow with a bed of decorated fir branches on its roof: «Идея для дополнительного прижима» (an idea for extra downforce).
 
-**It is in the game as the kind `ore9fir`**: Menu > Car > "Амбар Öre №9 с ёлкой". Number 9 and the ordinary Öre stay as they were. The photo shows a real place and a real number plate, so it stays out of the repository, and nothing was taken from it but the idea: no plate, no name of a bar, no lettering.
+**It is in the game as the kind `ore9fir`**: Pause > Car > "Амбар Öre №9 с ёлкой". Number 9 and the ordinary Öre stay as they were. The photo shows a real place and a real number plate, so it stays out of the repository, and nothing was taken from it but the idea: no plate, no name of a bar, no lettering.
 
 ## What it is
 
@@ -66,7 +66,7 @@ blender -b --factory-startup -P tools/car/models/2101/fir_lights.py -- game/car/
 
 ## Friends and older versions
 
-A player tells the server `"car": "ore9", "load": "fir"` (`CarKit.told`). A game or a server of version 0.0.1 knows nothing of loads and shows number 9 without branches. Had it been told `ore9fir`, it would have shown a 2105. The protocol stays at 4.
+A player tells the server `"car": "ore9", "load": "fir"` (`CarKit.told`). A game or a server of version 0.0.1 knows nothing of loads and shows number 9 without branches. Had it been told `ore9fir`, it would have shown a 2105. Loads alone would have left the protocol at 4; since 0.1.0 it is 5 for other reasons, so such games do not meet any more.
 
 ## Not decided, not done
 

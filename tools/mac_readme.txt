@@ -19,11 +19,15 @@ W A S D or arrows    Drive             Space   Handbrake
 U H  Heater: warmer, cooler            E  Q    Wipers: faster, slower
 F    Washer fluid                      R       Back on the road
 M    Map                               Mouse   Look around
-Esc  Menu: races and other maps       Tab     Sliders for the windows
+Esc  Menu: car, other maps            Tab     Sliders for the windows
 N B  Stereo: next station, back        O       Stereo on and off
 C    Radio, cassette or your own music =  -    Music louder, quieter
 A gamepad works too. Put anything on another key or button in the menu, under
 Settings, Controls.
+
+SOMETHING TO DRIVE
+Races, a rally stage, a drift contest and an errand wait at the roadside. Press M to
+see where. Stop beside the people there and honk (G).
 
 WITH FRIENDS
 Esc, Main menu, With friends. Type your name, then choose a server from the list.

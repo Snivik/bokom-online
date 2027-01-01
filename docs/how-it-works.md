@@ -104,7 +104,7 @@ A few locals race through every map in free roam. Honk near one and they take it
 - **`racer.gd` drives.** A racer has no route. It picks the next streets as it goes (`racing_roads.gd`, which knows how wide and how straight every street is), and pulls a line through them a little in each step (`line_maker.gd`, the same code that makes the lines of the rivals). It looks far ahead for traffic, passes when nobody comes, and shows with indicators where it will turn.
 - **`racers.gd` decides who is out.** Each player meets one every 2 to 3 minutes. It starts out of sight, on a street that leads to where the player is or soon will be, and goes home when nobody has it around any more. Now and then two race each other. It also hears the horns. With nobody to take it up, somebody in the traffic may honk back.
 - **`pursuit.gd` holds the rules of a chase**, all as numbers at the top, in two halves, `ON` and `SHAKES`. While you chase, they wait a little for somebody who falls behind, but not for ever, and after 70 s they tire. The chase is over 250 m away, or after 13 s out of sight. While they hunt, they follow your own track through whatever streets you take. What you gained of the 12 seconds drains away when they come closer. After 90 s they begin to tire, and from 180 s on they are 12% slower. Knocking a racer aside stops the count for 5 s. They make more mistakes with somebody on their bumper.
-- **It is meant to be hard** (the owner, 2027-01-01: «надо чтобы прям сложно было»). **To tune:** `tests/racers_test.gd -- chases ore good` lets a scripted driver chase through the full streets. On that night `good` won 25 of 72 and `average` 14 of 64. `good` and `average` are in `tests/pursuer.gd`.
+- **It is meant to be hard** (the owner, 2027-01-01: «надо чтобы прям сложно было»). **To tune:** `tests/racers_test.gd -- chases ore good` lets a scripted driver chase through the full streets. On that night `good` won 25 of 72 and `average` 14 of 64. The same day racers learned to get through traffic better (see below), which made them harder to catch, so `CHASED` takes 5% off while somebody chases them. `good` and `average` are in `tests/pursuer.gd`.
 - How often a player has passed each of them is kept with the best times (`beaten` in the records), and is shown under Free roam and in the pause menu. Whoever has been beaten tries a little harder next time.
 - `night_drive/racers_view.gd` shows it all: stickers, extra lamps, the line about who is in, the distance. `night_drive/horns.gd` makes the horns, two notes worked out by code. `menu/name_tags.gd` writes the names over racers and friends.
 - `sim.racers.on = false` sends the racers home, for films. Whoever waits at a gathering or races from there is left alone by them.
@@ -113,7 +113,9 @@ A few locals race through every map in free roam. Honk near one and they take it
 - `busy` in `map.json` says how many cars one has around: 20 to 32. They are moved along with you: who has driven far away from everybody is put down again out of sight, rather ahead of you than behind.
 - **Junctions** (`crossings.gd`): as many drive at once as can without crossing each other's way, whoever has waited much longer goes first, and nobody drives into a junction they cannot leave. Three of four drivers wait up to 6 seconds when somebody comes racing; the fourth does not look.
 - On the highways of the invented town traffic only comes in (`Edge.flows`): a car that drove out would have to vanish where one can see it. On real maps the big roads turn round in a loop beyond the exit.
-- With that many cars the picture stays even: on the 18 places that `--bench` measures on the three maps an RTX 3060 Ti held 60 pictures a second or more at 1080p, and the slowest hundredth never fell below 57 (2027-01-01, the Öre). Not measured on a Steam Deck or a Mac.
+- **What the extra cars cost the picture** (RTX 3060 Ti, 1080p, v-sync off, `--bench=3`, the version before and this one by turns on a quiet computer, 2027-01-01, the Öre): over the estate 73 to 105 pictures a second on average (80 to 105 before) and on Rublyovka 66 to 91 (67 to 91 before). The cats map does not reach 60 everywhere, with or without them: 54 to 65 now, 54 to 65 with the same code and no extra cars; the avenue and the interchange lose 1 to 4, the rest is within what two runs differ. Not measured on a Steam Deck or a Mac.
+- The limit there is the processor: one core is full while the graphics card is at 65 to 70 %. So what is far away does less. Further than 90 m (`CLOSE`) a car's wheels stand still and it looks for no puddles; lamps are told to the engine only when they change; a plume of snow is put away when its car is more than 100 m off. One tick of the traffic takes 0.34 ms with 54 cars, as much as with 41 before. Whoever wants more there should begin with `Traffic.move` (0.22 ms).
+- **More on highways** (`setup(…, more)`, asked for on 2027-01-01): each player has 40% more cars around as long as they are near a road with two lanes or more each way, or one that the map names in `highways`. They only come onto such roads and leave when the player turns off, so small streets and yards are as they were. Game and server must agree on the number.
 - Many cars make queues, and a queue that never dissolves is the first thing to look for after a change. `tests/traffic_test.gd` counts who stands and for how long.
 
 ## Gatherings and races
@@ -123,6 +125,28 @@ Lads stand by a fire at the roadside (`races/lads.gd`), two or more places on ea
 - **If the leader leaves**, the next one leads, and a running race goes on. Who drives 75 m away from the lads does not wait any more.
 - **The lines of the bots** take up to 1.7 s to work out, so the server does it once after it has started, in small pieces. It hurries when somebody waits there (`Meets.WORK`), or the first race on a long route would begin a minute after "Start".
 - The route of a place is fixed. How its `stops` are chosen is in [map-format.md](map-format.md).
+
+### The computer's drivers in a race
+`race_bot.gd` is a street racer (`racer.gd`) with a fixed way, so both see and pass the traffic alike, and what helps one helps the other.
+- **It stays a fight** ([decision 0007](decisions/0007-bots-fight.md)): `feel()` hears from the race how far ahead or behind the people are, and `heart` decides how well the bot drives. All numbers are at the top of the file, in metres and shares.
+- **Four sorts of people** (`SORTS`): bold, clean, careful, wild. They differ in how late they brake, how much room they want before they pass, which side of the line they like, how long they wait behind somebody, and where in the field they want to be. A race of four has three different ones.
+- **Getting out of something** is `town/way_out.gd`. Whoever has not moved for about two seconds looks at where everybody stands, tries a few hundred short ways in its head (so far back with the wheels turned like this, then so far on like that), and drives the best one. It looks again four times a second, because the others move as well. Out of a snowbank it goes back the way it came in.
+- **Ploughs** are passed by `Rival._slip`: through the gaps of the pack, one lane at a time, and only if the next gap can be reached before the truck in front of it. A bot that cannot, waits behind them. One pack is passed by six bots in about half a minute.
+- **They flash at whoever holds them up**, and a car in the traffic that is flashed or honked at from behind moves to the right where there is a lane (`Traffic.HEARS`, `YIELDS`). That works for players too.
+- **After the finish** they drive home through the town. They used to stand at the line in the way of the next.
+
+**Measured on 2027-01-01** on ten routes, old bots against new, 80 races each. Share of the race with a bot within 5 seconds, and races won, by how well the scripted person drives:
+
+| | weak | average | good | ace | all |
+|---|---|---|---|---|---|
+| somebody near, before | 12% | 39% | 43% | 50% | 36% |
+| somebody near, now | 51% | 70% | 73% | 68% | 65% |
+| wins before | 0 of 20 | 1 of 20 | 3 of 20 | 1 of 20 | 5 of 80 |
+| wins now | 0 of 20 | 2 of 20 | 6 of 20 | 13 of 20 | 21 of 80 |
+
+Who gets stuck needs 10 seconds on average until they really drive on, as before, and one in ten needs 20: mostly behind knocked cars on a narrow street. Before, it was often the server that moved them: 301 times, 185 of them in sight. Now 29 times, and never in sight. Knocks are about as frequent as before, also around ploughs (18 in 80 races, 11 before): there bots touch each other, not the trucks.
+
+**To tune:** `tools/field.py` runs the races of all gatherings with a scripted person (weak, average, good, ace) and prints how close it was, who won, how long bots stood and for what. A change is only better if that says so: one race proves nothing, and single numbers jump by a third between two runs. To change things while it runs, give it a copy: `GAME=/some/copy/of/game tools/field.py`. `tests/field_test.gd -- cats ring good tell` tells the story of one race, and `tests/race_bots_test.gd` holds the rules. `tools/film.sh name race/podushkino/25/20` films such a race from the seat (`MAP=rublevka`). The person in these tests has eyes of its own (`person_eyes.gd`, those of a racer of 2027-01-01), so it does not get better along with the bots.
 
 ## The world map
 Every map lies at its place on one picture, drawn as its roads and street lamps look from a plane at night. `menu/world_map.gd` is that picture and the flight; `menu/world_section.gd` draws one map.

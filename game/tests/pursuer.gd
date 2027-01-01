@@ -11,7 +11,7 @@ static var watch := Callable() # is told how it goes, four times a second
 var car: FreeCar
 var racer: Racer
 var hands: KeenDriver
-var _eyes: Racer # only to see the traffic with
+var _eyes: PersonEyes # only to see the traffic with
 var _line: Rival.Line
 var _how: Dictionary
 var _dice := RandomNumberGenerator.new()
@@ -29,9 +29,7 @@ func _init(drives: FreeCar, after: Racer, how: Dictionary, dice := 1) -> void:
 	racer = after
 	_how = how
 	_dice.seed = dice
-	_eyes = Racer.new(car.plan, racer.who, racer.roads)
-	_eyes.car = car
-	_eyes.traffic = racer.traffic
+	_eyes = PersonEyes.new(car, null, racer.traffic, racer.who, racer.roads)
 	hands = KeenDriver.new(car, racer.line.line, dice)
 	hands.learn()
 	hands.late = how.late
@@ -109,7 +107,7 @@ static func any_leg(roads: RacingRoads, dice: int) -> int:
 ## One whole chase in the traffic of a town: a horn from 25 m behind a racer, and then as fast as they can.
 static func go(plan: TownPlan, who: int, how: Dictionary, dice: int, beaten := 0, in_snow := true) -> Pursuit:
 	var traffic := Traffic.new()
-	traffic.setup(plan, plan.map.busy(), Vector2.ZERO, dice + 5)
+	traffic.setup(plan, plan.map.busy(), Vector2.ZERO, dice + 5, 1, false, plan.map.busy_highways())
 	var sim := Sim.new(plan, traffic)
 	sim.racers = Racers.new(sim, dice)
 	sim.racers.on = true

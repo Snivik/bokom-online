@@ -9,10 +9,8 @@ const CLOSES := 1.5 # so many times as long as the first one took, and it is ove
 const AT_LEAST := 60.0 # but that many seconds after the first one
 const LATEST := 2.5 # and so many times as long as the first bot took, if nobody has come in by then
 const GIVES_UP := 75.0 # seconds off the way, or without getting further, and one is out
-const HOLDS := [0.90, 1.04] # bots ease off and push so much when people are far behind or ahead
 const CAST := ["Димон", "Саня", "Колян", "Юрец", "Стас", "Жека", "Гоша", "Паша", "Вован", "Макс", "Рустам", "Тимур"]
 const CARS := ["2105", "ore", "2108", "2101", "2105", "ore", "uaz469"]
-const SKILLS := [0.80, 0.95] # of the slowest and the fastest bot, as a share of what their line allows
 
 
 class Entry:
@@ -20,7 +18,7 @@ class Entry:
 	var name := ""
 	var id := 0 # as others know them on the wire
 	var friend: Friend # what the clients need to know of a bot: its car, its paint
-	var rival: Rival
+	var rival: RaceBot
 	var car: FreeCar
 	var progress: TownEvent.Progress
 	var took := INF # seconds, or points
@@ -56,7 +54,10 @@ func _line_up(people: Array, ids: Array) -> void:
 	var dice := RandomNumberGenerator.new()
 	dice.randomize()
 	var from := dice.randi() % CAST.size()
-	for i in maxi(bots, 0): # the slower ones in front, and people behind them
+	var sorts := range(RaceBot.SORTS.size())
+	for i in sorts.size():
+		sorts.append(sorts.pop_at(dice.randi() % (sorts.size() - i)))
+	for i in maxi(bots, 0): # with the people behind them
 		var one := Entry.new()
 		one.name = CAST[(from + i) % CAST.size()]
 		one.id = ids[i]
@@ -67,7 +68,8 @@ func _line_up(people: Array, ids: Array) -> void:
 		one.car = FreeCar.new(_room.plan)
 		one.car.becomes(people[i % people.size()].friend.car.model.numbers) # a race among equals: somebody's engine for each of them
 		one.car.held = true
-		one.rival = RaceBot.new(one.car, meet.line, lerpf(SKILLS[0], SKILLS[1], float(i) / maxf(bots - 1, 1.0)), meet.number * 20 + i)
+		var like: int = sorts[i % sorts.size()] # of each sort one, so that they do not all drive alike
+		one.rival = RaceBot.new(one.car, meet.line, RaceBot.SORTS[like].skill + dice.randf_range(-0.015, 0.015), dice.randi() % 100000, like)
 		one.rival.name = one.name
 		drivers.append(one)
 	people.reverse() # whoever leads stands at the back
@@ -130,7 +132,6 @@ func _clear(there: Vector2) -> void:
 
 func _follow(delta: float, clock: float) -> void:
 	var long := Meet.far(meet.route, laps)
-	var ahead := -INF # of the people who still race
 	for one in drivers:
 		if one.out:
 			continue
@@ -146,16 +147,25 @@ func _follow(delta: float, clock: float) -> void:
 			_room.meets.finished(self, one)
 			continue
 		if one.player:
-			ahead = maxf(ahead, one.progress.distance())
 			one.still = one.still + delta
 			if one.progress.distance() > one.best + 15.0 and not one.progress.off:
 				one.best = one.progress.distance()
 				one.still = 0.0
 			if one.still > GIVES_UP:
 				leave(one.player)
-	for one in drivers: # so that it stays a race: nobody gets more engine or more grip, only more or less heart
-		if one.rival and ahead > -INF and one.took == INF:
-			one.rival.pace = clampf(1.0 + (ahead - one.progress.distance() - 10.0) * 0.0006, HOLDS[0], HOLDS[1])
+	for one in drivers: # so that it stays a fight, see RaceBot
+		if one.rival and one.took == INF:
+			var mine := one.progress.distance()
+			var gaps := PackedFloat32Array()
+			var near := INF
+			for other in drivers:
+				if other.player and not other.out and other.took == INF:
+					gaps.append(other.progress.distance() - mine)
+				if other.player:
+					near = minf(near, other.car.at().distance_to(one.car.at()))
+			one.rival.left = long - driven(one)
+			one.rival.unseen = near > RaceBot.SEES_ME
+			one.rival.feel(gaps, delta)
 	var still := drivers.any(func(one: Entry) -> bool: return one.player and not one.out and one.took == INF)
 	if not over and (not still or clock > minf(maxf(_first * CLOSES, _first + AT_LEAST), _bot * LATEST)):
 		over = true

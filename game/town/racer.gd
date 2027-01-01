@@ -35,6 +35,7 @@ const ACROSS := 2.4 # metres per second that it moves sideways round others
 const ROOM := 1.35 # metres from the middle of the car to the snow when it goes round somebody
 const HALF := 0.1 # share of the oncoming half that its line may use
 const ROAMS := 29.0 # metres per second at most while nobody chases it
+const CHASED := 0.95 # of what its line allows while somebody chases it: it gets through the traffic better than it used to
 const SIGNALS := 0.5 # radians of a turn that it uses its indicators for
 
 var who := 0 # in CAST
@@ -77,12 +78,17 @@ var _next_starts := []
 var _seen := Vector2(0.0, INF) # what it last decided about the others
 var _look := false
 var _across := 0.0 # metres that it is off the line
-var _waits := 0.0 # seconds that it has stood behind somebody
-var _backed := 0.0 # seconds that it has been backing
+var late := 0.7 # seconds to spare before somebody comes the other way
+var keeps := 0.0 # metres off its line that it likes to drive
+var exit := WayOut.new() # how it gets going again when it is stuck
+var _was_held := false # by the snow
+var _again := 0.0 # seconds until it looks for a way out once more
+var _shy_now := INF # how fast at most, or it runs into somebody
 var _close := false # somebody is right there: no cutting corners
 var _tune: Array = [] # seconds of each beep and of the silence before it, for the horn
 var _beep := 0.0
 var _lights := false # flash with the horn
+var _mute := false # or instead of it
 
 
 func _init(plan: TownPlan, number: int, on: RacingRoads) -> void:
@@ -449,24 +455,36 @@ func think(dt: float, others: Array[FreeCar]) -> void:
 	else:
 		_plan_on()
 	_signal(dt)
-	_back_out(dt)
 	super(dt, others)
 	_swing_round()
+	_get_out(dt, others)
 
 
-## Backs away from a snowbank, or somebody who stands in the way, until it can get round in one go, if there is room.
-func _back_out(dt: float) -> void:
-	_waits = _waits + dt if _seen.y < 1.5 and car.model.speed < 1.0 and backing <= 0.0 else 0.0
-	if _waits > 2.5: # whoever that is will not move, and it is too near to get round
-		_waits = 0.0
-		backing = 1.6
-	if backing <= 0.0:
-		_backed = 0.0
-	elif not car.bank.held and _backed < 5.0:
-		_backed += dt
-		var to := line.line.at(u + 9.0) - car.at()
-		if absf(car.forward().angle_to(to)) > 0.35 and car.plan.edge(car.at() - car.forward() * 3.4, car.level) < -0.4:
-			backing = maxf(backing, 0.1)
+## Nobody stands with the nose against something for long: whoever gets nowhere looks for a way round it, backs off with
+## the wheel turned, and drives on past it.
+func _get_out(dt: float, others: Array[FreeCar]) -> void:
+	backing = 0.0 # what a rival does without looking
+	stuck = 0.0
+	var idles := car.held or car.wait > 0.0 or done or _turning
+	if idles:
+		exit.reset()
+		_was_held = false
+		return
+	if car.bank.held: # it has to rock free first
+		exit.busy = false
+		_was_held = true
+		return
+	exit.watch(dt, car, false)
+	if exit.busy:
+		if not exit.drive(dt, car, line.line, u, traffic, others):
+			_again = 0.0
+		return
+	_again -= dt
+	if _was_held or exit.since > exit.patience and _again <= 0.0:
+		_was_held = false
+		_again = 0.4
+		if exit.look(car, line.line, u, traffic, others):
+			exit.drive(dt, car, line.line, u, traffic, others)
 
 
 func _allowed(speed: float) -> float:
@@ -477,6 +495,8 @@ func _allowed(speed: float) -> float:
 	if prey: # on a straight everybody puts their foot down, and a long bend is wide enough to cut it a bit
 		var could := line.speed_at(u + speed * 0.12)
 		dares = minf(lerpf(dares, could * pace * 1.1, smoothstep(24.0, 34.0, could)), _follows)
+	elif chased:
+		dares *= CHASED
 	return minf(minf(dares * _nerves(), TOP_HUNTING if prey else CAST[who].top if chased or hurries else ROAMS), sqrt((10.0 if prey else 7.0) * rest))
 
 
@@ -541,8 +561,9 @@ func _look_out(others: Array[FreeCar]) -> Vector2:
 		if other != car and other.at().distance_squared_to(car.at()) < reach * reach and _is_level(other.at(), other.high):
 			_notice(blocks, other.at(), other.model.velocity(), Vector2(Bump.HALF_LONG, Bump.HALF_WIDE), other.forward())
 			shy = minf(shy, _shy(other.at(), other.model.velocity(), Vector2(Bump.HALF_LONG, Bump.HALF_WIDE), other.forward()))
-	_seen = Vector2(0.0, INF) if blocks.is_empty() else _through(blocks, speed)
+	_seen = Vector2(keeps if keeps and plan_room(u + 6.0 + speed * 0.5, keeps) > ROOM + 0.3 and plan_room(u + 12.0 + speed * 1.2, keeps) > ROOM + 0.3 else 0.0, INF) if blocks.is_empty() else _through(blocks, speed)
 	_seen.y = minf(_seen.y, shy)
+	_shy_now = shy
 	return _seen
 
 
@@ -551,8 +572,16 @@ func _is_level(there: Vector2, high: float) -> bool:
 	return absf(high - car.high) < 3.0 + 0.1 * there.distance_to(car.at())
 
 
+## Back in lane as quickly as out of it: somebody may be coming.
+func _sideways(_want: float) -> float:
+	return 2.0 if _seen.y == INF and not _close else 4.5
+
+
 ## How somebody in the traffic will move until they meet: along their lane, and round the corner if they turn.
 func _where_to(other: Traffic.Car) -> Vector2:
+	if other.loose: # slides to a stop
+		var until := clampf(other.where.distance_to(car.at()) / maxf((car.model.velocity() - other.velocity).length(), 6.0), 0.2, 4.0)
+		return other.velocity * minf(other.velocity.length() / (2.0 * 3.6 * until), maxf(1.0 - 1.8 * until / maxf(other.velocity.length(), 0.1), 0.5))
 	if other.loose or other.convoy or other.speed < 1.0 or not (other.joining or other.ends() - other.u < 30.0):
 		return other.velocity
 	var when := clampf(other.where.distance_to(car.at()) / maxf((car.model.velocity() - other.velocity).length(), 6.0), 0.6, 2.5)
@@ -600,7 +629,6 @@ func _notice(blocks: Array, there: Vector2, moving: Vector2, half: Vector2, faci
 
 func _through(blocks: Array, speed: float) -> Vector2:
 	const SEES_ON := 5.0 # seconds
-	const LATE := 0.7 # seconds to spare before somebody comes the other way
 	var near := u + 6.0 + speed * 0.5
 	var far := u + 12.0 + speed * 1.2
 	var kind := car.plan.kind_at(line.line.at(far), car.level)
@@ -624,14 +652,14 @@ func _through(blocks: Array, speed: float) -> Vector2:
 			var wide := block[5] + 0.35 + 0.02 * maxf(-block[2], 0.0) # more room for who comes fast: motorcades keep to the middle
 			if gap <= 0.0:
 				_close = true
-				var free := absf(x - block[1]) > wide
+				var free := absf(x - block[1]) > wide and (x - block[1]) * (_across - block[1]) > 0.0 # and not on the other side of them
 				if block[0] > block[4] - 0.8 and absf(_across - block[1]) < wide - 0.3: # its nose is at their tail
 					clear = minf(clear, 2.0 if free else 0.5)
 					allowed = minf(allowed, maxf(block[2] - 1.5, 0.0))
 				elif not free: # beside it
-					clear = minf(clear, 0.0 if absf(x - block[1]) <= absf(_across - block[1]) else 1.5)
+					clear = minf(clear, 0.0 if absf(x - block[1]) <= absf(_across - block[1]) or (x - block[1]) * (_across - block[1]) < 0.0 else 1.5)
 					if clear == 0.0:
-						allowed = minf(allowed, maxf(block[2] - 1.0, 1.0))
+						allowed = minf(allowed, maxf(block[2] - 1.0, 1.0 if absf(_across - block[1]) < wide - 0.3 else 4.5)) # past a mirror one need not creep
 				continue
 			var closing := maxf(wish - block[2], 0.4)
 			var from := gap / closing
@@ -656,9 +684,9 @@ func _through(blocks: Array, speed: float) -> Vector2:
 				allowed = minf(allowed, maxf(gap / maxf(takes, 0.1) + block[2], minf(behind, 2.0)))
 			if block[2] > -1.0:
 				passes = maxf(passes, (gap + block[4] * 2.0 + 3.0) / closing)
-		if comes < passes + LATE:
+		if comes < passes + late:
 			clear = minf(clear, 0.3) # better behind them
-		var worth := clear - absf(x - _seen.x) * 0.10 - absf(x) * 0.07
+		var worth := clear - absf(x - _seen.x) * 0.16 - absf(x - keeps) * 0.07 - maxf(absf(x) - 4.0, 0.0) * 0.25 # so far off it cannot be sure of the road
 		if not kind.one_way and middle + x < 0.7:
 			worth -= 0.25 + 1.6 * blind # who knows who comes round there
 		if worth > most:
@@ -695,7 +723,8 @@ func _shy(there: Vector2, moving: Vector2, half: Vector2, facing: Vector2) -> fl
 # --- Horn and lamps -------------------------------------------------------------------
 
 ## Sounds the horn: silence, beep, silence, beep ... in seconds. With `lights` the lamps flash along.
-func honk(tune: Array, lights := false) -> void:
+func honk(tune: Array, lights := false, mute := false) -> void:
+	_mute = mute
 	_tune = tune.duplicate()
 	_beep = 0.0
 	_lights = lights
@@ -713,7 +742,7 @@ func _signal(dt: float) -> void:
 		if part == _tune.size():
 			_tune = []
 		elif part % 2 == 1:
-			on = FreeCar.HORN | (FreeCar.FLASH if _lights else 0)
+			on = (0 if _mute else FreeCar.HORN) | (FreeCar.FLASH if _lights else 0)
 	for turn: Array in turns:
 		var to := _on(turn[0])
 		if to > -6.0 and to < maxf(45.0, car.model.speed * 2.6):

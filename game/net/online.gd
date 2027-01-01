@@ -194,7 +194,7 @@ func _heard_from(_who: int, packet: PackedByteArray) -> void:
 			var said := Wire.heard(packet)
 			var id := Wire.whole(said, "id")
 			if inside and friends.has(id):
-				friends[id].kind = CarKit.driven(said.get("car"))
+				friends[id].kind = CarKit.heard(said)
 				game.looks[friends[id].car].node.queue_free()
 				_dress(friends[id])
 				_hang(friends[id], friends[id].toy)
@@ -321,7 +321,7 @@ func show_toy() -> void:
 ## I sit in another car.
 func show_car() -> void:
 	if inside:
-		link.tell(1, Wire.talk(Wire.SEAT, {"car": game.car_id}), true)
+		link.tell(1, Wire.talk(Wire.SEAT, CarKit.told(game.car_id)), true)
 
 
 func _remove(id: int) -> void:

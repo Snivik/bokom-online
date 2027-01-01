@@ -60,6 +60,7 @@ for map in game/maps/*/; do
 	done
 	run "meets-$map" "$GODOT" --headless --path game -s res://tests/meets_test.gd -- places "$map" & pids="$pids $!"
 	run "traffic-$map" "$GODOT" --headless --path game -s res://tests/traffic_test.gd -- "$map" & pids="$pids $!"
+	run "highways-$map" "$GODOT" --headless --path game -s res://tests/traffic_test.gd -- "$map" highways & pids="$pids $!"
 	run "racers-$map" "$GODOT" --headless --path game -s res://tests/racers_test.gd -- roam "$map" & pids="$pids $!"
 	run "ride-$map" "$GODOT" --headless --path game -s res://tests/ride_test.gd -- "$map" & pids="$pids $!"
 	if [ -f "game/maps/$map/streets.json" ]; then # real streets
@@ -71,6 +72,10 @@ for map in game/maps/*/; do
 		done
 	fi
 done
+for part in heart stuck ploughs; do
+	run "race-bots-$part" "$GODOT" --headless --path game -s res://tests/race_bots_test.gd -- "$part" & pids="$pids $!"
+done
+run field "$GODOT" --headless --path game -s res://tests/field_test.gd -- estate tower average & pids="$pids $!"
 for part in rally drift errand car menu; do
 	run "$part" "$GODOT" --headless --path game -s res://tests/events_test.gd -- "$part" & pids="$pids $!"
 done

@@ -86,7 +86,7 @@ func _heard(_who: int, packet: PackedByteArray) -> void:
 		Wire.TOY:
 			others[int(said.id)].toy = Trinkets.known(said.toy)
 		Wire.SEAT:
-			others[int(said.id)].kind = CarKit.driven(said.car)
+			others[int(said.id)].kind = CarKit.heard(said)
 		Wire.HIT:
 			var hit := Wire.read_hit(packet)
 			if hit and others.has(hit[0]):

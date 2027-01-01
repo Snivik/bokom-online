@@ -26,7 +26,7 @@ func _init() -> void:
 func _roam(map: String) -> void:
 	var plan := TownPlan.of(map)
 	var traffic := Traffic.new()
-	traffic.setup(plan, plan.map.busy())
+	traffic.setup(plan, plan.map.busy(), Vector2.ZERO, 5, 1, false, plan.map.busy_highways())
 	var sim := Sim.new(plan, traffic)
 	sim.racers = Racers.new(sim, 3)
 	for who: int in [1, 4]:
@@ -217,7 +217,7 @@ func _chases(car: String, how: String) -> void:
 	OpenField.numbers = {}
 	var said := "%s: of %d chases a driver who is %s wins %d. They get past in %d, and %d times the racer comes past again. %.0f s" % [car, 3 * MANY, how, won, passed, back, long]
 	if how == "good":
-		check(won >= 4 and won <= 12 and passed >= won + 1 and back >= 1 and long > 60.0 and long < 280.0, said)
+		check(won >= 4 and won <= 12 and passed >= won and back >= 1 and long > 60.0 and long < 280.0, said)
 	else:
 		# With branches on the roof these 15 happen to go well (6). In 48 others it won 11, and number 9 without them 16: see docs/cars/2101/fir.md.
 		check(won <= (6 if car == "ore9fir" else 5) and long > 40.0, said)
@@ -227,7 +227,7 @@ func _chases(car: String, how: String) -> void:
 func _meet() -> void:
 	var plan := TownPlan.of("cats")
 	var traffic := Traffic.new()
-	traffic.setup(plan, plan.map.busy())
+	traffic.setup(plan, plan.map.busy(), Vector2.ZERO, 5, 1, false, plan.map.busy_highways())
 	var sim := Sim.new(plan, traffic)
 	sim.racers = Racers.new(sim, 2)
 	while not sim.racers.roads.look():

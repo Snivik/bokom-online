@@ -146,6 +146,13 @@ func follow_traffic(others: Array, eye: Vector3) -> void:
 			plumes[look] = plume
 		if plumes.has(look):
 			var plume: GPUParticles3D = plumes[look]
+			var hangs := near or look.node.global_position.distance_to(eye) < 100.0 # what is in the air comes down first
+			if plume.visible != hangs: # or it would be reckoned for as long as its car is out there
+				plume.visible = hangs
+				if hangs:
+					plume.restart()
+			if not hangs:
+				continue
 			if pair[1].get("blade"):
 				plume.global_transform = look.node.global_transform * Transform3D(Basis(Vector3.UP, -0.27), Vector3(0.25, 0.4, -4.3))
 				plume.amount_ratio = Wake.thrown(pair[1]) if near else 0.0

@@ -53,7 +53,7 @@ func _init(on: TownPlan, by: Link, most: int, dice: int) -> void:
 	chart = Wire.chart_of(plan.map)
 	traffic = Traffic.new()
 	add_child(traffic)
-	traffic.setup(plan, plan.map.busy(), Vector2(1e6, 1e6), dice, mini(most, GROUPS), true)
+	traffic.setup(plan, plan.map.busy(), Vector2(1e6, 1e6), dice, mini(most, GROUPS), true, plan.map.busy_highways())
 	traffic.clear()
 	_yaws.resize(traffic.cars.size())
 	sim = Sim.new(plan, traffic)
@@ -131,7 +131,7 @@ func heard(player: Player, packet: PackedByteArray) -> void:
 		Wire.TOY:
 			_toy(player, Wire.heard(packet).get("toy"))
 		Wire.SEAT:
-			_car(player, Wire.heard(packet).get("car"))
+			_car(player, Wire.heard(packet))
 		Wire.WISH:
 			meets.wish(player, Wire.heard(packet), time)
 
@@ -171,15 +171,15 @@ func _toy(player: Player, which: Variant) -> void:
 
 
 ## Somebody sits in another car now. Not in the middle of a race, which would be one among equals no longer.
-func _car(player: Player, which: Variant) -> void:
+func _car(player: Player, said: Dictionary) -> void:
 	player.toys += 1
-	var car := CarKit.driven(which)
+	var car := CarKit.heard(said)
 	if player.toys > 8 or car == player.friend.kind or meets.race_of(player):
 		return
 	player.friend.kind = car
 	for who: int in players:
 		if players[who] != player:
-			link.tell(who, Wire.talk(Wire.SEAT, {"id": player.id, "car": car}), true)
+			link.tell(who, Wire.talk(Wire.SEAT, {"id": player.id}.merged(CarKit.told(car))), true)
 
 
 ## Passes on what one car gave another. Only cars that are near each other can hit.

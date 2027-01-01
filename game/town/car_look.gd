@@ -20,6 +20,7 @@ var _driver: MeshInstance3D # who sits in it, if one can see them
 var _turns := 0.0 # their head, to the left
 var _tail: Light3D
 var _level := 1.0 # how bright the tail lamps are just now
+var _lamps := Vector3.INF # what its lamps were last told: head, tail, blinkers
 var _high: Node3D # what one sees of those, if it has any
 var _front := [] # where its headlamps are
 var _beam := SpotLight3D.new()
@@ -153,8 +154,8 @@ func _light_tail(about: Dictionary) -> void:
 
 
 ## `level` is how bright the tail lamps are (1 driving, 2.4 braking), `rolled` metres driven. `steer` is where the front wheels
-## point, in radians to the right. Without it they follow the bend the car drives.
-func show_at(place: Transform3D, level: float, rolled: float, blinkers := 0.0, steer := NAN) -> void:
+## point, in radians to the right. Without it they follow the bend the car drives. From afar (not `near`) its wheels stand still.
+func show_at(place: Transform3D, level: float, rolled: float, blinkers := 0.0, steer := NAN, near := true) -> void:
 	if _whip or _charm or load:
 		_swing(place, rolled)
 	if is_nan(steer):
@@ -174,11 +175,16 @@ func show_at(place: Transform3D, level: float, rolled: float, blinkers := 0.0, s
 		light *= power.beam
 		_beam.light_energy = _strong * (light + power.left * lit) * 0.5
 		_glare.set_shader_parameter("strength", _glares * light)
-	_tail.light_energy = (1.0 if _flash else 3.0) * _level * light # or a whole tank of orange paint turns red
-	for glass: MeshInstance3D in _glasses:
-		glass.set_instance_shader_parameter("own_lamps", Vector3(_shines * light, 5.0 * _level * light, blinkers))
+	var lamps := Vector3(_shines * light, 5.0 * _level * light, blinkers)
+	if lamps != _lamps: # telling the engine what it knows costs as much as telling it something new
+		_lamps = lamps
+		_tail.light_energy = (1.0 if _flash else 3.0) * _level * light # or a whole tank of orange paint turns red
+		for glass: MeshInstance3D in _glasses:
+			glass.set_instance_shader_parameter("own_lamps", lamps)
 	if _flash:
 		_flash.visible = fposmod(KitEscort.clock * 1.3 + _beat, 1.0) < 0.42
+	if not near:
+		return
 	for wheel in _wheels:
 		wheel.rotation.x = fposmod(-rolled / _wheel_size, TAU)
 		if wheel.position.z < 0.0:

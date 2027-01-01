@@ -2,7 +2,7 @@
 
 The owner races a car like this one on snow. On 2026-12-30 they sent ten photos of it and asked for one such "skin", with its battle scars. It is an extra version. The clean red car stays the main one.
 
-**It is in the game since 2026-12-31**, as the kind `ore9`: Menu > Car > "Амбар Öre №9". It is the clean car with things taken off, bent and painted over, so whatever gets better on the clean car gets better on this one too, once it is built again.
+**It is in the game since 2026-12-31**, as the kind `ore9`: Pause > Car > "Амбар Öre №9". It is the clean car with things taken off, bent and painted over, so whatever gets better on the clean car gets better on this one too, once it is built again.
 
 The photos are in `reference/cars/2101/racing/` on the owner's computer (43 to 52). They stay there, because they show people and private places. None of that goes into the repository.
 

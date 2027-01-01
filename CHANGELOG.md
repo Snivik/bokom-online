@@ -4,7 +4,9 @@ What changed for somebody who plays, newest first. The reasons are in `docs/deci
 
 Numbers go up like this: the last one for repairs and small things, the middle one for something new to play. Packages from before this list were called 0.3; counting starts again here.
 
-## 0.1.0 (not given out yet)
+## 0.1.0 (2027-01-01)
+
+**It does not mix with 0.0.2 or anything older:** everybody, and the server, needs the same version. The server "Котаны" still runs 0.0.2, so this version cannot join it yet. Driving alone needs no server.
 
 ### New: only free roam
 - The menu is down to Free roam, With friends, Settings and Quit. Everything else is out on the streets.
@@ -13,13 +15,29 @@ Numbers go up like this: the last one for repairs and small things, the middle o
 - Change the car where you stand: Esc, Car. It takes a second, and friends see it. Not at speed, stuck in the snow, in a chase or in the middle of a race.
 - The first time, the phone shows the way to the nearest lads.
 - Your best times are still there.
-- The snow behind computer drivers in a race is as thick as behind street racers, as it was in the night race.
+
+### New: races that stay a fight
+- Computer drivers keep up with you, whoever you are. Far behind they drive better, far ahead they take it easy and make mistakes. Close to you each is simply itself, and a better driver still wins more often.
+- They get through the traffic: they look for a gap, flash at whoever holds them up, and pass snow ploughs one after the other instead of into their backs.
+- Stuck in the snow or against a car, they back off, go round it and drive on.
+- Four sorts of drivers, each with habits of their own: bold, clean, careful and wild.
+- After the finish they drive home instead of standing at the line.
+- The snow behind them is as thick as behind street racers.
+- More cars on highways and big avenues, 40% more. Yards and small streets are as they were.
+- Flash or honk at a car ahead on a wide road and it may move to the right for you.
+
+### New: number 9 with a load
+- "Öre №9 с ёлкой": number 9 with a load of fir branches, glass balls, ribbons and snow on its roof. It trembles as you drive, and hard braking or a crash throws the snow off. They say it presses the car down. It does, a little, and the wind takes that back. Inside, a string of small lights lies on the dashboard.
+
+### Better
+- The light of every Öre lives: the dials flicker, slowly at idle and faster with the revs, get brighter when the engine turns fast, and clearly dimmer with the fan, the wipers and loud music. The headlamps do the same, but less.
+- The needle of its speedometer dances on its old cable: it quivers with the engine at idle, jerks in town, trembles on the open road, and arrives a little late. The needles are wider and redder, so one sees it.
 
 ### Gone
 - The events page of the menu, the results page, and the start out of a yard on the 1905 map. The time of that longer race is kept but not shown.
 
 ### Known
-- It does not get along with 0.0.1: everybody, and the server, needs the same version.
+- Nobody has tried this version on a Mac or a Steam Deck, or with real people on one server.
 
 ## 0.0.2 (2027-01-01)
 
@@ -30,16 +48,6 @@ The first packages for friends since 0.3, for Windows and for Macs with Apple si
 
 ### Mended
 - The game could crash while it closed after a drive on Rublyovka. Seven headlamps of the motorcade were made twice, and the second ones were never given back.
-
-## Not given out yet
-
-### New
-- "Öre №9 с ёлкой": number 9 with a load of fir branches, glass balls, ribbons and snow on its roof. It trembles as you drive, and hard braking or a crash throws the snow off. They say it presses the car down. It does, a little, and the wind takes that back. Inside, a string of small lights lies on the dashboard.
-- Friends who still have 0.0.1 see number 9 without the branches.
-
-### Better
-- The light of every Öre lives: the dials flicker, slowly at idle and faster with the revs, get brighter when the engine turns fast, and clearly dimmer with the fan, the wipers and loud music. The headlamps do the same, but less.
-- The needle of its speedometer dances on its old cable: it quivers with the engine at idle, jerks in town, trembles on the open road, and arrives a little late. The needles are wider and redder, so one sees it.
 
 ## 0.0.1 (2027-01-01)
 

@@ -32,6 +32,8 @@ Two kinds of map:
 | `kinds` | changes road kinds for this map: `{"street": {"bank": 0.75}}`. The standard ones are in `game/town/road_kind.gd` |
 | `traffic` | models of the traffic cars, in turn |
 | `busy` | how many cars each player has around, 20 to 32. Left out: as many as `traffic` has names |
+| `busy_highways` | how many more on highways. Left out: 40% of `busy` (`GameMap.MORE`) |
+| `highways` | names of roads that count as highways although they have fewer than two lanes each way. All wider ones do by themselves |
 | `world` | `{"at": [x, y], "wide": 0.165}`: where the map lies on the world map (1600 by 900, the middle is 0, 0), and how many of its units a metre is. Maps without it stand in a row below |
 | `exits` | highways that lead out: `[{"at": [x, z], "facing": [x, z], "to": "rublevka", "board": ["↑ Рублёвка"]}]`. `at` lies on the lane that leads out, some 60 to 100 m before the road ends or turns round, and behind the last turning somebody may want to take. `to` is a map that has an exit leading back here; without it the road fades into the night. `board` is the blue sign before it |
 | `zone` | `city`, `blocks`, ... what the rules build where nothing is written |

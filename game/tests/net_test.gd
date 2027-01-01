@@ -562,12 +562,17 @@ func _game() -> void:
 	check(game.car_id == "2105" and bots[0].others[game.online.me].kind == "2105" and bots[1].others[game.online.me].kind == "2105", "another car is seen by the others at once")
 	check(hers.kind == "ore" and not is_instance_valid(old) and game.looks[hers.car].node.visible and game.looks[hers.car]._charm.toy == hers.toy and hers.car.MASS == 1030.0, "and I see theirs, with what hung in the old one")
 	check(room.players.values().all(func(one: Room.Player) -> bool: return one.friend.car.MASS == {"2105": 1420.0, "ore": 1030.0, "ore9": 985.0}[one.friend.kind]), "and the server knows what they weigh")
+	bots[1].link.tell(1, Wire.talk(Wire.SEAT, CarKit.told("ore9fir")), true)
+	game.player.place(game.player.at(), game.player.forward())
+	game.change_car("ore9fir")
+	await _pass_time(host, bots, 0.6, game)
+	check(hers.kind == "ore9fir" and game.looks[hers.car].load != null and game.cabin.load != null and bots[0].others[game.online.me].kind == "ore9fir", "also with fir branches on the roof, both ways")
 	for made_up: Variant in ["tank", 7, null]: # one that is not there is the first one, as when somebody joins with it
 		bots[1].link.tell(1, Wire.talk(Wire.SEAT, {"car": made_up}), true)
 	await _pass_time(host, bots, 1.2, game)
 	check(CarKit.DRIVEN.has(hers.kind) and host.players.size() == 3, "and one that does not exist does no harm")
 	game.change_car("ore")
-	bots[1].link.tell(1, Wire.talk(Wire.SEAT, {"car": "ore9"}), true)
+	bots[1].link.tell(1, Wire.talk(Wire.SEAT, CarKit.told("ore9fir")), true)
 	await _pass_time(host, bots, 0.6, game)
 	var weights := [game.online.friends[bots[0].id].car.MASS, game.online.friends[bots[1].id].car.MASS]
 	for player: Room.Player in host.players.values():
