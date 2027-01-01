@@ -76,6 +76,6 @@ Add to this after each car.
 
 The whole list is in `docs/cars/2102/skill-log.md`. What mattered most:
 - **Fins were approved on a flat drawing and dropped on the car**, after they had been built in full. A rough shape in 3D first.
-- **Two thirds of the car were there already**, because it took the saloon's program and changed lines. The time went into what was new: tail, doors, load.
+- **Most of the car was there already**, because it took the saloon's program and changed lines. The time went into what was new: tail, doors, load.
 - **The first sack was a ball**, and nobody complained until somebody looked at the open load space. Small things in the back are looked at from 50 cm too.
-- **A version with other lamps took an hour**, since lamps were a part of their own. Keep what may differ apart from the body.
+- **A version with other lamps was cheap**: 0.4 MB and one small program, since lamps were a part of their own. Keep what may differ apart from the body.
