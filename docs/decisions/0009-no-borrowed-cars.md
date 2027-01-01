@@ -11,5 +11,6 @@
 6. **The numbers in `car_model.gd` stay those of the first car.** The forces of snow, bumps and banks were set for its weight, and every test without a car of its own counts on them.
 
 ## What it costs
-- Öre and Tvåa are far more detailed than the cars they replace: a race with seven of them takes about 0.5 ms longer to draw on an RTX 3060 Ti. Traffic got no dearer.
+- Öre and Tvåa are far more detailed than the cars they replace: a race with seven of them takes 0.7 ms longer to draw (3.67 against 2.94 ms, RTX 3060 Ti, 1920x1080), and ten street cars round a player at a junction 0.5 ms (4.06 against 3.57 ms).
+- On the maps, old and new by turns on a quiet machine: the estate gained 1 to 8 %, Rublyovka is level (within 2 %, the forest 4 % better), and the cats map is level in five places and loses about 3 fps in two, the yard (67.6 to 64.3) and the tunnel (68.4 to 65.7).
 - **The old models are still in the history of git, and in the packages up to 0.2.0.** Nothing was rewritten. Two of the five were under CC BY-NC, which allows passing them on for free with their credits, and those stood in the versions that had the models.
