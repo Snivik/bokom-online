@@ -17,6 +17,8 @@ The first three only fill the list, `get` fetches. Look at the list and drop wha
 
 Wikimedia tells programs to rest for ten minutes after about a hundred pictures. The tool then keeps what it has and stops (exit code 3 while searching). Do as it says: run `get` again later in the background, and do not edit `photos.json` yourself while it runs. (Photos that the owner adds in the wizard meanwhile are kept.)
 
+**No number plates in the list.** The repository is public, and people name their photos after the plate. `gather.mjs` masks Russian, Soviet and Dutch ones in titles and links (`plates.mjs`), and the tests fail if one is left. Plates of other countries it does not know: read the titles before you commit, and write `(plate removed)` yourself. Once committed, a plate stays in the history.
+
 Then look at every sheet and write into `photos.json` for each photo:
 - `view`: front, front34, side, rear34, rear, detail, dash, inside, engine, under (or others that `car.json` names),
 - `shows`: a few words, and which sister model it is if it is the wrong one,

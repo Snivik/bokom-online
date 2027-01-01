@@ -13,6 +13,7 @@ import { check, twin } from "./puzzle.mjs";
 import { read as readList, wrong as missing } from "./checklist.mjs";
 import { loop, PLAIN, REVS } from "./voice.mjs";
 import { wizard } from "./wizard.mjs";
+import { masked, named } from "./plates.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const CARS = join(ROOT, "docs", "cars"), ids = readdirSync(CARS).filter((id) => existsSync(join(CARS, id, "car.json")));
@@ -52,6 +53,21 @@ for (const id of ids) test(`the dossier of ${id} fits together`, () => {
 // --- Driving and sound -------------------------------------------------------------------------
 
 for (const id of ids.filter((one) => existsSync(join(CARS, one, "checklist.json")))) test(`everything the owner picked for ${id} is in the game or on its list`, () => assert.deepEqual(missing(readList(id)), []));
+
+// The repository is public, and people name their photos after the plate on it. None is quoted in this message on purpose.
+for (const id of readdirSync(CARS).filter((id) => existsSync(join(CARS, id, "photos.json")))) test(`the photos of ${id} name no number plate`, () => {
+	assert.deepEqual(read(id, "photos.json").filter(named).map((one) => one.id), [], "run: node tools/car/plates.mjs mask");
+});
+
+test("number plates in titles and links are found and masked", () => {
+	for (const title of ["VAZ А000АА00 Town", "ваз а000аа 000", "A000AA00", "Lada К0000АА 2023", "к00-00АА", "00-00 ААА", "00-AA-00 Lada", "AA-00-AA", "00-AAA-0"]) {
+		assert.ok(named({ title }), title);
+		assert.ok(!named(masked({ title })), title);
+	}
+	for (const title of ["VAZ-2102", "Moscow car show 2017-05-20 VAZ-2101 red 01", "1977 Lada 1200 ES (123)", "99-999-9999 Kharkiv SAM 4321", "DF-ST-91-01386", "Lada 1300 S", "ВАЗ-2101 12-07", "ГАЗ-24 Волга"]) assert.ok(!named({ title }), title);
+	const link = "https://commons.wikimedia.org/wiki/File:" + encodeURIComponent("VAZ_А000АА00_Town.jpg");
+	assert.deepEqual(masked({ title: "VAZ А000АА00 Town", page: link, url: link, author: "Somebody" }, 7), { title: "VAZ (plate removed) Town", page: "https://commons.wikimedia.org/?curid=7", url: "https://commons.wikimedia.org/?curid=7", author: "Somebody" });
+});
 
 test("the list notices what got lost", () => {
 	const all = readList("2101"), without = (change) => missing({ ...all, ...change }).join("\n");

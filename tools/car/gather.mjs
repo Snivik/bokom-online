@@ -15,6 +15,7 @@ import { mkdirSync, existsSync, readFileSync, writeFileSync, statSync } from "no
 import { execFileSync } from "node:child_process";
 import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { masked } from "./plates.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const AGENT = "car-reference-gatherer/1.0 (generic script)";
@@ -59,8 +60,9 @@ async function ask(url, tries = 4) {
 	}
 }
 
-/** Take something into the list unless its page is there already. */
-function note(entry) {
+/** Take something into the list unless its page is there already. Number plates in titles and links stay out; `number` is that of a page on Commons. */
+function note(entry, number) {
+	entry = masked(entry, number);
 	if (list.some((one) => one.page === entry.page)) return false;
 	const kind = entry.sound ? "s" : "p";
 	const last = Math.max(0, ...list.filter((one) => one.id[0] === kind).map((one) => Number(one.id.slice(1))));
@@ -94,7 +96,7 @@ async function commons(category, depth, without) {
 					added += note({
 						title: page.title.replace(/^File:/, "").replace(/\.\w+$/, ""), page: info.descriptionurl,
 						url: sound || info.width <= 1920 ? info.url : info.thumburl, sound: sound || undefined, size: sound ? undefined : [info.width, info.height],
-						author: plain(about.Artist?.value) || "unknown", licence: plain(about.LicenseShortName?.value) || "see page", from: "Wikimedia Commons, " + name });
+						author: plain(about.Artist?.value) || "unknown", licence: plain(about.LicenseShortName?.value) || "see page", from: "Wikimedia Commons, " + name }, page.pageid);
 				}
 				more = said.continue ?? null;
 			} while (more);
@@ -116,7 +118,7 @@ async function openverse(words) {
 		for (const one of said.results ?? []) {
 			added += note({
 				title: one.title ?? "", page: one.foreign_landing_url, url: one.url, size: one.width ? [one.width, one.height] : undefined,
-				author: one.creator ?? "unknown", licence: `CC ${String(one.license).toUpperCase()} ${one.license_version ?? ""}`.replace("CC CC0", "CC0").replace("CC PDM", "Public domain").trim(), from: `Openverse, "${words}"` });
+				author: one.creator ?? "unknown", licence: `CC ${String(one.license).toUpperCase()} ${one.license_version ?? ""}`.replace("CC CC0", "CC0").replace("CC PDM", "Public domain").trim(), from: `Openverse, "${words}"` }, /^https:\/\/commons\.wikimedia\.org\/.*[?&]curid=(\d+)/.exec(one.foreign_landing_url)?.[1]);
 		}
 		if (page >= (said.page_count ?? 1)) break;
 		await wait(1500);
@@ -124,12 +126,22 @@ async function openverse(words) {
 	return added;
 }
 
+/** A photo whose link would name a plate is listed by the number of its page: ask where the picture is. */
+async function source(url) {
+	const number = /^https:\/\/commons\.wikimedia\.org\/\?curid=(\d+)$/.exec(url)?.[1];
+	if (!number) return url;
+	const said = await ask("https://commons.wikimedia.org/w/api.php?" + new URLSearchParams({ format: "json", action: "query", pageids: number, prop: "imageinfo", iiprop: "url|size", iiurlwidth: "1920" })).then((r) => r.json());
+	const info = said.query?.pages?.[number]?.imageinfo?.[0];
+	if (!info) throw new Error("is not on Commons any more");
+	return info.width <= 1920 ? info.url : info.thumburl;
+}
+
 /** Every host has a queue of its own, so that a slow one holds up nobody, and none is asked twice at once. */
 async function get() {
 	let fresh = 0;
 	const queues = new Map();
 	for (const one of list) {
-		if (one.gone || one.drop || (one.file && existsSync(join(kept, one.file)))) continue;
+		if (one.gone || one.drop || !one.url || (one.file && existsSync(join(kept, one.file)))) continue;
 		const host = new URL(one.url).host;
 		queues.set(host, [...(queues.get(host) ?? []), one]);
 	}
@@ -138,7 +150,7 @@ async function get() {
 			const end = (extname(new URL(one.url).pathname) || ".jpg").toLowerCase();
 			const file = join(one.sound ? "sounds" : "photos", one.id + (/^\.\w{2,5}$/.test(end) ? end : ".jpg"));
 			try {
-				const answer = await ask(one.url);
+				const answer = await ask(await source(one.url));
 				const kind = answer.headers.get("content-type") ?? "";
 				if (!/^(image\/(jpeg|png|webp)|audio|video|application\/ogg)/.test(kind)) throw new Error("is " + kind);
 				if (Number(answer.headers.get("content-length")) > LARGEST) throw new Error("is too large");
@@ -149,7 +161,7 @@ async function get() {
 				fresh++;
 			} catch (error) {
 				if (error.message === "resting") break;
-				one.gone = String(error.message).slice(0, 120);
+				one.gone = masked({ why: String(error.message).slice(0, 120) }).why;
 				console.log(one.id, one.gone);
 			}
 			save();

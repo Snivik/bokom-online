@@ -11,6 +11,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync,
 import { dirname, extname, join, normalize, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readModel } from "./feel.mjs";
+import { masked } from "./plates.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "..", "..");
@@ -114,7 +115,7 @@ export function wizard({ docs = join(ROOT, "docs/cars"), kept = join(ROOT, "refe
 		if (!end) throw no(415, "Only JPEG, PNG and WebP pictures work here");
 		const list = readJson(join(folder, "photos.json"), []);
 		const last = Math.max(0, ...list.filter((one) => one.id[0] === "o").map((one) => Number(one.id.slice(1))));
-		const one = { id: "o" + String(last + 1).padStart(3, "0"), title: String(new URL(request.url, "http://x").searchParams.get("name") ?? "").slice(0, 120), page: "", url: "", author: "the owner", licence: "own picture, or one the owner added: for looking only", from: "added in the wizard", view: "yours", shows: "", suggest: true };
+		const one = masked({ id: "o" + String(last + 1).padStart(3, "0"), title: String(new URL(request.url, "http://x").searchParams.get("name") ?? "").slice(0, 120), page: "", url: "", author: "the owner", licence: "own picture, or one the owner added: for looking only", from: "added in the wizard", view: "yours", shows: "", suggest: true });
 		one.file = `photos/${one.id}${end}`;
 		mkdirSync(join(kept, id, "photos"), { recursive: true });
 		writeFileSync(join(kept, id, one.file), bytes);
