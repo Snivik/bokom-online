@@ -50,6 +50,11 @@ var street: StreetCars: # the ordinary cars
 		if not street:
 			street = StreetCars.new(self)
 		return street
+var city_bus: CityBus:
+	get:
+		if not city_bus:
+			city_bus = CityBus.new(self)
+		return city_bus
 const REST := 25 # milliseconds of work between two pictures
 var _progress := Callable() # while it is being built
 var _done := 0.0
@@ -63,7 +68,7 @@ static func about_car(kind: String) -> Dictionary:
 
 ## The kit that builds a car.
 func fleet(kind: String) -> KitVehicles:
-	return street if StreetCars.has(kind) else escort if KitEscort.CARS.has(kind) else vehicles
+	return city_bus if kind == CityBus.KIND else street if StreetCars.has(kind) else escort if KitEscort.CARS.has(kind) else vehicles
 
 
 func look_of(parent: Node3D, kind: String, paint: Color, plate: float, beam_pattern: Texture2D, flash := false) -> CarLook:
@@ -102,6 +107,7 @@ func build(progress := Callable()) -> void:
 			_rested = Time.get_ticks_msec()
 		await steps[i].call()
 	street.finish()
+	city_bus.finish()
 	_progress = Callable()
 	scenery.city = null
 	_marks = null

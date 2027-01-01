@@ -1,0 +1,12 @@
+{
+	"about": "The city bus and its children, from the seat of an Öre that overtakes it at night, and from behind at its rear window. The bus is put there and keeps its speed; whoever sits in it does what it does in the game.",
+	"map": "estate", "size": [1280, 720], "fades": 0.4,
+	"shots": [
+		{"name": "past", "way": [[-840, 60], [860, -50]], "at": 460, "before": 4.0, "traffic": ["saloon", "saloon", "saloon", "bus"], "buses": [[900, 1.9, 9], [930, 1.9, 9], [960, 1.9, 9], [50, 5.4, 9]], "clean": true,
+			"cars": [{"kind": "ore", "paint": 3, "starts": 14, "speed": [[2, 14], [3.5, 11.6], [10, 11.6], [11, 17]], "side": 1.5}],
+			"cuts": [{"for": 12.0, "from": "seat", "yaw": [[2.5, 0], [4.5, -14], [6.5, -30], [8.0, -46], [9.5, -60], [10.7, -66], [11.8, -15]], "pitch": [[3.0, 0], [5.5, 4]], "still": 6}]},
+		{"name": "behind", "way": [[-840, 60], [860, -50]], "at": 620, "before": 5.0, "traffic": ["saloon", "saloon", "saloon", "bus"], "buses": [[900, 1.9, 9], [930, 1.9, 9], [960, 1.9, 9], [16, 5.4, 9]], "clean": true,
+			"cars": [{"kind": "ore", "paint": 3, "starts": 9, "speed": 9.05, "side": 5.7}],
+			"cuts": [{"for": 8.0, "from": "seat", "yaw": 0, "pitch": [[0.5, 0], [3, 5.4]], "lens": [[0.8, 70], [3.6, 25]], "still": 5}]}
+	]
+}

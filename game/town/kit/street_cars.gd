@@ -16,6 +16,7 @@ const STREET := {
 	"minivan": {},
 	"taxi": {"paints": [Color(0.80, 0.44, 0.006)]},
 	"van": {"paints": [Color(0.58, 0.58, 0.565), Color(0.58, 0.58, 0.565), Color(0.30, 0.31, 0.32), Color(0.010, 0.024, 0.080)]},
+	"bus": {"ours": true, "haze": 0.5}, # built by CityBus
 }
 const FOLDER := "res://car/street/"
 ## White, black, graphite, silver, dark blue, brown, dark red, grey green, beige, petrol, bright red, light blue. Most are not coloured, as on any street.
@@ -204,7 +205,7 @@ func demo() -> Array:
 	var shots := []
 	var along := 0.0
 	var number := 0
-	for kind: String in STREET:
+	for kind: String in STREET.keys().filter(func(one: String) -> bool: return one != CityBus.KIND):
 		for snow: float in [0.0, 0.0, 0.35, 1.0]:
 			parked(kind, Transform3D(Basis.IDENTITY, Vector3(5.3, 0.0, -6.0 - along)), {"seed": number * 7 + 3, "snow": snow})
 			number += 1

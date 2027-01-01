@@ -1,0 +1,48 @@
+# The city bus
+
+Asked for by the owner on 2027-01-01: a bus with children who notice racers and wave. It must strongly remind one of Moscow's electric buses; the livery is a parody. State: in the game with its passengers; stops, lanes and doors in traffic come next.
+
+## Whose it is
+Everything is ours. Photos of Moscow's electric buses were looked at for proportions and habit: the black face in a blue frame, lamps in slanting rows, a high wall round the roof, white lettering between the axles, a line along the roof. None is in the repository. No logo, name or slogan of the city, the operator or the maker is used. In their place stand a cat in a drop, "Мургортранс", and our own texts. The fleet number 003003 and all plates are made up.
+
+## The three liveries
+The owner wants all three mixed, the first the most common: half of all buses, and a quarter each of the others. Which one a bus has comes from its `seed`, so it is the same for everybody.
+
+| Name | On the side | Along the roof | Behind |
+|---|---|---|---|
+| purr | Это мурлобус. | paw prints | Это мурлобус. |
+| horns | Это не троллейбус. | a cord that looks for its socket | Рогов нет. |
+| wave | Машем всем. | mittens | Помаши нам. |
+
+The big letters end below the panes, because children sit behind those. Over the glass of the middle door one sees through them.
+
+## Files
+| File | What it does |
+|---|---|
+| `tools/car/street/bus.py` | the bus: shell, inside, door leaf, wheel, far model, parked model |
+| `tools/car/street/bus/folk.py` | a child and a grown-up; every moving part is a material of its own |
+| `tools/car/street/bus/livery.py` | the lettering (`atlas` makes what the game loads) |
+| `tools/car/street/bus/inside.py` | screens, rules, and the routes, one dot for each lamp |
+| `game/town/kit/city_bus.gd` | puts it together in the game |
+| `game/shaders/city_bus*.gdshader*`, `bus_folk.gdshader` | how it looks; heads and arms are turned in the shader |
+| `game/town/bus_folk.gd` | what the passengers do. It draws nothing and can be tested: `bus_test.gd -- folk` |
+| `game/town/bus_life.gd` | ties both to a car of the traffic |
+| `game/town/bus_stops.gd` | where buses stop and where a lane is theirs |
+| `docs/films/bus.json` | the clip: overtaking it, and following it |
+
+Build it again, in this order, then let Godot import:
+
+    B=game/car/street/bus
+    python3 tools/car/street/bus/livery.py atlas $B/livery.png
+    python3 tools/car/street/bus/inside.py $B
+    blender -b --factory-startup -P tools/car/street/bus.py -- $B
+    blender -b --factory-startup -P tools/car/street/bus/folk.py -- $B
+
+Pictures of all three: `tools/pictures.sh kits city_bus`.
+
+## The passengers
+About 20 to 30, mostly children, at the windows on both sides and in the last row. How much there is to see in a racer hangs on how near it is, how much faster than the bus, whether it slides, honks or flashes. Each child has its own threshold, its own delay (0.1 to 0.9 s) and its own temper: wave, both arms, palms on the glass, point, or only look. Those in the last row climb on to the seat for whoever follows. When nothing happens they look out, sleep, talk, or sit over a phone. After a knock they are startled for a second, and then want to see who it was. Nobody is hurt.
+
+Who sits where and what they are like comes from the number of the bus, and what they do from where the cars are. So all who play together see about the same, and nothing is sent: the protocol stays at 5.
+
+What it costs: 0.06 ms of computing for a bus (measured alone on the Linux computer, 2027-01-01), and two draws for all passengers, only within 56 m.

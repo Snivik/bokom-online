@@ -100,3 +100,8 @@ One street, one detailed cabin, a slow and a fast pass, no gameplay. The only mi
 - [ ] Hitting another car feels fair on both screens (both feel it and agree on the result; people have not judged it)
 - [ ] Falling snow, fog, lamps and headlights set the mood
 - [ ] It runs on macOS and Linux
+
+**The city bus with children who wave** (asked for on 2027-01-01, `docs/cars/bus/design.md`):
+- [x] The bus itself after Moscow's electric ones, in three parody liveries, mixed in the traffic of the cats map
+- [x] Passengers who notice racers, turn, press to the glass and wave, also at the rear window. The owner has not judged them yet
+- [ ] Stops, bus lanes, doors and indicators; buses on the other maps; frame rate against main; the full test run

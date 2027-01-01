@@ -2,6 +2,8 @@
 
     python3 tools/car/street/bus/livery.py <folder> [purr|horns|wave]       # needs rsvg-convert and the font Noto Sans
 
+    python3 tools/car/street/bus/livery.py atlas game/car/street/bus/livery.png
+
 Writes side.png (the whole side as one sees it, 12 m by 3.4 m), front.png and back.png (2.6 m by 3.4 m), all with an empty ground: the paint is not part of it."""
 import math
 import os
@@ -13,10 +15,11 @@ SIDE, END = 12.0, 2.6
 DOT = 1000 / 3.0  # dots for a metre
 FONT = "Noto Sans"
 SAYS = {
-    "purr": {"high": 0.50, "big": "Это мурлобус.", "small": [["Не гудит,", "а мурлычет"], ["Усы, лапы", "и аккумулятор"]], "ornament": "paws", "back": "Это мурлобус."},
-    "horns": {"high": 0.38, "big": "Это не троллейбус.", "small": [["Рога", "отпали сами"], ["Не привязан,", "просто гуляет"]], "ornament": "plugs", "back": "Рогов нет."},
-    "wave": {"high": 0.54, "big": "Машем всем.", "small": [["Обгоняешь?", "Улыбнись"], ["Детям —", "место у окна"]], "ornament": "mittens", "back": "Помаши нам."},
+    "purr": {"high": 0.37, "big": "Это мурлобус.", "small": [["Не гудит,", "а мурлычет"], ["Усы, лапы", "и аккумулятор"]], "ornament": "paws", "back": "Это мурлобус."},
+    "horns": {"high": 0.315, "big": "Это не троллейбус.", "small": [["Рога", "отпали сами"], ["Не привязан,", "просто гуляет"]], "ornament": "plugs", "back": "Рогов нет."},
+    "wave": {"high": 0.37, "big": "Машем всем.", "small": [["Обгоняешь?", "Улыбнись"], ["Детям —", "место у окна"]], "ornament": "mittens", "back": "Помаши нам."},
 }
+BIG = 0.685  # foot of the big letters: they end below the panes where the children sit
 
 
 def text(x, z, high, words, weight=500, anchor="start", fill="white"):
@@ -84,13 +87,13 @@ def ornament(kind, x0, x1, z):
 
 def side(says):
     """Both sides read from left to right, so they get the same picture: on the right one its left end is the tail, on the left one the nose."""
-    out = [text(SIDE / 2 + 0.03, 0.745, says["high"], says["big"], 500, "middle")]
+    out = [text(SIDE / 2, BIG, says["high"], says["big"], 500, "middle")]
     (a, b), (c, d) = says["small"]
     for x, lines in ((3.86, (a, b)), (7.02, (c, d))):
         for i, line in enumerate(lines):
-            out.append(text(x, 0.490 - i * 0.125, 0.078, line, 500))
+            out.append(text(x, 0.465 - i * 0.125, 0.078, line, 500))
     out += [at(5.02, 0.440, 0.088, emblem(ground="#1a86d8")), text(5.15, 0.405, 0.060, "Мургортранс", 500)]
-    return out + [ornament(says["ornament"], 1.0, 11.0, 2.90)]
+    return out + [ornament(says["ornament"], 1.0, 11.0, 2.89)]
 
 
 def front(says):
@@ -112,7 +115,29 @@ def save(file, wide, drawn):
     subprocess.run(["rsvg-convert", "-o", file], input=svg.encode(), check=True)
 
 
+# What the game gets: of every picture only the bands where something is printed, one below the other. The same numbers stand in city_bus.gdshader.
+FINE = 256  # dots for a metre
+LOW, HIGH, AHEAD, BEHIND = (0.20, 1.20), (2.74, 3.05), (0.62, 1.02), (1.04, 1.74)  # metres above the road
+
+
+def atlas(file):
+    rows, z = [], 0.0
+    clip = lambda k, x, top, wide, band, drawn: f'<svg x="{x}" y="{top}" width="{wide}" height="{band[1] - band[0]}" viewBox="0 {TALL - band[1]} {wide} {band[1] - band[0]}">{"".join(drawn)}</svg>'
+    for i, says in enumerate(SAYS.values()):
+        for band in (LOW, HIGH):
+            rows.append(clip(i, 0, z, SIDE, band, side(says)))
+            z += band[1] - band[0]
+    for i, says in enumerate(SAYS.values()):
+        rows.append(clip(i, i * END, z, END, AHEAD, front(says)))
+        rows.append(clip(i, i * END, z + 0.40, END, BEHIND, back(says)))
+    tall = 1288 / FINE  # 5.03 m, and a multiple of four dots
+    svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {SIDE} {tall}" width="{SIDE * FINE:.0f}" height="{tall * FINE:.0f}">{"".join(rows)}</svg>'
+    subprocess.run(["rsvg-convert", "-o", file], input=svg.encode(), check=True)
+
+
 def main():
+    if sys.argv[1] == "atlas":
+        return atlas(sys.argv[2])
     folder, which = (sys.argv[1:] + ["purr"])[:2]
     os.makedirs(folder, exist_ok=True)
     says = SAYS[which]

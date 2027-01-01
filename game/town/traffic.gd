@@ -44,6 +44,7 @@ class Car:
 	var rolled := 0.0
 	var node: Node3D
 	var look: CarLook
+	var bus: BusLife # its passengers and doors, if it is one and is to be seen
 	var blink := 0.0
 	var in_puddle := false
 	var lost := 0 # half seconds that it has been far away and out of sight
@@ -846,6 +847,8 @@ func build(town: Town, beam_pattern: Texture2D) -> void:
 		var car := cars[i]
 		car.look = town.look_of(self, car.kind, CarKit.PAINTS[i % CarKit.PAINTS.size()], i / 9.0 + 0.05, beam_pattern, car.flashing)
 		car.node = car.look.node
+		if car.kind == CityBus.KIND:
+			car.bus = BusLife.new(car)
 	draw()
 
 
@@ -855,6 +858,8 @@ func draw() -> void:
 		car.node.visible = car.out and (i < awake or car.convoy != null)
 		if not car.node.visible:
 			continue
+		if car.bus:
+			car.bus.show(_others, _eye, KitEscort.clock)
 		var bright := 2.4 if car.braking else 1.0
 		var blinkers := 0.0
 		if car.loose: # the amber ones only: were the red ones to flash too, so would your whole cabin when you are right behind

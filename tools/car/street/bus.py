@@ -23,7 +23,11 @@ st.STUFF.update({
     "window": ((0.006, 0.007, 0.008), 0, 0.04, 0, None),  # clearer than the glass of a car: one is to see who waves
     "wall": ((0.50, 0.50, 0.47), 0, 0.7, 0, None),
     "floor": ((0.075, 0.080, 0.085), 0, 0.8, 0, None),
-    "pole": ((0.80, 0.42, 0.02), 0, 0.35, 0, None),
+    "pole": ((0.55, 0.57, 0.60), 0, 0.30, 0, None),  # steel, with blue where the hand goes
+    "grip": ((0.020, 0.200, 0.620), 0, 0.5, 0, None),
+    "edge": ((0.80, 0.42, 0.02), 0, 0.5, 0, None),  # where one could stumble
+    "print": ((0.5, 0.5, 0.5), 0, 0.5, 0, None),  # pictures inside, see inside.py
+    "screen": ((0.5, 0.5, 0.5), 0, 0.3, 0, None),
     "bench": ((0.020, 0.130, 0.420), 0, 0.9, 0, None),
     "shell": ((0.030, 0.032, 0.035), 0, 0.6, 0, None),  # the backs of the seats
     "ceiling": ((0.80, 0.78, 0.70), 0, 0.5, 0, None),
@@ -35,7 +39,8 @@ st.STUFF.update({
     "aglow": ((0.60, 0.52, 0.38), 0, 0.5, 0, None),  # windows of the far model
 })
 st.NUMBER.update({name: i for i, name in enumerate(st.STUFF)})
-INDOORS = ["wall", "floor", "pole", "bench", "shell", "ceiling", "strip", "aglow", "trim", "cloth"]
+st.PRINTED += ["print", "screen"]
+INDOORS = ["wall", "floor", "pole", "grip", "edge", "print", "screen", "bench", "shell", "ceiling", "strip", "aglow", "trim", "cloth"]
 WEATHER = ["paint", "stripe", "black", "plastic", "rubber", "steel", "alloy", "red", "plate", "board", "route", "route_side", "route_back"]
 
 NOSE, TAIL, HALF, TOP_Z = 6.10, -6.10, 1.27, 3.00  # TOP_Z: the floor of the trough on the roof
@@ -128,7 +133,7 @@ def side(bag, windows, doors, fine=True, driver=False):
     for a, b in doors:
         if fine:  # the frame above, and the step
             sheet(bag, st.deeper(SKIN, 0.003), SIDE, [(a, DOOR_HIGH), (b, DOOR_HIGH), (b, HEAD), (a, HEAD)], "black", cell=0.5, gap=0.004)
-            block(bag, (0.05, b - a, 0.05), (HALF - 0.040, (a + b) / 2, DOOR_LOW - 0.030), "pole", 0.01)
+            block(bag, (0.05, b - a, 0.05), (HALF - 0.040, (a + b) / 2, DOOR_LOW - 0.030), "edge", 0.01)
             for y in (a, b):
                 st.tube(bag, [(HALF + float(section(z)) - 0.030, y, z) for z in np.linspace(DOOR_LOW, DOOR_HIGH, 7)], 0.022, "black", 6)
         else:
@@ -249,7 +254,7 @@ def build(fine=True):
 
 
 def inside():
-    """Floor, wheel boxes, seats, poles, lamps, and the place of the driver. Passengers are not part of it, see bus_folk.py."""
+    """Floor, wheel boxes, seats, poles, lamps, and the place of the driver. Passengers are not part of it, see bus/folk.py."""
     bag = Bag()
     block(bag, (2.36, 11.2, 0.04), (0, -0.05, FLOOR - 0.02), "floor", 0.01, fine=False)
     block(bag, (2.10, 10.9, 0.03), (0, -0.05, 2.80), "ceiling", 0.01, fine=False)
@@ -264,6 +269,8 @@ def inside():
         st.tube(bag, [(k * 0.50, y, 2.12) for y in (-4.9, -2, 1, 3.9)], 0.017, "pole", 6)
     for x, y in ((0.52, 2.0), (0.52, 1.24), (0.52, -0.20), (0.52, -1.8), (0.52, -3.48), (-0.52, 2.72), (-0.52, 1.24), (-0.52, -0.24), (-0.52, -1.9), (-0.52, -3.4), (0.52, 3.94), (-0.52, 3.80)):
         st.tube(bag, [(x, y, FLOOR), (x, y, 1.2), (x, y, 2.78)], 0.018, "pole", 6)
+        for z in (1.62, 2.12):
+            st.tube(bag, [(x, y, z - 0.04), (x, y, z + 0.04)], 0.026, "grip", 6)
     for x, y, high in SEATS:
         low = FLOOR if high < 0.9 else high - 0.45
         block(bag, (0.43, 0.42, 0.07), (x, y, high - 0.035), "bench", 0.03, fine=False)
@@ -272,6 +279,12 @@ def inside():
         block(bag, (0.10, 0.10, high - low - 0.07), (x, y - 0.05, (high + low) / 2 - 0.03), "shell", 0.01, fine=False)
         st.tube(bag, [(x - 0.14, y - 0.285, high + 0.50), (x - 0.12, y - 0.295, high + 0.565), (x + 0.12, y - 0.295, high + 0.565), (x + 0.14, y - 0.285, high + 0.50)], 0.014, "pole", 5)
     block(bag, (2.34, 0.80, 0.60), (0, -5.50, FLOOR + 0.30), "wall", 0.03, fine=False)  # the last row stands on the motor
+    for x, y, z, out in ((0.62, 2.28, 1.50, 1), (0.62, -1.50, 1.50, 1)):  # where one holds one's card. It purrs
+        block(bag, (0.09, 0.10, 0.20), (x - 0.07, y, z), "grip", 0.02, fine=False)
+    hang(bag, "screen", (0.0, 3.30, 2.56), -1, 1.00, 0.28, (0.0, 0.0, 0.5, 0.28))
+    hang(bag, "screen", (0.0, -0.62, 2.56), 1, 1.00, 0.28, (0.0, 0.28, 0.5, 0.56))
+    hang(bag, "screen", (0.0, -0.70, 2.56), -1, 1.00, 0.28, (0.0, 0.56, 0.5, 0.84))
+    hang(bag, "print", (-0.72, 4.006, 1.32), -1, 0.62, 0.62, (0.5, 0.0, 1.0, 1.0), False)
     # The driver's place: a wall behind it, half of glass, a dashboard, a wheel the size of a tray
     block(bag, (1.05, 0.05, 1.25), (-0.70, 4.04, FLOOR + 0.62), "shell", 0.02, fine=False)
     block(bag, (2.05, 0.38, 0.30), (-0.02, 5.53, 0.88), "trim", 0.08)
@@ -280,6 +293,16 @@ def inside():
     st.steering(bag, (-0.62, 5.18, 1.08), 58, 0.23)
     st.seat(bag, DRIVER, 0.50, 0.66)
     return bag
+
+
+def hang(bag, stuff, at, out, wide, high, part, box=True):
+    """A flat picture in the middle of the bus that looks back (-1) or ahead (1). `part` is its piece of inside.png: left, top, right, bottom."""
+    if box:
+        block(bag, (wide + 0.05, 0.05, high + 0.05), np.array(at) - [0, 0.027 * out, 0], "shell", 0.01, fine=False)
+    spots = np.array([(-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5)])
+    places = np.stack([spots[:, 0] * wide, np.zeros(4), spots[:, 1] * high], 1) + np.asarray(at, float)
+    u, v = 0.5 - spots[:, 0] * out, 0.5 - spots[:, 1]
+    bag.add(places, np.tile(Y * out, (4, 1)), [(0, 1, 2), (0, 2, 3)], stuff, extra=np.stack([part[0] + (part[2] - part[0]) * u, part[1] + (part[3] - part[1]) * v], 1))
 
 
 def about_y(degrees):
@@ -319,9 +342,10 @@ def wheel():
 
 
 def snow():
-    """What lies on the roof: between the covers and on them."""
+    """What lies on the roof of one that has stood: it fills the trough and covers what is in it."""
     bag = Bag()
-    st.loaf(bag, SKIN, None, [(0, NOSE - 0.45), (0.9, NOSE - 0.55), (HALF - 0.14, 5.0), (HALF - 0.14, -5.45), (0.9, TAIL + 0.25), (0, TAIL + 0.2)], 0.12, cell=0.35)
+    st.loaf(bag, face_of("z", lambda x, y: TOP_Z + 0.02 + 0 * x), None, [(0, 3.9), (0.86, 3.9), (0.86, -5.35), (0, -5.35)], 0.62, cell=0.35, edge=0.4, chart=TOP)
+    st.loaf(bag, SKIN, None, [(0, 5.55), (0.80, 5.45), (1.00, 5.1), (1.00, 4.3), (0, 4.3)], 0.14, cell=0.3, chart=TOP)
     return bag.mirror()
 
 
@@ -447,10 +471,18 @@ def main():
         for at in hubs.values():
             far.take(st.wheel(R, TYRE, RIM, "lorry", fine=False, steps=18), at, np.diag([math.copysign(1.0, at[0]), 1, 1]))
         print("COUNT far", far.count())
-        st.write(os.path.join(folder, "car.gltf"), {**things, "snow": snow(), "far": far, **hubs})
+        stand = Bag()  # one that is parked, in one piece
+        stand.take(things["body"])
+        stand.take(snow())
+        for a, b in DOORS:
+            for y in ((a * 3 + b) / 4, (a + 3 * b) / 4):
+                stand.take(things["leaf"], (0, y, 0))
+        for at in hubs.values():
+            stand.take(things["wheel"], at, np.diag([math.copysign(1.0, at[0]), math.copysign(1.0, at[0]), 1]))
+        st.write(os.path.join(folder, "car.gltf"), {**things, "stand": stand, "far": far, **hubs})
         game = lambda p: [round(float(p[0]), 3), round(float(p[2]), 3), round(float(-p[1]), 3)]
-        facts = {"length": NOSE - TAIL, "width": HALF * 2, "height": 3.25, "wheelbase": AXLES[0] - AXLES[1], "wheel": R, "tyre": TYRE, "front_axle": -AXLES[0], "head": [0.86, 0.64, -5.74], "tail": [1.13, 1.28, 5.80],
-            "doors": [[round(-(a + (b - a) * t), 3) for t in (0.75, 0.25)] for a, b in DOORS], "driver": game(DRIVER), "seats": [game(one) for one in SEATS]}
+        facts = {"length": NOSE - TAIL, "width": HALF * 2, "height": 3.25, "wheelbase": AXLES[0] - AXLES[1], "wheel": R, "tyre": TYRE, "front_axle": -AXLES[0], "head": [0.93, 0.72, -5.98], "tail": [1.08, 1.34, 6.03],
+            "doors": [round(-(a + (b - a) * t), 3) for a, b in DOORS for t in (0.75, 0.25)], "middle": -MIDDLE, "driver": game(DRIVER), "seats": [game(one) for one in SEATS]}
         with open(os.path.join(folder, "facts.json"), "w") as out:
             json.dump(facts, out)
         with open(os.path.join(folder, "stuff.json"), "w") as out:

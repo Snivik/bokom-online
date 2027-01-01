@@ -237,7 +237,7 @@ func _state(kind: String, options: Dictionary, fallback: int) -> Array:
 	return [paint, Color(options.get("snow", 0.0), dice.randf(), dice.randf(), options.get("lit", 0.0))]
 
 
-func _dress(node: MeshInstance3D, state: Array) -> void:
+func _dress(node: GeometryInstance3D, state: Array) -> void:
 	var paint: Color = state[0]
 	var how: Color = state[1]
 	node.set_instance_shader_parameter("own_paint", Vector4(paint.r, paint.g, paint.b, paint.a))
