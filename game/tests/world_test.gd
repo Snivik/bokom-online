@@ -221,6 +221,11 @@ func _exits(id: String) -> void:
 				game._step(1.0 / 60.0)
 		check(WorldMap.of(self) == null and not game.aloft and game.player.forward().dot(-way.out) > 0.0 and plan.edge(game.player.at()) < 0.0 and (game.player.at() - way.at).dot(way.out) < -25.0, "%s and back in (%.0f m from there)" % [where, game.player.at().distance_to(way.at)])
 	await close_game(game)
+	# A lamp that was made and never put anywhere outlives the game, and then Godot can crash while it closes.
+	for i in 10:
+		await process_frame
+	var lost := Node.get_orphan_node_ids().map(func(one: int) -> String: return instance_from_id(one).get_class())
+	check(lost.is_empty(), "%s leaves nothing behind when it closes %s" % [id, lost if lost else ""])
 
 
 ## By road from one map to another: one comes in where the road from there ends.

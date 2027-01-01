@@ -48,7 +48,7 @@ So: a race goes on when its leader leaves, and the next one leads (1). Traffic s
 | Traffic | 32, 26 and 20 cars around each player (14, 10 and 9 before) | No queue that does not dissolve, in 4 minutes of driving on each map |
 | Chases | After passing, the racer hunts you, until you have been 110 m ahead for 12 s | Scripted drivers with three cars, 45 chases each: the good one wins 23, the average one 12 |
 
-**Not tried:** people, a real line between countries, a Mac, a Steam Deck, and the rented server, which still runs the version before (protocol 3). It needs the new one before any of this works there, and then everybody needs new packages.
+**On the rented server since 2027-01-01** (0.0.2), tried with 16 pretend players. **Not tried:** people, a Mac, a Steam Deck.
 
 ## What was there, and what was missing (the study, 2026-12-31)
 

@@ -21,12 +21,22 @@ mkdir -p "$out/licences" || exit 1
 "$GODOT" --headless --path game --import >/dev/null 2>&1
 "$GODOT" --headless --path game --export-release "$preset" "$out/$made" 2>&1 | grep -E 'ERROR|WARNING|rror:'
 if [ "$1" = mac ]; then
-	codesign --verify --deep --strict "$out/$made" || { echo "No good build was made"; exit 1; }
+	# Godot signs it by itself, on any computer. Only a Mac can check that.
+	if command -v codesign >/dev/null; then
+		codesign --verify --deep --strict "$out/$made" || { echo "No good build was made"; exit 1; }
+	else
+		[ -s "$out/$made/Contents/_CodeSignature/CodeResources" ] || { echo "No build was made"; exit 1; }
+		echo "Note: signed, but only a Mac can check the signature"
+	fi
 else
 	[ -s "$out/$made" ] && [ -s "$out/${made%.*}.pck" ] || { echo "No build was made"; exit 1; }
 fi
 cp CREDITS.md "$out/CREDITS.txt"
-for car in game/car/models/*/; do cp "$car/license.txt" "$out/licences/$(basename "$car").txt"; done
+for car in game/car/models/*/; do
+	what=$(basename "$car")
+	case $what in ore|ore9|people|things) continue ;; esac # made for this game, see CREDITS.md
+	cp "$car/license.txt" "$out/licences/$what.txt" || exit 1
+done
 "$GODOT" --headless --path game -s "$PWD/tools/engine_licence.gd" -- "$out/licences/godot.txt" >/dev/null 2>&1
 [ -s "$out/licences/godot.txt" ] || { echo "The engine's licence is missing"; exit 1; }
 if [ "$1" = server ]; then
@@ -37,5 +47,10 @@ if [ "$1" = server ]; then
 	exit 0
 fi
 cp "tools/$1_readme.txt" "$out/README.txt"
-(cd builds && zip -qry "$name.zip" "$name" -x '*.DS_Store') || exit 1
+# bsdtar makes the same zip where there is no zip: both keep what may be run.
+if command -v zip >/dev/null; then
+	(cd builds && zip -qry "$name.zip" "$name" -x '*.DS_Store') || exit 1
+else
+	bsdtar -c -f "builds/$name.zip" --format zip --exclude .DS_Store -C builds "$name" || exit 1
+fi
 ls -lh "builds/$name.zip" | awk '{print $5, $9}'

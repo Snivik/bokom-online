@@ -4,6 +4,16 @@ What changed for somebody who plays, newest first. The reasons are in `docs/deci
 
 Numbers go up like this: the last one for repairs and small things, the middle one for something new to play. Packages from before this list were called 0.3; counting starts again here.
 
+## 0.0.2 (2027-01-01)
+
+The first packages for friends since 0.3, for Windows and for Macs with Apple silicon. Everything under 0.0.1 is new in them too.
+
+### New
+- The server "Котаны" runs this version, with all maps and room for 16. Older copies cannot join it any more.
+
+### Mended
+- The game could crash while it closed after a drive on Rublyovka. Seven headlamps of the motorcade were made twice, and the second ones were never given back.
+
 ## 0.0.1 (2027-01-01)
 
 The first version with a number of its own. "New" means since copies made before 2026-12-30.

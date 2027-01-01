@@ -1,6 +1,6 @@
 # Playing together
 
-Built on 2026-12-25. A server runs in Frankfurt at `45.151.74.128` (EDIS, Debian 13, one core, 4 GB), rented by the owner, called "Котаны". Tested there with 8 pretend players from the owner's Mac. Not yet tried between real people.
+Built on 2026-12-25. A server runs in Frankfurt at `45.151.74.128` (EDIS, Debian 13, one core, 4 GB), rented by the owner, called "Котаны". **Since 2027-01-01 it runs version 0.0.2 (protocol 4)** with all three maps and room for 16. Tested there with 16 pretend players. Not yet tried between real people.
 
 ## What a player does
 **With friends** in the menu lists the open servers. Choose one, type an address, or open a server on your own computer for friends in the same network. The world map then shows how many people are on which map, and you pick where to come down. You move to another map by highway or from the pause menu, and only you: the others stay where they are. Races are gathered at the roadside, alone and with friends alike ([how it works](how-it-works.md#gatherings-and-races)). Only cars are shared: where they are, how they move, how their engines turn, their horns and indicators, and what hangs from their mirror. Glass, heater, radio and weather stay on each computer.
@@ -58,7 +58,7 @@ If the address changes, set `HOME` in `game/net/lobby.gd` to `http://ADDRESS:246
 
 Where to rent: [research/hosting-2026-12.md](research/hosting-2026-12.md).
 
-An update keeps the settings that are there, and the server in Frankfurt was set up for 8 people: say `--players=16` the next time.
+An update keeps the settings that are there. To install exactly what was tested, without building again, send `builds/BokomOnline-server.tar.gz` with the `ssh` line at the end of that script.
 
 **What an update does.** The new version is built and copied first, and only then does the old one stop. Until the new one has loaded its maps nobody can play. Games that are on the server keep calling for 30 seconds (`Online.KEEP_TRYING`) and come back by themselves, others press Join again. **Protocol 4 (2027-01-01) does not get along with anything before it:** a new server and new packages for everybody have to come at the same time, and older games are told to update.
 
@@ -66,7 +66,7 @@ An update keeps the settings that are there, and the server in Frankfurt was set
 ```bash
 ssh root@ADDRESS sh /opt/bokom/install.sh back
 ```
-**Old and new together.** Tried on 2026-12-31 on one computer, with the version of 2026-12-30 (105f805) and the one after it: old and new games join old and new servers, see each other, and come back when one server takes the place of the other, both ways. A game or server from before 2026-12-31 does not know which car somebody drives or what hangs on their mirror, so there everybody is a VAZ-2105 without a toy. A new server and new packages are both needed to see that. As far as these notes say, the server in Frankfurt was last updated on 2026-12-30.
+**Old and new together.** Tried on 2026-12-31 on one computer, with the version of 2026-12-30 (105f805) and the one after it: old and new games join old and new servers, see each other, and come back when one server takes the place of the other, both ways. A game or server from before 2026-12-31 does not know which car somebody drives or what hangs on their mirror, so there everybody is a VAZ-2105 without a toy. A new server and new packages are both needed to see that. Frankfurt has had the new one since 2027-01-01, and with protocol 4 older games cannot join any more.
 
 ## Measured (2026-12-25, M5 Pro)
 | | |
@@ -89,7 +89,9 @@ ssh root@45.151.74.128 journalctl -u bokom-game -n 40 --no-pager -o cat
 
 **With living snow and ploughs (2026-12-26, protocol 3, on the owner's Mac):** the server needs 9 to 12% of one core with 8 players and up to 35 cars, and each player gets 9.6 KB/s, 1.8 of them for the snow. In Frankfurt since 2026-12-30.
 
-**With all maps, gatherings and more traffic (2027-01-01, protocol 4, on the Linux computer, i5-13600KF):** 16 pretend players on one map take 7% (estate), 12% (1905) and 11% (Rublyovka) of one core. Three maps in one program took 947 MB. Not measured in Frankfurt yet, where the version before still runs.
+**With all maps, gatherings and more traffic (2027-01-01, protocol 4, on the Linux computer, i5-13600KF):** 16 pretend players on one map take 7% (estate), 12% (1905) and 11% (Rublyovka) of one core. Three maps in one program took 947 MB.
+
+**The same in Frankfurt (2027-01-01):** 16 pretend players on the 1905 map take 31% of its one core, 8 on Rublyovka 25%. It holds 890 MB. An update kept everybody out for 51 seconds, nearly all of it loading the three maps. Data came through to 10 of 10 Russian homes and 3 of 4 points in the UAE (`tools/reach.py`; the fourth was a data centre in Dubai). With 8 players from the Linux computer, 39 ms away, others moved at most 0.29 m unevenly in a frame by UDP and 0.23 m by web socket. With 16 it was up to 1.5 m, but there one test program played all 16 and could not keep up, on a computer busy with other tests. **So how smooth 16 real players look is not known.**
 
 **Changing the map, until protocol 3:** the old one leaves the memory (it did not before 2026-12-30: 180 to 310 MB stayed each time). The server in Frankfurt needs at most 800 MB of its 4 GB with Rublyovka, but 17 s to load it, where the owner's Mac needs 2 s. Meanwhile it answers nobody, so the games call for up to a minute (`Online.LOADING`).
 

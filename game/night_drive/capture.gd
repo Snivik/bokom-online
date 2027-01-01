@@ -101,6 +101,8 @@ func run() -> void:
 		await _profile()
 	else:
 		await _shots()
+	if not lamp.is_inside_tree(): # nobody asked for it
+		lamp.free()
 	game.get_tree().quit()
 
 
