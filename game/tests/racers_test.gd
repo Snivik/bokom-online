@@ -119,7 +119,7 @@ func _rules() -> void:
 	stay.call(one, -25.0, 0.3)
 	stay.call(one, -25.0, 0.1, true)
 	check(heard == [[0, Pursuit.ON]] and absf(one.chase.gap - 25.0) < 0.5 and racer.chased, "from 25 m behind it is a chase, and the gap is right")
-	check(racer.car.model.numbers.is_empty() and racer.car.MASS == 1420.0, "it has the engine of whoever chases it, here that of the 2105")
+	check(racer.car.model.numbers.is_empty() and racer.car.MASS == 1420.0, "it has the engine of whoever chases it, here CarModel's own")
 	racer.car.signals = 0
 	racer._signal(0.4)
 	check(racer.car.signals & FreeCar.HORN and racer.car.signals & FreeCar.FLASH, "the racer honks back and flashes")

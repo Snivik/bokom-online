@@ -12,6 +12,7 @@ case "$1" in
 	server) preset=Server; made="bokom-server.x86_64" ;;
 	*) echo "Usage: tools/build.sh windows|mac|server"; exit 1 ;;
 esac
+tools/own_cars.sh || { echo "No build: every car in it has to be ours"; exit 1; }
 name="BokomOnline-$1"
 out="$PWD/builds/$name"
 # Start clean, so that nothing from an older build is shared by accident.
@@ -32,11 +33,6 @@ else
 	[ -s "$out/$made" ] && [ -s "$out/${made%.*}.pck" ] || { echo "No build was made"; exit 1; }
 fi
 cp CREDITS.md "$out/CREDITS.txt"
-for car in game/car/models/*/; do
-	what=$(basename "$car")
-	case $what in ore|ore9|fir|tvaa|tvaa2|fir_estate|diodes|people|things) continue ;; esac # made for this game, see CREDITS.md
-	cp "$car/license.txt" "$out/licences/$what.txt" || exit 1
-done
 "$GODOT" --headless --path game -s "$PWD/tools/engine_licence.gd" -- "$out/licences/godot.txt" >/dev/null 2>&1
 [ -s "$out/licences/godot.txt" ] || { echo "The engine's licence is missing"; exit 1; }
 if [ "$1" = server ]; then

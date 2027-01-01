@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode cull_back, depth_draw_never;
 // The glass of a lamp of our own cars. One looks through it at the bowl and the bulb, and when it is lit it glows itself.
 
-instance uniform vec3 own_lamps : instance_index(1) = vec3(0.0); // as in car_lamps
+instance uniform vec3 own_lamps : instance_index(1) = vec3(0.0); // how bright: head, tail; and which indicators flash, see CarLook
 uniform vec4 tone : source_color = vec4(1.0); // alpha: how much of the glass one sees
 uniform vec4 kind = vec4(0.0); // which of the three lights it belongs to: headlamps, tail lamps, indicators. The last: this one only for braking
 uniform vec3 glow : source_color = vec3(1.0);

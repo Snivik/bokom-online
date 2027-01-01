@@ -104,9 +104,6 @@ func _things() -> void:
 	things.pour("change")
 	check(cabin.weather.front.steam.is_empty(), "and nothing else does")
 	_disc()
-	var old := Cabin.of("2105")
-	check(old.tray_at != Vector3.ZERO and old.standing.has("duck"), "the older car keeps its tray and gets a duck")
-	old.free()
 
 
 ## What the disc on a string throws about the car.
@@ -524,9 +521,7 @@ func _needle() -> void:
 		one.tick(DT, 0.0, 850.0, 0.0, 0.0)
 		jumps = maxf(jumps, absf(one.off))
 	check(jumps > 1.0 and jumps <= Quirks.MOST and absf(one.off) < 4.0, "a hole makes it jump by %.1f degrees, and a second later only the engine shakes it" % jumps)
-	var other := Cabin.of("2105")
-	check(cabin.needle and not other.needle and not CarKit.facts("2105").has("lamps"), "the 2105 has a steady one, and steady lamps")
-	other.free()
+	check(cabin.needle != null, "and the car has such a needle")
 
 
 ## The same in the car itself.
@@ -545,7 +540,7 @@ func _electrics_inside() -> void:
 		follow = follow and dark[1][k] < dark[0][k] * 0.85
 	check(follow and lit("lens_battery") > 0.1, "in the car the headlamps, the dials and their glow go down together, and the battery lamp glows: %s" % [dark])
 	var body: CarLook = CarLook.new(game.town, game, "ore", Color.BLACK, 0.5, game._beam_pattern())
-	var other: CarLook = CarLook.new(game.town, game, "2105", CarKit.PAINTS[0], 0.5, game._beam_pattern())
+	var other: CarLook = CarLook.new(game.town, game, "saloon", CarKit.PAINTS[0], 0.5, game._beam_pattern())
 	body.power.settle(3000.0)
 	body.show_at(Transform3D.IDENTITY, 1.0, 0.0)
 	var bright: float = body._beam.light_energy
@@ -759,8 +754,8 @@ func _init() -> void:
 			break
 		await process_frame
 	check(game.cabin.kind == game.car_id and game.player.MASS == CarKit.numbers(game.car_id).MASS and game.cabin.has_node("stickers") == game.cabin.kit.parts.has("stickers"), "%s: one sits in the car that was chosen" % game.car_id)
-	check(game.cabin is OreCabin and Cabin.of("2105") is not OreCabin, "each car has its own cabin")
-	check(CarKit.driven("ore") == "ore" and CarKit.driven("tank") == "2105" and CarKit.driven(7) == "2105" and CarKit.driven(null) == "2105", "nobody can bring a car that does not exist")
+	check(game.cabin is OreCabin, "and in its own cabin")
+	check(CarKit.driven("ore") == "ore" and ["tank", "2105", 7, null].all(func(one: Variant) -> bool: return CarKit.driven(one) == "ore"), "nobody can bring a car that does not exist, or not any more")
 	cabin = game.cabin
 	for id: String in CarKit.DRIVEN:
 		check(CarKit.KINDS.has(id), "%s can be seen from outside too" % id)

@@ -193,7 +193,7 @@ func _crashes() -> void:
 
 ## The computer's drivers get round without help.
 func _rivals() -> void:
-	for one: Array in [["ring", "2105"], ["rally", "2105"], ["rally", "ore"], ["rally", "tvaa"]]:
+	for one: Array in [["ring", "ore"], ["rally", "ore"], ["rally", "tvaa"]]:
 		var what: String = one[0]
 		var data := plan.map.meet(what)
 		var route := TownEvent.route_of(plan, data)

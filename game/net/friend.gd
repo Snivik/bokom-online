@@ -9,7 +9,7 @@ const BELIEVED := 0.7 # seconds in which their word about a hit must arrive
 
 var id := 0
 var name := ""
-var kind := "2105": # of CarKit.DRIVEN
+var kind := "ore": # of CarKit.DRIVEN
 	set(now):
 		kind = now
 		car.becomes(CarKit.numbers(kind))
@@ -30,6 +30,7 @@ var _taken_for := 0.0
 func _init(plan: TownPlan, who: int) -> void:
 	id = who
 	car = FreeCar.new(plan)
+	car.becomes(CarKit.numbers(kind))
 	car.mirrored = true
 	car.shift(Vector2(1e5, 1e5)) # nowhere, until there is news
 

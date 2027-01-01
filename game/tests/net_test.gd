@@ -532,11 +532,11 @@ func _game() -> void:
 	check(game.menu.page == "calling", "the menu says that it is calling")
 	await _pass_time(host, bots, 2.0, game)
 	check(game.online and game.online.inside and not game.in_menu and game.online.friends.size() == 2 and game.looks.size() == 2, "the real game joins and has two more cars")
-	check([game.online.friends[bots[0].id].kind, game.online.friends[bots[1].id].kind, bots[0].others[game.online.me].kind] == ["2105", "ore9fir", "ore"], "everybody sees which car the others drive")
+	check([game.online.friends[bots[0].id].kind, game.online.friends[bots[1].id].kind, bots[0].others[game.online.me].kind] == ["ore", "ore9fir", "ore"], "everybody sees which car the others drive")
 	check(CarKit.driven(CarKit.told("ore9fir").car) == "ore9" and CarKit.heard({"car": "ore9"}) == "ore9" and CarKit.DRIVEN.keys().all(func(one: String) -> bool: return CarKit.heard(CarKit.told(one)) == one), "who does not know the load sees the car under it")
 	check(CarKit.told("tvaa") == {"car": "tvaa"} and CarKit.heard({"car": "tvaa"}) == "tvaa", "the estate goes by its own name")
 	check(CarKit.told("tvaafir") == {"car": "tvaa", "load": "fir_estate"} and CarKit.heard({"car": "tvaa", "load": "fir"}) == "tvaa" and CarKit.heard({"car": "tvaa2", "load": "fir_estate"}) == "tvaa2", "and its branches are not those of number 9")
-	check([{"car": "ore9", "load": "piano"}, {"car": "ore", "load": "fir"}, {"car": "ore9", "load": 7}, {"load": "fir"}, {"car": "ore9", "load": {}}].map(CarKit.heard) == ["ore9", "ore", "ore9", "2105", "ore9"], "and a load that does not exist is none")
+	check([{"car": "ore9", "load": "piano"}, {"car": "ore", "load": "fir"}, {"car": "ore9", "load": 7}, {"load": "fir"}, {"car": "ore9", "load": {}}].map(CarKit.heard) == ["ore9", "ore", "ore9", "ore", "ore9"], "and a load that does not exist is none")
 	var mine: String = game.cabin.things.toy
 	var hers: Friend = game.online.friends[bots[1].id]
 	check([hers.toy, game.looks[hers.car]._charm.toy, game.online.friends[bots[0].id].toy, bots[0].others[game.online.me].toy] == ["dice", "dice", "", mine] and mine, "and what hangs on their mirrors")
@@ -558,12 +558,12 @@ func _game() -> void:
 	await _pass_time(host, bots, 1.1, game) # that counted for cars too
 	game.player.place(game.player.at(), game.player.forward())
 	var old: Node3D = game.looks[hers.car].node
-	game.change_car("2105")
+	game.change_car("tvaa")
 	bots[1].link.tell(1, Wire.talk(Wire.SEAT, {"car": "ore"}), true)
 	await _pass_time(host, bots, 0.6, game)
-	check(game.car_id == "2105" and bots[0].others[game.online.me].kind == "2105" and bots[1].others[game.online.me].kind == "2105", "another car is seen by the others at once")
+	check(game.car_id == "tvaa" and bots[0].others[game.online.me].kind == "tvaa" and bots[1].others[game.online.me].kind == "tvaa", "another car is seen by the others at once")
 	check(hers.kind == "ore" and not is_instance_valid(old) and game.looks[hers.car].node.visible and game.looks[hers.car]._charm.toy == hers.toy and hers.car.MASS == 1030.0, "and I see theirs, with what hung in the old one")
-	check(room.players.values().all(func(one: Room.Player) -> bool: return one.friend.car.MASS == {"2105": 1420.0, "ore": 1030.0, "ore9": 985.0}[one.friend.kind]), "and the server knows what they weigh")
+	check(room.players.values().all(func(one: Room.Player) -> bool: return one.friend.car.MASS == {"ore": 1030.0, "ore9": 985.0, "tvaa": 1130.0}[one.friend.kind]), "and the server knows what they weigh")
 	bots[1].link.tell(1, Wire.talk(Wire.SEAT, CarKit.told("ore9fir")), true)
 	game.player.place(game.player.at(), game.player.forward())
 	game.change_car("ore9fir")
@@ -578,8 +578,8 @@ func _game() -> void:
 	await _pass_time(host, bots, 0.6, game)
 	var weights := [game.online.friends[bots[0].id].car.MASS, game.online.friends[bots[1].id].car.MASS]
 	for player: Room.Player in host.players.values():
-		weights.append(player.friend.car.MASS - {"2105": 1420.0, "ore": 1030.0, "ore9": 985.0, "ore9fir": 1009.0, "tvaa": 1130.0, "tvaa2": 1095.0, "tvaafir": 1156.0, "tvaaled": 1130.0}[player.friend.kind])
-	check(weights == [1420.0, 1009.0, 0.0, 0.0, 0.0], "and each weighs what it should, here and on the server: %s" % [weights])
+		weights.append(player.friend.car.MASS - {"ore": 1030.0, "ore9": 985.0, "ore9fir": 1009.0, "tvaa": 1130.0, "tvaa2": 1095.0, "tvaafir": 1156.0, "tvaaled": 1130.0}[player.friend.kind])
+	check(weights == [1030.0, 1009.0, 0.0, 0.0, 0.0], "and each weighs what it should, here and on the server: %s" % [weights])
 	var off := 0.0
 	for bot in bots:
 		off = maxf(off, _apart(game.online.friends[bot.id], game.sim, bot))
