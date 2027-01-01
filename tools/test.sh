@@ -72,9 +72,10 @@ for map in game/maps/*/; do
 		done
 	fi
 done
-for part in heart stuck ploughs; do
+for part in heart stuck ridge missed ploughs; do
 	run "race-bots-$part" "$GODOT" --headless --path game -s res://tests/race_bots_test.gd -- "$part" & pids="$pids $!"
 done
+run traffic-knocked "$GODOT" --headless --path game -s res://tests/traffic_test.gd -- knocked & pids="$pids $!"
 run field "$GODOT" --headless --path game -s res://tests/field_test.gd -- estate tower average & pids="$pids $!"
 for part in rally drift errand car menu; do
 	run "$part" "$GODOT" --headless --path game -s res://tests/events_test.gd -- "$part" & pids="$pids $!"

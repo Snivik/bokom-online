@@ -255,17 +255,25 @@ func _is_behind_ploughs() -> bool:
 ## each of them will be where. Returns how many metres off the line to drive, and how fast.
 func _slip(others: Array[FreeCar]) -> Vector2:
 	const LONG := 0.8 # metres of air ahead and behind
-	const WIDE := 0.25 # and to the side
+	const WIDE := 0.35 # and to the side
+	const BLADE := 0.2 # and more beside a plough, which swings its blade about
+	const TURNS := 0.5 # how far across the way a plough stands that is turning: nobody tries to slip past that
+	const KEEPS := 7.0 # metres that one stays behind it
 	var track := line.line
 	var mine := track.locate(car.at(), u, 20.0).y
+	var waits := INF
 	var blocks := [] # each: metres on, metres off the line, its speed, how near it may be along and across
 	for other in traffic.near(car.at(), 90.0):
 		if _is_level(other.where, other.high):
-			_mark(blocks, other.where, other.velocity, other.half + Vector2(LONG, WIDE))
+			_mark(blocks, other.where, other.velocity, other.half + Vector2(LONG, WIDE + (BLADE if other.blade > 0.0 else 0.0)), other.forward())
+			if other.blade > 0.0 and other.velocity.length_squared() > 0.3:
+				var block: Array = blocks[-1]
+				if block[0] > 2.0 and block[0] < 40.0 and absf(mine - block[1]) < 9.0 and absf(other.forward().cross(track.heading(u + block[0]))) > TURNS:
+					waits = minf(waits, sqrt(5.0 * maxf(block[0] - block[3] - KEEPS, 0.0)))
 	for other in others:
 		if other != car and other.at().distance_to(car.at()) < 40.0 and _is_level(other.at(), other.high):
-			_mark(blocks, other.at(), other.model.velocity(), Vector2(Bump.HALF_LONG, Bump.HALF_WIDE + WIDE))
-	var here := INF # how fast it may go as long as it is still behind somebody
+			_mark(blocks, other.at(), other.model.velocity(), Vector2(Bump.HALF_LONG + LONG, Bump.HALF_WIDE + WIDE), other.forward())
+	var here := waits # how fast it may go as long as it is still behind somebody
 	for block: Array in blocks:
 		if block[0] > 3.0 and absf(mine - block[1]) < block[4] - WIDE:
 			here = minf(here, _close_up(block))
@@ -303,12 +311,17 @@ static func _close_up(block: Array) -> float:
 	return maxf(block[2] + sqrt(3.5 * maxf(block[0] - block[3] - 0.5, 0.0)) - 0.4, 1.0)
 
 
-func _mark(blocks: Array, there: Vector2, moving: Vector2, near: Vector2) -> void:
+func _mark(blocks: Array, there: Vector2, moving: Vector2, near: Vector2, facing := Vector2.ZERO) -> void:
 	var spot := line.line.locate(there, u + (there - car.at()).dot(car.forward()), 30.0)
 	var on := spot.x - u
 	if line.line.closed:
 		on = wrapf(on, -line.line.length * 0.5, line.line.length * 0.5)
-	blocks.append([on, spot.y, moving.dot(line.line.heading(spot.x)), near.x + Bump.HALF_LONG, near.y + Bump.HALF_WIDE])
+	var along := line.line.heading(spot.x)
+	var askew := absf(facing.cross(along)) # one that was knocked round takes up more of the road than it is wide
+	if askew > 0.2:
+		near = Vector2(lerpf(near.x, near.y, askew), near.y * sqrt(1.0 - minf(askew * askew, 1.0)) + near.x * askew)
+	var drifts := clampf(moving.dot(Track.right_of(along)), -3.0, 3.0) * 0.35 # a pack changes its order, and so do those who pass it
+	blocks.append([on, spot.y + drifts, moving.dot(along), near.x + Bump.HALF_LONG, near.y + Bump.HALF_WIDE + absf(drifts) * 0.5])
 
 
 func plan_room(at_u: float, d: float) -> float:

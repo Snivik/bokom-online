@@ -32,10 +32,13 @@ const TOP_HUNTING := 42.0 # metres per second
 const DIGS := 2.5 # seconds that it tries to get out of the snow, before it does what R does for a person
 const CORNERS := 75.0 # metres before a junction in which it waits to see where they go
 const ACROSS := 2.4 # metres per second that it moves sideways round others
+const STRIP := 0.3 # metres from the snow: nearer than that is a bank that one does not drive over
+const APART := 1.0 # metres higher or lower than its line: that is another road
 const ROOM := 1.35 # metres from the middle of the car to the snow when it goes round somebody
 const HALF := 0.1 # share of the oncoming half that its line may use
 const ROAMS := 29.0 # metres per second at most while nobody chases it
-const CHASED := 0.95 # of what its line allows while somebody chases it: it gets through the traffic better than it used to
+const CHASED := 0.91 # of what its line allows while somebody chases it: it gets through the traffic better than it used to
+const HUNTS := 0.96 # and while it hunts somebody, for the same reason
 const SIGNALS := 0.5 # radians of a turn that it uses its indicators for
 
 var who := 0 # in CAST
@@ -78,6 +81,8 @@ var _next_starts := []
 var _seen := Vector2(0.0, INF) # what it last decided about the others
 var _look := false
 var _across := 0.0 # metres that it is off the line
+var _apart := false # on a road beside the line that lies higher or lower: there is a slope in between, and no way back
+var stands_off := 0.0 # metres more that it leaves to somebody who stands: room to steer round them
 var late := 0.7 # seconds to spare before somebody comes the other way
 var keeps := 0.0 # metres off its line that it likes to drive
 var exit := WayOut.new() # how it gets going again when it is stuck
@@ -475,6 +480,7 @@ func _get_out(dt: float, others: Array[FreeCar]) -> void:
 		_was_held = true
 		return
 	exit.watch(dt, car, false)
+	exit.patience = _patience()
 	if exit.busy:
 		if not exit.drive(dt, car, line.line, u, traffic, others):
 			_again = 0.0
@@ -487,6 +493,11 @@ func _get_out(dt: float, others: Array[FreeCar]) -> void:
 			exit.drive(dt, car, line.line, u, traffic, others)
 
 
+## How long it waits before it looks for a way round.
+func _patience() -> float:
+	return exit.patience
+
+
 func _allowed(speed: float) -> float:
 	var rest := maxf(line.line.length - u - 6.0, 0.0) # as long as it does not know how to go on
 	if _turning:
@@ -494,7 +505,7 @@ func _allowed(speed: float) -> float:
 	var dares := super(speed)
 	if prey: # on a straight everybody puts their foot down, and a long bend is wide enough to cut it a bit
 		var could := line.speed_at(u + speed * 0.12)
-		dares = minf(lerpf(dares, could * pace * 1.1, smoothstep(24.0, 34.0, could)), _follows)
+		dares = minf(lerpf(dares, could * pace * 1.1, smoothstep(24.0, 34.0, could)), _follows) * HUNTS
 	elif chased:
 		dares *= CHASED
 	return minf(minf(dares * _nerves(), TOP_HUNTING if prey else CAST[who].top if chased or hurries else ROAMS), sqrt((10.0 if prey else 7.0) * rest))
@@ -542,6 +553,10 @@ func put_back(sim: Sim) -> void:
 ## Where everybody ahead will be by the time it gets there, and the way through them that stays clear for longest.
 func _look_out(others: Array[FreeCar]) -> Vector2:
 	_across = line.line.locate(car.at(), u, 20.0).y
+	var apart := absf(_across) > 4.5 and absf(car.plan.height(line.line.at(u), car.level) - car.high) > APART
+	if apart and not _apart:
+		aside = _across
+	_apart = apart
 	_look = not _look
 	if not _look:
 		return _seen
@@ -561,7 +576,7 @@ func _look_out(others: Array[FreeCar]) -> Vector2:
 		if other != car and other.at().distance_squared_to(car.at()) < reach * reach and _is_level(other.at(), other.high):
 			_notice(blocks, other.at(), other.model.velocity(), Vector2(Bump.HALF_LONG, Bump.HALF_WIDE), other.forward())
 			shy = minf(shy, _shy(other.at(), other.model.velocity(), Vector2(Bump.HALF_LONG, Bump.HALF_WIDE), other.forward()))
-	_seen = Vector2(keeps if keeps and plan_room(u + 6.0 + speed * 0.5, keeps) > ROOM + 0.3 and plan_room(u + 12.0 + speed * 1.2, keeps) > ROOM + 0.3 else 0.0, INF) if blocks.is_empty() else _through(blocks, speed)
+	_seen = Vector2(keeps if keeps and plan_room(u + 6.0 + speed * 0.5, keeps) > ROOM + 0.3 and plan_room(u + 12.0 + speed * 1.2, keeps) > ROOM + 0.3 else 0.0, INF) if blocks.is_empty() and not _apart else _through(blocks, speed)
 	_seen.y = minf(_seen.y, shy)
 	_shy_now = shy
 	return _seen
@@ -604,7 +619,7 @@ func _notice(blocks: Array, there: Vector2, moving: Vector2, half: Vector2, faci
 	var along := line.line.heading(spot.x)
 	var across := Track.right_of(along)
 	var side := moving.dot(across)
-	if absf(spot.y) > 9.0 and absf(spot.y + side * clampf(to / maxf(car.model.speed, 5.0), 0.5, 2.5)) > 6.0: # another road, and does not come here
+	if absf(spot.y) > 9.0 and absf(spot.y - _across) > 5.0 and absf(spot.y + side * clampf(to / maxf(car.model.speed, 5.0), 0.5, 2.5)) > 6.0: # another road, and does not come here
 		return
 	var askew := absf(facing.dot(across))
 	var long := lerpf(half.x, half.y, askew) + Bump.HALF_LONG
@@ -635,11 +650,16 @@ func _through(blocks: Array, speed: float) -> Vector2:
 	var middle := 0.0 if kind.one_way else 1.5 if prey else _on_road(far).y # how far right of it the line runs
 	var blind := clampf(absf(line.line.heading(u + 10.0).angle_to(line.line.heading(u + 75.0))) * 1.2, 0.0, 1.0)
 	var wish := clampf(_allowed(speed), 6.0, speed + 7.0) # it would be faster without them
-	var best := Vector2(aside, INF)
+	var best := Vector2(_across if _apart else aside, INF)
 	var most := -INF
+	var rooms := PackedFloat32Array()
+	var base := _across if _apart else 0.0
 	for i in range(-16, 17):
-		var x := i * 0.7
-		if absf(x) > 0.1 and (plan_room(near, x) < ROOM or plan_room(far, x) < ROOM):
+		rooms.append(minf(plan_room(near, base + i * 0.7), plan_room(far, base + i * 0.7)))
+	var reach := _reach(rooms, 0.7)
+	for i in range(-16, 17):
+		var x := base + i * 0.7
+		if (_apart or absf(x) > 0.1) and (rooms[i + 16] < ROOM or i < reach.x or i > reach.y):
 			continue
 		var clear := SEES_ON
 		var allowed := INF
@@ -686,7 +706,7 @@ func _through(blocks: Array, speed: float) -> Vector2:
 				passes = maxf(passes, (gap + block[4] * 2.0 + 3.0) / closing)
 		if comes < passes + late:
 			clear = minf(clear, 0.3) # better behind them
-		var worth := clear - absf(x - _seen.x) * 0.16 - absf(x - keeps) * 0.07 - maxf(absf(x) - 4.0, 0.0) * 0.25 # so far off it cannot be sure of the road
+		var worth := clear - absf(x - _seen.x) * 0.16 - absf(x - keeps) * 0.07 - maxf(absf(x - base) - 4.0, 0.0) * 0.25 # so far off it cannot be sure of the road
 		if not kind.one_way and middle + x < 0.7:
 			worth -= 0.25 + 1.6 * blind # who knows who comes round there
 		if worth > most:
@@ -695,9 +715,23 @@ func _through(blocks: Array, speed: float) -> Vector2:
 	return best
 
 
+## How far to both sides it gets from where it is without crossing snow: beyond a strip of it lies another road, where
+## nobody stands in the way, but it is not the way. `rooms` are metres to the snow, for every `step` metres across.
+func _reach(rooms: PackedFloat32Array, step: float) -> Vector2i:
+	var half := rooms.size() / 2
+	var from := 0 if _apart else clampi(roundi(_across / step), -half, half)
+	var low := from
+	while low > -half and rooms[low - 1 + half] > STRIP:
+		low -= 1
+	var high := from
+	while high < half and rooms[high + 1 + half] > STRIP:
+		high += 1
+	return Vector2i(low, high) if _apart or low <= 0 and high >= 0 else Vector2i(-half, half) # it is over there already, and has to come back
+
+
 ## The speed to come up behind somebody with, so many metres from their tail.
 func _up_to(theirs: float, gap: float) -> float:
-	var spare := gap - 1.5 - theirs * 0.4
+	var spare := gap - 1.5 - theirs * 0.4 - stands_off * (1.0 - smoothstep(0.5, 3.0, theirs))
 	return sqrt(theirs * theirs + (9.6 if chased else 7.2) * spare) if spare > 0.0 else maxf(theirs + spare, 0.0)
 
 

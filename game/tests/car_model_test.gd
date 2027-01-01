@@ -43,6 +43,7 @@ func _init() -> void:
 			OpenField.numbers = CarKit.numbers(car)
 			print("--- ", car)
 			_numbers()
+			_rolling_starts()
 			_slides()
 			_handbrake()
 			_engine()
@@ -67,6 +68,27 @@ func _numbers() -> void:
 		car.steer = float(i < 12)
 		car.tick(T)
 	check(rad_to_deg(absf(car.model.yaw - PI / 2.0)) < 5.0, "a tap on a key at 110 km/h turns the car by %.1f degrees" % rad_to_deg(absf(car.model.yaw - PI / 2.0)))
+
+
+## On the gas while it rolls slowly in first gear: clutch and wheels once caught each other there, and it stayed at 12 km/h.
+func _rolling_starts() -> void:
+	var slow := 0
+	var all := 0
+	for grip: float in [0.6, 0.95, 1.15]:
+		for v in range(0, 40, 2):
+			for apart: float in [-300.0, 30.0, 200.0]: # the revs of the engine above those of the wheels
+				var m := CarModel.new(CarKit.numbers(which))
+				m.grip_front = grip
+				m.grip_rear = grip
+				m.vx = v * 0.2
+				m.wheel_speed = maxf(m.vx - 0.12, 0.0)
+				m.throttle = 1.0
+				m.rpm = maxf(CarModel.IDLE, m.wheel_speed * m.turns * m.gears[0] * m.final_drive + apart)
+				for i in 4 * 120:
+					m.step(0.0, 1.0, 0.0, false, false, T)
+				all += 1
+				slow += int(m.vx < maxf(v * 0.2 + 2.0, 6.0))
+	check(slow == 0, "on the gas it pulls away from any slow speed: %d of %d starts hang" % [slow, all])
 
 
 func _reach(surface: String, kmh: float) -> float:

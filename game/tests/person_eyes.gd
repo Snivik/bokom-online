@@ -196,3 +196,56 @@ func _shy(there: Vector2, moving: Vector2, half: Vector2, facing: Vector2) -> fl
 	return maxf(moving.dot(car.forward()), 0.0) + sqrt(8.0 * maxf(ahead - long - 0.5, 0.0))
 
 
+## Ploughs drive side by side but not level with each other, so there is a way through if one looks at when
+## each of them will be where. Returns how many metres off the line to drive, and how fast.
+func _slip(others: Array[FreeCar]) -> Vector2:
+	const LONG := 0.8 # metres of air ahead and behind
+	const WIDE := 0.25 # and to the side
+	var track := line.line
+	var mine := track.locate(car.at(), u, 20.0).y
+	var blocks := [] # each: metres on, metres off the line, its speed, how near it may be along and across
+	for other in traffic.near(car.at(), 90.0):
+		if _is_level(other.where, other.high):
+			_mark(blocks, other.where, other.velocity, other.half + Vector2(LONG, WIDE))
+	for other in others:
+		if other != car and other.at().distance_to(car.at()) < 40.0 and _is_level(other.at(), other.high):
+			_mark(blocks, other.at(), other.model.velocity(), Vector2(Bump.HALF_LONG, Bump.HALF_WIDE + WIDE))
+	var here := INF # how fast it may go as long as it is still behind somebody
+	for block: Array in blocks:
+		if block[0] > 3.0 and absf(mine - block[1]) < block[4] - WIDE:
+			here = minf(here, _close_up(block))
+	var best := Vector2(aside, here)
+	var longest := -1.0
+	for i in range(-14, 15):
+		var x := i * 0.75
+		if plan_room(u + 8.0, x) < 1.0 or plan_room(u + 25.0, x) < 1.0 or plan_room(u + 12.0 + car.model.speed * 1.4, x) < 1.0:
+			continue
+		var clear := 5.0 # seconds until it would hit something on the way there
+		var pace := here
+		for block: Array in blocks:
+			var gap: float = block[0] - block[3]
+			if block[0] < -block[3]:
+				continue
+			if gap <= 0.0: # beside it, or right behind: do not come any nearer
+				if absf(x - block[1]) < block[4] and absf(x - block[1]) <= absf(mine - block[1]) or (x - block[1]) * (mine - block[1]) < 0.0: # nor to the other side, through it
+					clear = 0.0
+				continue
+			var closing := maxf(car.model.speed - block[2], 0.5)
+			var a := move_toward(mine, x, gap / closing * nimble)
+			var b := move_toward(mine, x, (block[0] + block[3]) / closing * nimble)
+			if maxf(a, b) > block[1] - block[4] and minf(a, b) < block[1] + block[4] and gap / closing < clear:
+				clear = gap / closing
+				pace = minf(here, _close_up(block))
+		var worth := clear - absf(x - mine) * 0.06 - absf(x) * 0.02
+		if worth > longest:
+			longest = worth
+			best = Vector2(x, pace)
+	return best
+
+
+func _mark(blocks: Array, there: Vector2, moving: Vector2, near: Vector2, _facing := Vector2.ZERO) -> void:
+	var spot := line.line.locate(there, u + (there - car.at()).dot(car.forward()), 30.0)
+	var on := spot.x - u
+	if line.line.closed:
+		on = wrapf(on, -line.line.length * 0.5, line.line.length * 0.5)
+	blocks.append([on, spot.y, moving.dot(line.line.heading(spot.x)), near.x + Bump.HALF_LONG, near.y + Bump.HALF_WIDE])

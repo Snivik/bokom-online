@@ -10,6 +10,7 @@ const GETS_STUCK := 1.5 # seconds: who stands for longer has to get out of somet
 const COMPANY := 100.0 # metres ahead or behind along the way in which somebody is company
 const CLOSE := 5.0 # seconds ahead or behind in which it is a fight
 const KNOCK := 3.0 # metres per second
+const ASTRAY := 20.0 # seconds without getting any further
 const MARKS := 5.0 # metres of the way for which everybody's time is kept
 
 class Silent extends Link:
@@ -28,9 +29,13 @@ class Tally:
 	var put := 0 # times set down somewhere else, and how often near the person
 	var put_seen := 0
 	var snow := 0.0
+	var parts := {} # what those stops were made of -> seconds
+	var _parts := {} # of this one
 	var frees := [] # seconds from each stop of more than GETS_STUCK to driving on
 	var ploughs := 0 # knocks with one
 	var passed := PackedFloat32Array() # when it came by each mark
+	var _far := 0.0 # the most that it had driven, and when
+	var _far_at := 0.0
 	var _stops := -1.0 # when it came to a stop, and where
 	var _stops_at := 0.0
 	var _off := false
@@ -139,7 +144,7 @@ func _run(map: String, which: String, said: Dictionary, json: bool) -> void:
 	var bots := all.filter(func(t: Tally) -> bool: return t.entry.rival != null)
 	var rows := []
 	for t: Tally in all:
-		rows.append({"bot": t.entry.rival != null, "skill": t.entry.rival.skill if t.entry.rival else 0.0, "took": t.entry.took if t.entry.took < INF else -1.0, "left": maxf(long - race.driven(t.entry), 0.0), "stood": t.stood, "why": t.why, "stuck": t.stuck, "longest": t.longest, "knocks": t.knocks, "put": t.put, "put_seen": t.put_seen, "snow": t.snow, "frees": t.frees + ([now - race.starts - t._stops] if t._stops >= 0.0 and now - race.starts - t._stops > GETS_STUCK and t.entry.took == INF else []), "ploughs": t.ploughs})
+		rows.append({"bot": t.entry.rival != null, "skill": t.entry.rival.skill if t.entry.rival else 0.0, "took": t.entry.took if t.entry.took < INF else -1.0, "left": maxf(long - race.driven(t.entry), 0.0), "stood": t.stood, "why": t.why, "stuck": t.stuck, "longest": t.longest, "knocks": t.knocks, "put": t.put, "put_seen": t.put_seen, "snow": t.snow, "parts": t.parts, "off": t.entry.progress.off, "frees": t.frees + ([now - race.starts - t._stops] if t._stops >= 0.0 and now - race.starts - t._stops > GETS_STUCK and t.entry.took == INF else []), "ploughs": t.ploughs})
 	var found := {"map": map, "meet": which, "how": named, "dice": int(said.dice), "busy": said.busy, "km": long / 1000.0, "took": mine.took if mine.took < INF else -1.0, "lost": who.hands.lost, "place": race.order().find(mine) + 1, "fight": fight / maxf(company + alone, 0.1), "leads": leads / maxf(company + alone, 0.1), "company": company / maxf(company + alone, 0.1), "nearest": nearest_sum / maxf(company + alone, 0.1), "spread": spread, "us": think / maxi(steps, 1), "rows": rows}
 	if json:
 		print("JSON ", JSON.stringify(found))
@@ -213,19 +218,30 @@ func _look(t: Tally, clock: float) -> void:
 	if t.entry.took < INF or clock < 5.0:
 		return
 	var far := t.entry.progress.distance()
+	if far > t._far + 15.0:
+		t._far = far
+		t._far_at = clock
+	elif tells and t.entry.rival and clock - t._far_at > ASTRAY and fmod(clock - t._far_at, 5.0) < FRAME:
+		print("%.0f s: %s gets nowhere for %.0f s: %.0f m driven, line at %.0f, %s off the way %s, at %s, across %.1f aside %.1f wants %s, %.0f m/s, lost %.1f, laps %d" % [clock, t.entry.name, clock - t._far_at, far, t.entry.rival.u, "is" if t.entry.progress.off else "not", t.entry.progress.u, at.round(), t.entry.rival._across, t.entry.rival.aside, t.entry.rival._seen, car.model.speed, t.entry.rival.lost_for, t.entry.rival.laps])
 	while t.passed.size() * MARKS <= far:
 		t.passed.append(clock)
 	if t._stops < 0.0 and car.model.speed < STANDS:
 		t._stops = clock
 		t._stops_at = far
+		t._parts = {}
 	elif t._stops >= 0.0 and car.model.speed > 4.0 and (far > t._stops_at + 8.0 or clock - t._stops < GETS_STUCK):
 		if clock - t._stops > GETS_STUCK:
 			t.frees.append(snappedf(clock - t._stops, 0.1))
+			for part: String in t._parts:
+				t.parts[part] = snappedf(t.parts.get(part, 0.0) + t._parts[part], 0.01)
 			if tells and clock - t._stops > 9.0 and t.entry.rival:
 				print("%.0f s: FREE %s after %.0f s at %s" % [clock, t.entry.name, clock - t._stops, at.round()])
 				print("\n".join(t.long))
 		t._stops = -1.0
 	t.snow += FRAME * float(car.bank.held)
+	if t._stops >= 0.0 and t.entry.rival:
+		var part := _part(t)
+		t._parts[part] = t._parts.get(part, 0.0) + FRAME
 	if car.model.speed > STANDS:
 		t._now = 0.0
 		return
@@ -238,6 +254,21 @@ func _look(t: Tally, clock: float) -> void:
 			_tell(t, clock)
 	var cause := _cause(t)
 	t.why[cause] = snappedf(t.why.get(cause, 0.0) + FRAME, 0.01)
+
+
+## What it is doing about it.
+func _part(t: Tally) -> String:
+	var car := t.entry.car
+	var exit: WayOut = (t.entry.rival as RaceBot).exit
+	if car.bank.held:
+		return "rocks"
+	if car.wait > 0.0:
+		return "set down"
+	if exit.busy:
+		return "backs" if exit._back > 0.0 else "shut in" if exit._shut else "drives out"
+	if car.model.speed > 1.5:
+		return "drives"
+	return "waits for " + _cause(t) if exit.tries == 0 else "between tries"
 
 
 func _cause(t: Tally) -> String:
@@ -309,6 +340,6 @@ func _tell_knock(t: Tally, clock: float, hard: float) -> void:
 			least = other.at().distance_to(car.at()) - 2.1
 			said = "%s at %.0f m/s, %.1f ahead %.1f right" % ["PERSON" if other == me.friend.car else "racer", other.model.speed, (other.at() - car.at()).dot(car.forward()), (other.at() - car.at()).dot(car.right())]
 	var r: RaceBot = t.entry.rival
-	print("%.0f s: KNOCK %.0f m/s for %s at %.0f m/s with %s; aside %.1f across %.1f seen %s heart %.1f edge %.1f" % [clock, hard, t.entry.name, car.model.speed, said, r.aside, r._across, r._seen, r.heart, car.edge])
+	print("%.0f s:%s KNOCK %.0f m/s for %s at %.0f m/s with %s; aside %.1f across %.1f seen %s heart %.1f edge %.1f" % [clock, " PLOUGHS" if room.traffic.near(car.at(), 9.0).any(func(other: Traffic.Car) -> bool: return other.blade > 0.0) else "", hard, t.entry.name, car.model.speed, said, r.aside, r._across, r._seen, r.heart, car.edge])
 	if hard > 7.0:
 		print("\n".join(t.trace))

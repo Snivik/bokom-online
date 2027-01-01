@@ -24,6 +24,11 @@ const BACK := 0.5 # share of the push that is left when the snow springs back
 const SCRAPE := 0.26 # share of the push that brakes the car
 const RUBS := 0.8 # the same when the nose is in as well: a whole side that leans on the bank is nobody's friend
 
+# A strip of snow between two carriageways, with road again behind it.
+const STRIP := 1.5 # metres further in: if the snow is hardly deeper there, it is no bank but a strip
+const CRAWLS := 1.5 # metres per second: below that the snow of a strip gives way to wheels that pull. Otherwise a car could stand across it for ever
+const YIELDS := 0.12 # share of the push that is left then
+
 const ROLLS := 5.0 # metres per second: below that the snow drags less and less, so that a car which is not held can crawl out
 
 # Held by the snow, until the wheels have made enough room behind them, see `_hold`.
@@ -59,6 +64,7 @@ var buried := 0.0 # how hard the nose went in since last read, 0 to 1
 var thump := 0.0 # and the tail
 var pitch := 0.0 # radians that the snow under the car lifts its nose
 var roll := 0.0 # and its right side
+var gives := false # it crawls over a strip of snow
 var roofed := false # no snow falls there, and there is only a kerb
 var held := false
 var room := 0.0 # metres the car can roll back and forth while it is held
@@ -101,6 +107,7 @@ func meet(car: FreeCar, dt: float) -> void:
 	force = move_toward(force, 0.0, dt * 4.0)
 	grip_front = 1.0
 	grip_rear = 1.0
+	gives = false
 	look(car, dt)
 	for i in 4:
 		if _depth[i] <= 0.0:
@@ -109,7 +116,7 @@ func meet(car: FreeCar, dt: float) -> void:
 			_plough(car, i, dt)
 		else:
 			_push_back(car, i, dt)
-		if _depth[i] > _most:
+		if _depth[i] > _most and _gives(car, i) == 1.0:
 			car.shift(-_out[i] * (_depth[i] - _most))
 	if nose <= 0.0 or nose > _let_go + 0.12: # out, or on into fresh snow
 		_loose = false
@@ -196,6 +203,27 @@ static func _digs(car: FreeCar, out: Vector2) -> float:
 	return smoothstep(-0.10, 0.04, car.forward().dot(out))
 
 
+## What a corner pushes with: less if it only has to get over a strip, and the wheels pull that way.
+func _gives(car: FreeCar, i: int) -> float:
+	var m := car.model
+	if held or m.speed > CRAWLS:
+		return 1.0
+	var foot := (-m.brake if car.reversing else m.throttle) * float(not car.handbrake)
+	var out := _out[i]
+	if absf(foot) < 0.05 or i > 1 and foot * car.forward().dot(out) < 0.05: # behind its top it pushes a tail on
+		return 1.0
+	var at := car.at() + car.forward() * CORNERS[i].x + car.right() * CORNERS[i].y
+	if not is_strip(car.plan, at, out, car.level):
+		return 1.0
+	gives = true
+	return YIELDS
+
+
+## Is the snow here only a strip, with road again behind it?
+static func is_strip(plan: TownPlan, at: Vector2, out: Vector2, level: int) -> bool:
+	return plan.edge(at + out * STRIP, level) < plan.edge(at, level) + 0.9 # in a bank it is a metre for every metre
+
+
 static func _drags(pace: float) -> float:
 	return clampf(pace / ROLLS, 0.25, 1.0)
 
@@ -226,6 +254,7 @@ func _plough(car: FreeCar, i: int, dt: float) -> void:
 	var inward := moving.dot(out)
 	var sliding := moving.dot(along)
 	var digs := _digs(car, out)
+	var share := _gives(car, i)
 	_dug[i] = maxf(_dug[i] - absf(sliding) * dt, 0.0) # further along the snow is still whole
 	if inward > 0.0 and depth > _dug[i]:
 		var heavy := m.mass_at(middle, across, out) * inward * 0.6
@@ -236,15 +265,16 @@ func _plough(car: FreeCar, i: int, dt: float) -> void:
 		car.hit = maxf(car.hit, inward * minf(depth * 2.0, 1.0) * 0.35)
 		if inward > 3.0:
 			_loose = false
+		press *= share
 		m.push(-out * press - along * signf(sliding) * minf(press * SHOVES, m.mass_at(middle, across, along) * absf(sliding) * 0.5), middle, across)
 		force = maxf(force, clampf(press / dt / 20000.0, 0.0, 1.0))
 	_dug[i] = maxf(_dug[i], minf(depth, _most))
 	var deep := minf(depth / 0.6, 1.0) * _thick
 	grip_front -= FLOATS * 0.5 * deep * digs
-	grip_rear = minf(grip_rear, 1.0 - SPINS * m.throttle * deep * digs)
+	grip_rear = minf(grip_rear, 1.0 - SPINS * m.throttle * deep * digs * share)
 	var pace := absf(sliding)
 	var easy := 0.2 if held or _loose or m.vx < 0.0 else lerpf(0.35, 1.0, digs) * lerpf(EASED, 1.0, m.throttle)
-	var back := DRAG * m.weighs * minf(depth + GRABS * minf(depth * 10.0, 1.0), 0.7) * _thick * easy * clampf(pace / 10.0, 0.75, 1.2) * _drags(pace) * dt
+	var back := DRAG * share * m.weighs * minf(depth + GRABS * minf(depth * 10.0, 1.0), 0.7) * _thick * easy * clampf(pace / 10.0, 0.75, 1.2) * _drags(pace) * dt
 	m.push(-along * signf(sliding) * minf(back, m.mass_at(ahead, across, along) * pace * 0.5), ahead, across)
 	if not held and not _loose and m.vx > 0.0:
 		m.push(out * SUCK * m.weighs * deep * digs * minf(pace / 10.0, 1.0) * lerpf(LIFTED, 1.0, m.throttle) * dt, ahead, 0.0)
@@ -270,6 +300,7 @@ func _push_back(car: FreeCar, i: int, dt: float) -> void:
 	if depth > _most and inward > 0.0:
 		press = maxf(press, m.mass_at(ahead, across, out) * inward)
 		car.hit = maxf(car.hit, inward * 0.55)
+	press *= _gives(car, i)
 	m.push(-out * press, ahead, across)
 	var flat := clampf(nose * 4.0, 0.0, 1.0) # the whole side is in, and drags evenly
 	across *= 1.0 - flat
@@ -286,6 +317,9 @@ func _hold(car: FreeCar, dt: float) -> void:
 	if not held:
 		spin = 0.0
 		if _loose or nose < HOLDS_FROM or m.speed > 1.0:
+			return
+		var deeper := 0 if _depth[0] > _depth[1] else 1
+		if is_strip(car.plan, car.at() + car.forward() * CORNERS[deeper].x + car.right() * CORNERS[deeper].y, _out[deeper], car.level):
 			return
 		held = true
 		room = ROOM
