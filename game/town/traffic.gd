@@ -743,6 +743,22 @@ func move(car: Car, dt: float) -> void:
 	_follow_lane(car)
 
 
+## From wherever it stands on a junction into the lane `to`.
+func _drive_out(car: Car, to: Array) -> void:
+	var lane: Track = plan.edges[to[0]].lanes[to[1]][to[2]]
+	var front := car.where + car.forward() * car.axle()
+	var goal := lane.at(0.0)
+	join(car, to.slice(0, 3))
+	if (goal - front).dot(car.forward()) < 2.0: # it is there already
+		return
+	car.next = to.slice(0, 3) + [Track.turn_between(front, car.forward(), goal, lane.heading(0.0)), 0.0, 0.0]
+	car.track_after = lane
+	car.track = car.next[3]
+	car.joining = true
+	car.u = 0.0
+	car.d = 0.0
+
+
 ## Knocked out of its lane it slides where it was thrown.
 func glide(car: Car, dt: float) -> void:
 	car.where += car.velocity * dt
@@ -781,7 +797,10 @@ func _slide(car: Car, dt: float, eye: Vector2) -> void:
 			var f := lane.heading(spot[3])
 			if absf(wrapf(car.yaw - atan2(f.x, -f.y), -PI, PI)) < (1.8 if again else 1.0) and spot[3] < lane.length - 1.0: # gathers its wits and drives on
 				_release(car)
-				join(car, spot)
+				if choices or spot[3] < 1.0: # on a junction
+					_drive_out(car, spot)
+				else:
+					join(car, spot)
 				car.speed = 0.0
 				car.pushy = 6.0
 				return
