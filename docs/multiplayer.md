@@ -62,6 +62,8 @@ An update keeps the settings that are there. To install exactly what was tested,
 
 **What an update does.** The new version is built and copied first, and only then does the old one stop. Until the new one has loaded its maps nobody can play. Games that are on the server keep calling for 30 seconds (`Online.KEEP_TRYING`) and come back by themselves, others press Join again. **Protocol 5 (2027-01-01) does not get along with anything before it:** a new server and new packages for everybody have to come at the same time, and older games are told to update.
 
+**0.2.0 stays at protocol 5 (2027-01-01).** It adds four cars and no message, and the number goes up when old and new would misunderstand each other, not when one of them has a car the other has never seen. 0.1.0 and 0.2.0 drive together: tried on one computer with pretend players, old and new games on an old and on a new server. What goes wrong is a picture: a game or a server with 0.1.0 takes every Tvåa for a 2105, and such a server says so to everybody else. Raising the number would have shut people out for that. So servers and packages are renewed together all the same, and the changelog says so to players.
+
 **Back to the version before** (since 2026-12-31; the installer keeps the last one that ran, with its settings, in `/opt/bokom.before`):
 ```bash
 ssh root@ADDRESS sh /opt/bokom/install.sh back

@@ -53,10 +53,11 @@ On 2026-12-27 a rare crash was mended: the game could vanish while a map loaded 
 - [x] Highways out of every map that lead up to it
 - [x] More traffic, also during races
 - [x] Chases in which one has to shake the other off after passing
-- [x] Bots that race like people and cope with traffic, and 40% more cars on highways (asked for on 2027-01-01, `memory/race-bots.md`, [decision 0007](decisions/0007-bots-fight.md)): measured on all ten routes with scripted drivers; the owner drives it in 0.1.0 on their Mac since the same evening, and has not said anything yet. A second round for 0.1.1 is done and waits for their yes (`CHANGELOG.md`)
+- [x] Bots that race like people and cope with traffic, and 40% more cars on highways (asked for on 2027-01-01, `memory/race-bots.md`, [decision 0007](decisions/0007-bots-fight.md)): measured on all ten routes with scripted drivers; the owner drives it in 0.1.0 on their Mac since the same evening, and has not said anything yet. The second round is in 0.2.0
 - [x] The rented server and packages for friends, on the owner's yes, as 0.0.2 (2027-01-01): Frankfurt runs it with room for 16, and there are zips for Windows and for Macs with Apple silicon. The owner hands them out
 - [x] 0.1.0 (2027-01-01): free roam only, bots that fight, the fir branches and the livelier dials put together and pushed on the owner's yes, for them to drive alone on their Mac
-- [ ] The rented server and packages for friends with 0.1.0 (protocol 5), both at the same time. Waits for the owner's yes; until then Frankfurt stays on 0.0.2
+- [x] 0.2.0 (2027-01-01): the estate Амбар Tvåa in four versions, the new grille, and the second round for the bots put together and pushed on the owner's yes
+- [ ] The rented server and packages for friends with 0.2.0 (protocol 5), both at the same time. Waits for the owner's yes; until then Frankfurt stays on 0.0.2
 - [ ] Tried by people, over the internet, on a Mac and on a Steam Deck
 
 **Next:** people on the new server, and somebody who starts the package on a real Mac and a real Windows computer: neither was possible here. They have said nothing about the chases or the traffic in particular. After that the family races (wished for on 2026-12-25).

@@ -23,12 +23,12 @@ The owner: «можно сделать вариант с колхозными д
 - Each side was another evening: other tape, other places of the dead ones, the wires hang out below on the left and bridge a tear on the right.
 - **Diodes die in threes**, since three hang on one resistor.
 - They share one loose earth wire. On the move they drop out for a moment now and then, all together, and the red light on the road with them. Standing still they are steady.
-- It is the ordinary estate with another `lamps_rear`, 0.4 MB. `load` in `CarKit.KINDS` brings it, so a game from before shows the ordinary estate.
+- It is the ordinary estate with another `lamps_rear`, 0.4 MB. `load` in `CarKit.KINDS` brings it, so a later game that does not know the diodes would show the ordinary estate. 0.1.0 does not know the estate either and shows a 2105.
 
 ## How they drive
-Racers on the roadside, 15 chases each (`racers_test.gd`): number 2 wins 7 with a good driver and 5 with an average one, the fir 7 and 4. With so few chases one or two either way mean nothing. The one with diodes drives exactly as the ordinary estate.
+Racers on the roadside, 15 chases each (`racers_test.gd`): number 2 wins 7 with a good driver and 5 with an average one, the fir 7 and 4. With so few chases one or two either way mean nothing. Together with the bots of 0.2.0 it is 12 and 3, the fir 10 and 4, and over 45 other chases number 2 wins 14 with a good driver. The one with diodes drives exactly as the ordinary estate.
 
-## For whoever merges this
-- The branch stands on `main` of 2027-01-01 (0.1.0, network protocol 5). It adds kinds of cars and no message, so the number of the protocol was left alone.
+## Older versions
+- In the game since 0.2.0 (2027-01-01). That adds kinds of cars and no message, so the network protocol stays at 5 ([why](../../multiplayer.md)).
 - **The server and all packages need renewing all the same.** A game from before shows `tvaa` and `tvaa2` as the 2105, and those with a `load` as the 2105 too, since it does not know the car under it.
 - All models of the Öre are new as well: another grille.
