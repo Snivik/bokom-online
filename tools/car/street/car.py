@@ -226,8 +226,9 @@ class Car:
         cut(bumper, p.get("bumper", "paint"), [lamp, *mouths], hem=[0.016, 0.02] + [0.06] * len(mouths), back="black")
         planks = [(plank(lambda *q: q, one, 0.004 if fine else 0), what, *far) for one, what, *far in self.planks]
         if fine:
-            st.lamp(bag, f, w, lamp, [one for one in planks if one[1] not in ("led_side", "led_head")])
-            for i in range(3):
+            always = p.get("one_face")  # a make of its own, with the same lamps and grille on every car
+            st.lamp(bag, f, w, lamp, planks if always else [one for one in planks if one[1] not in ("led_side", "led_head")])
+            for i in range(0 if always else 3):
                 with st.picked("lamp", i):
                     st.light_up(bag, f, w, self.lamp_pick(i))
         else:
@@ -239,8 +240,8 @@ class Car:
             tall = max(range(len(raw)), key=lambda k: np.ptp(np.asarray(raw[k], float)[:, 1]))
             fence = [(one, "alloy_dark", 0.012) for k, mouth in enumerate(raw) for one in (st.boards(mouth, 9, 0.5, True) if k == tall else st.boards(mouth, 1, 0.35))]
             wide = [(one, "alloy", 0.008) for mouth in raw for one in st.boards(mouth, 1, 0.30)]
-            for i, those in enumerate((p["slats"](w), fence, wide)):
-                with st.picked("grille", i):
+            for i, those in enumerate((p["slats"](w),) if always else (p["slats"](w), fence, wide)):
+                with st.picked("grille", None if always else i):
                     for one, what, far in those:
                         sheet(bag, deeper(f, far), w, one, what, gap=0, hem=0.03, cell=0.12, turn=14)
         # Bonnet, what lies under the windscreen, and the roof

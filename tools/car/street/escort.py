@@ -24,6 +24,7 @@ OWN = {
     "blue_glass": ((0.014, 0.040, 0.300), 0, 0.06, 0, None),
     "red_glass": ((0.300, 0.010, 0.014), 0, 0.06, 0, None),
     "beam": ((0.060, 0.062, 0.066), 0, 0.42, 0.45, None),  # the steel they ram with
+    "police": ((0.008, 0.050, 0.330), 0, 0.30, 0, "number"),
     "curtain": ((0.110, 0.082, 0.048), 0, 0.85, 0, None),
 }
 assert len(st.STUFF) <= FIRST and FIRST + len(OWN) <= st.SLOTS
@@ -159,6 +160,89 @@ def rails(rows, stuff="beam", far=0.030):
     return put
 
 
+# --- The face of Амбар (docs/decisions/0008): round headlamps, slats in the shape of a roof, the barn on red ---------
+
+def round_lamp(w, x, z, r, many=20):
+    """A headlamp in the lamp glass, drawn from the front."""
+    return [w.f(x + r * math.cos(a), z + r * math.sin(a)) for a in np.linspace(0, math.tau, many, endpoint=False)]
+
+
+def roof_slats(w, half, low, high, many, slope=0.28, thick=0.014, stuff="chrome", far=0.004):
+    """Boards that rise from both sides to one ridge in the middle, cut off at the rim of the opening."""
+    out, gap = [], (high - low + slope * half) / many
+    for k in range(many + 1):
+        z = low - slope * half + gap * (k + 0.5)
+        x = np.linspace(0, half, 5)
+        line = [*[(w.f(a, 0)[0], z + slope * (half - a)) for a in x], *[(w.f(a, 0)[0], z + slope * (half - a) + thick) for a in x[::-1]]]
+        line = st.between(line, low + 0.002, high - 0.002, 1)
+        if len(line) > 2 and np.ptp(np.asarray(line)[:, 0]) > 0.03:
+            out.append((line, stuff, far))
+    return out
+
+
+def face(bag, places, stuff, way=(0, 1, 0)):
+    """A flat convex piece."""
+    n = len(places)
+    bag.add(places, np.tile(way, (n, 1)).astype(float), [(0, k, k + 1) for k in range(1, n - 1)], stuff)
+
+
+def badge(bag, y, z, high=0.085, x=0.0):
+    """Our barn on red, as on the Öre, but so few lines that it reads from afar."""
+    u = high / 82.0
+    block(bag, (50 * u, 0.018, 82 * u), (x, y, z), "chrome", 0.005)
+    face(bag, [(x + a * u, y + 0.0095, z + b * u) for a, b in ((-21, -37), (21, -37), (21, 37), (-21, 37))], "red_glass")
+    for line in ([(-15, -20), (15, -20), (15, 4), (0, 20), (-15, 4)],):
+        face(bag, [(x + a * u, y + 0.0105, z + b * u) for a, b in line], "ring")
+    face(bag, [(x + a * u, y + 0.0115, z + b * u) for a, b in ((-6, -20), (6, -20), (6, 0), (-6, 0))], "red_glass")
+
+
+def nose_badge(z, high):
+    return lambda one, bag, fine: badge(bag, front_at(one, 0, z) + 0.006, z, high) if fine else None
+
+
+def spare(z, r=0.385, wide=0.24):
+    """The spare wheel on the back door, in a steel cover with a duck's head on it: that is who overtakes you."""
+    def put(one, bag, fine):
+        y = one.p["tail"]
+        steps = 36 if fine and st.EASE[0] == 1 else 18 if fine else 12
+        rim = [(0.0, -wide), (r * 0.80, -wide), (r * 0.93, -wide + 0.02), (r, -wide + 0.06), (r, -0.02), (r * 0.9, 0.0)]
+        turned(bag, rim[::-1], "beam", steps, at=(0, y - 0.005, z), axis="y")
+        if fine:
+            back = y - 0.005 - wide - 0.002
+            size = r * 0.95
+            for line, stuff in ((HEAD, "drake"), (BILL, "bill"), (RING, "ring"), (BREAST, "breast")):
+                line = [((a - 0.12) * size, back, z + (v - 0.36) * size) for a, v in line]
+                centre = np.mean(line, 0)
+                bag.add([tuple(centre), *line], np.tile((0, -1, 0), (len(line) + 1, 1)).astype(float), [(0, k + 1, (k + 1) % len(line) + 1) for k in range(len(line))], stuff)
+    return put
+
+
+def gable(half, low, eaves, ridge, slats=7, out=0.045):
+    """A radiator like the front of a barn: posts, a roof that juts out over them, and boards within. Where others put a temple."""
+    def put(one, bag, fine):
+        y = front_at(one, 0, (low + eaves) / 2) + out
+        deep, pitch = 0.11, math.atan2(ridge - eaves, half)
+        face(bag, [(-half, y - 0.030, low), (half, y - 0.030, low), (half, y - 0.030, eaves), (0, y - 0.030, ridge), (-half, y - 0.030, eaves)], "dark")
+        block(bag, (half * 2 + 0.04, deep, 0.035), (0, y - deep / 2 + 0.006, low), "chrome", 0.008, fine=fine)
+        for side in (-1, 1):
+            block(bag, (0.042, deep, eaves - low), (side * half, y - deep / 2 + 0.006, (low + eaves) / 2), "chrome", 0.008, fine=fine)
+            long = math.hypot(half, ridge - eaves) + 0.045
+            block(bag, (long, deep + 0.03, 0.040), (side * long / 2 * math.cos(pitch), y - deep / 2 + 0.014, ridge - long / 2 * math.sin(pitch) + 0.006), "chrome", 0.008, about("y", side * math.degrees(pitch)), fine=fine)
+        if not fine:
+            return
+        rise, gap = (ridge - eaves) / half, (ridge - low) / (slats + 0.6)
+        for k in range(1, slats + 1):
+            top = low + gap * k + 0.005
+            reach = half if top - rise * half > low else (top - low) / rise
+            reach = min(reach, half) - 0.02
+            long = reach / math.cos(pitch)
+            for side in (-1, 1):
+                if top < ridge - 0.02:
+                    block(bag, (long, 0.020, 0.013), (side * reach / 2, y - 0.014, top - rise * reach / 2), "chrome", 0.004, about("y", side * math.degrees(pitch)), fine=False)
+        badge(bag, y + 0.004, ridge - 0.135, 0.120)
+    return put
+
+
 # --- The livery --------------------------------------------------------------------------------------
 
 def words(bag, text, high, chart, skin, at, along, up, stuff="ring", narrow=0.86, far=0.005):
@@ -176,6 +260,21 @@ def words(bag, text, high, chart, skin, at, along, up, stuff="ring", narrow=0.86
     bpy.data.objects.remove(thing)
     p[:, 0] = (p[:, 0] - (p[:, 0].max() + p[:, 0].min()) / 2) * narrow
     p[:, 1] -= high / 2
+    for _ in range(3):  # small pieces, or they cut through the bend of the metal
+        long = max(np.linalg.norm(p[a] - p[b]) for f in faces for a, b in ((f[0], f[1]), (f[1], f[2]), (f[2], f[0])))
+        if long < 0.035:
+            break
+        new, points, mids = [], list(p), {}
+        for a, b, c in faces:
+            m = []
+            for i, j in ((a, b), (b, c), (c, a)):
+                key = (min(i, j), max(i, j))
+                if key not in mids:
+                    mids[key] = len(points)
+                    points.append((p[i] + p[j]) / 2)
+                m.append(mids[key])
+            new += [(a, m[0], m[2]), (m[0], b, m[1]), (m[2], m[1], c), tuple(m)]
+        faces, p = new, np.array(points)
     flat = np.asarray(at, float) + p[:, :1] * np.asarray(along, float) + p[:, 1:] * np.asarray(up, float)
     places = lift(deeper(skin, -far), chart, flat)
     light = facing(skin, places)
@@ -185,8 +284,8 @@ def words(bag, text, high, chart, skin, at, along, up, stuff="ring", narrow=0.86
     bag.add(places, light, faces, stuff)
 
 
-def patch(bag, one, chart, line, stuff, far=0.003):
-    sheet(bag, deeper(one.skin, -far), chart, line, stuff, gap=0, hem=0, cell=0.3, turn=25, sag=0.004)
+def patch(bag, one, chart, line, stuff, far=0.003, close=0.3):
+    sheet(bag, deeper(one.skin, -far), chart, line, stuff, gap=0, hem=0, cell=close, turn=8 if close < 0.1 else 25, sag=0.001 if close < 0.1 else 0.003)
 
 
 # The head of a drake, looking to +u, one unit high.
@@ -199,37 +298,41 @@ BREAST = [(-0.225, -0.13), (0.172, -0.13), (0.26, -0.30), (-0.40, -0.30)]
 def drake(bag, one, chart, at, high, along, eye=True):
     place = lambda line: soft([(at[0] + u * high * along, at[1] + v * high) for u, v in line], high * 0.03)
     for line, stuff in ((HEAD, "drake"), (BILL, "bill"), (RING, "ring"), (BREAST, "breast")):
-        patch(bag, one, chart, place(line), stuff, 0.005)
+        patch(bag, one, chart, place(line), stuff, 0.009, 0.06)
     if eye:
         t = np.linspace(0, math.tau, 10, endpoint=False)
-        patch(bag, one, chart, [(at[0] + (0.13 + 0.05 * math.cos(a)) * high * along, at[1] + (0.70 + 0.05 * math.sin(a)) * high) for a in t], "ring", 0.008)
+        patch(bag, one, chart, [(at[0] + (0.13 + 0.05 * math.cos(a)) * high * along, at[1] + (0.70 + 0.05 * math.sin(a)) * high) for a in t], "ring", 0.012, 0.06)
 
 
-def livery(head, strip, to, name, bonnet, tail, high=0.10, behind="drake"):
-    """The drake on the front door, and behind its neck two boards along the side, one green and one orange, with the name of the service. `head` is where its
-    neck ends and how big it is (y, z, size), `strip` from which height to which, `to` how far back, `name` where the middle of the name is, `bonnet` and `tail`
-    where else it stands: how far ahead, and how high."""
+def livery(strip, to, name, bonnet, tail, emblem=0.15):
+    """White with a blue board along the doors and three blue letters, as everybody here knows it, only that it says КРЯ and carries a duck. Under the blue runs a
+    thin one in orange. `strip` from which height to which, `to` how far back, `name` where the middle of the letters is, `bonnet` and `tail` where else they stand."""
     def put(one, bag, fine):
         w, half = one.wrap, Bag()
-        at, z, size = head
         doors = [q[0][0] for q in (one.p["door_front"], one.p["door_mid"])]
-        stops = [at - 0.26 * size - 0.03, *[g for g in doors if to < g < at - 0.3 * size], to]
         low, up = strip
+        stops = [doors[0], doors[1], to]
         for a, b in zip(stops[:-1], stops[1:]):
-            a, b = a - 0.010, b + 0.010
-            for lo, hi, stuff in ((low, up, "drake"), (low - 0.060, low - 0.022, "bill")):
+            a, b = a - 0.012, b + 0.012
+            for lo, hi, stuff in ((low, up, "police"), (low - 0.045, low - 0.018, "bill")):
                 patch(half, one, w, [w.s(a, lo), w.s(b, lo), w.s(b, hi), w.s(a, hi)], stuff)
-        drake(half, one, w, w.s(at, z), size, -1, fine)
+        if fine:  # the duck in a white field on the front door
+            at = (doors[0] + doors[1]) / 2 - 0.01
+            z, r = (low + up) / 2, emblem
+            t = np.linspace(0, math.tau, 28, endpoint=False)
+            patch(half, one, w, [w.s(at + r * math.cos(a), z + r * math.sin(a)) for a in t], "ring", 0.0055, 0.06)
+            drake(half, one, w, w.s(at + 0.03, z - r * 0.38), r * 1.12, -1)
         bag.take(half.mirror())
         if not fine:
             return
-        middle = w.s(name, (low + up) / 2)
-        words(bag, "КРЯКВА", high, w, one.skin, middle, (-1, 0), (0, 1))  # on the right one reads towards the nose
+        middle, high = w.s(name, (low + up) / 2), (up - low) * 0.74
+        words(bag, "КРЯ", high, w, one.skin, middle, (-1, 0), (0, 1), narrow=1.0)  # on the right one reads towards the nose
         left = Bag()
-        words(left, "КРЯКВА", high, w, one.skin, middle, (1, 0), (0, 1))
+        words(left, "КРЯ", high, w, one.skin, middle, (1, 0), (0, 1), narrow=1.0)
         bag.take(left, turn=np.diag([-1.0, 1.0, 1.0]))
-        words(bag, "КРЯКВА", 0.17, car.TOP, one.skin, (0, bonnet), (-1, 0), (0, -1), "drake", far=0.011)
-        words(bag, "КРЯКВА", 0.085, w, one.skin, (w.ends[4], tail), (-1, 0), (0, 1), behind, far=0.008)
+        words(bag, "КРЯ", 0.22, car.TOP, one.skin, (0, bonnet), (-1, 0), (0, -1), "police", 1.0, far=0.008)
+        if tail:
+            words(bag, "КРЯ", 0.10, w, one.skin, (w.ends[4], tail), (-1, 0), (0, 1), "ring", 1.0, far=0.008)
     return put
 
 
