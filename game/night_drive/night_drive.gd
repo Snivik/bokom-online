@@ -84,6 +84,7 @@ var pace := Pace.new()
 var _began := 0 # microseconds, of the last picture
 var eyes := Eyes.new()
 var recorder: Recorder # only once somebody has asked for it
+var knocked := 0.0 # the hardest hit that what is on the roof has not felt yet
 var bounce := 0.0 # body dropping into holes, in metres
 var bounce_speed := 0.0
 var climbed_at := 0.0 # when a wheel last climbed out of a track
@@ -1019,6 +1020,8 @@ func _step(delta: float, use := {}) -> void:
 		if body.power: # nobody tells us about their stereo
 			body.power.tick(delta, car.model.rpm, {"horn": float(car.signals & FreeCar.HORN != 0), "brakes": float(car.brakes > 0.1 or car.held), "blinkers": float(_blinkers(car) != 0.0)}, clampf(car.model.speed / 40.0, 0.0, 0.5))
 		body.show_at(car.pose(sim.between()), 2.4 if car.brakes > 0.1 or car.held or body.flashes else 1.0, car.rolled, _blinkers(car), car.model.steer)
+		if body.load:
+			spray.shed(body.node.global_transform, -body.node.global_basis.z * car.model.speed, body.load)
 		body.watch(_worth_a_look(car), delta)
 	cabin.wash(use.get("washer", false), delta)
 	cabin.work(use, -1 if player.reversing else player.model.gear, player.model.shift_timer > 0.0, delta)
@@ -1131,9 +1134,14 @@ func _roadside(delta: float) -> void:
 	_tracks(here, travel)
 	var push := Vector2(-lean.x, lean.y)
 	cabin.things.tick(delta, push, player.drop)
-	cabin.blow(delta, push, player.model.speed, player.drop)
+	cabin.blow(delta, push, player.model.speed, player.drop, knocked)
+	knocked = 0.0
+	if cabin.load:
+		spray.shed(here, travel, cabin.load)
 	if cabin.lever:
 		cabin.lever.tick(delta, player.model.rpm, player.model.pulls(), push, clampf(_shake() * Surfaces.RUMBLE.dot(player.tread.mix) * 0.6 + player.bank.force, 0.0, 1.0), player.drop, cabin.stirs and cabin.driver.holds("knob"))
+	if cabin.needle:
+		cabin.needle.tick(delta, speed * 3.6, player.model.rpm, _shake() * Surfaces.RUMBLE.dot(player.tread.mix) + player.bank.force, player.drop)
 	player.slush = 0.0
 	player.drop = 0.0
 	bounce_speed += (-bounce * 95.0 - bounce_speed * 9.0) * delta
@@ -1213,6 +1221,7 @@ func _drive(delta: float) -> void:
 			Input.start_joy_vibration(pad, sliding * 0.22, 0.0, 0.1)
 	if event and player.hit > 1.2:
 		event.knocked(player.hit)
+	knocked = maxf(knocked, player.hit)
 	player.hit = 0.0
 	# Eyes return to the road once the mouse has been still for a while.
 	look_idle += delta
@@ -1323,7 +1332,7 @@ func _shine(delta: float, rpm: float, shake: float) -> void:
 			clampf(shake * 0.35 * Surfaces.RUMBLE.dot(player.tread.mix) + absf(bounce_speed) * 2.5, 0.0, 1.0))
 		cabin.dim(power)
 	for i in headlights.size():
-		headlights[i].light_energy = strength * (1.0 if not power else power.left if i == 0 else power.light)
+		headlights[i].light_energy = strength * (1.0 if not power else power.left if i == 0 else power.beam)
 
 
 ## Aim the pool of cabin lights from the nearest street lamps, and tell the

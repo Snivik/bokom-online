@@ -86,7 +86,7 @@ func now() -> float:
 func _hello(_who: int) -> void:
 	_heard = 0.0
 	time.start_again()
-	link.tell(1, Wire.talk(Wire.HELLO, {"protocol": Wire.PROTOCOL, "name": my_name, "paint": paint_of(my_name), "car": game.car_id, "toy": game.cabin.things.toy, "map": game.plan.map.id, "chart": Wire.chart_of(game.plan.map), "key": _key, "beaten": Array(game.racers.beaten)}), true)
+	link.tell(1, Wire.talk(Wire.HELLO, {"protocol": Wire.PROTOCOL, "name": my_name, "paint": paint_of(my_name), "toy": game.cabin.things.toy, "map": game.plan.map.id, "chart": Wire.chart_of(game.plan.map), "key": _key, "beaten": Array(game.racers.beaten)}.merged(CarKit.told(game.car_id))), true)
 
 
 ## Before the cars move, every frame, by `moved` seconds. A slow computer moves them by less than has
@@ -286,7 +286,7 @@ func _add(said: Dictionary) -> Friend:
 	one.bot = is_bot
 	one.car.races = is_bot # they drive like the street racers, and their snow is as thick
 	one.paint = absi(Wire.whole(said, "paint")) % CarKit.PAINTS.size()
-	one.kind = CarKit.driven(said.get("car"))
+	one.kind = CarKit.heard(said)
 	friends[id] = one
 	game.sim.friends.append(one)
 	game.sim.cars.append(one.car)

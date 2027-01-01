@@ -9,6 +9,7 @@ const EASE := 0.6 # seconds in which a camera takes over a new height or distanc
 
 var game: Node3D
 var view := SubViewport.new()
+var _says := Label.new() # "says" of a cut: small print in the corner
 var shot: Dictionary
 var clock := 0.0 # seconds of the story: 0 where the shot begins, or `enters`. Slow motion makes them longer than those of the film
 var shown := 0.0 # seconds of the film since this shot's first picture, below 0 before
@@ -129,6 +130,15 @@ func _init() -> void:
 	view.audio_listener_enable_3d = true
 	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(view)
+	_says.add_theme_font_size_override("font_size", int(view.size.y / 26.0))
+	_says.add_theme_color_override("font_color", Color(1, 1, 1, 0.85))
+	_says.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	_says.add_theme_constant_override("outline_size", 6)
+	_says.position = Vector2(view.size) * 0.025
+	var over := CanvasLayer.new()
+	over.layer = 100
+	over.add_child(_says)
+	view.add_child(over)
 	game = (load("res://night_drive/night_drive.tscn") as PackedScene).instantiate()
 	DirAccess.remove_absolute("user://film.cfg") # a film looks the same whatever somebody chose or a test left behind
 	game.records = Records.new("user://film.cfg")
@@ -396,6 +406,8 @@ func _go_on() -> void:
 		if clock >= cue[0] and clock < cue[0] + step:
 			if cue[1] == "slush":
 				game._slush_hits(cue[2], cue[3])
+			elif cue[1] == "drop": # a wheel falls into a hole, this hard
+				game.player.drop = maxf(game.player.drop, cue[2])
 			elif cue[1] == "blades":
 				game.cabin.blades.mode = int(cue[2])
 			elif cue[1] == "music": # what the stereo shows once the finger has been there: [when, "music", title, artist]
@@ -421,6 +433,12 @@ func _go_on() -> void:
 		_yaw[driver] = lerp_angle(_yaw.get(driver, yaw), yaw, 1.0 - exp(-step * 5.0))
 	for driver in cast:
 		_dress_up(driver)
+	_says.visible = _cut.has("says")
+	if _says.visible: # what goes on, with the true speed and revs: a text, or [[second, text], ...]
+		var text: String = ""
+		for one: Array in _cut.says if _cut.says is Array else [[0.0, _cut.says]]:
+			text = one[1] if t >= one[0] else text
+		_says.text = "%s\n%.0f km/h, %.0f rpm" % [text, car.model.speed * 3.6, car.model.rpm]
 	_fill.visible = _cut.has("fill")
 	if _fill.visible:
 		_fill.position = _place_of(cast[int(_cut.fill[0])]) * _spot(_cut.fill[1], t - _cut_at)
@@ -523,6 +541,8 @@ func _look_on(t: float) -> void:
 	mine.power.tick(step, car.model.rpm, {"brakes": float(car.brakes > 0.1)}, 0.1)
 	mine.show_at(car.pose(game.sim.between()), 2.4 if car.brakes > 0.1 else 1.0, car.rolled, 0.0, car.model.steer)
 	game.spray.follow_traffic(game._others() + [[mine, car]], car.pose(1.0).origin)
+	if mine.load and outside:
+		game.spray.shed(mine.node.global_transform, -mine.node.global_basis.z * car.model.speed, mine.load)
 	var seen := cast[int(_cut.get("sees", 0))]
 	var from: Vector3
 	if _cut.from == "road": # it stands so many metres along the way, to the right and up

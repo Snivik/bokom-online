@@ -31,6 +31,16 @@ The first packages for friends since 0.3, for Windows and for Macs with Apple si
 ### Mended
 - The game could crash while it closed after a drive on Rublyovka. Seven headlamps of the motorcade were made twice, and the second ones were never given back.
 
+## Not given out yet
+
+### New
+- "Öre №9 с ёлкой": number 9 with a load of fir branches, glass balls, ribbons and snow on its roof. It trembles as you drive, and hard braking or a crash throws the snow off. They say it presses the car down. It does, a little, and the wind takes that back. Inside, a string of small lights lies on the dashboard.
+- Friends who still have 0.0.1 see number 9 without the branches.
+
+### Better
+- The light of every Öre lives: the dials flicker, slowly at idle and faster with the revs, get brighter when the engine turns fast, and clearly dimmer with the fan, the wipers and loud music. The headlamps do the same, but less.
+- The needle of its speedometer dances on its old cable: it quivers with the engine at idle, jerks in town, trembles on the open road, and arrives a little late. The needles are wider and redder, so one sees it.
+
 ## 0.0.1 (2027-01-01)
 
 The first version with a number of its own. "New" means since copies made before 2026-12-30.

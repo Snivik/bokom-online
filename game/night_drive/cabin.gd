@@ -25,6 +25,7 @@ var dash_slope := 0.112 # the top of the dashboard rises towards the windscreen:
 var stereo_at := Transform3D(Basis.from_euler(Vector3(-0.22, -0.34, 0.0)), Vector3(0.045, 0.822, -0.735))
 var phone_at := Transform3D(Basis.from_euler(Vector3(-0.16, -0.46, 0.0)).scaled(Vector3.ONE * 1.22), Vector3(0.075, 1.000, -0.700)) # turned to the left, where the driver sits, and tilted up a little
 var phone_foot := Transform3D(Basis.from_euler(Vector3(0.05, 0, 0)), Vector3(0.115, 0.9608, -0.905)) # where its holder stands on the dashboard, flat on it
+var load: RoofLoad # what is tied to its roof, if anything
 var charm_at: Vector3 = CarKit.facts("2105").charm
 ## Light of the dials and of the stereo in the cabin: where, colour, strength, reach.
 var bulbs: Array[OmniLight3D] = [] # the lights those make
@@ -35,6 +36,7 @@ var wipers: Array[Node3D] = []
 var things := Trinkets.new()
 var driver: Driver # your own body
 var stirs := false # the gear lever is being moved
+var needle: CableNeedle # of a speedometer that trembles, in cars that have one
 var lever: LooseLever # shakes and rattles, in cars whose gear lever is a part of its own
 var windscreen: ShaderMaterial
 var side_glass: ShaderMaterial
@@ -636,7 +638,7 @@ func _sweep(angle: float) -> void:
 
 
 ## What the wind and the road do outside, where it is seen from the seat. `push` as in Trinkets.
-func blow(_delta: float, _push: Vector2, _speed: float, _drop: float) -> void:
+func blow(_delta: float, _push: Vector2, _speed: float, _drop: float, _knock := 0.0) -> void:
 	pass
 
 

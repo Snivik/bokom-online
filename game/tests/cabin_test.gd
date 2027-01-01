@@ -410,32 +410,127 @@ func _driver() -> void:
 
 ## The lamps follow the engine and whatever else uses power.
 func _electrics() -> void:
-	var with := func(revs: float, use := {}) -> float:
+	# Mean, least and most light of the dials, of the headlamps, and how often a second the dials go up or down by a tenth, over 20 seconds.
+	var watch := func(revs: float, use := {}, beat := false) -> Array:
 		var power := Electrics.new()
 		power.settle(revs, use)
-		return power.light
-	var idle: float = with.call(850.0)
-	check(idle > 0.5 and idle < 0.75 and with.call(1500.0) > 0.98, "at idle the lamps give %.0f%% of their light, and all of it with a little gas" % (idle * 100.0))
+		var seen: Array[float] = []
+		var road := 0.0
+		for i in 1200:
+			var now: Dictionary = use.merged({"stereo": 0.15 + 0.85 * maxf(0.0, 1.0 - fmod(i * DT * 2.1, 1.0) * 2.5)}, true) if beat else use
+			power.tick(DT, revs, now)
+			seen.append(power.light)
+			road += power.beam / 1200.0
+		var turns: Array[int] = []
+		var low := seen[0]
+		var high := seen[0]
+		var way := 0
+		for i in seen.size():
+			low = minf(low, seen[i])
+			high = maxf(high, seen[i])
+			if way <= 0 and seen[i] - low >= 0.1 or way >= 0 and high - seen[i] >= 0.1:
+				way = 1 if seen[i] - low >= 0.1 and way <= 0 else -1
+				turns.append(i)
+				low = seen[i]
+				high = seen[i]
+		var most := 0
+		for one in turns:
+			most = maxi(most, turns.filter(func(other: int) -> bool: return other >= one and other < one + 60).size())
+		return [seen.reduce(func(sum: float, x: float) -> float: return sum + x) / 1200.0, seen.min(), seen.max(), road, most / 2.0]
+	var idle: Array = watch.call(850.0)
+	var drives: Array = watch.call(2500.0)
+	var races: Array = watch.call(5000.0)
+	check(idle[0] > 0.25 and idle[0] < 0.45 and drives[0] > 0.95 and races[0] > drives[0] + 0.05, "the dials give %.2f of their light at idle, %.2f at 2500 revs and %.2f at 5000" % [idle[0], drives[0], races[0]])
 	var weak := []
 	for use: Dictionary in [{"wipers": 2.0}, {"fan": 2}, {"stereo": 1.0}, {"brakes": 1.0}, {"horn": 1.0}]:
-		var less: float = with.call(850.0, use)
-		if less > idle - 0.05:
+		if watch.call(850.0, use)[0] > idle[0] - 0.025 or watch.call(2500.0, use)[0] > drives[0] - 0.025:
 			weak.append(use)
-	check(weak.is_empty(), "wipers, fan, a loud stereo, brake lamps and horn each make them dimmer still %s" % [weak if weak else ""])
+	check(weak.is_empty(), "wipers, fan, a loud stereo, brake lamps and horn each make them dimmer, at idle and on the road %s" % [weak if weak else ""])
 	var all := {"wipers": 2.0, "fan": 2, "stereo": 1.0, "brakes": 1.0}
-	check(with.call(850.0, all) > 0.3 and with.call(3000.0, all) > 0.98, "with everything on one still sees something at idle, and all of it at speed")
+	var worst: Array = watch.call(850.0, all)
+	var loaded: Array = watch.call(2500.0, all)
+	check(worst[1] > 0.10 and worst[0] < idle[0] * 0.65 and worst[3] > 0.45 and loaded[0] < drives[0] - 0.15 and loaded[3] > 0.7, "with everything on %.2f at idle and %.2f on the road, where the headlamps still give %.2f" % [worst[0], loaded[0], loaded[3]])
+	var depth := func(one: Array) -> float: return (one[2] - one[1]) / one[0]
+	check(depth.call(idle) > 0.15 and depth.call(drives) > 0.04 and depth.call(races) < 0.035, "they flicker: by %.0f%% at idle, %.0f%% on the road, %.0f%% at high revs" % [depth.call(idle) * 100.0, depth.call(drives) * 100.0, depth.call(races) * 100.0])
+	var often := 0.0
+	for revs: float in [850.0, 1000.0, 1150.0, 1300.0, 1600.0, 2000.0, 2600.0, 3500.0, 5000.0]:
+		for use: Dictionary in [{}, {"wipers": 2.0, "fan": 2}]:
+			for beat: bool in [false, true]:
+				often = maxf(often, watch.call(revs, use, beat)[4])
+	check(often <= 3.0, "and never so that it hurts: %.1f flashes of a tenth in a second at most, music and all" % often)
 	var power := Electrics.new()
 	var steady := true
 	var flickers := 0.0
 	power.settle(3000.0)
 	for i in 1800:
 		power.tick(DT, 3000.0)
-		steady = steady and power.left > 0.98
+		steady = steady and power.left > 0.95
 	for i in 1800:
 		power.tick(DT, 3000.0, {}, 0.6)
 		flickers += float(power.left < 0.8) / 1800.0
-	check(steady and flickers > 0.05 and flickers < 0.4 and power.light > 0.98, "the left headlamp flickers when the road shakes the car (%.0f%% of the time), and only then" % (flickers * 100.0))
-	# In the car itself.
+	check(steady and flickers > 0.05 and flickers < 0.4 and power.beam > 0.95, "the left headlamp goes out for a moment when the road shakes the car (%.0f%% of the time), and only then" % (flickers * 100.0))
+
+
+## The needle dances about the speed, and nobody is told a wrong one.
+func _needle() -> void:
+	var watch := func(kmh: float, rpm: float, road: float) -> Array: # mean, and how far it strays
+		var one := CableNeedle.new()
+		var mean := 0.0
+		var most := 0.0
+		var strays := 0.0
+		for i in 3600:
+			one.tick(DT, kmh, rpm, road, 0.0)
+			mean += one.off / 3600.0
+			strays += one.off * one.off / 3600.0
+			most = maxf(most, absf(one.off))
+		return [mean, sqrt(strays), most]
+	var stands: Array = watch.call(0.0, 850.0, 0.0)
+	var slow: Array = watch.call(20.0, 1800.0, 0.6)
+	var fast: Array = watch.call(120.0, 4500.0, 1.0)
+	check(stands[1] > 0.8 and stands[2] < 4.0 and absf(stands[0]) < 0.1 and watch.call(0.0, 0.0, 0.0)[2] == 0.0, "standing, the needle quivers with the engine, by %.1f degrees, and not without it" % stands[2])
+	var blipped := CableNeedle.new()
+	var calm := 0.0
+	var hard := 0.0
+	var revs := 850.0
+	for i in 240:
+		if i >= 120:
+			revs = move_toward(revs, 4500.0 if i % 60 < 30 else 850.0, 7000.0 * DT)
+		blipped.tick(DT, 0.0, revs, 0.0, 0.0)
+		if i < 120:
+			calm = maxf(calm, absf(blipped.off))
+		else:
+			hard = maxf(hard, absf(blipped.off))
+	check(hard > calm * 1.2 and OreCabin.needle_at(20.0) - OreCabin.needle_at(0.0) > hard * 1.8, "more when somebody blips the throttle, %.1f degrees, and it never looks like 20 km/h" % hard)
+	# Is it to be seen from the seat? How far its tip goes to and fro on a screen of 1080 lines.
+	var rest: Transform3D = cabin.places.needle_speed
+	var eye: Vector3 = cabin.eye_at
+	var tip := func(degrees: float) -> Vector3: return rest * (Basis(OreCabin.TURNS, deg_to_rad(OreCabin.needle_at(0.0) + degrees)) * Vector3(0.0, 0.034, 0.0))
+	var goes: float = ((tip.call(stands[1] * 1.4) as Vector3) - eye).angle_to((tip.call(-stands[1] * 1.4) as Vector3) - eye) * 540.0 / tan(deg_to_rad(game.camera.fov) / 2.0)
+	check(goes > 2.5, "and from the seat its tip goes to and fro by %.1f pixels at idle" % goes)
+	check(slow[1] > fast[1] * 1.2 and fast[1] > 0.3 and slow[2] < Quirks.MOST and absf(slow[0]) < 0.2 and absf(fast[0]) < 0.2, "it dances by %.1f degrees at 20 km/h and %.1f at 120, about the true speed" % [slow[2], fast[2]])
+	var follows := CableNeedle.new()
+	follows.tick(DT, 0.0, 850.0, 0.0, 0.0)
+	var early := 0.0
+	var past := 0.0
+	for i in 180:
+		follows.tick(DT, 60.0, 2500.0, 0.0, 0.0)
+		early = follows.late if i == 6 else early
+		past = maxf(past, follows.late)
+	check(early < -15.0 and past > 1.0 and past < 12.0 and absf(follows.late) < 0.5, "the magnet drags it along late (%.0f km/h behind after a tenth of a second) and %.0f km/h too far, and then it is right" % [-early, past])
+	var one := CableNeedle.new()
+	one.tick(DT, 0.0, 850.0, 0.0, 1.0)
+	var jumps := 0.0
+	for i in 60:
+		one.tick(DT, 0.0, 850.0, 0.0, 0.0)
+		jumps = maxf(jumps, absf(one.off))
+	check(jumps > 1.0 and jumps <= Quirks.MOST and absf(one.off) < 4.0, "a hole makes it jump by %.1f degrees, and a second later only the engine shakes it" % jumps)
+	var other := Cabin.of("2105")
+	check(cabin.needle and not other.needle and not CarKit.facts("2105").has("lamps"), "the 2105 has a steady one, and steady lamps")
+	other.free()
+
+
+## The same in the car itself.
+func _electrics_inside() -> void:
 	var kit := CarKit.of("ore", game.town.noise, game.town.plates)
 	var sinks := (kit.parts.wheel as Mesh).get_aabb().size.y * 0.5 - kit.radius
 	check(kit.low > 0.02 and sinks > 0.0 and sinks < 0.012, "lowered as it is, it still stands on its wheels, %.0f mm deep in the snow" % (sinks * 1000.0))
@@ -490,17 +585,64 @@ func _racing_version() -> void:
 	check(bare > 500, "%d corners of its metal know that an accident took their paint" % bare)
 
 
+## The same car with something on its roof: only that is new, and it stays clear of the car.
+func _loaded_version() -> void:
+	var plain := CarKit.of("ore9", game.town.noise, game.town.plates)
+	var kit := CarKit.of("ore9fir", game.town.noise, game.town.plates)
+	check(["body", "doors", "glass", "stickers", "wheel"].all(func(part: String) -> bool: return kit.parts[part] == plain.parts[part]) and kit.about.plate == plain.about.plate and CarKit.family("ore9fir") == "ore", "the one with the load is number 9 itself, down to its plate and engine")
+	check(not plain.parts.keys().any(func(part: String) -> bool: return part.begins_with("load_")), "and number 9 carries nothing")
+	var light := CarKit.numbers("ore9fir").merged({"MASS": 0, "YAW_INERTIA": 0, "WEIGHT_TRANSFER": 0, "AIR": 0, "PRESS": 0}, true)
+	check(light == CarKit.numbers("ore9").merged({"MASS": 0, "YAW_INERTIA": 0, "WEIGHT_TRANSFER": 0, "AIR": 0, "PRESS": 0}, true), "only weight and wind make it drive otherwise")
+	var bare := Cabin.of("ore9")
+	var lit := Cabin.of("ore9fir")
+	check(kit.parts.has("load_garland") and bare.glows.size() + 2 == lit.glows.size(), "a string of lights lies on its dashboard, and two weak lights do for all its bulbs")
+	lit.build(game.town.noise, game.town.plates)
+	var tired := Electrics.new()
+	tired.settle(750.0, {"fan": 2, "wipers": 2.0})
+	lit.dim(tired)
+	var string: ShaderMaterial = (lit.get_node("garland") as MeshInstance3D).material_override if (lit.get_node("garland") as MeshInstance3D).material_override else (lit.get_node("garland") as MeshInstance3D).get_active_material(0)
+	check(tired.light < 0.5 and is_equal_approx(string.get_shader_parameter("power"), tired.light), "and it gets dimmer with the headlamps, at idle down to %.2f" % tired.light)
+	bare.free()
+	lit.free()
+	var whip: Vector4 = kit.about.whip
+	var near_whip := INF
+	var lowest := INF
+	for part: String in ["load_needles", "load_trim", "load_snow"]:
+		for p: Vector3 in (kit.parts[part] as Mesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			var up := p.y - whip.y
+			var share := clampf(up / whip.w, 0.0, 1.0)
+			var back := 0.17 * share * share * (3.0 - share) * 0.5 # as far as the wind of 100 km/h ever bends it, see whip_test.gd
+			if up < whip.w:
+				near_whip = minf(near_whip, Vector2(p.x - whip.x, maxf(0.0, p.z - whip.z - up * 0.032 - back)).length())
+			if absf(p.x) < 0.5 and p.z < -0.6:
+				lowest = minf(lowest, p.y)
+	check(near_whip > 0.02, "the aerial swings %d mm clear of it" % roundi(near_whip * 1000.0))
+	check(lowest > 1.24, "nothing hangs lower before the windscreen than %.2f m, where its sun strip ends" % lowest)
+	var load := RoofLoad.new([] as Array[MeshInstance3D])
+	for i in 600:
+		load.tick(1.0 / 60.0, Vector2(2.0, -3.0), 20.0)
+	check(load.kept == 1.0 and load.take() == 0.0 and load.swing.is_finite() and load.shiver > 0.1, "driving as usual leaves the snow where it is")
+	load.tick(1.0 / 60.0, Vector2(0.0, -6.0), 20.0, 0.0, 6.0)
+	check(load.kept < 0.8 and load.ahead == 1.0 and load.take() > 0.2 and load.take() == 0.0, "a crash throws some of it ahead, once")
+	for i in 400:
+		load.tick(0.2, Vector2(9.0, 9.0), 45.0, 1.0, 9.0)
+	check(load.kept >= 0.0 and load.swing.length() <= RoofLoad.MOST and load.swing.is_finite(), "and there is never less than none")
+	for i in 3100:
+		load.tick(0.1, Vector2.ZERO, 0.0)
+	check(load.kept == 1.0 and load.swing.length() < 0.01 and load.shiver < 0.01, "in five minutes it is white again, and stands still")
+
+
 func _init() -> void:
 	game = (load("res://night_drive/night_drive.tscn") as PackedScene).instantiate()
 	game.records = Records.new("user://records_cabin_test.cfg")
 	game.map_id = GameMap.DEFAULT
-	game.car_id = "ore9" if "ore9" in OS.get_cmdline_user_args() else "ore"
+	game.car_id = "ore9fir" if "ore9fir" in OS.get_cmdline_user_args() else "ore9" if "ore9" in OS.get_cmdline_user_args() else "ore"
 	root.add_child(game)
 	for i in 2000:
 		if game.ready_to_play:
 			break
 		await process_frame
-	check(game.cabin.kind == game.car_id and game.player.MASS == CarKit.numbers(game.car_id).MASS and game.cabin.has_node("stickers") == (game.car_id == "ore9"), "%s: one sits in the car that was chosen" % game.car_id)
+	check(game.cabin.kind == game.car_id and game.player.MASS == CarKit.numbers(game.car_id).MASS and game.cabin.has_node("stickers") == (game.car_id != "ore"), "%s: one sits in the car that was chosen" % game.car_id)
 	check(game.cabin is OreCabin and Cabin.of("2105") is not OreCabin, "each car has its own cabin")
 	check(CarKit.driven("ore") == "ore" and CarKit.driven("tank") == "2105" and CarKit.driven(7) == "2105" and CarKit.driven(null) == "2105", "nobody can bring a car that does not exist")
 	cabin = game.cabin
@@ -510,6 +652,8 @@ func _init() -> void:
 	_wipers()
 	_things()
 	_electrics()
+	_needle()
+	_electrics_inside()
 	_loose_lever()
 	_driver()
 	game.play("roam")
@@ -528,7 +672,7 @@ func _init() -> void:
 		gas = maxf(gas, absf(turned("pedal_gas")))
 		fastest = maxf(fastest, game.speed * 3.6)
 		if i < 60 * 4: # later it may have met a snowbank
-			apart = maxf(apart, absf(turned("needle_speed") - OreCabin.needle_at(game.speed * 3.6)))
+			apart = maxf(apart, absf(turned("needle_speed") - cabin.needle.off - OreCabin.needle_at(game.speed * 3.6 + cabin.needle.late)))
 	check(fastest > 30.0 and apart < 6.0, "up to %.0f km/h the needle follows within %.1f degrees" % [fastest, apart])
 	check(gears.size() >= 2 and clutch > 10.0 and gas > 10.0, "the lever went through %d gears, with clutch and gas pressed by %.0f and %.0f degrees" % [gears.size(), clutch, gas])
 	check(cabin.mileage - was > 0.02 and cabin.mileage - was < 0.4, "the odometer counted %.0f m" % ((cabin.mileage - was) * 1000.0))
@@ -542,6 +686,7 @@ func _init() -> void:
 	game.menu.open("cars")
 	await process_frame
 	var words: Array = game.menu._list.get_children().map(func(one: Control) -> String: return one.text if one is Button else "")
-	check(words == [CarKit.DRIVEN.ore[0], CarKit.DRIVEN.ore9[0], CarKit.DRIVEN["2105"][0], "Back"], "the menu offers every car: %s" % [words])
+	check(words == [CarKit.DRIVEN.ore[0], CarKit.DRIVEN.ore9[0], CarKit.DRIVEN.ore9fir[0], CarKit.DRIVEN["2105"][0], "Back"], "the menu offers every car: %s" % [words])
 	_racing_version()
+	_loaded_version()
 	done()

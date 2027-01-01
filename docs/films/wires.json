@@ -1,0 +1,127 @@
+{
+	"about": "No film to show either: the electricity of an Öre and its speedometer, from the seat. It idles, then the fan, the wipers and loud music come on, then it revs and drives off.",
+	"map": "estate",
+	"size": [
+		1280,
+		720
+	],
+	"fades": 0.5,
+	"stereo": [
+		"Ночь, снег",
+		"студия 21"
+	],
+	"shots": [
+		{
+			"name": "wires",
+			"way": [
+				[
+					-840,
+					60
+				],
+				[
+					860,
+					-50
+				]
+			],
+			"at": 430,
+			"before": 1.5,
+			"car": "ore9fir",
+			"clean": true,
+			"wipers": 0,
+			"cars": [
+				{
+					"kind": "ore9fir",
+					"paint": 7,
+					"side": 1.9,
+					"starts": 0,
+					"speed": 20,
+					"held": 12.0,
+					"feet": [
+						[
+							-9,
+							8.0,
+							0
+						],
+						[
+							8.0,
+							8.5,
+							0.6
+						],
+						[
+							8.5,
+							9.3,
+							0
+						],
+						[
+							9.3,
+							10.0,
+							0.8
+						],
+						[
+							10.0,
+							10.8,
+							0
+						],
+						[
+							10.8,
+							12.0,
+							0.5
+						]
+					]
+				}
+			],
+			"does": [
+				[
+					3.0,
+					"warmer"
+				],
+				[
+					4.4,
+					"blades",
+					2
+				],
+				[
+					6.0,
+					"music",
+					"Ночь, снег",
+					"студия 21"
+				]
+			],
+			"cuts": [
+				{
+					"for": 19,
+					"from": "seat",
+					"lens": [
+						[
+							0,
+							30
+						],
+						[
+							12,
+							30
+						],
+						[
+							14,
+							36
+						]
+					],
+					"yaw": -1,
+					"pitch": [
+						[
+							0,
+							-16
+						],
+						[
+							12,
+							-16
+						],
+						[
+							14,
+							-13
+						]
+					]
+				}
+			]
+		}
+	]
+}

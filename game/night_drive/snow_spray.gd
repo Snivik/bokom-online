@@ -95,7 +95,7 @@ func _wall() -> GPUParticles3D:
 
 
 ## Slush thrown up at a spot in the world, carried along by whatever hit it.
-func splash(at: Vector3, carried: Vector3, strength: float) -> void:
+func splash(at: Vector3, carried: Vector3, strength: float, size := 1.0) -> void:
 	var burst := bursts[next_burst]
 	next_burst = (next_burst + 1) % bursts.size()
 	var how: ParticleProcessMaterial = burst.process_material
@@ -104,9 +104,17 @@ func splash(at: Vector3, carried: Vector3, strength: float) -> void:
 	how.spread = rad_to_deg(atan2(2.0 + 2.5 * strength, throw.length()))
 	how.initial_velocity_min = throw.length() * 0.6
 	how.initial_velocity_max = throw.length() * 1.25
-	how.scale_max = 0.6 + 0.9 * strength
+	how.scale_min = 0.35 * size
+	how.scale_max = (0.6 + 0.9 * strength) * size
 	burst.global_position = at
 	burst.restart()
+
+
+## Snow from the roof of a car: in lumps and powder, over the edge that it was thrown to.
+func shed(pose: Transform3D, carried: Vector3, load: RoofLoad) -> void:
+	var much := load.take()
+	if much > 0.0:
+		splash(pose * Vector3(randf_range(-0.4, 0.4), 1.65, 0.1 - 0.75 * load.ahead), carried * 2.0, clampf(much * 2.0, 0.0, 0.7), 0.5)
 
 
 ## A car goes into a snowbank with its nose: snow bursts up in front of it and falls on its bonnet.

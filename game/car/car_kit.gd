@@ -30,12 +30,16 @@ const KINDS := {
 		"dead": {"tail": 1.0}, # no lamp at all at the back on the right: 1 right, -1 left
 		"sprayed": {"bonnet": Color(0.012, 0.012, 0.013)}, "wheels": {1.0: Color(0.115, 0.050, 0.018)}, # what is painted from a can, and the steel of the wheels on one side
 		"drive": {"MASS": 985, "YAW_INERTIA": 1400}},
+	# The same with fir branches on its roof (docs/cars/2101/fir.md). `load` is what lies on top of the car that it is `like`; of its own it has nothing else.
+	"ore9fir": {"like": "ore9", "load": "fir",
+		"drive": {"MASS": 1009, "YAW_INERTIA": 1420, "WEIGHT_TRANSFER": 0.235, "AIR": 0.67, "PRESS": 0.45}}, # 24 kg high up, more wind, and the downforce it is said to make. PRESS 0 switches that off
 	"uaz469": {"head": Vector3(0.610, 0.900, -1.74), "tail": Vector3(0.720, 0.830, 1.80), "paint": {}, "plates": []},
 }
 ## Those one can sit in, the usual one first: name and a line about it in the menu. Each has a Cabin.
 const DRIVEN := {
 	"ore": ["Амбар Öre", "Built part by part from photos of a 1974 saloon. Silver dials, no rev counter."],
 	"ore9": ["Амбар Öre №9", "The same car after some winters of racing on ice. Nobody has straightened anything."],
+	"ore9fir": ["Амбар Öre №9 с ёлкой", "Number 9 with fir branches, glass balls and snow on its roof. They say it presses the car down."],
 	"2105": ["2105", "The first car of this game, with a rev counter."],
 }
 ## Colours these cars really came in: white, beige, cherry, dark blue, green, aubergine, wet asphalt, red, light blue, yellow.
@@ -58,6 +62,10 @@ const GLASS := ["glass", "glass_front", "glass_side", "glass_back"]
 ## Pictures with this in their name stay on the computer of whoever has them: git ignores them and builds leave them out. Others see the ones that come with the game,
 ## and so do pictures, films and tests, unless somebody asks for these with --own: a picture is soon passed on.
 const OWN := "own_"
+const LOADS := ["needles", "trim", "snow"] # what a load is made of: each part is there for near, and as "far_…" for further away
+const GARLAND := ["load_garland", "load_garland_pools"] # and the lights on the dashboard that come with it: the string itself, and what it throws on things
+const LOAD_FAR := 26.0 # metres: from here on the simple one
+
 
 static var ready := {} # kind, and "kind parked" -> CarKit
 static var _whole := {} # kind -> see facts()
@@ -77,6 +85,22 @@ static func driven(which: Variant) -> String:
 	return which if which is String and DRIVEN.has(which) else "2105"
 
 
+## What others are told about a car, and what they make of it. One with a load goes by the name of the car under it, and the load is
+## said beside that: a game or a server that is older than the load then shows the car without it, and not some other car.
+static func told(which: String) -> Dictionary:
+	return {"car": KINDS[which].like, "load": KINDS[which].load} if KINDS[which].has("load") else {"car": which}
+
+
+static func heard(said: Dictionary) -> String:
+	var car := driven(said.get("car"))
+	var carries: Variant = said.get("load")
+	if carries is String:
+		for which: String in DRIVEN:
+			if KINDS[which].get("load", "") == carries and KINDS[which].like == car:
+				return which
+	return car
+
+
 ## How it drives: what differs from CarModel's own numbers, under the same names.
 static func numbers(which: String) -> Dictionary:
 	return facts(which).get("drive", {})
@@ -88,15 +112,23 @@ static func facts(which: String) -> Dictionary:
 	if not own.has("like"):
 		return own
 	if not _whole.has(which):
-		var all: Dictionary = (KINDS[own.like] as Dictionary).merged(own, true)
-		all["drive"] = (KINDS[own.like].get("drive", {}) as Dictionary).merged(own.get("drive", {}), true)
+		var from := facts(own.like)
+		var all := from.merged(own, true)
+		all["drive"] = (from.get("drive", {}) as Dictionary).merged(own.get("drive", {}), true)
 		_whole[which] = all
 	return _whole[which]
 
 
 ## Which car this one is a version of, or itself.
 static func family(which: String) -> String:
-	return KINDS[which].get("like", which) if KINDS.has(which) else which
+	while KINDS.has(which) and KINDS[which].has("like"):
+		which = KINDS[which].like
+	return which
+
+
+## The folder with its model. A car that only carries something is the same metal as the one without.
+static func model(which: String) -> String:
+	return KINDS[which].like if KINDS[which].has("load") else which
 
 
 static func of(which: String, noise: Texture2D, plates: Texture2D, parked := false) -> CarKit:
@@ -112,7 +144,7 @@ func _load(which: String, noise: Texture2D, plates: Texture2D, parked: bool) -> 
 	kind = which
 	about = facts(which)
 	resting = parked
-	var scene: Node = (load("res://car/models/%s/car.gltf" % which) as PackedScene).instantiate()
+	var scene: Node = (load("res://car/models/%s/car.gltf" % model(which)) as PackedScene).instantiate()
 	for node: Node3D in scene.find_children("*", "Node3D", true, false):
 		places[String(node.name)] = node.transform
 		if node is MeshInstance3D:
@@ -121,6 +153,8 @@ func _load(which: String, noise: Texture2D, plates: Texture2D, parked: bool) -> 
 	if not parts.has("wheel"):
 		parts["wheel"] = of(about.like, noise, plates, parked).parts.wheel
 		places["wheel"] = Transform3D.IDENTITY
+	if about.has("load"):
+		_take_load(noise)
 	low = about.get("low", 0.0)
 	radius = places.wheel_fr.origin.y - low
 	var cap: ShaderMaterial = null
@@ -210,11 +244,50 @@ func _load(which: String, noise: Texture2D, plates: Texture2D, parked: bool) -> 
 		dressed["plate"] = [_shader("plate", {"plates": own, "noise": noise, "rows": 1.0} if own else {"plates": plates, "noise": noise})]
 
 
+## What lies on its roof, as parts of their own: "load_needles", "load_far_needles" and so on, and "load_shade", which casts the shadow.
+func _take_load(noise: Texture2D) -> void:
+	var folder := "res://car/models/%s/" % about.load
+	var scene: Node = (load(folder + "load.gltf") as PackedScene).instantiate()
+	for node: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
+		var part := "load_" + String(node.name).trim_prefix(str(about.load) + "_")
+		parts[part] = node.mesh
+		places[part] = Transform3D.IDENTITY
+		if part.ends_with("needles"):
+			dressed[part] = [_shader("fir_needles", {"picture": load(folder + "twigs.png"), "bumps": load(folder + "twigs_bumps.png"), "noise": noise})]
+		elif part != "load_shade":
+			dressed[part] = [_shader("fir_trim", {"noise": noise, "is_snow": part.ends_with("snow")})]
+		else:
+			dressed[part] = [StandardMaterial3D.new()]
+	scene.free()
+	if ResourceLoader.exists(folder + "garland.gltf"): # lights on the dashboard belong to it
+		scene = (load(folder + "garland.gltf") as PackedScene).instantiate()
+		for node: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
+			parts["load_" + String(node.name)] = node.mesh
+			dressed["load_" + String(node.name)] = [_shader(String(node.name), {})]
+		scene.free()
+
+
+## Puts only the load on a car that is there already. Returns what of it moves, for RoofLoad.
+func put_load(parent: Node3D, seen_from := 0.0) -> Array[MeshInstance3D]:
+	var moves: Array[MeshInstance3D] = []
+	if not parts.has("load_shade"):
+		return moves
+	put("load_shade", parent).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	for one: String in LOADS:
+		for far: bool in [false, true]:
+			var node := put(("load_far_" if far else "load_") + one, parent)
+			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			node.visibility_range_begin = LOAD_FAR if far else 0.0
+			node.visibility_range_end = seen_from if far else LOAD_FAR
+			moves.append(node)
+	return moves
+
+
 ## See OWN. Null where there is none, or where it is not to be seen.
 static func _own(which: String, name: String) -> Texture2D:
 	var said := Array(OS.get_cmdline_user_args())
 	var plays: bool = Engine.get_main_loop().get_script() == null and not said.any(func(one: String) -> bool: return one.begins_with("--shots"))
-	var file := "res://car/models/%s/%s%s.png" % [which, OWN, name]
+	var file := "res://car/models/%s/%s%s.png" % [model(which), OWN, name]
 	return load(file) if (plays or "--own" in said) and ResourceLoader.exists(file) else null
 
 
@@ -242,9 +315,9 @@ func put(part: String, parent: Node3D, at := Transform3D.IDENTITY, dress := part
 ## A whole car. Returns its lamp glasses and the four wheel hubs.
 ## `seen_from` hides it beyond that distance; 0 always draws it.
 func assemble(parent: Node3D, paint: Color, plate: float, with_inside := true, seen_from := 0.0) -> Dictionary:
-	var made := {"lamps": [], "wheels": [] as Array[Node3D]}
+	var made := {"lamps": [], "wheels": [] as Array[Node3D], "load": put_load(parent, seen_from)}
 	for part: String in parts:
-		if part in ["wheel", "wheel_shade", "plate"] or (part in INSIDE and not with_inside):
+		if part.begins_with("load_") or part in ["wheel", "wheel_shade", "plate"] or (part in INSIDE and not with_inside):
 			continue
 		var node := put(part, parent, places[part])
 		node.visibility_range_end = seen_from if part != "stickers" else 70.0
@@ -257,6 +330,11 @@ func assemble(parent: Node3D, paint: Color, plate: float, with_inside := true, s
 		if part in INSIDE:
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			node.visibility_range_end = 45.0
+	if with_inside and parts.has("load_garland"):
+		for part: String in GARLAND:
+			var lights := put(part, parent)
+			lights.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			lights.visibility_range_end = 45.0
 	for name: String in ["wheel_fl", "wheel_fr", "wheel_bl", "wheel_br"]:
 		var hub := Node3D.new()
 		hub.position = places[name].origin

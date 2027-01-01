@@ -522,7 +522,7 @@ func _game() -> void:
 	game.set_process(false)
 	var start := GameMap.spot(room.plan.map.data.start.at)
 	var bots: Array[Bot] = [Bot.new(room.plan, "Серёга", start + Vector2(30, 0), 2), Bot.new(room.plan, "Лена", start - Vector2(30, 0), 3)]
-	bots[1].hello = {"car": "ore9", "toy": "dice"} # the other says nothing, like a game from before there was a choice
+	bots[1].hello = {"car": "ore9", "load": "fir", "toy": "dice"} # the other says nothing, like a game from before there was a choice
 	for bot in bots:
 		bot.link.call_up("127.0.0.1", port)
 	await _pass_time(host, bots, 1.5)
@@ -532,7 +532,9 @@ func _game() -> void:
 	check(game.menu.page == "calling", "the menu says that it is calling")
 	await _pass_time(host, bots, 2.0, game)
 	check(game.online and game.online.inside and not game.in_menu and game.online.friends.size() == 2 and game.looks.size() == 2, "the real game joins and has two more cars")
-	check([game.online.friends[bots[0].id].kind, game.online.friends[bots[1].id].kind, bots[0].others[game.online.me].kind] == ["2105", "ore9", "ore"], "everybody sees which car the others drive")
+	check([game.online.friends[bots[0].id].kind, game.online.friends[bots[1].id].kind, bots[0].others[game.online.me].kind] == ["2105", "ore9fir", "ore"], "everybody sees which car the others drive")
+	check(CarKit.driven(CarKit.told("ore9fir").car) == "ore9" and CarKit.heard({"car": "ore9"}) == "ore9" and CarKit.DRIVEN.keys().all(func(one: String) -> bool: return CarKit.heard(CarKit.told(one)) == one), "who does not know the load sees the car under it")
+	check([{"car": "ore9", "load": "piano"}, {"car": "ore", "load": "fir"}, {"car": "ore9", "load": 7}, {"load": "fir"}, {"car": "ore9", "load": {}}].map(CarKit.heard) == ["ore9", "ore", "ore9", "2105", "ore9"], "and a load that does not exist is none")
 	var mine: String = game.cabin.things.toy
 	var hers: Friend = game.online.friends[bots[1].id]
 	check([hers.toy, game.looks[hers.car]._charm.toy, game.online.friends[bots[0].id].toy, bots[0].others[game.online.me].toy] == ["dice", "dice", "", mine] and mine, "and what hangs on their mirrors")
@@ -569,8 +571,8 @@ func _game() -> void:
 	await _pass_time(host, bots, 0.6, game)
 	var weights := [game.online.friends[bots[0].id].car.MASS, game.online.friends[bots[1].id].car.MASS]
 	for player: Room.Player in host.players.values():
-		weights.append(player.friend.car.MASS - {"2105": 1420.0, "ore": 1030.0, "ore9": 985.0}[player.friend.kind])
-	check(weights == [1420.0, 985.0, 0.0, 0.0, 0.0], "and each weighs what it should, here and on the server: %s" % [weights])
+		weights.append(player.friend.car.MASS - {"2105": 1420.0, "ore": 1030.0, "ore9": 985.0, "ore9fir": 1009.0}[player.friend.kind])
+	check(weights == [1420.0, 1009.0, 0.0, 0.0, 0.0], "and each weighs what it should, here and on the server: %s" % [weights])
 	var off := 0.0
 	for bot in bots:
 		off = maxf(off, _apart(game.online.friends[bot.id], game.sim, bot))

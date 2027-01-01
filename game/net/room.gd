@@ -114,7 +114,7 @@ func leave(player: Player) -> void:
 
 
 func _about(player: Player) -> Dictionary:
-	var it := {"id": player.id, "name": player.name, "paint": player.friend.paint, "car": player.friend.kind, "toy": player.friend.toy}
+	var it: Dictionary = {"id": player.id, "name": player.name, "paint": player.friend.paint, "toy": player.friend.toy}.merged(CarKit.told(player.friend.kind))
 	if player.friend.is_here():
 		it["at"] = [player.friend.guess.last.at.x, player.friend.guess.last.at.y]
 	return it

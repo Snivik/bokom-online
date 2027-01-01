@@ -34,11 +34,13 @@ var _short := 0.0
 var _parked: Array[Transform3D] = [] # wipers, seen from the frame they turn in
 var _whip := Whip.new() # the aerial on the wing
 var _body: MeshInstance3D # what it stands on
+var _garland: Array[ShaderMaterial] = [] # the string of lights on the dashboard and what it throws on things, in a car that has one
 
 
 func _init(which := "ore") -> void:
 	kind = which
 	lever = LooseLever.new()
+	needle = CableNeedle.new()
 	eye_at = Vector3(-0.330, 1.140, -0.070)
 	screen = [[0.665, 0.9915, 0.0252, -1.0218, 0.1305], [0.600, 1.356, 0.024, -0.7444, 0.1036], Vector3.ZERO]
 	panes = {"middles": [-0.422, 0.443], "split": 0.0, "foot": 0.950, "back": 0.985, "slope": 1.25}
@@ -53,10 +55,12 @@ func _init(which := "ore") -> void:
 	phone_foot = Transform3D(Basis.from_euler(Vector3(0.459, 0, 0)), Vector3(0.245, 0.9352, -0.915))
 	charm_at = CarKit.facts(kind).charm
 	glows = [[Vector3(-0.380, 0.935, -0.815), Color(1.0, 0.52, 0.20), 0.0040, 0.45], [Vector3(-0.222, 0.935, -0.815), Color(1.0, 0.52, 0.20), 0.0040, 0.45], [Vector3(0.10, 0.78, -0.70), Color(0.25, 1.0, 0.7), 0.0050, 0.6], [Vector3(-0.045, 0.885, -0.600), Color(1.0, 0.56, 0.24), 0.0045, 0.34]]
+	if CarKit.KINDS[kind].has("load"): # two weak lights stand for all bulbs of the garland
+		glows.append_array([[Vector3(-0.320, 1.030, -0.860), Color(1.0, 0.50, 0.24), 0.0060, 0.42], [Vector3(0.290, 0.960, -0.810), Color(1.0, 0.50, 0.24), 0.0075, 0.46]])
 
 
 func build(shared_noise: NoiseTexture2D, plates: Texture2D) -> void:
-	var scene: Node = (load("res://car/models/%s/inside.gltf" % kind) as PackedScene).instantiate()
+	var scene: Node = (load("res://car/models/%s/inside.gltf" % CarKit.model(kind)) as PackedScene).instantiate()
 	for node: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
 		if String(node.name) in WHOLE:
 			meshes[String(node.name)] = node.mesh
@@ -82,6 +86,13 @@ func _car() -> void:
 		one.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if name == "body":
 			_body = one
+	var carried := kit.put_load(self)
+	if carried:
+		load = RoofLoad.new(carried)
+	if kit.parts.has("load_garland"):
+		for name: String in CarKit.GARLAND:
+			_garland.append(kit.dressed[name][0].duplicate()) # the other cars of this kind keep theirs
+			part(kit.parts[name], _garland[-1]).name = name.trim_prefix("load_")
 	for name: String in ["shade", "cast"]:
 		var dark: MeshInstance3D
 		if name == "shade":
@@ -131,6 +142,9 @@ func _dial(from: BaseMaterial3D, at: Transform3D) -> ShaderMaterial:
 	m.set_shader_parameter("prints", from.albedo_texture)
 	m.set_shader_parameter("tone", from.albedo_color)
 	m.set_shader_parameter("printed", float(from.albedo_texture != null))
+	if from.resource_name == "needle": # as thin and orange as in the photos it cannot be seen from the seat
+		m.set_shader_parameter("tone", Color(0.86, 0.045, 0.012))
+		m.set_shader_parameter("wide", 1.7)
 	m.set_shader_parameter("in_car", Projection(at))
 	_dials.append(m)
 	return m
@@ -249,15 +263,15 @@ func dim(power: Electrics) -> void:
 	_short = power.short
 	for m in _dials:
 		m.set_shader_parameter("lit", _light)
+	for m in _garland:
+		m.set_shader_parameter("power", _light)
 	for i in bulbs.size():
 		if glows[i][1].r > glows[i][1].g: # the stereo has a regulator of its own
 			bulbs[i].light_energy = glows[i][2] * _light
 
 
-func _move_things(time: float) -> void:
-	# An old cable drives the needle: it trembles a little, most of all when it goes slowly.
-	var speed: float = gauges.speed
-	_turn("needle_speed", needle_at(speed) + sin(time * 23.0) * 0.5 * smoothstep(2.0, 20.0, speed) * smoothstep(90.0, 30.0, speed))
+func _move_things(_time: float) -> void:
+	_turn("needle_speed", maxf(needle_at(gauges.speed + needle.late) + needle.off, SPEEDS[0][1] - Quirks.PIN))
 	_turn("needle_fuel", lerpf(FUEL[0], FUEL[1], 0.34))
 	_turn("needle_water", lerpf(WATER[0], WATER[1], lerpf(0.02, 0.50, gauges.heat)), 0.05)
 	_odometer(mileage)
@@ -296,9 +310,14 @@ func _wiper_stalk() -> Vector3:
 	return parts.stalk_wiper.transform * STALK
 
 
-func blow(delta: float, push: Vector2, speed: float, drop: float) -> void:
+func blow(delta: float, push: Vector2, speed: float, drop: float, knock := 0.0) -> void:
 	_whip.tick(delta, push, speed, drop)
 	_whip.bend(_body)
+	if load:
+		load.tick(delta, push, speed, drop, knock)
+		load.show()
+	if _garland:
+		_garland[0].set_shader_parameter("shiver", minf(load.shiver, 1.0))
 
 
 func _heater_button() -> Vector3:
