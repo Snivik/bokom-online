@@ -290,8 +290,12 @@ WHEEL = (-0.68, 2.72, 1.930)
 
 # --- Letters and signs: our own city service --------------------------------------------------------------------
 
-def text(bag, words, high, at, stuff="white", narrow=0.86):
-    """Words as flat shapes. `at(u, v)` gives the place and the way out for metres along and up; the letters are those of Noto Sans Black (OFL)."""
+PAINTED = 0.003  # metres that paint lies over what it is on
+
+
+def text(bag, words, high, at, stuff="white", narrow=0.86, folds=()):
+    """Words as flat shapes. `at(u, v)` gives the place and the way out for metres along and up; the letters are those of Noto Sans Black (OFL).
+    `folds` are the metres along where the surface behind has an edge or bends: the letters are cut there, and every piece lies on its own part."""
     import bpy
     curve_ = bpy.data.curves.new("words", "FONT")
     curve_.body = words
@@ -306,8 +310,24 @@ def text(bag, words, high, at, stuff="white", narrow=0.86):
     bpy.data.objects.remove(made)
     p[:, 0] *= narrow
     p[:, 0] -= (p[:, 0].max() + p[:, 0].min()) / 2
-    places, light = at(p[:, 0], p[:, 1])
-    bag.add(places, light, faces, stuff)
+    if not len(folds):
+        places, light = at(p[:, 0], p[:, 1])
+        bag.add(places, light, faces, stuff)
+        return
+    edges = [-9.0, *sorted(folds), 9.0]
+    for face in faces:
+        corners = [tuple(p[k]) for k in face]
+        low, high_ = min(c[0] for c in corners), max(c[0] for c in corners)
+        for a, c in zip(edges[:-1], edges[1:]):
+            if c <= low or a >= high_:
+                continue
+            piece = clip(clip(corners, 0, a, 1), 0, c, -1)
+            if len(piece) < 3:
+                continue
+            q = np.array(piece)
+            q += (q.mean(0) - q) * 1e-4  # a corner right on an edge belongs to the piece it is part of
+            places, light = at(q[:, 0], q[:, 1])
+            bag.add(places, light, [(0, k, k + 1) for k in range(1, len(q) - 1)], stuff)
 
 
 def shape(bag, line, at, stuff):
@@ -381,8 +401,9 @@ def livery(bag, name, fine=True):
         if name == "truck":
             emblem(bag, on_side(side, 2.53, 1.515, x), 0.190, f)
             for y, z, r in ((2.90, 1.66, 0.060), (1.66, 1.42, 0.105), (1.80, 1.66, 0.045)):
-                shape(bag, ball(r, 20), on_side(side, y, z, x), "white")
-            for y, z, r in ((0.62, 2.43, 0.165), (0.02, 2.30, 0.095), (-0.52, 2.47, 0.065), (-3.04, 2.42, 0.140)):
+                deep = 0.030 * float(st.step(np.array((y - 2.6) / 0.8)))  # the cab gets narrower towards its face
+                shape(bag, ball(r, 20), on_side(side, y, z, x - deep + (0.006 if deep else 0)), "white")
+            for y, z, r in ((0.62, 2.43, 0.165), (0.02, 2.30, 0.095), (-0.64, 2.47, 0.065), (-3.04, 2.42, 0.140)):
                 shape(bag, ball(r), on_side(side, y, z, 1.187 + (0 if f else 0.02)), "white")
             block(bag, (0.008, 1.86, 0.36), (side * 1.233, -1.84, 2.415), "seal", fine=False)  # a board over the ribs
             if f:
@@ -396,7 +417,7 @@ def livery(bag, name, fine=True):
         if f:
             block(bag, (0.004, 1.06, 0.030), (side * (HALF + 0.003), 2.55, 1.275), "stripe_yellow", fine=False)
     if name == "truck" and f:
-        back = lambda z: on_back(0.27, HOP[1] - (0.006 if f else 0.014), z)
+        back = lambda z: on_back(0.27, HOP[1] - (PAINTED if f else 0.014), z)
         for line, words in enumerate(WORDS["behind"]):
             text(bag, words, 0.185, back(2.475 - 0.245 * line), "letters", 1.0)
         if f:
@@ -962,6 +983,17 @@ def wall(bag, line, at, way, stuff):
         bag.add(p - [0, way * off, 0], np.tile(Y * way * sign, (len(p), 1)), [(0, k, k + 1) for k in range(1, len(p) - 1)], stuff)
 
 
+GATE_RIBS = (0.25, 0.70, 1.10)  # on the gate at the back of the tipper, 5 cm wide
+
+
+def on_gate(z):
+    """On the gate and over its ribs, as paint from a brush."""
+    def at(u, v):
+        rib = np.abs(np.abs(u)[:, None] - GATE_RIBS).min(1) < 0.025
+        return np.stack([u, np.where(rib, SHORT - 0.065, SHORT - 0.010) - PAINTED, z + v], 1), np.tile(-Y, (len(u), 1))
+    return at
+
+
 def tipper_body(bag, fine=True):
     """A box for snow and sand, and a roof of it over the cab. The right half."""
     f, y0, y1 = fine, 1.10, -3.72
@@ -976,7 +1008,7 @@ def tipper_body(bag, fine=True):
     block(bag, (1.16, 0.74, 0.035), (0.58, y0 + 0.33, 3.050), "paint", 0.01, about("x", 2), fine=f)  # over the cab
     block(bag, (1.16, 0.05, 0.19), (0.58, y0 - 0.01, 2.95), "paint", fine=False)
     if f:
-        for x in (0.25, 0.70, 1.10):
+        for x in GATE_RIBS:
             block(bag, (0.05, 0.06, 1.10), (x, y1 - 0.035, 1.84), "paint", fine=False)
             block(bag, (0.04, 0.70, 0.05), (x, y0 + 0.33, 3.085), "paint", fine=False)
         block(bag, (1.17, 0.06, 0.07), (0.585, y1 - 0.035, 2.43), "paint", fine=False)
@@ -993,7 +1025,7 @@ def tipper_rest(bag, fine=True):
     st.plate(bag, (0.0, 3.395, 0.705), 1, 0, False, frame=fine)
     if fine:
         for line, words in enumerate(WORDS["tipper"]):
-            text(bag, words, 0.20, on_back(0, SHORT - 0.070, 1.97 - 0.27 * line), "letters", 1.0)
+            text(bag, words, 0.20, on_gate(1.97 - 0.27 * line), "letters", 1.0, [side * (x + d) for side in (-1, 1) for x in GATE_RIBS for d in (-0.025, 0.025)])
     if fine:  # the ram that lifts it, and a shovel
         turned(bag, [(0.10, 0.75), (0.10, 2.6)], "ink", 14, at=(0.0, 1.20, 0), axis="z")
         tube(bag, [(-1.285, 0.55, 1.45), (-1.285, -0.55, 1.50)], 0.016, "sign_yellow", 6)
@@ -1058,8 +1090,8 @@ def skip_rest(bag, fine=True):
     beacon(bag, (0, 1.95, 2.955), fine)
 
 
-def cloth(bag, line, y0, y1, bow, fine, stuff="tarp"):
-    """A tent over bows, right half: `line` are its places (x, z) from the wall up to the middle. Between two bows it hangs in."""
+def hanging(line, y0, y1, bow, fine):
+    """Places, ways out and the metres along of the cloth that `cloth` makes."""
     n = max(int(round((y0 - y1) / bow)) * (6 if fine else 1), 2) + 1
     ys = np.linspace(y0, y1, n)
     line = np.array(line, float)
@@ -1071,12 +1103,38 @@ def cloth(bag, line, y0, y1, bow, fine, stuff="tarp"):
     p = np.stack([line[:, :1] - out[:, :1] * sag * inner[:, None], np.tile(ys, (len(line), 1)), line[:, 1:] - out[:, 1:] * sag * inner[:, None]], -1)
     nrm = np.cross(np.gradient(p, axis=0), np.gradient(p, axis=1))
     nrm *= np.sign((nrm * np.stack([out[:, :1] + 0 * ys, 0 * p[..., 1], out[:, 1:] + 0 * ys], -1)).sum(-1, keepdims=True))
+    return p, nrm, ys
+
+
+def cloth(bag, line, y0, y1, bow, fine, stuff="tarp"):
+    """A tent over bows, right half: `line` are its places (x, z) from the wall up to the middle. Between two bows it hangs in."""
+    p, nrm, ys = hanging(line, y0, y1, bow, fine)
+    n = len(ys)
     i, j = (g.ravel() for g in np.meshgrid(np.arange(len(line) - 1), np.arange(n - 1), indexing="ij"))
     a = i * n + j
     bag.add(p.reshape(-1, 3), nrm.reshape(-1, 3), np.concatenate([np.stack([a, a + n, a + n + 1], 1), np.stack([a, a + n + 1, a + 1], 1)]), stuff)
 
 
+def on_cloth(side, y, z, *tent):
+    """On the side of the tent, in all its folds, and where those are. Only between its second and its third row, where it stands upright."""
+    p, nrm, ys = hanging(*tent, True)
+    def at(u, v):
+        where, up = y + side * u, z + v
+        k = np.clip(np.searchsorted(-ys, -where) - 1, 0, len(ys) - 2)  # they run to the back
+        t = ((where - ys[k]) / (ys[k + 1] - ys[k]))[:, None]
+        low, top = (p[row, k] * (1 - t) + p[row, k + 1] * t for row in (1, 2))
+        s = ((up - low[:, 2]) / (top[:, 2] - low[:, 2]))[:, None]
+        way = unit((nrm[1, k] * (1 - t) + nrm[1, k + 1] * t) * (1 - s) + (nrm[2, k] * (1 - t) + nrm[2, k + 1] * t) * s)
+        there = low * (1 - s) + top * s + way * PAINTED
+        return there * [side, 1, 1], way * [side, 1, 1]
+    return at, side * (ys - y)
+
+
 TENT = [(1.215, 1.52), (1.215, 2.02), (1.212, 2.50), (1.18, 2.92), (1.08, 3.13), (0.85, 3.24), (0.42, 3.31), (0.0, 3.33)]
+
+
+def tent_of():
+    return TENT, 1.02 + 0.02, SHORT - 0.02, (1.02 - SHORT) / 5
 
 
 def flatbed_body(bag, fine=True):
@@ -1096,23 +1154,24 @@ def flatbed_body(bag, fine=True):
             block(bag, (0.030, 0.13, 0.035), (1.268, y, 1.60), "steel", 0.006, fine=False)
         for y in np.linspace(y0 - 0.3, y1 + 0.3, 6):
             block(bag, (1.16, 0.07, 0.10), (0.58, y, 1.06), "ink", fine=False)
-    cloth(bag, TENT, y0 + 0.02, y1 - 0.02, long / 5, f)
+    cloth(bag, *tent_of(), f)
     for at, way in ((y0 + 0.02, 1), (y1 - 0.02, -1)):
         p = np.array([(0, at, 1.52)] + [(x, at, z) for x, z in TENT])
         bag.add(p, np.tile(Y * way, (len(p), 1)), [(0, k, k + 1) for k in range(1, len(p) - 1)], "tarp")
     if f:  # a rope along its foot, and straps
         tube(bag, [(1.232, y, 1.60 - 0.05 * (k % 2)) for k, y in enumerate(np.linspace(y0, y1, 21))], 0.008, "galvanised", 4)
-        for x in (0.30, 0.80):
-            block(bag, (0.035, 0.010, 1.35), (x, y1 - 0.030, 2.20), "ink", fine=False)
+        for x, high in ((0.30, 0.72), (0.92, 1.35)):  # none goes through the words
+            block(bag, (0.035, 0.010, high), (x, y1 - 0.025, 1.525 + high / 2), "ink", fine=False)
 
 
 def flatbed_rest(bag, fine=True):
     plates(bag, fine)
     if fine:
         for line, words in enumerate(WORDS["flatbed"]):
-            text(bag, words, 0.19, on_back(0, SHORT - 0.040, 2.72 - 0.26 * line), "letters", 1.0)
+            text(bag, words, 0.19, on_back(0, SHORT - 0.020 - PAINTED, 2.72 - 0.26 * line), "letters", 1.0)
         for side in (-1, 1):
-            text(bag, WORDS["flatbed_side"], 0.30, on_side(side, -1.35, 2.25, 1.222), "white", 1.1)
+            at, folds = on_cloth(side, -1.35, 2.13, *tent_of())
+            text(bag, WORDS["flatbed_side"], 0.30, at, "white", 1.1, folds)
 
 
 def plates(bag, fine):
@@ -1199,7 +1258,7 @@ def mixer_rest(bag, fine=True):
             tube(bag, [(ladder - 0.19, -3.62 + 0.063 * (z - 1.2), z), (ladder + 0.19, -3.62 + 0.063 * (z - 1.2), z)], 0.014, "galvanised", 5)
         first, last = WORDS["mixer"].split(" ", 1)
         for words, x in ((first, -0.84), (last, 0.84)):
-            text(bag, words, 0.085, on_back(x, SHORT - 0.040, 1.26), "letters", 0.9)
+            text(bag, words, 0.085, on_back(x, SHORT - 0.035 - PAINTED, 1.26), "letters", 0.9)
 
 
 BODIES = {"tipper": (tipper_body, tipper_rest), "skip_lorry": (skip_body, skip_rest), "flatbed": (flatbed_body, flatbed_rest), "mixer": (mixer_body, mixer_rest)}

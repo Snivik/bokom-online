@@ -39,7 +39,7 @@ In the game: `town.fleet(kind)` gives the kit, `.parked(kind, place, options)` s
 
 `extras` is a list of functions `(car, bag, fine)` that add what only this car has, such as a sign on the roof. `blind` lists the windows that are metal. For something that isn't a passenger car (bus, truck), use the kit without `car.py`: `st.Bag()`, `st.wheel(...)`, `st.sheet(...)`, `st.block(...)`, and `st.write(...)` at the end.
 
-**A truck** is `tools/car/street/truck.py`: one cab and chassis, five bodies (`-- truck`, `skip_lorry`, `tipper`, `flatbed` or `mixer`; `BODIES` says what makes each). Its materials are numbers 48 to 63, in `OWN` there and in `trucks.json` for the game, so that they don't get in the way of new ones in STUFF. Parts that move are meshes of their own with the place of their axis in the facts (`blade_at`). White words on dark sheets cannot be read at night: letters that matter are of the film that throws light back (`letters`).
+**A truck** is `tools/car/street/truck.py`: one cab and chassis, five bodies (`-- truck`, `skip_lorry`, `tipper`, `flatbed` or `mixer`; `BODIES` says what makes each). Its materials are numbers 48 to 63, in `OWN` there and in `trucks.json` for the game, so that they don't get in the way of new ones in STUFF. Parts that move are meshes of their own with the place of their axis in the facts (`blade_at`). White words on dark sheets cannot be read at night: letters that matter are of the film that throws light back (`letters`). Letters lie on what is behind them: give `text` the `folds` of the surface, as `on_gate` and `on_cloth` do, or they float and throw a shadow.
 
 ## What one file holds
 
