@@ -1,0 +1,160 @@
+class_name PloughWork
+extends RefCounted
+## What moves on a snow plough, and the lamps it works by. The blade shudders along the road and is lifted while the truck stands,
+## the brush and the disc for the salt turn, grit flies, and beacons sweep the street with their light. All of it follows from how far the
+## truck has rolled, so it looks the same in everybody's game without a word over the network.
+
+const TURNS := 1.35 # times a second a beacon goes round. Each has its own beat, or a pack would flash as one
+const AMBER := Color(1.0, 0.46, 0.06)
+const WAITS := 2.5 # seconds it stands before the blade comes up
+const LIFTED := 0.17 # radians: the blade is a quarter of a metre off the road then
+const NOSE := -3.3 # the light before sweeps from here: nothing casts a shadow in it, so from over the cab it would light the seats
+const SWEEPS := 3.5 # radians a second that the brush turns while the truck stands
+const ROLLS := 1.1 # and for each metre it drives
+
+static var _grain: Mesh
+static var _throw: ParticleProcessMaterial
+
+var pushes := 0.0 # how much snow lies before the blade, 0 to 1
+var _blade: Node3D
+var _brush: Node3D
+var _disc: Node3D
+var _heap: Node3D
+var _beacons: Array[Node3D] = [] # with a bulb and its glow
+var _sweeps: Array[SpotLight3D] = [] # their light on the street: one before, one behind
+var _grit: GPUParticles3D
+var _beat := 0.0
+var _was := 0.0
+var _stood := 0.0
+var _speed := 0.0
+var _lift := 0.0
+var _full := 0.0
+
+
+func _init(town: Town, node: Node3D, about: Dictionary) -> void:
+	var made: Node3D = node.get_child(0)
+	_blade = made.get_node("blade")
+	_brush = made.get_node("brush")
+	_disc = made.get_node("disc")
+	_heap = made.get_node("heap")
+	_beat = node.get_index() * 0.37
+	var parts: Dictionary = StreetCars.model("truck").parts
+	var flash: Array = about.flash.map(func(at: Array) -> Vector3: return Vector3(at[0], at[1], at[2]))
+	for i in flash.size():
+		var beacon := Node3D.new()
+		beacon.position = flash[i]
+		node.add_child(beacon)
+		var bulb := MeshInstance3D.new()
+		bulb.mesh = parts.beam
+		bulb.position.y = -0.10
+		bulb.material_override = town.trucks._skin("body")
+		bulb.visibility_range_end = StreetCars.DRIVES
+		bulb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		town.trucks._dress(bulb, [Color.BLACK, Color(0, 0, 0, 1.0)])
+		beacon.add_child(bulb)
+		town.halo([Transform3D.IDENTITY], AMBER, 3.0, 2.2, beacon).set_shader_parameter("faces", Vector3.FORWARD)
+		_beacons.append(beacon)
+	for z: float in [NOSE, flash[-1].z]:
+		var sweep := SpotLight3D.new()
+		sweep.position = Vector3(0, 3.35, z)
+		sweep.light_color = AMBER
+		sweep.light_energy = 75.0
+		sweep.light_specular = 0.5
+		sweep.light_volumetric_fog_energy = 0.35
+		sweep.spot_range = 24.0
+		sweep.spot_angle = 48.0
+		sweep.spot_angle_attenuation = 0.6
+		sweep.spot_attenuation = 1.2
+		sweep.light_cull_mask = 1
+		sweep.rotation_order = EULER_ORDER_YXZ
+		sweep.distance_fade_enabled = true
+		sweep.distance_fade_begin = 90.0
+		sweep.distance_fade_length = 30.0
+		node.add_child(sweep)
+		_sweeps.append(sweep)
+	_light_work(node, about)
+	_throw_grit(node, about)
+
+
+## Two lamps at the back shine down on the spreader, and on the road where the salt falls.
+func _light_work(node: Node3D, about: Dictionary) -> void:
+	var lamp := SpotLight3D.new()
+	lamp.position = about.work
+	lamp.rotation = Vector3(-0.98, PI, 0)
+	lamp.light_color = Color(1.0, 0.95, 0.86)
+	lamp.light_energy = 11.0
+	lamp.light_volumetric_fog_energy = 0.5
+	lamp.spot_range = 9.0
+	lamp.spot_angle = 44.0
+	lamp.spot_angle_attenuation = 0.7
+	lamp.light_cull_mask = 1
+	lamp.distance_fade_enabled = true
+	lamp.distance_fade_begin = 55.0
+	lamp.distance_fade_length = 20.0
+	node.add_child(lamp)
+
+
+func _throw_grit(node: Node3D, about: Dictionary) -> void:
+	if not _grain:
+		var stone := BoxMesh.new()
+		stone.size = Vector3.ONE * 0.022
+		var skin := StandardMaterial3D.new()
+		skin.albedo_color = Color(0.62, 0.58, 0.52)
+		skin.roughness = 0.9
+		stone.material = skin
+		_grain = stone
+		_throw = ParticleProcessMaterial.new()
+		_throw.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_RING
+		_throw.emission_ring_axis = Vector3.UP
+		_throw.emission_ring_radius = 0.28
+		_throw.emission_ring_inner_radius = 0.2
+		_throw.emission_ring_height = 0.03
+		_throw.direction = Vector3(0, 0.1, 1)
+		_throw.spread = 78.0
+		_throw.flatness = 0.9
+		_throw.initial_velocity_min = 2.5
+		_throw.initial_velocity_max = 5.5
+		_throw.gravity = Vector3(0, -9.8, 0)
+		_throw.scale_min = 0.5
+		_throw.scale_max = 1.4
+	_grit = GPUParticles3D.new()
+	_grit.amount = 110
+	_grit.lifetime = 0.34
+	_grit.process_material = _throw
+	_grit.draw_pass_1 = _grain
+	_grit.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_grit.visibility_aabb = AABB(Vector3(-4, -1, -2), Vector3(8, 3, 8))
+	_grit.visibility_range_end = 40.0
+	_grit.position = Vector3(about.grit[0], about.grit[1], about.grit[2]) if about.grit is Array else about.grit
+	_grit.emitting = false
+	node.add_child(_grit)
+
+
+## Once a picture. `rolled` are metres driven since it came into the world, `near` whether anybody can see such small things.
+func tick(delta: float, rolled: float, near: bool) -> void:
+	var far := absf(rolled - _was)
+	_was = rolled
+	for i in _beacons.size():
+		_beacons[i].rotation.y = -TAU * fposmod(KitEscort.clock * (TURNS + 0.06 * i) + _beat + i * 0.5, 1.0)
+	for i in _sweeps.size():
+		_sweeps[i].rotation = Vector3(-0.30, _beacons[i * (_beacons.size() - 1)].rotation.y, 0)
+	if not near:
+		_grit.emitting = false
+		return
+	if delta <= 0.0 or far > 5.0: # it has just been put here
+		return
+	_speed = lerpf(_speed, far / delta, 1.0 - exp(-delta * 6.0))
+	_stood = _stood + delta if _speed < 0.3 else 0.0
+	_lift = move_toward(_lift, 1.0 if _stood > WAITS else 0.0, delta * 0.8)
+	var works := clampf(_speed / 3.0, 0.0, 1.0)
+	_blade.rotation.x = LIFTED * smoothstep(0.0, 1.0, _lift) + works * 0.006 * (sin(rolled * 7.3) + sin(rolled * 17.9 + _beat))
+	_blade.rotation.z = works * 0.004 * sin(rolled * 11.7 + _beat)
+	_brush.rotation = Vector3(fposmod(_brush.rotation.x - SWEEPS * delta - far * ROLLS, TAU), -BRUSH_TURNED, 0)
+	_disc.rotation.y = fposmod(_disc.rotation.y + delta * (4.0 + 14.0 * works), TAU)
+	_full = lerpf(_full, pushes * works, 1.0 - exp(-delta * 1.5))
+	_heap.visible = _full > 0.04 and _lift == 0.0
+	_heap.scale = Vector3(1.0, 0.25 + 0.75 * _full, 0.55 + 0.45 * _full)
+	_grit.emitting = works > 0.5
+
+
+const BRUSH_TURNED := 0.36 # as in tools/car/street/truck.py

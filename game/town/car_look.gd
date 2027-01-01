@@ -38,8 +38,7 @@ var _strong := 380.0
 var _glare: ShaderMaterial
 var _glares := 1.5
 var _shines := 18.0 # its headlamp glasses
-var _flash: Node3D # amber lamps on the roof of a plough, with the light they throw
-var _beat := 0.0
+var work: PloughWork # what moves and turns on a plough
 var _glasses: Array # lamp glasses, brightened by `own_lamps`
 var _wheels: Array[Node3D] = []
 var _wheel_size := 0.3
@@ -109,7 +108,7 @@ func _init(town: Town, parent: Node3D, what: String, paint: Color, plate: float,
 	_glare.set_shader_parameter("faces", Vector3.FORWARD)
 	_front = front
 	if working:
-		_flashing(town, about.flash)
+		work = PloughWork.new(town, node, about)
 	var beam := _beam
 	_strong = (170.0 if working else 380.0) * bulbs.strength * (0.5 if dead else 1.0)
 	beam.light_color = bulbs.colour
@@ -196,11 +195,11 @@ func show_at(place: Transform3D, level: float, rolled: float, blinkers := 0.0, s
 	var lamps := Vector3(_shines * light, 5.0 * _level * light * red, blinkers)
 	if lamps != _lamps: # telling the engine what it knows costs as much as telling it something new
 		_lamps = lamps
-		_tail.light_energy = (1.0 if _flash else 3.0) * _level * light * red # or a whole tank of orange paint turns red
+		_tail.light_energy = 3.0 * _level * light * red
 		for glass: MeshInstance3D in _glasses:
 			glass.set_instance_shader_parameter("own_lamps", lamps)
-	if _flash:
-		_flash.visible = fposmod(KitEscort.clock * 1.3 + _beat, 1.0) < 0.42
+	if work:
+		work.tick(node.get_process_delta_time(), rolled, near)
 	if near != _near:
 		_near = near
 		if _air: # a motorcade has none
@@ -282,23 +281,3 @@ func add_high_beams(town: Town) -> void:
 	_high = Node3D.new()
 	node.add_child(_high)
 	town.halo(_front, Color(0.95, 0.93, 1.0), 6.0, 2.6, _high).set_shader_parameter("faces", Vector3.FORWARD)
-
-
-func _flashing(town: Town, lamps: Array) -> void:
-	_flash = Node3D.new()
-	_beat = node.get_index() * 0.37 # each keeps its own time
-	node.add_child(_flash)
-	town.halo(lamps.map(func(at: Vector3) -> Transform3D: return Transform3D(Basis.IDENTITY, at)), Color(1.0, 0.45, 0.06), 3.0, 1.8, _flash)
-	var light := OmniLight3D.new()
-	light.position = Vector3(0, 3.7, -2.0)
-	light.light_color = Color(1.0, 0.50, 0.08)
-	light.light_energy = 14.0
-	light.light_specular = 0.4
-	light.light_volumetric_fog_energy = 0.5
-	light.omni_range = 20.0
-	light.omni_attenuation = 1.3
-	light.light_cull_mask = 1
-	light.distance_fade_enabled = true
-	light.distance_fade_begin = 110.0
-	light.distance_fade_length = 30.0
-	_flash.add_child(light)
