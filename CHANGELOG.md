@@ -16,7 +16,7 @@ Numbers go up like this: the last one for repairs and small things, the middle o
 - Flash or honk at a car ahead on a wide road and it may move to the right for you.
 
 ### Known
-- It does not get along with 0.0.1: everybody, and the server, needs the same version.
+- It does not get along with 0.0.1 or 0.0.2: everybody, and the server, needs the same version.
 
 ## 0.0.1 (2027-01-01)
 
