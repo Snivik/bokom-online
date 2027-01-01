@@ -33,6 +33,24 @@ const KINDS := {
 	# The same with fir branches on its roof (docs/cars/2101/fir.md). `load` is what lies on top of the car that it is `like`; of its own it has nothing else.
 	"ore9fir": {"like": "ore9", "load": "fir",
 		"drive": {"MASS": 1009, "YAW_INERTIA": 1420, "WEIGHT_TRANSFER": 0.235, "AIR": 0.67, "PRESS": 0.45}}, # 24 kg high up, more wind, and the downforce it is said to make. PRESS 0 switches that off
+	# The estate (docs/cars/2102). Cabin, engine, wheels and front half are the Öre's, and so is its origin: it stands 4 cm ahead of the true middle.
+	"tvaa": {"like": "ore", "tail": Vector3(0.660, 0.790, 1.82), "plates": [[Vector3(0, 0.4055, -2.0155), Vector3(0, 0.2875, -1.9800)], [Vector3(0, 0.4890, 1.8765), Vector3(0, 0.3770, 1.8765)]],
+		"panes": {"slope": 1.035}, # its rear windows stand nearly upright
+		"gnaws": 0.5, # less rust on its edges, and browner: on light paint black spots along an arch look like torn metal
+		"haze": 0.0, # its tail light does not shine in the air: that close to an upright tail it made a red blotch in the middle of the doors
+		"repainted": {"doors": ["door_br", Vector3(0.88, 0.80, 0.88)], "body": ["wing_fl", Vector3(1.06, 1.10, 1.45)]},
+		"drive": {"MASS": 1130, "YAW_INERTIA": 1700, "FRONT_AXLE": 1.235, "REAR_AXLE": 1.189, "WEIGHT_TRANSFER": 0.235, "WHEEL_RADIUS": 0.285, "WHEEL_INERTIA": 72, "ROLLING": 145, "AIR": 0.68, "GEARS": [3.753, 2.303, 1.493, 1], "FINAL_DRIVE": 4.44, "TORQUE": 142, "BITE": 300, "LIMIT": 6800, "SHIFT_UP": 6200, "SHIFTING": 0.28, "HOLDS": 0.85}, "slower": 1.03},
+	# The estate made ready for winter races (docs/cars/2102/versions.md). Its bashed corner in front is part of the model and always looks like that.
+	"tvaa2": {"like": "tvaa", "age": 0.92, "gnaws": 1.0, "plates": [null, [Vector3(0, 0.4890, 1.8765), Vector3(0, 0.3770, 1.8765)]],
+		"past_seat": Vector3(0.24, 0.02, -0.05),
+		"dead": {"head": 1.0}, # the headlamp on the right: no glow, no beam
+		"repainted": {"doors": ["door_br", Vector3(0.90, 0.96, 1.04)], "body": ["wing_fl", Vector3(1.10, 1.04, 0.98)]},
+		"drive": {"MASS": 1095, "YAW_INERTIA": 1640, "AIR": 0.66}},
+	# The ordinary one with fir branches on its rack, over the sledge.
+	"tvaafir": {"like": "tvaa", "load": "fir_estate",
+		"drive": {"MASS": 1156, "YAW_INERTIA": 1725, "WEIGHT_TRANSFER": 0.25, "AIR": 0.75, "PRESS": 0.45}},
+	# The ordinary one with diodes stuck where the glass of its tail lamps was. Its `load` is those lamps. `loose`: they hang on one bad wire.
+	"tvaaled": {"like": "tvaa", "load": "diodes", "loose": true},
 	"uaz469": {"head": Vector3(0.610, 0.900, -1.74), "tail": Vector3(0.720, 0.830, 1.80), "paint": {}, "plates": []},
 }
 ## Those one can sit in, the usual one first: name and a line about it in the menu. Each has a Cabin.
@@ -40,6 +58,10 @@ const DRIVEN := {
 	"ore": ["Амбар Öre", "Built part by part from photos of a 1974 saloon. Silver dials, no rev counter."],
 	"ore9": ["Амбар Öre №9", "The same car after some winters of racing on ice. Nobody has straightened anything."],
 	"ore9fir": ["Амбар Öre №9 с ёлкой", "Number 9 with fir branches, glass balls and snow on its roof. They say it presses the car down."],
+	"tvaa": ["Амбар Tvåa", "The estate: barn doors at the back, potatoes inside, a sledge on the roof. The heavy end swings out late and far."],
+	"tvaa2": ["Амбар Tvåa №2", "The estate for long winter races: a cage, two spare wheels and one headlamp. The other one met a gatepost."],
+	"tvaafir": ["Амбар Tvåa с ёлкой", "The estate with fir branches on its rack. The sledge is still under there, and so are the potatoes."],
+	"tvaaled": ["Амбар Tvåa на диодах", "The glass of its tail lamps is gone. A reel of diodes and half a roll of blue tape took its place."],
 	"2105": ["2105", "The first car of this game, with a rev counter."],
 }
 ## Colours these cars really came in: white, beige, cherry, dark blue, green, aubergine, wet asphalt, red, light blue, yellow.
@@ -47,14 +69,16 @@ const PAINTS := [Color(0.62, 0.62, 0.59), Color(0.44, 0.37, 0.25), Color(0.115, 
 const BODY := ["body", "bonnet", "doors", "wipers"] # snow and grime land on these
 const WORN := ["body", "bonnet", "doors"] # and the years on these
 ## The painted sheets, in the order in which tools/car/into_game.py numbers them.
-const PANELS := ["", "wing_fl", "wing_fr", "wing_bl", "wing_br", "door_fl", "door_fr", "door_bl", "door_br", "bonnet", "boot", "roof", "panel_front", "panel_rear", "sill_l", "sill_r", "flap"]
-## One door and one wing were sprayed again some time, nearly in the right shade: which, and what became of the colour.
+const PANELS := ["", "wing_fl", "wing_fr", "wing_bl", "wing_br", "door_fl", "door_fr", "door_bl", "door_br", "bonnet", "boot", "roof", "panel_front", "panel_rear", "sill_l", "sill_r", "flap", "gate_l", "gate_r"]
+## One door and one wing were sprayed again some time, nearly in the right shade: which, and what became of the colour. That was mixed for red;
+## a kind with another colour brings its own, `repainted`.
 const REPAINTED := {"doors": ["door_fr", Vector3(0.88, 0.74, 0.88)], "body": ["wing_fl", Vector3(1.04, 1.40, 1.15)]}
 ## The lamp glasses of our own cars: what lights them (see car_lens.gdshader), and the colour of that light.
 const LENSES := {
 	"lens_head": [Vector4(1, 0, 0, 0), Color(1.0, 0.70, 0.34)], "lens_side": [Vector4(0, 0, 1, 0), Color(1.0, 0.36, 0.03)], "lens_turn": [Vector4(0, 0, 1, 0), Color(1.0, 0.36, 0.03)],
 	"lens_tail": [Vector4(0, 0.5, 0, 0), Color(1.0, 0.02, 0.008)], "lens_brake": [Vector4(0, 1, 0, 1), Color(1.0, 0.03, 0.015)], "lens_number": [Vector4(0, 0.4, 0, 0), Color(1.0, 0.85, 0.6)],
-	"lens_reverse": [Vector4.ZERO, Color.WHITE],
+	"lens_diode_tail": [Vector4(0, 0.85, 0, 0), Color(1.0, 0.004, 0.002)], "lens_diode_brake": [Vector4(0, 0.85, 0, 1), Color(1.0, 0.004, 0.002)], "lens_diode_turn": [Vector4(0, 0, 1.4, 0), Color(1.0, 0.26, 0.005)], # small, so brighter
+	"lens_reverse": [Vector4.ZERO, Color.WHITE], "lens_dead": [Vector4.ZERO, Color.WHITE], # nobody lights these
 }
 const INSIDE := ["inside", "steering", "cluster", "mirror", "mirror_faces", "knobs"]
 const GLASS := ["glass", "glass_front", "glass_side", "glass_back"]
@@ -208,11 +232,13 @@ func _load(which: String, noise: Texture2D, plates: Texture2D, parked: bool) -> 
 					skin.set_shader_parameter("whip", about.whip)
 				if about.has("age") and part in WORN:
 					skin.set_shader_parameter("age", about.age)
+					skin.set_shader_parameter("gnaws", about.get("gnaws", 1.0))
 					skin.set_shader_parameter("chromed", float(from.resource_name == "chrome"))
 					skin.set_shader_parameter("axles", Vector3(places.wheel_fr.origin.z, places.wheel_br.origin.z, radius + low))
-					if REPAINTED.has(part):
-						skin.set_shader_parameter("other_panel", PANELS.find(REPAINTED[part][0]))
-						skin.set_shader_parameter("other", REPAINTED[part][1])
+					var again: Dictionary = about.get("repainted", REPAINTED)
+					if again.has(part):
+						skin.set_shader_parameter("other_panel", PANELS.find(again[part][0]))
+						skin.set_shader_parameter("other", again[part][1])
 					if part in about.get("sprayed", {}) and from.resource_name == "paint_red":
 						var can: Color = about.sprayed[part]
 						skin.set_shader_parameter("sprayed", Vector4(can.r, can.g, can.b, 1.0))
@@ -244,16 +270,26 @@ func _load(which: String, noise: Texture2D, plates: Texture2D, parked: bool) -> 
 		dressed["plate"] = [_shader("plate", {"plates": own, "noise": noise, "rows": 1.0} if own else {"plates": plates, "noise": noise})]
 
 
+## Whether lights on its dashboard come with what it carries.
+static func garlanded(which: String) -> bool:
+	return KINDS[which].has("load") and ResourceLoader.exists("res://car/models/%s/garland.gltf" % KINDS[which].load)
+
+
 ## What lies on its roof, as parts of their own: "load_needles", "load_far_needles" and so on, and "load_shade", which casts the shadow.
+## Or other lamps, in the place of those that the car had.
 func _take_load(noise: Texture2D) -> void:
 	var folder := "res://car/models/%s/" % about.load
+	var twigs := folder if ResourceLoader.exists(folder + "twigs.png") else "res://car/models/fir/" # one picture of them does for every car
 	var scene: Node = (load(folder + "load.gltf") as PackedScene).instantiate()
 	for node: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
+		if String(node.name).begins_with("lamps"):
+			parts[String(node.name)] = node.mesh # dressed with the rest
+			continue
 		var part := "load_" + String(node.name).trim_prefix(str(about.load) + "_")
 		parts[part] = node.mesh
 		places[part] = Transform3D.IDENTITY
 		if part.ends_with("needles"):
-			dressed[part] = [_shader("fir_needles", {"picture": load(folder + "twigs.png"), "bumps": load(folder + "twigs_bumps.png"), "noise": noise})]
+			dressed[part] = [_shader("fir_needles", {"picture": load(twigs + "twigs.png"), "bumps": load(twigs + "twigs_bumps.png"), "noise": noise})]
 		elif part != "load_shade":
 			dressed[part] = [_shader("fir_trim", {"noise": noise, "is_snow": part.ends_with("snow")})]
 		else:

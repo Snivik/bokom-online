@@ -70,7 +70,23 @@ The same factory. Say what each thing is, list the parts, build and look at each
 
 **The dashboard gets most of the work.** It is seen from 60 cm for hours, at night, by the light of two bulbs. Put it into the game early and judge it there under a passing lamp.
 
+## A shape of our own
+
+Where the car is ours and not anybody's (a front, a lamp, a door of our brand), no photo says whether it is good, and the owner has to see it. **Show it rough in 3D before you make it well.** Throw a few plain sheets on the finished body, without gaps, seams or meshes, and make four pictures: front, side, three-quarter from standing height, and one in the game at night. Fins on the front wings were approved on a flat drawing, built in full on two cars and three versions, and dropped when the owner saw the car. Upright lamps on the corners followed them a few hours later. A drawing shows a shape from its best side only.
+
+Keep such a shape easy to take away: in one place of the program, in a commit of its own. When it goes, compare with the model from before it came (`tools/car/same.py`), so that no screw, bulb or widened metal stays behind, and look again at every dent that was shaped around it.
+
+## A sister of a car we have
+
+An estate, a van or a later year shares most of its metal with a car that is finished. Do not copy the program. `tools/car/models/2102/` holds only what differs and puts itself in the place of the saloon's lines, surfaces and sheets before the rest is read. The head of `car.py` and `docs/cars/2102/parts.md` say how. What to hold on to:
+- **The same origin** (`MIDDLE`), even if the new car is shorter: then eyes, hands, dials and lamps fit without numbers of their own.
+- After a change to the shared half, rebuild both, and every version of both. `python3 tools/car/same.py <old.glb> <new.glb>` says which parts changed, so that you see that nothing else did.
+- Write in the older car's `parts.md` that another one hangs on it.
+
 ## Order
+
+**Do not build everything for one part.** `PARTS=<folder> blender … car.py -- <out>` keeps the finished parts there. Delete the file of the part you work on and run it again: 16 seconds in place of minutes. A sheet that could not be pressed leaves one line in a long log, so search for `CANNOT` after every run. A thin, blade-like sheet needs `thin`.
+
 
 Big before small. Each stage is looked at and found right before the next begins, since a wrong roof cannot be saved by a beautiful handle.
 
@@ -85,12 +101,14 @@ Big before small. Each stage is looked at and found right before the next begins
 9. **Inside.** Floor, tunnel, door trim, seats with seams and a sag, dashboard, dials, levers, pedals, headlining, belts. The dashboard is seen from 60 cm for hours, so it gets as much detail as the whole outside.
 10. **Surfaces.** Paint, chrome, glass, rubber, leatherette, painted metal, as few materials as possible. Wear and dirt as a mask, never painted into the colour (step 11 needs them apart). Textures are made by the program, never cut from a photo.
 
+Soft things cannot be turned on a lathe. The first sack of potatoes was a ball with a funnel. Make what is inside (potatoes that push out), what pulls (folds at the string) and the weight (it sags and spreads): `sack` in `tools/car/models/2102/loading.py`.
+
 ## Names
 
 The game finds parts by name. Metres, the nose along -Z, Y up in the exported file, the ground at 0, the middle of the car at x = 0. Each moving part has its origin where it turns.
 
 - Outside: `body`, `bonnet`, `boot`, `door_fl` `_fr` `_bl` `_br`, `bumper_front` `bumper_rear`, `glass_front` `glass_rear` `glass_side_*`, `mirror_l` `mirror_r`, `wiper_l` `wiper_r`, `plate_front` `plate_rear`, `wheel_fl` `_fr` `_bl` `_br`
-- Lamps: `lamp_head_l` `_r`, `lamp_side_*`, `lamp_turn_*`, `lamp_tail_*`, `lamp_brake_*`, `lamp_reverse_*`, `reflector_*`, `lamp_plate`
+- Lamps: `lamp_head_l` `_r`, `lamp_side_*`, `lamp_park_*`, `lamp_turn_*`, `lamp_tail_*`, `lamp_brake_*`, `lamp_reverse_*`, `reflector_*`, `lamp_plate`
 - Moving inside: `steering`, `stalk_turn`, `stalk_wiper`, `lever_heat`, `lever_fan`, `shifter`, `handbrake`, `pedal_gas` `pedal_brake` `pedal_clutch`, `needle_speed`, `needle_fuel`, `needle_water`, `drum_1` to `drum_6`, `warn_<what>`, `mirror_inside`
 - Still inside: `cabin`, `dash`, `seat_fl` `seat_fr` `seat_back`
 - Empty places for the game: `at_eye`, `at_toy`, `at_dash`, `at_cup`, `at_phone`, `at_stereo`, `at_exhaust`, `at_hand_wheel_l` `_r`, `at_hand_shifter`, `at_hand_brake`, `at_hand_heat`, `at_hand_stereo`, `at_hand_back` (the passenger's headrest), `at_seat_fr` `at_seat_bl` `at_seat_br`

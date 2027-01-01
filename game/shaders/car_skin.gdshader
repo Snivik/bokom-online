@@ -16,6 +16,7 @@ uniform float metal = 1.0;
 uniform float cover = 0.3; // how much of the car snow has settled on
 uniform float soiled = 1.0; // how much of the road sticks to it
 uniform float age = 0.0; // what the years have done, 0 to 1. Only for our own models: it needs their edges in COLOR.r
+uniform float gnaws = 1.0; // how much of that is rust on its edges, and how black it is
 uniform float chromed = 0.0; // 1 if this is chrome and not paint
 uniform vec3 axles = vec3(0.0); // where the front and the rear wheels are along the car, and how high
 uniform vec3 other = vec3(1.0); // one panel was painted again, not quite in the same colour
@@ -126,7 +127,7 @@ void fragment() {
 			base *= 1.0 + (wide - 0.5) * 0.16 * age;
 			dull = bleached * 0.8 + 0.12 * age;
 			// Rust comes through at folded edges, round the arches and along the sills, as blisters with a brown ring.
-			float eaten = clamp(edge * 0.45 + arch * arch * 0.9 + low * 0.55 + (wide - 0.5) * 0.5 * (edge + arch + low), 0.0, 1.0);
+			float eaten = gnaws * clamp(edge * 0.45 + arch * arch * 0.9 + low * 0.55 + (wide - 0.5) * 0.5 * (edge + arch + low), 0.0, 1.0);
 			float blister = max(spots(flat_, 0.030, eaten * 1.0 * age, ragged), spots(flat_ + 3.7, 0.013, eaten * 0.9 * age, ragged));
 			float gnawed = smoothstep(0.80, 0.86, close * 0.62 + eaten * 0.50 * (0.4 + age));
 			float rusty = max(smoothstep(0.18, 0.34, blister), gnawed);
@@ -141,7 +142,7 @@ void fragment() {
 			base = mix(base, base * vec3(0.60, 0.42, 0.30) + vec3(0.040, 0.016, 0.005), max(ring * 0.65, run * 0.35 * age));
 			base = mix(base, mix(vec3(0.16, 0.13, 0.115), vec3(0.060, 0.024, 0.012), step(0.45, dice(floor((flat_ + 1.3) / 0.017)).x)), chip * 0.85);
 			base = mix(base, vec3(0.20, 0.17, 0.15), key * 0.7 * age);
-			base = mix(base, mix(vec3(0.028, 0.011, 0.007), vec3(0.135, 0.044, 0.013), smoothstep(0.35, 0.72, texture(noise, flat_ * 14.0).r)), rusty);
+			base = mix(base, mix(mix(vec3(0.110, 0.040, 0.014), vec3(0.028, 0.011, 0.007), gnaws), vec3(0.135, 0.044, 0.013), smoothstep(0.35, 0.72, texture(noise, flat_ * 14.0).r)), rusty);
 			rust = max(rusty, chip * 0.6);
 			dull = max(dull, max(ring * 0.7, rust));
 			dull = max(dull, sprayed.a * 0.9);

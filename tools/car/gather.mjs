@@ -181,6 +181,19 @@ function drop(words) {
 }
 
 const count = () => `${list.filter((one) => !one.sound && !one.drop).length} pictures and ${list.filter((one) => one.sound).length} recordings in the list`;
+/** A host that wants to rest is no fault: what was found so far is kept, and the same command goes on from there later. */
+process.on("unhandledRejection", stopped);
+process.on("uncaughtException", stopped);
+function stopped(error) {
+	if (error?.message !== "resting") {
+		console.error(error);
+		process.exit(1);
+	}
+	save();
+	console.log("kept what was found so far,", count());
+	process.exit(3);
+}
+
 if (what === "commons") console.log("added", await commons(rest[0], Number(rest[1] ?? 1), rest[2]) + ",", count());
 else if (what === "openverse") console.log("added", await openverse(rest[0]) + ",", count());
 else if (what === "add") console.log("added", Number(note({ title: "", url: rest[0], page: rest[1], author: rest[2] ?? "unknown", licence: rest[3] ?? "all rights reserved: for looking only", from: "added by hand" })) + ",", count());

@@ -82,19 +82,24 @@ def rows_between(a, b, r, line, many=6):
     line = np.asarray(line, float)
     ahead, out = f.unit(np.gradient(line, axis=0)), []
     for share in np.linspace(0, 1, many + 1):
-        places = line.copy()
-        for _ in range(25):
+        whole_, far_, todo = line.copy(), np.full(len(line), 9.0), np.arange(len(line))
+        for _ in range(25):  # most are there after four or five steps, and only the rest goes on
+            places, on = whole_[todo], ahead[todo]
             by = r(places) if callable(r) else r
             fa, fb = f.facing(a, places), f.facing(b, places)
             whole = np.arccos(np.clip(np.sum(fa * fb, 1), -1, 1))
             off = np.stack([-by + by * np.cos(whole * share) - a(places), -by + by * np.cos(whole * (1 - share)) - b(places)], -1)
-            fa, fb = (one - ahead * np.sum(one * ahead, 1, keepdims=True) for one in (fa, fb))
+            fa, fb = (one - on * np.sum(one * on, 1, keepdims=True) for one in (fa, fb))
             aa, bb, ab = np.sum(fa * fa, 1), np.sum(fb * fb, 1), np.sum(fa * fb, 1)
             whole = np.maximum(aa * bb - ab * ab, 1e-6)
             step = ((off[:, 0] * bb - off[:, 1] * ab) / whole)[:, None] * fa + ((off[:, 1] * aa - off[:, 0] * ab) / whole)[:, None] * fb
-            far = np.linalg.norm(step, axis=1, keepdims=True)
-            places = places + step * np.minimum(1, 0.02 / np.maximum(far, 1e-12))
-        out.append(places[far[:, 0] < 0.05 * MM])
+            far = np.linalg.norm(step, axis=1)
+            whole_[todo] = places + step * np.minimum(1, 0.02 / np.maximum(far, 1e-12))[:, None]
+            far_[todo] = far
+            todo = todo[far > 1e-8]
+            if not len(todo):
+                break
+        out.append(whole_[far_ < 0.05 * MM])
     return out
 
 
@@ -164,13 +169,17 @@ class Metal:
             self.arches.append((flat(wide), round_wheel(wide, np.array([1.212 if name == "arch_front" else -1.212, 0.30]))))
 
         def flank(places):
-            far, y = self.side(places), places[..., 1]
+            places = np.asarray(places, float)
+            far, y = np.array(self.side(places)), places[..., 1]
             # The crease ends where the front arch begins to swell. Before the wheel the wing is plain, and so is its end.
             much = smooth((1.12 - y) / 0.16) * smooth((y + 2.11) / 0.09)
-            far = far - (far - creased(places)) * much
+            near = (much > 0) & (places[..., 2] < car.crease_z(y) + 0.03)  # above it changes nothing, and looking for it takes long
+            if near.any():
+                far[near] -= (far[near] - creased(places[near])) * much[near]
             for arch, beside in self.arches:
-                near = np.abs(y - arch[:, 1].mean()) < 0.6
-                far = np.where(near, far - STEP["arch"][0] * smooth(beside(places[..., 1:]) / STEP["arch"][1] * 0.5 + 0.5), far)
+                near = (np.abs(y - arch[:, 1].mean()) < 0.6) & (places[..., 2] < arch[:, 2].max() + 0.03)
+                if near.any():
+                    far[near] -= STEP["arch"][0] * smooth(beside(places[near][:, 1:]) / STEP["arch"][1] * 0.5 + 0.5)
             for name in ("front", "rear"):
                 # The top of the hollow lies under the handle and dies out before the edge of the shoulder.
                 near = np.hypot(y - dish[name][0], places[..., 2] - dish[name][1]) - dish["radius"]
@@ -282,8 +291,13 @@ class Metal:
                 out[fore], out[~fore] = ahead_of(places[fore]), rear(places[~fore])
                 return out
             return lower
-        self.lower = whole(self.behind)
+        self.lower, self.whole, self.ahead_plain = whole(self.behind), whole, plain
 
+        self.cabin_shell(n)
+
+    def cabin_shell(self, n):
+        """Everything above the window line, and the inner edge where it stands on the body."""
+        line, whole, car = self.lines, self.whole, self.car
         # The cabin: its side is one sheet for pillars, door frames and the side of the roof.
         y, z = np.meshgrid(np.linspace(-1.45, 0.72, 30), np.linspace(0.93, 1.42, 12), indexing="ij")
         self.cabin = self.through("cabin", "x", np.stack([car.cabin(y, z), y, z], -1).reshape(-1, 3), (7, 4), calm=1e-5)
@@ -317,7 +331,7 @@ class Metal:
         self.skin = nook(self.lower, self.house, self.fold, close)
         self.wing_skin = both(nook(whole(self.outer), self.house, self.fold, close))
         # The front wing ends where the band under the grille begins. Without the band the press finds the metal from the side.
-        self.wing_front = both(nook(whole(self.behind, plain), self.house, self.fold, close))
+        self.wing_front = both(nook(whole(self.behind, self.ahead_plain), self.house, self.fold, close))
 
     def rear(self, n):
         """Lid, fin and tail. The strip along the wing's edge ends level and carries the lamp: there it is the fin, and the lid
@@ -409,7 +423,7 @@ class Metal:
         line, out = self.lines, {}
         edge_ = line["wing_edge"]
         out["wing"] = rows_between(self.flank, self.front, self.crisp, edge_[edge_[:, 1] > -0.25])
-        out["wing_rear"] = rows_between(self.flank, self.top_rear, self.car.n["top"]["edge"][0], edge_[(edge_[:, 1] < -0.20) & (edge_[:, 1] > -2.12)])
+        self.rows_rear(out)
         out["bonnet_side"] = rows_between(self.strip, self.folded, 0.25, line["bonnet_side"][line["bonnet_side"][:, 1] < 1.55], 3)
         out["crease"] = f.rows_of_crease(self.flank, line["crease"][line["crease"][:, 1] < 1.0], "x", STEP["crease"][1], 10)
         out["arches"] = [row for arch, _ in self.arches for row in f.rows_of_crease(self.flank, arch, "x", STEP["arch"][1])]
@@ -428,10 +442,15 @@ class Metal:
         out["roof"] = rows_between(self.walls, self.roof, self.wide, gutter[gutter[:, 2] > 1.34] + [-0.02, 0, 0.03], 8)
         x = np.linspace(0, 0.50, 30)
         out["band"] = [f.onto(self.outside, np.c_[x, 0 * x + 1.75, 0 * x + self.car.n["band"]["ridge"][0] + by], AHEAD) for by in np.array([-24, -12, -6, 0, 6, 12, 24]) * MM]
-        belt = np.concatenate([line["window_line"], line["strip_c"]])
+        belt = np.concatenate([line[name] for name in ("window_line", "strip_c") if name in line])
         out["belt"] = rows_between(lambda p: -self.lower(p), lambda p: -self.house(p), 4 * MM, belt, 4)
         out["foot"] = rows_between(lambda p: -self.lower(p), lambda p: -self.house(p), self.fold, f.dense(self.foot, 0.006), 5)
         out["brow_front"] = rows_between(self.hood, self.nose, self.brow_turn, self.brow_line[self.brow_line[:, 0] < 0.60], 5)
+        return {name: [row for row in rows if len(row) > 2] for name, rows in out.items()}
+
+    def rows_rear(self, out):
+        line, edge_ = self.lines, self.lines["wing_edge"]
+        out["wing_rear"] = rows_between(self.flank, self.top_rear, self.car.n["top"]["edge"][0], edge_[(edge_[:, 1] < -0.20) & (edge_[:, 1] > -2.12)])
         # The rear pillar, the lid and the tail
         back = line["back"]
         out["pillar_rear"] = rows_between(self.cabin, self.glass["back"], self.softer, back[(back[:, 2] > 0.99) & (back[:, 2] < 1.29) & (back[:, 0] > 0.55)])
@@ -462,7 +481,6 @@ class Metal:
             row = f.cornered([(x + by, 0.84), (x + by, z - by), (0, z - by)], [0, corner + by, 0], closed=False)
             row = f.dense(np.c_[row[:, 0], 0 * row[:, 0] - 2.14, row[:, 1]], 0.012, sharp=60)
             out["panel"].append(f.onto(self.panel_skin, row, -AHEAD))
-        return {name: [row for row in rows if len(row) > 2] for name, rows in out.items()}
 
     def through(self, name, axis, places, many, **more):
         made = f.Height.through(axis, places, many, **more)

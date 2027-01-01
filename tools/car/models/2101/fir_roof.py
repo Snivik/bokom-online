@@ -8,6 +8,8 @@ metal and glass it reads, so it follows the roof and cuts into nothing. Parts th
     fir_needles, fir_trim, fir_snow     what one sees from near
     fir_far                             the same from further away, in one piece
     fir_shade                           nobody sees it: a plain heap that casts the shadow
+(or the name of the folder instead of `fir`). Another car of the same width brings its own numbers and puts them in here before main(): see
+../2102/fir_roof.py. All places below are those of the saloon, and SHIFT is how far the whole load lies from there.
 What the shader (game/shaders/fir_load.gdshader) has to know stands in the corners. UV2: how far this corner swings, and when (0 to 1).
 COLOR of needles: red how much light gets there, green which shade of green, blue how readily snow stays. COLOR of the rest: its paint, and in alpha how
 it shines (0 cloth, 0.5 berry, 1 glass ball). COLOR of snow: red is the number of its lump, by which it falls off.
@@ -29,6 +31,7 @@ HEAP = dict(z=0.42, x=0.02, wide=0.50, long=0.47, high=0.215)  # of the upper on
 OPEN = (0, 1, 3)  # the fields of the picture with a whole twig
 ROPES = (-0.43, 0.10, 0.60)  # where they cross the roof
 GUTTER = (0.652, 1.362)  # what their hooks hold on to
+SHIFT = (0.0, 0.0, 0.0)  # up and back, for a longer car and a rack
 CLEAR = 0.012  # metres between the load and the car
 AERIAL = (-0.7332, -1.043)  # it swings, and back by 25 cm at most at this height
 RED, GOLD, BERRY, RIBBON, ROPE, STEEL, BARK, CUT = (0.60, 0.012, 0.016), (0.85, 0.50, 0.10), (0.55, 0.012, 0.014), (0.48, 0.006, 0.014), (0.38, 0.27, 0.14), (0.30, 0.30, 0.31), (0.070, 0.045, 0.030), (0.42, 0.28, 0.15)
@@ -57,9 +60,9 @@ class Car:
                 continue
             for p in g["meshes"][node["mesh"]]["primitives"]:
                 at, which = read(p["attributes"]["POSITION"]), read(p["indices"]).ravel().reshape(-1, 3)
-                three = at[which]
+                three = at[which] - np.array(SHIFT)
                 if g["materials"][p["material"]]["name"] == "chrome":
-                    three = three[~((three[:, :, 0] < -0.70) & (three[:, :, 1] > 0.93)).any(1)]
+                    three = three[~((three[:, :, 0] < -0.70) & (three[:, :, 1] + SHIFT[1] > 0.93)).any(1)]
                 for a, b in ((0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (0.5, 0.5), (0.5, 0.0), (0.0, 0.5), (0.33, 0.33), (0.2, 0.6), (0.6, 0.2), (0.2, 0.2)):
                     self._put(three[:, 0] * (1 - a - b) + three[:, 1] * a + three[:, 2] * b)
         for _ in range(4):  # large triangles have left holes
@@ -141,7 +144,7 @@ class Heap:
         wrong = (over * out[faces].sum(1)).sum(1) < 0  # seen from inside: the engine would light it from the other side
         faces[wrong] = faces[wrong][:, ::-1]
         mesh = bpy.data.meshes.new(name)
-        mesh.from_pydata(blender(at).tolist(), [], faces.tolist())
+        mesh.from_pydata(blender(at + np.array(SHIFT)).tolist(), [], faces.tolist())
         corner = faces.ravel()
         for title, list_ in (("picture", self.uv), ("swing", self.swing)):
             layer = mesh.uv_layers.new(name=title)
@@ -642,9 +645,10 @@ def main():
     decorate(far_trim, car, np.random.default_rng(8), True)
     far_trim.add(*[np.concatenate(one) for one in (dark.at, dark.out, dark.uv, dark.swing, dark.paint)], dark.faces[0])
     far_snow = snow(near, np.random.default_rng(11), 3, (far,))
-    parts = [near.made("fir_needles", paints["needles"]), trim.made("fir_trim", paints["trim"]), lying.made("fir_snow", paints["snow"])]
-    parts += [far.made("fir_far_needles", paints["needles"]), far_trim.made("fir_far_trim", paints["trim"]), far_snow.made("fir_far_snow", paints["snow"])]
-    parts.append(hull(car, 0.030, 9, 12, "shade", (0, 0, 0)).made("fir_shade", paints["shade"]))
+    its = os.path.basename(os.path.normpath(folder))
+    parts = [near.made(its + "_needles", paints["needles"]), trim.made(its + "_trim", paints["trim"]), lying.made(its + "_snow", paints["snow"])]
+    parts += [far.made(its + "_far_needles", paints["needles"]), far_trim.made(its + "_far_trim", paints["trim"]), far_snow.made(its + "_far_snow", paints["snow"])]
+    parts.append(hull(car, 0.030, 9, 12, "shade", (0, 0, 0)).made(its + "_shade", paints["shade"]))
     for one in parts:
         at = np.array([v.co[:] for v in one.data.vertices])
         print("%-16s %6d triangles, x %.2f to %.2f, height %.2f to %.2f, along %.2f to %.2f" % (one.name, len(one.data.polygons), at[:, 0].min(), at[:, 0].max(), at[:, 2].min(), at[:, 2].max(), -at[:, 1].max(), -at[:, 1].min()))

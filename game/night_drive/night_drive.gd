@@ -1331,8 +1331,10 @@ func _shine(delta: float, rpm: float, shake: float) -> void:
 			"horn": float(player.signals & FreeCar.HORN != 0), "brakes": float(player.brakes > 0.1 or player.held), "blinkers": float(_blinkers(player) != 0.0)},
 			clampf(shake * 0.35 * Surfaces.RUMBLE.dot(player.tread.mix) + absf(bounce_speed) * 2.5, 0.0, 1.0))
 		cabin.dim(power)
+	var dark: int = {-1.0: 0, 1.0: 1}.get(CarKit.facts(car_id).get("dead", {}).get("head", 0.0), -1)
 	for i in headlights.size():
-		headlights[i].light_energy = strength * (1.0 if not power else power.left if i == 0 else power.beam)
+		headlights[i].visible = i != dark
+		headlights[i].light_energy = 0.0 if i == dark else strength * (1.0 if not power else power.left if i == 0 else power.beam)
 
 
 ## Aim the pool of cabin lights from the nearest street lamps, and tell the
@@ -1385,16 +1387,16 @@ func _light_cabin(delta: float) -> void:
 	for pair: Array in _others():
 		var car: CarLook = pair[0]
 		var node := car.node
-		var origin: Vector3 = node.global_transform * Vector3(0, car.lamp.y, car.lamp.z - 0.3)
+		var origin: Vector3 = node.global_transform * Vector3(-car.dead * car.lamp.x, car.lamp.y, car.lamp.z - 0.3)
 		var away := (camera.global_position - origin)
 		var facing := maxf(0.0, away.normalized().dot(-node.global_basis.z))
-		var power := pow(facing, 14.0) * 900.0 / (away.length_squared() + 60.0)
+		var power := pow(facing, 14.0) * 900.0 / (away.length_squared() + 60.0) * (0.5 if car.dead else 1.0)
 		if away.length() > 160.0:
 			continue
 		if power > 0.05:
 			shining.append([origin, Vector3(1.0, 0.90, 0.74) * minf(power * 0.45, 1.6)])
 		for x: float in [-0.6, 0.6]:
-			if at.size() < 16:
+			if at.size() < 16 and signf(x) != car.dead:
 				at.append(node.global_transform * Vector3(signf(x) * car.lamp.x, car.lamp.y, car.lamp.z - 0.1))
 				colours.append(Vector3(1.0, 0.90, 0.74) * minf(power, 9.0) * 0.75)
 		var looking := maxf(0.0, camera.global_basis.z.dot(away.normalized()))
@@ -1405,7 +1407,7 @@ func _light_cabin(delta: float) -> void:
 			oncoming.light_color = Color(1.0, 0.90, 0.74)
 			oncoming.look_at_from_position(origin, heart)
 			oncoming.spot_angle = rad_to_deg(atan(1.75 / maxf(away.length(), 2.0)))
-			oncoming.light_energy = 60.0 * pow(facing, 14.0)
+			oncoming.light_energy = 60.0 * pow(facing, 14.0) * (0.5 if car.dead else 1.0)
 	cabin.things.shine(shining)
 	eyes.look(blinded, delta)
 	env.tonemap_exposure = EXPOSURE * eyes.open()

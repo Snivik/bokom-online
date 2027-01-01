@@ -36,6 +36,7 @@ import trim  # noqa: E402
 import wheels  # noqa: E402
 from shapes import Metal  # noqa: E402
 
+PROGRAM = os.path.abspath(__file__)  # what `fetch` runs again in other Blenders. A sister car puts its own here
 INSIDE = {"dash": dash, "dials": dials, "column": column, "levers": levers, "seats": seats, "doors_in": doors_in, "covers": lining}
 GROUPS = ("sheets", "inner", "below", "trim", "nose", "tail", "fittings", "wheels", *INSIDE, "lining")
 # The sheets take longest. Each line is pressed by a Blender of its own, all at the same time, and takes about as long as the others.
@@ -54,11 +55,15 @@ def build(name, folder, paints):
 
 def fetch(name, folder, into):
     """Has another Blender build a group, and says what it could not do."""
-    file = os.path.join(into, name.split(",")[0] + ".blend")
-    done = subprocess.run([kit.bpy.app.binary_path, "-b", "--factory-startup", "--python-exit-code", "1", "-P", os.path.abspath(__file__), "--", folder, "part", name, file], capture_output=True, text=True)
+    keep = os.environ.get("PARTS")  # a folder where finished parts stay: whoever works on one throws only that file away
+    file = os.path.join(keep or into, name.split(",")[0] + ".blend")
+    if keep and os.path.exists(file):
+        return file
+    done = subprocess.run([kit.bpy.app.binary_path, "-b", "--factory-startup", "--python-exit-code", "1", "-P", PROGRAM, "--", folder, "part", name, file + ".new"], capture_output=True, text=True)
     if done.returncode:
         raise RuntimeError(f"{name} was not built:\n{done.stdout[-1500:]}{done.stderr[-1500:]}")
     print("\n".join(line for line in done.stdout.splitlines() if line.startswith("CANNOT")), end="")
+    os.replace(file + ".new", file)
     return file
 
 
@@ -102,8 +107,8 @@ def count(made):
     print("TRIANGLES", sum(many.values()), dict(sorted(many.items(), key=lambda one: -one[1])[:25]))
 
 
-if __name__ == "__main__":
-    folder, *some = kit.arguments("reference/cars/2101/model")
+def main(standard):
+    folder, *some = kit.arguments(standard)
     quick = some == ["quick"]  # for the tests: the whole line, but with four wheels only. The whole car is checked by hand, see the skill
     some = ["wheels"] if quick else some
     if some[:1] == ["part"]:  # called by fetch above
@@ -119,3 +124,7 @@ if __name__ == "__main__":
     kit.export(coming, made)
     os.replace(coming, ready)
     os.rmdir(os.path.dirname(coming))
+
+
+if __name__ == "__main__":
+    main("reference/cars/2101/model")

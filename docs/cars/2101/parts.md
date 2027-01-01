@@ -130,7 +130,7 @@ Rounds at the front: 1. Bumper and lamps against p353 and p019. 2. Slats showed 
 Guessed at the front:
 - How far out the bumper stands. The two photos differ by 40, because p353's has been pushed in. It stands so that the whole car becomes 4043 long.
 - Bowl, bulb and the cap before it: from p326 by eye. The holders of the bumper and the straps of the plate: no photo shows them.
-- The quilt: brown green, sewn in diamonds of 90. No photo has one.
+- The quilt: nearly black with dirt since 2027-01-01, sewn in diamonds of 90. Paler, its diamonds made a lattice of the slats before it. No photo has one.
 
 ## The rear (stage 6)
 Program: `tools/car/models/2101/parts/rear.py`, and `bumpers.py` for what both ends share. Photos: p364, p131, p140, p018, p357 and p209 through their cameras. The camera of p364 was found from known places on the skin (`parts/photos.json`): 7.8 dots or 5.0 mm rms.
@@ -325,3 +325,10 @@ Built on 2026-12-31 (`tools/car/models/2101/below.py`), because a car on its nos
 
 - **It stands 30 mm lower than built** ("two fingers on worn springs", picked by the owner): `LOW` in `wheels.py` puts the wheels higher in the model, and `low` in `CarKit.KINDS` lets the whole car down by as much. Change both together.
 - The floor has a hump over the gearbox, so that lever and bellows stand on something from below as well.
+
+## The grille of our make (2027-01-01)
+Its slats run up to one ridge in the middle, like a roof, with our badge on it: `roof_slats` in `face.py`, slope `SLOPE` ([decision 0008](../../decisions/0008-the-face-of-ambar.md)). What is said above about the slats describes the car before that day. All else in front is as it was. The estate takes this front from here, so build and look at both after a change.
+
+**The slats of both sides have to be laid from left to right.** Made as a mirror image, those on the left had their profile inside out and looked twisted.
+
+Pointed fins on the front wings and upright lamps on the corners were built on the same day, and the owner took back first the fins and then the lamps. They are in the history between "Every Öre: the front of our own make" and "without fins again".

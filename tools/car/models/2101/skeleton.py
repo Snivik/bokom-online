@@ -284,6 +284,8 @@ def swell(n, y):
 # --- The car ----------------------------------------------------------------------------------------------
 
 class Skeleton:
+    names = LINES
+
     def __init__(self, numbers=None):
         self.n = copy.deepcopy(numbers or NUMBERS)
 
@@ -295,7 +297,10 @@ class Skeleton:
     def edge_z(self, y):
         """Straight, then falling evenly to the nose. Behind the door it meets the line of the fin."""
         start, slope, straight_to, fall = self.n["wing_edge"]["z"]
-        return most(start + slope * y - fall * np.maximum(y - straight_to, 0)**3, fin_top(y), 0.004)
+        return most(start + slope * y - fall * np.maximum(y - straight_to, 0)**3, self.fin_top(y), 0.004)
+
+    def fin_top(self, y):
+        return fin_top(y)
 
     def crease_x(self, y):
         return swell(self.n["crease"]["x"], y)
@@ -377,7 +382,7 @@ class Skeleton:
         for group in (self.side, self.pillars, self.gaps, self.lids, self.nose):
             group(n, out)
         self.middle(n, out)
-        return {name: out[name] for name in LINES}
+        return {name: out[name] for name in self.names}
 
     def side(self, n, out):
         e = n["wing_edge"]

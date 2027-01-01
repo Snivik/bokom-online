@@ -1,6 +1,6 @@
 # Credits
 
-Most cars are models by other people, changed for this game: merged into fewer parts, scaled, repainted and covered in snow. Their folders in `game/car/models/` hold the author's own `license.txt`. The one in `ore` was built for this game (`tools/car/models/2101/`), so it is not in this table.
+Most cars are models by other people, changed for this game: merged into fewer parts, scaled, repainted and covered in snow. Their folders in `game/car/models/` hold the author's own `license.txt`. Those in `ore`, `ore9`, `tvaa` and `tvaa2`, with what lies on them (`fir`, `fir_estate`, `diodes`), were built for this game (`tools/car/models/2101/` and `2102/`), so they are not in this table.
 
 | Car | Author | Licence | Used for |
 |---|---|---|---|

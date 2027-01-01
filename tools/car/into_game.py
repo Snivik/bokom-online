@@ -30,11 +30,11 @@ import kit  # noqa: E402
 LIT = ("lens_", "bulb", "reflector", "mirror")  # whatever is behind or in a lamp's glass
 SHADE, INSET = 5000, 0.012  # triangles of the copy that casts the shadow, and so far it lies inside, or it would darken the paint
 WORN, REACH, TIGHT = ("body", "bonnet", "doors"), 0.045, 0.010  # parts that rust, how far from an edge it is felt, and how tight a bend counts as one
-PANELS = ["", "wing_fl", "wing_fr", "wing_bl", "wing_br", "door_fl", "door_fr", "door_bl", "door_br", "bonnet", "boot", "roof", "panel_front", "panel_rear", "sill_l", "sill_r", "flap"]  # the same as in car_kit.gd
+PANELS = ["", "wing_fl", "wing_fr", "wing_bl", "wing_br", "door_fl", "door_fr", "door_bl", "door_br", "bonnet", "boot", "roof", "panel_front", "panel_rear", "sill_l", "sill_r", "flap", "gate_l", "gate_r"]  # the same as in car_kit.gd
 OWN = ("steering", "horn_ring", "stalk_", "needle_", "drum_", "key_lamps", "key_dials", "key_fan", "lever_", "ignition", "shifter", "handbrake", "pedal_", "lens_", "dial_face", "dial_glass", "mirror_inside", "mirror_face_l", "wiper_")
 STAYS = ("ignition_lock", "handbrake_base", "wiper_axle")
 STUCK = "sticker_"
-PANES = {"glass_front": "glass_front", "glass_rear": "glass_back", "glass_side": "glass_side", "glass_quarter": "glass_side"}
+PANES = {"glass_front": "glass_front", "glass_rear": "glass_back", "glass_side": "glass_side", "glass_quarter": "glass_side", "glass_gate": "glass_back"}
 ROUGH, CAST = 36000, 16000  # triangles of the inside for others, and of the copy that throws shadows
 WHEELS = {"wheel_fl": "wheel_fl", "wheel_fr": "wheel_fr", "wheel_rl": "wheel_bl", "wheel_rr": "wheel_br", "wheel_bl": "wheel_bl", "wheel_br": "wheel_br"}
 
@@ -80,7 +80,8 @@ def corners_of(thing, own=False):
     for k, slot in enumerate(thing.material_slots):
         some = np.repeat(kinds == k, 3)
         if some.any():
-            yield slot.material, places[some], light[some], 0, worn[some]
+            # The importer makes a second "chrome.001" of a paint where meshes differ in what their corners carry. Each would cost a draw.
+            yield bpy.data.materials.get(slot.material.name.split(".")[0], slot.material), places[some], light[some], 0, worn[some]
 
 
 def merged(name, pieces):
@@ -188,7 +189,8 @@ def near_edges(made):
 
 
 def opened(file):
-    """All meshes of the model, and the middle of its length. A version without bumpers brings the middle of the whole car, "middle"."""
+    """All meshes of the model, and the middle of its length. A version without bumpers brings the middle of the whole car, "middle",
+    and one with another tail that of the car whose cabin it has."""
     kit.fresh()
     bpy.ops.import_scene.gltf(filepath=os.path.abspath(file))
     bpy.context.view_layer.update()

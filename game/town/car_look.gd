@@ -7,6 +7,8 @@ const BOTH := 9.0
 const LEFT := -9.0
 const RIGHT := 59.0
 const LOCK := 0.62 # radians that front wheels turn at most. The driving model steers into a slide by more, where no wheel could follow
+const BEHIND := 0.8
+const JOLTS := 0.035 # times for each metre that a loose wire loses touch: about once in two seconds in town
 const WARMS := 10.0 # by so much a second a bulb becomes brighter or darker: a brake lamp is there in 0.14 s, not in one picture
 
 var node := Node3D.new()
@@ -19,8 +21,13 @@ var power: Electrics # if it is old enough for its lamps to follow the engine
 var _driver: MeshInstance3D # who sits in it, if one can see them
 var _turns := 0.0 # their head, to the left
 var _tail: Light3D
+var _behind: ShaderMaterial # and how they shine into the air
+var _loose := false # see `contact`
+var _off := 0.0 # seconds that they still have no current
+var _through := 1.0
 var _level := 1.0 # how bright the tail lamps are just now
 var _lamps := Vector3.INF # what its lamps were last told: head, tail, blinkers
+var dead := 0.0 # which headlamp gives no light: 1 right, -1 left
 var _high: Node3D # what one sees of those, if it has any
 var _front := [] # where its headlamps are
 var _beam := SpotLight3D.new()
@@ -43,6 +50,7 @@ var _whips: MeshInstance3D # and the part of the car that it is on
 var load: RoofLoad # what is tied to its roof
 var _charm: Charm # the toy on its mirror, if somebody hung one there
 var _rolled := 0.0
+var _was_at := 0.0
 var _went := [0.0, Vector2.ZERO] # how fast it was, and what pulled at it
 
 
@@ -78,13 +86,17 @@ func _init(town: Town, parent: Node3D, what: String, paint: Color, plate: float,
 	lamp = about.head
 	var front := []
 	var back := []
+	dead = about.get("dead", {}).get("head", 0.0)
 	for side: float in [-1.0, 1.0]:
-		front.append(Transform3D(Basis.IDENTITY, (about.head as Vector3) * Vector3(side, 1, 1) + Vector3(0, 0, -0.06)))
+		if dead != side:
+			front.append(Transform3D(Basis.IDENTITY, (about.head as Vector3) * Vector3(side, 1, 1) + Vector3(0, 0, -0.06)))
 		if about.get("dead", {}).get("tail", 0.0) == side:
 			continue
 		back.append(Transform3D(Basis.IDENTITY, (about.tail as Vector3) * Vector3(side, 1, 1) + Vector3(0, 0, 0.06)))
 	_light_tail(about)
-	town.halo(back, Color(1.0, 0.05, 0.02), 1.3, 0.8, node).set_shader_parameter("faces", Vector3.BACK)
+	_behind = town.halo(back, Color(1.0, 0.05, 0.02), 1.3, BEHIND, node)
+	_behind.set_shader_parameter("faces", Vector3.BACK)
+	_loose = about.get("loose", false)
 	var working: bool = about.has("flash") # its blade and the snow before it are to be seen, not only lamps
 	var bulbs: Dictionary = about.get("lamps", {"strength": 1.0, "colour": Color(1.0, 0.90, 0.74)})
 	if about.has("lamps"):
@@ -97,14 +109,14 @@ func _init(town: Town, parent: Node3D, what: String, paint: Color, plate: float,
 	if working:
 		_flashing(town, about.flash)
 	var beam := _beam
-	_strong = (170.0 if working else 380.0) * bulbs.strength
+	_strong = (170.0 if working else 380.0) * bulbs.strength * (0.5 if dead else 1.0)
 	beam.light_color = bulbs.colour
 	beam.light_energy = _strong
 	beam.spot_range = 70.0
 	beam.spot_angle = 34.0
 	beam.spot_attenuation = 1.55
 	beam.light_cull_mask = 1
-	beam.position = Vector3(0, lamp.y, lamp.z - 0.35)
+	beam.position = Vector3(-dead * lamp.x, lamp.y, lamp.z - 0.35)
 	beam.rotation.x = deg_to_rad(-6.0 if working else -1.4)
 	beam.light_projector = beam_pattern
 	beam.light_volumetric_fog_energy = 0.16
@@ -141,6 +153,7 @@ func _light_tail(about: Dictionary) -> void:
 		back_light.spot_angle = 82.0
 		back_light.spot_angle_attenuation = 0.7
 		back_light.rotation = Vector3(-0.42, PI, 0)
+		back_light.light_volumetric_fog_energy = about.get("haze", 1.0)
 		_tail = back_light
 	else:
 		var glow := OmniLight3D.new()
@@ -171,14 +184,16 @@ func show_at(place: Transform3D, level: float, rolled: float, blinkers := 0.0, s
 		_high.visible = flashes
 	_level = move_toward(_level, level, WARMS * node.get_process_delta_time())
 	var light := lit
+	var red := contact(rolled - _was_at, node.get_process_delta_time()) if _loose else 1.0
+	_was_at = rolled
 	if power:
 		light *= power.beam
 		_beam.light_energy = _strong * (light + power.left * lit) * 0.5
 		_glare.set_shader_parameter("strength", _glares * light)
-	var lamps := Vector3(_shines * light, 5.0 * _level * light, blinkers)
+	var lamps := Vector3(_shines * light, 5.0 * _level * light * red, blinkers)
 	if lamps != _lamps: # telling the engine what it knows costs as much as telling it something new
 		_lamps = lamps
-		_tail.light_energy = (1.0 if _flash else 3.0) * _level * light # or a whole tank of orange paint turns red
+		_tail.light_energy = (1.0 if _flash else 3.0) * _level * light * red # or a whole tank of orange paint turns red
 		for glass: MeshInstance3D in _glasses:
 			glass.set_instance_shader_parameter("own_lamps", lamps)
 	if _flash:
@@ -189,6 +204,18 @@ func show_at(place: Transform3D, level: float, rolled: float, blinkers := 0.0, s
 		wheel.rotation.x = fposmod(-rolled / _wheel_size, TAU)
 		if wheel.position.z < 0.0:
 			wheel.rotation.y = -clampf(_turned, -LOCK, LOCK)
+
+
+## How much current gets through a loose wire after `far` metres of road: all, or for a moment hardly any. It is steady while the car stands.
+func contact(far: float, delta: float) -> float:
+	_off = maxf(_off - delta, 0.0)
+	if _off == 0.0 and far > 0.0 and far < 3.0 and randf() < far * JOLTS:
+		_off = randf_range(0.05, 0.22)
+	var through := 0.06 if _off > 0.0 else 1.0
+	if through != _through:
+		_through = through
+		_behind.set_shader_parameter("strength", BEHIND * through)
+	return through
 
 
 ## Aerial and toy swing by what the car does. Seen from further away they are too small for that.

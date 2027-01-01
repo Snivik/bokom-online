@@ -1,4 +1,4 @@
-"""The face of the 21011: headlamps, turn lamps, side lamps, the grille with our badge, bumper and plate.
+"""The front of our cars: headlamps, turn lamps, side lamps, grille with our badge, bumper and plate. The slats, which are ours and nobody else's, are in face.py.
 
     make(metal, paints) -> its parts, both sides. `metal` is a shapes.Metal: every part asks it where the body is.
 
@@ -14,6 +14,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.join(HERE, "..", "..", "blender"), HERE]
 import badge  # noqa: E402
 import factory as f  # noqa: E402
+import face as ours  # noqa: E402
 import kit  # noqa: E402
 from ends import STRIP, bar, face, number_plate  # noqa: E402
 from shapes import beside, block, group, lathe, loft, outline, solid, sweep, unit  # noqa: E402
@@ -159,8 +160,6 @@ def side_lamp(metal, paints):
 # --- Grille -----------------------------------------------------------------------------------------------
 
 G = CAR.n["grille"]
-SLATS = np.linspace(G["top"] - 0.0275, G["low"] + 0.0300, 7)
-BARS, PITCH = 19, 0.0497
 
 
 def grille_front(x, z):
@@ -181,31 +180,13 @@ def grille_sides():
 
 
 def grille(paints):
-    """One casting: a frame, seven slats, bright and unbroken, and nineteen thin uprights a little further back."""
+    """One casting: a frame, and slats that lie like the boards of a roof."""
     sides = grille_sides()
     chart = lambda xz, high=0.0: np.stack([xz[:, 0], grille_front(xz[:, 0], xz[:, 1]) + high, xz[:, 1]], 1)
     section = [(0, -16), (0, -1.6), (1.2, -0.2), (3, 0), (7, -0.5), (7.8, -1.4), (7.8, -6), (6, -6.5), (6, -16)]
     out = [f.framed("frame", sides, [1.5 * MM] * len(sides), chart, np.array(section) * MM, paints["chrome"], smooth=40, step=0.05)]
     within = beside(f.ring(sides, [1.5 * MM] * len(sides), 0, step=0.01))
-    lean = G["plane"][2]
-    slat = np.array([(-0.015, 0.0020), (-0.0060, 0.0036), (-0.0012, 0.0045), (-0.0002, 0.0041), (0.0004, 0.0010), (0.0, -0.0040), (-0.0010, -0.0045), (-0.0060, -0.0036), (-0.015, -0.0020)])
-    for z in SLATS:
-        x = np.linspace(0.40, 0.56, 1601)
-        end = x[within(np.c_[x, 0 * x + z]) < -4 * MM][-1]
-        x = np.linspace(-end, end, 15)
-        out.append(sweep("slat", chart(np.c_[x, 0 * x + z]), slat, paints["chrome"], up=(0, lean, 1), smooth=40))
-    for k in range(BARS):
-        x = (k - BARS // 2) * PITCH
-        z = np.linspace(G["low"], G["top"], 200)
-        z = z[within(np.c_[0 * z + x, z]) < -4 * MM]
-        out.append(sweep("bar", chart(np.c_[[x, x, x], np.linspace(z[0], z[-1], 3)], -0.0110), outline(-0.0010, 0.0010, -0.0100, 0.0, 0.0004, 1), paints["chrome"], up=(0, 1, 0), smooth=40))
-    # Small ears with screws hold it from behind.
-    for x in (-0.375, 0.0, 0.375):
-        z = SLATS[0] + 8 * MM
-        y = float(grille_front(x, z)) - 0.0120
-        out.append(block("ear", (0.013, 0.0016, 0.026), (x, y, z), paints["chrome"], 0.0004, 1))
-        out.append(f.bolt("screw", (x, y + 0.8 * MM, z - 0.002), (0, 1, 0), paints["iron"], 7 * MM, 2.4 * MM, "cross"))
-    return [group("grille", out)]
+    return [group("grille", out + ours.roof_slats(chart, within, paints, G["low"], G["top"]))]
 
 
 def our_badge(paints):

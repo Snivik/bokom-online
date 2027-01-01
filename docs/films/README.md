@@ -10,6 +10,7 @@ The owner wants a short film now and then: to show the game, and to see how it c
 | [fir.json](fir.json) | no film to show either: number 9 with fir branches on its roof, in a slide, braking hard, and from the seat |
 | [wires.json](wires.json) | no film to show: the dials at idle, with fan, wipers and stereo on, then revving and driving off. Its stereo shows a title but plays nothing |
 | [needle.json](needle.json) | no film to show: the needle of the speedometer from close by, at idle, creeping, in town and braking hard |
+| [diodes.json](diodes.json) | no film to show: the estate with home-made diodes from behind, whose loose wire makes them flicker |
 | [small_things.json](small_things.json) | no film to show, but four things to judge in motion: finger at the wiper stalk, disc, aerial, a friend's toy |
 
 ## How to make one

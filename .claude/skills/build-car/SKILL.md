@@ -58,11 +58,11 @@ Checklist: size, weight, power and gears have a source; three sets of numbers we
 
 Checklist: the voices come from a measured recording, not from a guess; idle was listened to alone and for long: nothing whistles or repeats.
 
-**4. The wizard.** Fill in `car.json`, start the wizard, test it yourself, open it for the owner and stop there. What to ask and how: [references/wizard.md](references/wizard.md). Do not build before they have pressed "Send", unless they tell you to go on with your suggestions.
+**4. The wizard.** (Nobody to ask? See the end of wizard.md.) Fill in `car.json`, start the wizard, test it yourself, open it for the owner and stop there. What to ask and how: [references/wizard.md](references/wizard.md). Do not build before they have pressed "Send", unless they tell you to go on with your suggestions.
 
 Checklist: the wizard was clicked through from start to end before the owner saw it; each wish in the owner's notes has a line of its own here. Then make the car's list: a line for each pick and each wish in the notes.
 
-**5. The model.** Photos, list of parts, each part made and judged alone, assembly. One subagent does it from the chosen photos, as a program for Blender, and stops for your look after the list and its lines, after the metal, and at the end. Not you: you check, and whoever builds a thing is the last to see what is wrong with it. Method: [references/modelling.md](references/modelling.md). Brief: [assets/brief.md](assets/brief.md); fill it in rather than writing a new one.
+**5. The model.** Photos, list of parts, each part made and judged alone, assembly. One subagent does it from the chosen photos, as a program for Blender, and stops for your look after the list and its lines, after the metal, and at the end. Not you: you check, and whoever builds a thing is the last to see what is wrong with it. If you may not start one, build it yourself, and after each stage look at fresh pictures against the list in checking.md as if somebody else had sent them. Method: [references/modelling.md](references/modelling.md). Brief: [assets/brief.md](assets/brief.md); fill it in rather than writing a new one.
 
 Checklist: every part is in puzzle.json: how it is made, what holds it, what it touches; every guess stands in parts.md as a guess; no maker's badge, letters or model name anywhere on the car; there is something under the floor.
 

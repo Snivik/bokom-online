@@ -25,7 +25,7 @@ def paints():
         "mirror": kit.paint("mirror", (0.90, 0.90, 0.88), 0.25, metal=0.8),
         "rubber": kit.paint("rubber", (0.013, 0.013, 0.014), 0.55),
         "plate": kit.paint("plate", (0.74, 0.74, 0.72), 0.45),
-        "quilt": kit.paint("quilt", (0.075, 0.066, 0.043), 0.95),
+        "quilt": kit.paint("quilt", (0.018, 0.016, 0.012), 0.95),
         "enamel": kit.paint("enamel", (0.30, 0.012, 0.012), 0.18, coat=0.8),
         "iron": kit.paint("rust_iron", (0.045, 0.034, 0.028), 0.85, metal=0.2),
         "tyre": kit.paint("tyre", (0.030, 0.029, 0.028), 0.78),

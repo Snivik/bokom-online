@@ -27,6 +27,10 @@ Say where the real car lacks something the game needs (the 2101 has no rev count
 
 A picture on an option beats any note. Look for crops in the photos before you write one.
 
+## When there is nobody to ask
+
+The owner may want the car without being asked. Then `car.json` is still written, since it holds the facts and the choices. `picks.json` gets your own suggestions, with `sent` empty and a line in `notes` that says so, and each pick goes into the checklist as usual. What they have said before about other cars counts as an answer: read `memory/real-cars.md` and the picks of the earlier cars. Decide everything that can be changed in an hour, write it down and go on. What is left to ask is what cannot be taken back, and **a shape of our own, which they have to see** (modelling.md).
+
 ## Before you open it for them
 
 Go through every page yourself in the browser: narrow and wide, with the keyboard, choose, reload, add a picture. Start the sound with the output muted. Then **delete the `picks.json` of your trials**, or the owner finds your clicks instead of your suggestions.

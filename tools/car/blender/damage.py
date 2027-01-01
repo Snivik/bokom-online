@@ -278,7 +278,7 @@ def bend(sheets, blows, scrapes=(), fine=0.007, strain=(0.55, 1.5), paint="paint
         if not painted and not (np.linalg.norm(moved(one.p.reshape(-1, 3)), axis=1) > 0.0008).any():
             continue
         one.finer(fine, there)
-        p, n = one.p.reshape(-1, 3), one.n.reshape(-1, 3)
+        p, n = one.p.reshape(-1, 3), one.n.reshape(-1, 3).copy()
         way = moved(p, inner)
         hit = np.linalg.norm(way, axis=1) > 1e-6
         worn = np.zeros(len(p))
@@ -294,7 +294,18 @@ def bend(sheets, blows, scrapes=(), fine=0.007, strain=(0.55, 1.5), paint="paint
             worn = np.maximum(worn, scrape(p, n))
         worn *= np.repeat(np.isin(one.kind, painted), 3)
         one.changed |= bool(worn.any())
-        one.p, one.n, one.worn = (p + way).reshape(-1, 3, 3), n.reshape(-1, 3, 3), np.maximum(one.worn, worn.reshape(-1, 3))
+        # Folded so sharply that a triangle now lies face down: turned over and lit as before the blow, or it is a black spot.
+        q, n = (p + way).reshape(-1, 3, 3), n.reshape(-1, 3, 3)
+        was, now = (np.cross(k[:, 1] - k[:, 0], k[:, 2] - k[:, 0]) for k in (one.p, q))
+        before = one.n.sum(1)
+        over = hit.reshape(-1, 3).any(1) & ((now * before).sum(1) * (was * before).sum(1) < 0)
+        if over.any():
+            print("FOLDED", one.name, int(over.sum()), "triangles round", np.round(q[over].mean((0, 1)), 3).tolist())
+        dark = hit.reshape(-1, 3) & ((n * one.n).sum(2) < 0)
+        n[dark | over[:, None]] = one.n[dark | over[:, None]]
+        worn = worn.reshape(-1, 3)
+        q[over], n[over], worn[over] = q[over][:, ::-1], n[over][:, ::-1], worn[over][:, ::-1]
+        one.p, one.n, one.worn = q, n, np.maximum(one.worn, worn)
 
 
 class Skin:

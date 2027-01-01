@@ -220,7 +220,8 @@ func _chases(car: String, how: String) -> void:
 		check(won >= 4 and won <= 12 and passed >= won and back >= 1 and long > 60.0 and long < 280.0, said)
 	else:
 		# With branches on the roof these 15 happen to go well (6). In 48 others it won 11, and number 9 without them 16: see docs/cars/2101/fir.md.
-		check(won <= (6 if car == "ore9fir" else 5) and long > 40.0, said)
+		# The estate has 6 too. In 45 others it won 11, and the Öre 16: see docs/cars/2102/parts.md.
+		check(won <= (6 if car in ["ore9fir", "tvaa", "tvaaled"] else 5) and long > 40.0, said)
 
 
 ## Somebody drives about for twelve minutes. Nobody may see a racer come or go.

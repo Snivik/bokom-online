@@ -118,7 +118,7 @@ class Sheets:
         self.over_doors = np.concatenate([under, ahead[1:]])  # from the foot of the rear pillar to that of the front one, and down
 
         # The welds. Each is laid on the metal once, or the sheets that meet there would leave a slit.
-        self.hole, self.hole_rear = self.screen_hole("screen"), self.screen_hole("back")
+        self.hole = self.screen_hole("screen")
         corner, base = on(line["seam_scuttle"][-1:], UP)[0], self.pillar_base()
         turn = np.unwrap(np.arctan2(*(base - corner)[:, [1, 0]].T))
         base = base[: int(turn.argmax()) + 1]  # from there one sees straight to the bonnet's corner
@@ -130,14 +130,20 @@ class Sheets:
         behind_ring = np.c_[x - 0.111 * np.sin(turn), 0 * turn + 1.68, z - 0.111 * np.cos(turn)]
         self.weld_nose = on([line["arch_front"][-1], (0.60, 1.66, 0.50), *behind_ring, (0.512, 1.71, 0.77), (0.511, 1.71, 0.80)], AHEAD)
         self.weld_foot = on([base[0], self.hole[np.argmax(self.hole[:, 0])]], (0.6, 0.6, 0.5))
-        self.weld_head, self.weld_head_rear = self.pillar_head(), self.pillar_head(rear=True)
+        self.weld_head = self.pillar_head()
+        self.welds_rear()
+        self.folds = metal.rows()
+
+    def welds_rear(self):
+        metal, line, on = self.metal, self.metal.lines, self.on
+        self.hole_rear = self.screen_hole("back")
+        self.weld_head_rear = self.pillar_head(rear=True)
         # The rear wing is two sheets, since no press gets under the inner side of the fin. They meet on top of it, and
         # behind the lamp.
         self.seam_tail = on(np.concatenate([line["seam_tail"], [line["seam_tail"][-1] * [1, 1, 0] + [0, 0, FOOT]]]), -AHEAD, 0.006)
         up, out = self.seam_tail[np.abs(self.seam_tail[:, 2] - 0.745).argmin()], line["wing_edge"][0, 2]
         self.seam_fin = on([(0.645, -1.70, out), (0.666, -1.71, out), (0.674, -1.73, out), (0.674, -2.14, out), (0.674, -2.14, up[2]), up], (0, -1, 1), 0.005)
         self.seam_deck = on(np.concatenate([self.hole_rear[np.argmax(self.hole_rear[:, 0])][None], line["seam_deck"][1:]]), UP)
-        self.folds = metal.rows()
 
     def rows(self, *names, even=False):
         rows = [row for name in names for row in self.folds[name]]
@@ -414,6 +420,8 @@ def make(paints, metal=None, names=()):
             made = one()
         except f.Cannot as why:
             print("CANNOT", why)
+            continue
+        if made is None:  # a sister car without that sheet
             continue
         out += [made, f.mirrored(made)] if both else [made]
     if not names or "wing_br" in names:

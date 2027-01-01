@@ -26,6 +26,10 @@ On a car made of real sheets it also names places nobody sees: welded flanges th
 
 The game's older, downloaded cars fail nearly all of them, so a FAIL is not by itself proof of an ugly car. For a car of our own there is no excuse for one. If something is right in spite of a complaint, make the checker cleverer rather than getting used to the red word, and add the case to `tools/car/car.test.mjs`.
 
+**It does not see through gaps.** Open every door and the boot in a render and look at the edges: between the two sheets of a door one could see the inside of the metal, and no check had said so.
+
+**What the owner laid down gets a check of its own.** "The lamp is not on the door, and nothing stands past the body" became `tools/car/models/2102/check.py`, which measures both and turns the doors until they touch something.
+
 **It does not know what a car looks like.** A shoebox can pass.
 
 ## The photos

@@ -17,6 +17,7 @@ from shapes import block, curve, group, lathe, loft, sweep, unit  # noqa: E402
 from wheels import LOW, MIDDLE as HIGH  # noqa: E402  what goes up and down with the wheels stands LOW higher under this body
 
 REAR, FRONT = -1.212, 1.212
+TAIL = -2.060  # so far back run the rails under the boot
 LINE = [(0.10, 0.335), (-0.22, 0.316), (-0.98, 0.283 + LOW)]  # the shaft from the gearbox to the axle: y and height
 
 
@@ -145,7 +146,7 @@ def rails(paints):
         for side in (-1, 1):
             rail((x * side, 0.760), (x * side, -0.690))
     for x in (-0.300, -0.060, 0.090):
-        rail((x, -1.470), (x, -2.060), 0.050, 0.008)
+        rail((x, -1.470), (x, TAIL), 0.050, 0.008)
     for y in (-1.560, -1.740, -1.920):
         rail((-0.480, y), (0.130, y), 0.045, 0.005, 0.0012)  # over the others where they cross
     return [group("rails", made)]

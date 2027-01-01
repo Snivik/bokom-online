@@ -38,6 +38,22 @@ What makes a car different is in its entry in `CarKit.KINDS`: `drive` (its numbe
 
 Then everything about a car sits in `game/car/models/<id>/`: model, sounds (`node tools/car/voice.mjs bake <id>`; credit the measured recording in `CREDITS.md`), and one file with numbers, voice, colours and looks. Whatever has an `at_eye` and a `steering` can be driven, a bus as well. No code asks which car it is. The choice goes to the server with the player's name, and others see and hear the right car. A changed set of cars shuts out friends with the old version, so say so.
 
+### A version of a car we have
+
+| It differs in | Where that goes |
+|---|---|
+| metal, seats, cage, rust | a program beside `car.py` that changes the finished model (`race.py`), and `"like"` in `CarKit.KINDS` |
+| something it carries, or other lamps at the back | `"load"`: a small file of its own, the car stays the model it is `like`. Friends with an older game see the car without it |
+| a dead lamp | the glass is called `lens_dead`, and `"dead"` in `CarKit.KINDS`. It reaches into four places: the model, `car_look.gd` (halo and beam), the driver's own headlights and the glare of others in `night_drive.gd`. Try each |
+| colour | `"repainted"`: the standard one was mixed for red |
+| a lamp high on an upright tail | `"haze": 0.0`, or its light makes a blotch in the air before the doors. Look from behind in fog |
+
+- **Plates.** A racing version may have a plate of the owner's own (`own_plate.png`, ignored by git). It is theirs: never take it over into another version, and never into a picture.
+- **Names of cars stand by hand** in `tools/test.sh` (three loops), `car_model_test.gd`, `cabin_test.gd` and `net_test.gd`. Search for the last car's name.
+- **Deep dents** fold triangles over, which are black spots in the game. `damage.py` prints `FOLDED` with the number and the place; make the blow shallower or less ragged until it is silent. Look along the side, and turn the front wheel fully both ways with its travel: the clearance has to be that of the whole car.
+- **15 chases are few.** A limit that fails by one may be luck: run 45 others before you change the car or the limit.
+- **Frame rate on a computer that others use**: let the two cars take turns, three rounds each. Once 42 frames were only other programs.
+
 ## 8. To sit in
 
 What the owner asked for, in their words where they matter:

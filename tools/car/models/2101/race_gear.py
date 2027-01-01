@@ -105,7 +105,8 @@ def foot(at, paint, out=(0, 0, 1)):
     return block("foot", (0.095, 0.095, 0.004), np.array(at, float), paint, 0.001, turn=turn)
 
 
-def cage(p):
+def cage(p, rear=True):
+    """`rear` False leaves out what ends on the shelf behind the seats, for a car that has none."""
     paint, made = p["cage"], []
     top, back = 1.383, -0.425
     hoop = [(-0.605, back, 0.312), (-0.605, back, 0.930), (-0.545, back, top), (0.545, back, top), (0.605, back, 0.930), (0.605, back, 0.312)]
@@ -115,12 +116,14 @@ def cage(p):
     made.append(tube([(-0.028, back + 0.001, 0.939), (-0.515, back + 0.001, 1.345)], paint))
     for s in (-1, 1):
         made.append(tube([(s * 0.520, back, top - 0.004), (s * 0.545, 0.230, 1.352), (s * 0.592, 0.480, 1.170), (s * 0.640, 0.700, 0.900), (s * 0.640, 0.640, 0.300)], paint, 0.13))
-        made.append(tube([(s * 0.500, back, top - 0.012), (s * 0.545, -1.130, 0.760)], paint))
+        if rear:
+            made.append(tube([(s * 0.500, back, top - 0.012), (s * 0.545, -1.130, 0.760)], paint))
         made.append(tube([(s * 0.604, back, 0.640), (s * 0.622, 0.640, 0.500)], paint))
         made.append(tube([(s * 0.604, back, 0.400), (s * 0.622, 0.640, 0.420)], paint))
         made += [foot((s * 0.600, back, 0.313), paint), foot((s * 0.622, 0.640, 0.285), paint)]
     made.append(tube([(-0.548, 0.255, 1.340), (0.548, 0.255, 1.340)], paint))
-    made.append(tube([(-0.505, -0.560, 1.262), (0.530, -1.080, 0.808)], paint))
+    if rear:
+        made.append(tube([(-0.505, -0.560, 1.262), (0.530, -1.080, 0.808)], paint))
     return [group("cage", made)]
 
 

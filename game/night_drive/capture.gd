@@ -11,9 +11,9 @@ extends RefCounted
 ##                               pack/900/1/14/2 sends snow ploughs out at 900 m of their longest round and follows truck 1.
 ##                               eye/x/y/z/x/y/z looks from one point to another, without the car.
 ##                               car/ore/60/2.5/0/7 puts a car of that kind there, 60 m along the tour and 2.5 m to the right,
-##                               turned by 0 degrees and in paint 7. A number instead of the kind takes that one of the
+##                               turned by 0 degrees and in paint 7, or in its own colour with -1. A number instead of the kind takes that one of the
 ##                               street racers, with all that is stuck to the car. After it near/-4/2/1.2/50 looks at it from 4 m behind its
-##                               middle, 2 m to its right and 1.2 m up, with a lens of 50 degrees; dark/ switches its lamps off, toy/dice hangs something on its mirror.
+##                               middle, 2 m to its right and 1.2 m up, with a lens of 50 degrees; dark/ switches its lamps off, blink/left, blink/right or blink/both lights its indicators, toy/dice hangs something on its mirror.
 ##                               glass/ready/1/25/60/2 changes the windows for the pictures after it: see age_glass().
 ##                               desk shows or hides the sliders for the windows.
 ##                               pops/300/90 tells what would appear suddenly on 90 m of road, seen from there.
@@ -183,13 +183,16 @@ func _shots() -> void:
 				stands = CarLook.new(game.town, game, Racer.CAST[who].car, Racer.CAST[who].paint, Racer.CAST[who].get("plate", 0.5), game._beam_pattern())
 				game.racers._trim(stands, RacersView.TRIMS[who])
 			else:
-				stands = CarLook.new(game.town, game, one[0], CarKit.PAINTS[one[4].to_int()], 0.5, game._beam_pattern())
+				stands = CarLook.new(game.town, game, one[0], CarKit.PAINTS[one[4].to_int()] if one[4].to_int() >= 0 else Color.BLACK, 0.5, game._beam_pattern())
 			var there := tour.frame(one[1].to_float(), one[2].to_float(), 0.0, deg_to_rad(one[3].to_float()))
 			there.origin.y = game.plan.height(Vector2(there.origin.x, there.origin.z), tour.level(one[1].to_float()))
 			if one.size() > 5: # tipped over to its left by so many degrees, to show what is below
 				var tips := deg_to_rad(one[5].to_float())
 				there = there * Transform3D(Basis(Vector3.BACK, tips), Vector3(0.0, 0.81 * sin(tips), 0.0))
 			stands.show_at(there, 1.0, 0.0)
+			continue
+		if shot[0].begins_with("blink/"):
+			stands.show_at(stands.node.transform.translated_local(Vector3.UP * stands._low), 1.0, 0.0, {"left": CarLook.LEFT, "right": CarLook.RIGHT, "both": CarLook.BOTH}.get(shot[0].get_slice("/", 1), 0.0))
 			continue
 		if shot[0].begins_with("toy/"):
 			stands.hang(shot[0].get_slice("/", 1))

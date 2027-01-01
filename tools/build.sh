@@ -34,7 +34,7 @@ fi
 cp CREDITS.md "$out/CREDITS.txt"
 for car in game/car/models/*/; do
 	what=$(basename "$car")
-	case $what in ore|ore9|fir|people|things) continue ;; esac # made for this game, see CREDITS.md
+	case $what in ore|ore9|fir|tvaa|tvaa2|fir_estate|diodes|people|things) continue ;; esac # made for this game, see CREDITS.md
 	cp "$car/license.txt" "$out/licences/$what.txt" || exit 1
 done
 "$GODOT" --headless --path game -s "$PWD/tools/engine_licence.gd" -- "$out/licences/godot.txt" >/dev/null 2>&1

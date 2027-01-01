@@ -1,0 +1,517 @@
+{
+	"name": "Tvåa",
+	"line": "VAZ-2102, 1971 to 1986. The estate: a barn on wheels.",
+	"cover": "photos/p009.jpg",
+	"size": {
+		"long": 3.96,
+		"wide": 1.611,
+		"wheelbase": 2.424,
+		"tracks": [
+			1.349,
+			1.305
+		]
+	},
+	"views": {
+		"front": {
+			"name": "Front",
+			"note": "Looked at straight on, for widths and heights."
+		},
+		"front34": {
+			"name": "Front corner",
+			"note": ""
+		},
+		"side": {
+			"name": "Side",
+			"note": "The most important one: roof line, wheel arches and doors come from here."
+		},
+		"rear34": {
+			"name": "Rear corner",
+			"note": ""
+		},
+		"rear": {
+			"name": "Rear",
+			"note": ""
+		},
+		"detail": {
+			"name": "Details",
+			"note": "Lamps, handles and bumpers, close enough to model their edges."
+		},
+		"dash": {
+			"name": "Dashboard",
+			"note": ""
+		},
+		"inside": {
+			"name": "Inside",
+			"note": ""
+		},
+		"engine": {
+			"name": "Engine bay",
+			"note": ""
+		},
+		"under": {
+			"name": "Underneath",
+			"note": "Suspension, axle and exhaust. Seen when the car jumps or lies on its roof."
+		}
+	},
+	"facts": [
+		{
+			"what": "Size",
+			"value": "4059 mm long, 1611 mm wide, 1458 mm high, 2424 mm between the axles. Ours is shorter at the back: its tail stands upright, where that of the real one slants.",
+			"from": "https://ru.wikipedia.org/wiki/ВАЗ-2102 and https://auto.ru/catalog/cars/vaz/2102/6257027/6257040/specifications/"
+		},
+		{
+			"what": "Weight",
+			"value": "1010 kg empty, 55 kg more than the saloon; other sources say 955 and 1020. Full 1355 to 1440 kg. With two people 250 kg of load, with five 60 kg.",
+			"from": "https://ru.wikipedia.org/wiki/ВАЗ-2102 and https://autoladavaz.ru/zhiguli/2102/"
+		},
+		{
+			"what": "Load space",
+			"value": "345 litres, with the bench folded up to 1345.",
+			"from": "https://auto.ru/catalog/cars/vaz/2102/6257027/6257040/specifications/"
+		},
+		{
+			"what": "Engine",
+			"value": "1.2 litres at first, later 1.3 and 1.5. 69 hp: 147 km/h and 18 s to 100. 77 hp: 153 km/h and 16 s.",
+			"from": "https://ru.wikipedia.org/wiki/ВАЗ-2102 and http://whobycar.com/ru/a/vaz/2102/0/3888/"
+		},
+		{
+			"what": "Axle",
+			"value": "4.44 to 1, the saloon has 4.3.",
+			"from": "https://remontvaza.narod.ru/miscellaneous/169-konstruktivnoe-otlichie-avtomobilya-vaz2102-ot-vaz210.html"
+		},
+		{
+			"what": "Springs",
+			"value": "Stiffer rear springs and dampers than the saloon.",
+			"from": "https://remontvaza.narod.ru/miscellaneous/169-konstruktivnoe-otlichie-avtomobilya-vaz2102-ot-vaz210.html"
+		},
+		{
+			"what": "Not found",
+			"value": "How the weight is shared between the axles. 1.235 m from the front axle is worked out from the saloon's numbers, 55 kg of metal and about 45 kg on and in it, and then moved a little forward so that it can be driven on ice.",
+			"from": "nowhere: a guess"
+		}
+	],
+	"numbers": [
+		{
+			"id": "works",
+			"name": "As from the factory",
+			"note": "65 hp. True to life and slow: with potatoes it needs half a minute to 100.",
+			"short": "factory",
+			"car": {
+				"MASS": 1130,
+				"YAW_INERTIA": 1700,
+				"FRONT_AXLE": 1.235,
+				"REAR_AXLE": 1.189,
+				"WEIGHT_TRANSFER": 0.235,
+				"WHEEL_RADIUS": 0.285,
+				"WHEEL_INERTIA": 72,
+				"ROLLING": 145,
+				"AIR": 0.68,
+				"GEARS": [
+					3.753,
+					2.303,
+					1.493,
+					1
+				],
+				"FINAL_DRIVE": 4.44,
+				"TORQUE": 87,
+				"BITE": 190,
+				"LIMIT": 6300,
+				"SHIFT_UP": 5700,
+				"SHIFTING": 0.45
+			}
+		},
+		{
+			"id": "friends",
+			"name": "The same friends, the same bonnet",
+			"note": "106 hp. The engine of our Öre in a heavier car with a shorter axle. Its tail goes wide later and comes back later.",
+			"short": "friends",
+			"car": {
+				"MASS": 1130,
+				"YAW_INERTIA": 1700,
+				"FRONT_AXLE": 1.235,
+				"REAR_AXLE": 1.189,
+				"WEIGHT_TRANSFER": 0.235,
+				"WHEEL_RADIUS": 0.285,
+				"WHEEL_INERTIA": 72,
+				"ROLLING": 145,
+				"AIR": 0.68,
+				"GEARS": [
+					3.753,
+					2.303,
+					1.493,
+					1
+				],
+				"FINAL_DRIVE": 4.44,
+				"TORQUE": 142,
+				"BITE": 300,
+				"LIMIT": 6800,
+				"SHIFT_UP": 6200,
+				"SHIFTING": 0.28
+			},
+			"suggest": true
+		},
+		{
+			"id": "sleeper",
+			"name": "Sleeper",
+			"note": "129 hp. The same engine as the quick Öre, for whoever wants to win with a sledge on the roof.",
+			"short": "sleeper",
+			"car": {
+				"MASS": 1150,
+				"YAW_INERTIA": 1700,
+				"FRONT_AXLE": 1.235,
+				"REAR_AXLE": 1.189,
+				"WEIGHT_TRANSFER": 0.235,
+				"WHEEL_RADIUS": 0.285,
+				"WHEEL_INERTIA": 72,
+				"ROLLING": 145,
+				"AIR": 0.68,
+				"GEARS": [
+					3.242,
+					1.989,
+					1.289,
+					1
+				],
+				"FINAL_DRIVE": 4.44,
+				"TORQUE": 172,
+				"BITE": 360,
+				"LIMIT": 7000,
+				"SHIFT_UP": 6400,
+				"SHIFTING": 0.2
+			}
+		}
+	],
+	"voices": [
+		{
+			"id": "stock",
+			"name": "Well kept",
+			"note": "Closest to the recording: a soft four with tapping valves.",
+			"suggest": true,
+			"voice": {}
+		},
+		{
+			"id": "tired",
+			"name": "Rusty silencer",
+			"note": "Louder, lumpier at idle, with a torn edge under load.",
+			"voice": {
+				"rasp": 0.6,
+				"uneven": 0.7,
+				"exhaust": 1.5
+			}
+		},
+		{
+			"id": "sport",
+			"name": "Straight pipe from a friend's garage",
+			"note": "Loud and bright, and the whole yard knows you are home.",
+			"voice": {
+				"exhaust": 2.1,
+				"depth": 1.5,
+				"rasp": 0.85,
+				"valves": 0.2,
+				"uneven": 0.5,
+				"bright": 1.6
+			}
+		},
+		{
+			"id": "today",
+			"name": "The engine in the game today",
+			"note": "To compare with.",
+			"voice": "today"
+		}
+	],
+	"recordings": [
+		{
+			"name": "Lada 2101, engine and exhaust.",
+			"note": "The new voices are built from what was measured in this one.",
+			"page": "https://www.youtube.com/watch?v=yh69aBgYD30",
+			"credit": "Adrian _ (Adrijen), CC BY 3.0",
+			"file": "sounds/s002.opus"
+		},
+		{
+			"name": "Starting a Lada 1200L.",
+			"note": "The starter and the idle, from a phone.",
+			"page": "https://commons.wikimedia.org/wiki/File:Starting_up_Lada_1200L_Zhiguli_Engine.webm",
+			"credit": "Antti Makkonen, CC BY 3.0",
+			"file": "sounds/s001.webm"
+		},
+		{
+			"name": "A test drive of a 2101 from 2008.",
+			"note": "Only on its own page.",
+			"page": "https://rutube.ru/video/7461cd499576cddbba5edd66850ec162/",
+			"credit": "Rutube"
+		}
+	],
+	"steps": [
+		{
+			"id": "car",
+			"name": "Car",
+			"kind": "car",
+			"title": "Двойка, the estate of the first Zhiguli",
+			"lead": "The owner drew the rear, the doors and the front before this began, so those are not asked here.",
+			"groups": [
+				{
+					"id": "name",
+					"kind": "one",
+					"title": "Its name",
+					"options": [
+						{
+							"id": "tvaa",
+							"name": "Tvåa",
+							"note": "Swedish for \"a two\", as people say двойка. The saloon is Öre because people say копейка.",
+							"suggest": true
+						},
+						{
+							"id": "lada",
+							"name": "Loge",
+							"note": "Swedish for a threshing barn."
+						},
+						{
+							"id": "sarai",
+							"name": "Сарай",
+							"note": "What everybody calls it anyway."
+						}
+					]
+				},
+				{
+					"id": "tail",
+					"kind": "one",
+					"title": "Tail lamps",
+					"options": [
+						{
+							"id": "factory",
+							"name": "As from the factory",
+							"note": "Bulbs behind ribbed glass.",
+							"suggest": true
+						},
+						{
+							"id": "diodes",
+							"name": "Home-made diodes",
+							"note": "A strip, blue tape and two dead diodes. Could be a second version."
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "photos",
+			"name": "Photos",
+			"kind": "photos",
+			"title": "What it must look like",
+			"lead": "The model is built from the ticked photos. Untick the ones that show something wrong, and star the one to go by for each side. The photos stay on this computer and never go into the game."
+		},
+		{
+			"id": "drive",
+			"name": "Driving",
+			"kind": "drive",
+			"title": "How it drives",
+			"lead": "The real one weighs 55 kg more than the saloon and has a shorter axle."
+		},
+		{
+			"id": "sound",
+			"name": "Sound",
+			"kind": "sound",
+			"title": "How it sounds",
+			"lead": "The same engine and the same rusty silencer as the saloon, so the same voice."
+		},
+		{
+			"id": "outside",
+			"name": "Outside",
+			"title": "Your own one, outside",
+			"lead": "This is the car you drive. Other people can choose their own colour, and the traffic mixes all of them.",
+			"groups": [
+				{
+					"id": "paint",
+					"kind": "one",
+					"title": "Colour",
+					"options": [
+						{
+							"id": "ochre",
+							"name": "Ochre",
+							"note": "As in the owner's drawing of the rear. The red glass of the tall lamps shows on it.",
+							"suggest": true,
+							"paint": "#c8892b"
+						},
+						{
+							"id": "red",
+							"name": "Red",
+							"note": "Like the Öre, but the red lamps vanish in it.",
+							"paint": "#c4161c"
+						},
+						{
+							"id": "white",
+							"name": "White",
+							"paint": "#e9eaea"
+						},
+						{
+							"id": "green",
+							"name": "Green",
+							"paint": "#4f9a3a"
+						}
+					]
+				},
+				{
+					"id": "shape",
+					"kind": "one",
+					"title": "What life did to it",
+					"options": [
+						{
+							"id": "loved",
+							"name": "Loved for forty winters",
+							"note": "Like the saloon.",
+							"suggest": true
+						},
+						{
+							"id": "beater",
+							"name": "It drives, doesn't it?"
+						}
+					]
+				},
+				{
+					"id": "stance",
+					"kind": "one",
+					"title": "How it stands",
+					"options": [
+						{
+							"id": "lower",
+							"name": "As low as the saloon",
+							"note": "The wheels and what they hang on are shared.",
+							"suggest": true
+						},
+						{
+							"id": "works",
+							"name": "As from the factory"
+						}
+					]
+				},
+				{
+					"id": "wheels",
+					"kind": "one",
+					"title": "Wheels",
+					"options": [
+						{
+							"id": "bare",
+							"name": "Bare steel",
+							"note": "The saloon's.",
+							"suggest": true
+						},
+						{
+							"id": "caps",
+							"name": "With chrome caps"
+						}
+					]
+				},
+				{
+					"id": "extras",
+					"kind": "many",
+					"title": "Added over the years",
+					"options": [
+						{
+							"id": "flaps",
+							"name": "Mud flaps",
+							"suggest": true
+						},
+						{
+							"id": "aerial",
+							"name": "Long whip aerial",
+							"suggest": true
+						},
+						{
+							"id": "grille",
+							"name": "Quilt in front of the radiator",
+							"suggest": true
+						},
+						{
+							"id": "rack",
+							"name": "Roof rack with a sledge",
+							"note": "A black rack on feet in the gutter and a child's sledge tied on with a rope.",
+							"suggest": true
+						},
+						{
+							"id": "fogs",
+							"name": "Yellow fog lamps"
+						}
+					]
+				},
+				{
+					"id": "lamps",
+					"kind": "one",
+					"title": "Headlights",
+					"options": [
+						{
+							"id": "dim",
+							"name": "Dim yellow bulbs",
+							"note": "The electrics of the saloon.",
+							"suggest": true
+						},
+						{
+							"id": "good",
+							"name": "Good halogens"
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "cabin",
+			"name": "Cabin",
+			"title": "Inside",
+			"lead": "In front everything is the saloon's. This is about what lies behind the bench.",
+			"groups": [
+				{
+					"id": "floor",
+					"kind": "one",
+					"title": "The load floor",
+					"options": [
+						{
+							"id": "boards",
+							"name": "Old boards with strips of aluminium",
+							"note": "It is a barn, after all.",
+							"suggest": true
+						},
+						{
+							"id": "rubber",
+							"name": "A rubber mat"
+						}
+					]
+				},
+				{
+					"id": "load",
+					"kind": "many",
+					"title": "What lies there",
+					"options": [
+						{
+							"id": "potatoes",
+							"name": "A sack of potatoes",
+							"suggest": true
+						},
+						{
+							"id": "pickles",
+							"name": "A crate with two jars of pickles",
+							"suggest": true
+						},
+						{
+							"id": "can",
+							"name": "A can of petrol",
+							"suggest": true
+						},
+						{
+							"id": "shovel",
+							"name": "A shovel for the snow",
+							"suggest": true
+						},
+						{
+							"id": "wheel",
+							"name": "A spare wheel"
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "send",
+			"name": "Send",
+			"kind": "send",
+			"title": "Hand it over",
+			"lead": "This is what the car will be built from. You can come back and change it later."
+		}
+	]
+}

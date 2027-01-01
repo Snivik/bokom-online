@@ -193,7 +193,7 @@ func _crashes() -> void:
 
 ## The computer's drivers get round without help.
 func _rivals() -> void:
-	for one: Array in [["ring", "2105"], ["rally", "2105"], ["rally", "ore"]]:
+	for one: Array in [["ring", "2105"], ["rally", "2105"], ["rally", "ore"], ["rally", "tvaa"]]:
 		var what: String = one[0]
 		var data := plan.map.meet(what)
 		var route := TownEvent.route_of(plan, data)
@@ -213,7 +213,7 @@ func _rivals() -> void:
 			stuck = maxf(stuck, driver.backing)
 			knock = maxf(knock, car.hit)
 			car.hit = 0.0
-		var known: float = float(data.par) * CarKit.KINDS[one[1]].get("slower", 1.0) if what == "rally" else 89.0
+		var known: float = float(data.par) * CarKit.facts(one[1]).get("slower", 1.0) if what == "rally" else 89.0
 		check(absf(sim.clock / known - 1.0) < 0.08 and stuck == 0.0 and knock < 4.0, "%s in the %s: %.1f km in %.0f s (expected %.0f), hardest knock %.1f m/s, never stuck" % [what, one[1], route.length / 1000.0, sim.clock, known, knock])
 	# Put one into the snow, facing the wrong way.
 	var route := TownEvent.route_of(plan, plan.map.meet("ring"))
