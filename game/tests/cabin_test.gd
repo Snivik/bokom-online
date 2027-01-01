@@ -656,10 +656,11 @@ func _estate() -> void:
 			for p: Vector3 in lamps.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
 				box = box.expand(p) if box.has_surface() else AABB(p, Vector3.ONE * 0.0001)
 	check(box.size.y > 0.5 and box.end.y > 1.28 and box.end.x < 0.68, "its tail lamps are pylons, red from %.2f to %.2f m, and stay within the body" % [box.position.y, box.end.y])
-	var fronts := ["ore", "ore9", "tvaa", "tvaa2"].map(func(which: String) -> bool:
-		var some: Mesh = CarKit.of(which, game.town.noise, game.town.plates).parts.lamps_front
-		return range(some.get_surface_count()).any(func(i: int) -> bool: return some.surface_get_material(i).resource_name == "lens_park") and absf(maxf(-some.get_aabb().position.x, some.get_aabb().end.x) - 0.778) < 0.004) # two of them have lost one
-	check(not false in fronts, "all cars of our make wear the same front, with a lamp on each corner: %s" % [fronts])
+	for which: String in ["ore", "ore9", "tvaa", "tvaa2"]:
+		var some: ArrayMesh = CarKit.of(which, game.town.noise, game.town.plates).parts.lamps_front
+		var names := range(some.get_surface_count()).map(func(i: int) -> String: return some.surface_get_material(i).resource_name)
+		var wide := maxf(-some.get_aabb().position.x, some.get_aabb().end.x)
+		check("lens_side" in names and not "lens_park" in names and wide < 0.765, "%s has a round lamp on its wing and no lamp on a corner (%.3f m to the side, %s)" % [which, wide, names])
 	var whole := usual.parts.body as Mesh
 	check((kit.parts.body as Mesh).get_aabb().end.z < whole.get_aabb().end.z and kit.about.has("tail") and kit.about.tail != usual.about.tail, "it is a little shorter than the saloon, and its light comes from its own lamps")
 
@@ -703,7 +704,7 @@ func _one_lamp() -> void:
 		for p: Vector3 in mine.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
 			box = box.expand(p)
 		sides[mine.surface_get_material(i).resource_name] = [box.position.x, box.end.x, (kit.dressed.lamps_front[i] as ShaderMaterial).get_shader_parameter("kind") if kit.dressed.lamps_front[i] is ShaderMaterial else null]
-	check(sides.lens_head[1] < 0.0 and sides.lens_park[1] < 0.0 and sides.lens_dead[0] > 0.0 and sides.lens_dead[2] == Vector4.ZERO and sides.lens_turn[1] > 0.6, "nothing glows in the right lamp, and that side still blinks: %s" % [sides])
+	check(sides.lens_head[1] < 0.0 and sides.lens_dead[0] > 0.0 and sides.lens_dead[2] == Vector4.ZERO and sides.lens_turn[1] > 0.55, "nothing glows in the right lamp, and that side still blinks: %s" % [sides])
 	var bashed := func(from: CarKit) -> float: # how far ahead the right corner reaches, less the left one
 		var far := [-INF, -INF]
 		var skin: ArrayMesh = from.parts.body

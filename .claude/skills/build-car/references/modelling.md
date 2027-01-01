@@ -72,9 +72,9 @@ The same factory. Say what each thing is, list the parts, build and look at each
 
 ## A shape of our own
 
-Where the car is ours and not anybody's (a front, a lamp, a door of our brand), no photo says whether it is good, and the owner has to see it. **Show it rough in 3D before you make it well.** Throw a few plain sheets on the finished body, without gaps, seams or meshes, and make four pictures: front, side, three-quarter from standing height, and one in the game at night. Fins on the front wings were approved on a flat drawing, built in full on two cars and three versions, and dropped when the owner saw the car. A drawing shows a shape from its best side only.
+Where the car is ours and not anybody's (a front, a lamp, a door of our brand), no photo says whether it is good, and the owner has to see it. **Show it rough in 3D before you make it well.** Throw a few plain sheets on the finished body, without gaps, seams or meshes, and make four pictures: front, side, three-quarter from standing height, and one in the game at night. Fins on the front wings were approved on a flat drawing, built in full on two cars and three versions, and dropped when the owner saw the car. Upright lamps on the corners followed them a few hours later. A drawing shows a shape from its best side only.
 
-Keep such a shape easy to take away: in one place of the program, in a commit of its own.
+Keep such a shape easy to take away: in one place of the program, in a commit of its own. When it goes, compare with the model from before it came (`tools/car/same.py`), so that no screw, bulb or widened metal stays behind, and look again at every dent that was shaped around it.
 
 ## A sister of a car we have
 

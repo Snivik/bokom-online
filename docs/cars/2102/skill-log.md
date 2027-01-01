@@ -3,7 +3,7 @@
 Kept while the estate was built on 2027-01-01, a run of the skill without the owner. **Mended** says what was changed in the skill or its tools, **open** what was not.
 
 ## The way of working
-1. **The owner approved pointed fins on a flat drawing, they were built in full detail on two cars and three versions, and the owner dropped them on seeing the car.** A drawing shows a shape from its best side. A rough one in 3D on the finished body, a few sheets thrown on and seen from four sides and in the game's light, would have asked the same question before the seams, the press, the mesh in the intake, the bent tip on number 9 and the tests were made. *Mended: "A shape of our own" in modelling.md.*
+1. **The owner approved pointed fins on a flat drawing, they were built in full detail on two cars and three versions, and the owner dropped them on seeing the car.** Upright corner lamps went the same way a few hours later. A drawing shows a shape from its best side. A rough one in 3D on the finished body, a few sheets thrown on and seen from four sides and in the game's light, would have asked the same question before the seams, the press, the mesh in the intake, the bent tip on number 9 and the tests were made. *Mended: "A shape of our own" in modelling.md.*
 2. "One subagent builds, not you" cannot be followed by a session that may not start any. *Mended: SKILL.md, step 5.*
 3. Nothing was said about a car that shares most of its metal with one we have. *Mended: "A sister of a car we have" in modelling.md.*
 4. The wizard had no way for "nobody to ask". *Mended: wizard.md.*
@@ -29,3 +29,6 @@ Kept while the estate was built on 2027-01-01, a run of the skill without the ow
 20. 15 chases are few: the estate won 6 of these and 11 of 45 others. *Mended: versions.md.*
 21. Frame rates on a computer that others use: take turns between two cars, several rounds. *Mended: versions.md.*
 22. A lathe makes no sack. The first potato sack was a smooth ball with a funnel. Soft things need what is inside them (potatoes), what pulls at them (a string) and their weight. *Mended: modelling.md.*
+23. Taking a part out is work too: lamps, screws, bulbs, the metal made wider for them, the racer's dent that was shaped around them, tests, puzzle, checklist, notes. Comparing with the model from before they came (`same.py`) shows what was forgotten. *Mended: "A shape of our own" in modelling.md.*
+24. Mirrored strips had their profile inside out, and no check saw it. Only a picture from straight ahead did. *Open: a check.*
+25. A bashed corner was tuned for one shape of metal. On another one the same blow folded it over 455 times. `damage.py` counts such folds now (`FOLDED` in the log). *Mended: versions.md.*

@@ -34,10 +34,10 @@ FLOOR = 0.566  # of the boards, see loading.py
 BEHIND = -1.690  # y of the second hoop: behind the wheel arches
 
 # The corner that somebody's gatepost met. All of these go with the metal; other lamps and glasses are left alone.
-CORNER = ("housing_corner_r", "housing_head_r", "lamp_head_r", "lamp_turn_r", "bulb_corner_r", "bulb_head_r", "reflector_head_r", "ring_head_r", "crack_head_r")
+CORNER = ("housing_turn_r", "lamp_turn_r", "screws_turn_r", "bulb_turn_r", "housing_side_r", "lamp_side_r", "housing_head_r", "lamp_head_r", "bulb_head_r", "reflector_head_r", "ring_head_r", "crack_head_r")
 BLOWS = [
-    Push((0.715, 1.705, 0.660), (0.340, 0.300, 0.300), (-0.36, -0.93, 0.06), 0.105, flat=0.20, folds=0.009, ragged=0.14, seed=211),
-    Push((0.700, 1.560, 0.860), (0.190, 0.260, 0.120), (-0.45, -0.35, -0.80), 0.040, flat=0.10, folds=0.009, ragged=0.18, seed=212),  # its upper edge, folded down
+    Push((0.715, 1.705, 0.660), (0.340, 0.300, 0.300), (-0.36, -0.93, 0.06), 0.105, flat=0.20, folds=0.006, ragged=0.08, seed=211),
+    Push((0.700, 1.560, 0.860), (0.190, 0.260, 0.120), (-0.45, -0.35, -0.80), 0.034, flat=0.10, folds=0.006, ragged=0.08, seed=212),  # its upper edge, folded down
     Push((0.800, 1.470, 0.800), (0.110, 0.150, 0.090), (-1, -0.1, 0), 0.024, flat=0.10, folds=0.008, seed=213),
     Crease([(0.80, 1.52, 0.640), (0.80, 1.20, 0.668), (0.79, 0.80, 0.655)], 0.030, (-1, 0, 0), 0.012),
     Crease([(0.80, 0.52, 0.560), (0.80, 0.10, 0.575), (0.80, -0.36, 0.560)], 0.026, (-1, 0, 0), 0.007),
@@ -184,16 +184,28 @@ def broken(things, by):
     return Sheet(group("crack_head_r", made))
 
 
+def turn_lamp(by):
+    """Of the amber cover under that headlamp only the inner end is left, with a broken edge, and one sees the bulb behind it. It still blinks."""
+    lens = by["lamp_turn_r"]
+    for corners in ([(0.566, 0.480), (0.660, 0.480), (0.660, 0.506), (0.580, 0.506)], [(0.580, 0.506), (0.660, 0.506), (0.660, 0.524), (0.571, 0.524)], [(0.571, 0.524), (0.660, 0.524), (0.660, 0.550), (0.589, 0.550)]):
+        ring = np.array(corners)
+        lens.clip([((a[0], 1.69, a[1]), ((b - a)[1], 0.0, -(b - a)[0])) for a, b in zip(ring, np.roll(ring, -1, 0))])
+    by["screws_turn_r"].only(by["screws_turn_r"].p[:, :, 0].mean(1) < 0.60)  # the outer one held nothing any more
+    back = by["housing_turn_r"]
+    glass = next(one for one in bpy.data.materials if one.name.split(".")[0] == "bulb")
+    at = Skin([back]).hit((0.598, 1.80, 0.514), (0, -1, 0))[0]
+    return Sheet(lathe("bulb_turn_r", [(0.0060, -0.002), (0.0060, 0.004), (0.0085, 0.009), (0.0080, 0.014), (0.0045, 0.018), (0.0, 0.019)], at, glass, (0, 1, 0), 16, smooth=50))
+
+
 def main(file, to):
     kit.fresh()
     bpy.ops.import_scene.gltf(filepath=os.path.abspath(file))
     bpy.context.view_layer.update()
-    race.OFF, race.GONE = OFF, ("lamp_park_r",)  # the clear half of the right corner lamp is gone, the amber half still blinks
+    race.OFF, race.GONE = OFF, ()
     things = race.opened()
     outside = [Sheet(one) for one in things.values() if not one.get("inside") and not one.name.startswith("wheel")]
     by = {one.name: one for one in outside}
-    crack = broken(things, by)
-    outside.append(crack)
+    outside += [broken(things, by), turn_lamp(by)]
     whole = tuple(name for name in by if name not in CORNER and name.startswith(("arch_fr", "housing_", "lamp_", "bulb_", "reflector_", "ring_", "glass", "aerial", "gate_", "seal_", "moulding_")))
     for name in ("arch_fr", "floor", "front_frame"):  # what lies behind the corner was crushed with it, and would come through
         by[name].only(~((by[name].p[:, :, 1] > 1.47) & (by[name].p[:, :, 0] > 0.40)).any(1))

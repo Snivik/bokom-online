@@ -299,6 +299,8 @@ def bend(sheets, blows, scrapes=(), fine=0.007, strain=(0.55, 1.5), paint="paint
         was, now = (np.cross(k[:, 1] - k[:, 0], k[:, 2] - k[:, 0]) for k in (one.p, q))
         before = one.n.sum(1)
         over = hit.reshape(-1, 3).any(1) & ((now * before).sum(1) * (was * before).sum(1) < 0)
+        if over.any():
+            print("FOLDED", one.name, int(over.sum()), "triangles round", np.round(q[over].mean((0, 1)), 3).tolist())
         dark = hit.reshape(-1, 3) & ((n * one.n).sum(2) < 0)
         n[dark | over[:, None]] = one.n[dark | over[:, None]]
         worn = worn.reshape(-1, 3)

@@ -84,11 +84,14 @@ def arch(metal, name, called, paint):
     out *= np.sign(np.sum(out * (flat - middle), 1))[:, None]
     x = np.interp(flat[:, 0], line[:, 1], line[:, 0])
     wall, r, rows = WALL[name], 0.045, []
+    # At the nose the lip turns under the front panel, and its fold with it: there the bowl keeps further behind, or it cuts through the fold.
+    near = np.clip((flat[:, :1] - 1.540) / 0.040, 0, 1)
+    room = 1.2 + 2 * near * near * (3 - 2 * near) * (name == "arch_front")
     for by in np.linspace(0, 1, 5):  # from the lip in to where the bend begins
-        p = flat + out * 1.2 * MM
+        p = flat + out * room * MM
         rows.append(np.c_[(x - 3 * MM) * (1 - by) + (wall + r) * by, p])
     for angle in np.radians([18, 36, 54, 72, 90]):
-        p = flat + out * (1.2 * MM - r * (1 - np.cos(angle)))
+        p = flat + out * (room * MM - r * (1 - np.cos(angle)))
         rows.append(np.c_[0 * x + wall + r * (1 - np.sin(angle)), p])
     last = rows[-1][:, 1:]
     for by in (0.55, 0.15):  # the upright side, down to a line above the floor

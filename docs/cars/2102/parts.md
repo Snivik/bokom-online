@@ -8,7 +8,7 @@ Metres in the model: the nose points along +Y, right is +X, up is +Z, and y = 0 
 | Part | Where it comes from |
 |---|---|
 | Length 3.96, roof, long side window, upright tail | measured lengths of the estate and photos to look at (`photos.json`) |
-| Pylon lamps, barn doors with an X, grille, corner lamps | the owner's drawings of 2027-01-01. No such car exists, so nothing can be compared with a photo |
+| Pylon lamps, barn doors with an X, grille | the owner's drawings of 2027-01-01. No such car exists, so nothing can be compared with a photo |
 | How far the door is from the corner, the slant of the tail, hinges, lock plate | guesses that follow the drawing and have to let the door swing |
 | Depth of the doors, 24 mm, and everything inside them | guess |
 | Load floor, lining, junk, rack and sledge | ours, as anybody's shed |
@@ -24,7 +24,6 @@ The estate is 8 cm shorter than the Öre, but takes its origin (`MIDDLE` in `car
 
 ## Known faults
 - The doors open in the model only. In the game they stay shut.
-- The clear half of the corner lamp stands 3.5 mm off its neighbour.
 - The glass beside the load is bent both ways, which a real glass works would not like.
 
 ## How it drives

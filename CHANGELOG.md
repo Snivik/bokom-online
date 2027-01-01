@@ -4,6 +4,19 @@ What changed for somebody who plays, newest first. The reasons are in `docs/deci
 
 Numbers go up like this: the last one for repairs and small things, the middle one for something new to play. Packages from before this list were called 0.3; counting starts again here.
 
+## Next
+
+**The server and everybody's game need renewing:** an older one shows the new cars as a 2105.
+
+### New: the estate Амбар Tvåa
+- An estate of our own make: barn doors with a cross, lamps like pylons on the rear corners, a rack with a sledge, and potatoes in the back. It drives like the Öre, a little heavier.
+- "№2", light blue, ready for races: a cage, spare wheels in the back, a bashed front corner, and only the left headlamp works.
+- One with a load of fir branches on the rack.
+- One with home-made diodes in its rear lamps. Some are dead, and on bumps they all flicker.
+
+### Better
+- The Öre and both its versions have a new grille of our make, like a roof.
+
 ## 0.1.0 (2027-01-01)
 
 **It does not mix with 0.0.2 or anything older:** everybody, and the server, needs the same version. The server "Котаны" still runs 0.0.2, so this version cannot join it yet. Driving alone needs no server.

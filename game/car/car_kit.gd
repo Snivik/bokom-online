@@ -36,11 +36,12 @@ const KINDS := {
 	# The estate (docs/cars/2102). Cabin, engine, wheels and front half are the Öre's, and so is its origin: it stands 4 cm ahead of the true middle.
 	"tvaa": {"like": "ore", "tail": Vector3(0.660, 0.790, 1.82), "plates": [[Vector3(0, 0.4055, -2.0155), Vector3(0, 0.2875, -1.9800)], [Vector3(0, 0.4890, 1.8765), Vector3(0, 0.3770, 1.8765)]],
 		"panes": {"slope": 1.035}, # its rear windows stand nearly upright
+		"gnaws": 0.5, # less rust on its edges, and browner: on light paint black spots along an arch look like torn metal
 		"haze": 0.0, # its tail light does not shine in the air: that close to an upright tail it made a red blotch in the middle of the doors
 		"repainted": {"doors": ["door_br", Vector3(0.88, 0.80, 0.88)], "body": ["wing_fl", Vector3(1.06, 1.10, 1.45)]},
 		"drive": {"MASS": 1130, "YAW_INERTIA": 1700, "FRONT_AXLE": 1.235, "REAR_AXLE": 1.189, "WEIGHT_TRANSFER": 0.235, "WHEEL_RADIUS": 0.285, "WHEEL_INERTIA": 72, "ROLLING": 145, "AIR": 0.68, "GEARS": [3.753, 2.303, 1.493, 1], "FINAL_DRIVE": 4.44, "TORQUE": 142, "BITE": 300, "LIMIT": 6800, "SHIFT_UP": 6200, "SHIFTING": 0.28, "HOLDS": 0.85}, "slower": 1.03},
 	# The estate made ready for winter races (docs/cars/2102/versions.md). Its bashed corner in front is part of the model and always looks like that.
-	"tvaa2": {"like": "tvaa", "age": 0.92, "plates": [null, [Vector3(0, 0.4890, 1.8765), Vector3(0, 0.3770, 1.8765)]],
+	"tvaa2": {"like": "tvaa", "age": 0.92, "gnaws": 1.0, "plates": [null, [Vector3(0, 0.4890, 1.8765), Vector3(0, 0.3770, 1.8765)]],
 		"past_seat": Vector3(0.24, 0.02, -0.05),
 		"dead": {"head": 1.0}, # the headlamp on the right: no glow, no beam
 		"repainted": {"doors": ["door_br", Vector3(0.90, 0.96, 1.04)], "body": ["wing_fl", Vector3(1.10, 1.04, 0.98)]},
@@ -74,8 +75,7 @@ const PANELS := ["", "wing_fl", "wing_fr", "wing_bl", "wing_br", "door_fl", "doo
 const REPAINTED := {"doors": ["door_fr", Vector3(0.88, 0.74, 0.88)], "body": ["wing_fl", Vector3(1.04, 1.40, 1.15)]}
 ## The lamp glasses of our own cars: what lights them (see car_lens.gdshader), and the colour of that light.
 const LENSES := {
-	"lens_head": [Vector4(1, 0, 0, 0), Color(1.0, 0.70, 0.34)], "lens_turn": [Vector4(0, 0, 1, 0), Color(1.0, 0.36, 0.03)],
-	"lens_park": [Vector4(0.35, 0, 0, 0), Color(1.0, 0.72, 0.40)], # the white half of the corner lamp
+	"lens_head": [Vector4(1, 0, 0, 0), Color(1.0, 0.70, 0.34)], "lens_side": [Vector4(0, 0, 1, 0), Color(1.0, 0.36, 0.03)], "lens_turn": [Vector4(0, 0, 1, 0), Color(1.0, 0.36, 0.03)],
 	"lens_tail": [Vector4(0, 0.5, 0, 0), Color(1.0, 0.02, 0.008)], "lens_brake": [Vector4(0, 1, 0, 1), Color(1.0, 0.03, 0.015)], "lens_number": [Vector4(0, 0.4, 0, 0), Color(1.0, 0.85, 0.6)],
 	"lens_diode_tail": [Vector4(0, 0.85, 0, 0), Color(1.0, 0.004, 0.002)], "lens_diode_brake": [Vector4(0, 0.85, 0, 1), Color(1.0, 0.004, 0.002)], "lens_diode_turn": [Vector4(0, 0, 1.4, 0), Color(1.0, 0.26, 0.005)], # small, so brighter
 	"lens_reverse": [Vector4.ZERO, Color.WHITE], "lens_dead": [Vector4.ZERO, Color.WHITE], # nobody lights these
@@ -232,6 +232,7 @@ func _load(which: String, noise: Texture2D, plates: Texture2D, parked: bool) -> 
 					skin.set_shader_parameter("whip", about.whip)
 				if about.has("age") and part in WORN:
 					skin.set_shader_parameter("age", about.age)
+					skin.set_shader_parameter("gnaws", about.get("gnaws", 1.0))
 					skin.set_shader_parameter("chromed", float(from.resource_name == "chrome"))
 					skin.set_shader_parameter("axles", Vector3(places.wheel_fr.origin.z, places.wheel_br.origin.z, radius + low))
 					var again: Dictionary = about.get("repainted", REPAINTED)

@@ -56,8 +56,13 @@ def walls(pots):
     """Black leatherette below the long window, from the bench to the doors, and the closing board behind the bench's back."""
     y = np.linspace(-1.035, -1.985, 24)
     rows = []
-    for z, by in ((FLOOR - 0.03, 0.040), (0.70, 0.038), (0.84, 0.040)):
-        rows.append(np.c_[np.minimum(CAR.flank(y, np.full(len(y), z)), CAR.flank(y, np.full(len(y), 0.86))) - by, y, np.full(len(y), z)])
+    # Over the wheel it ends on top of the arch, or one would see it from the street, as a plate behind the tyre.
+    arch = CAR.lines()["arch_rear"]
+    arch = arch[np.argsort(arch[:, 1])]
+    near = np.linspace(-0.025, 0.025, 7)
+    foot = np.maximum(FLOOR - 0.03, np.max([np.interp(y + by, arch[:, 1], arch[:, 2]) for by in near], 0) + 0.008)
+    for z, by in ((foot, 0.040), (0.70, 0.038), (0.84, 0.040)):
+        rows.append(np.c_[np.minimum(CAR.flank(y, np.broadcast_to(z, len(y))), CAR.flank(y, np.full(len(y), 0.86))) - by, y, np.broadcast_to(z, len(y))])
     # Above that the metal leans in to the foot of the window, and this with it.
     sill = [np.c_[CAR.cabin(y, np.full(len(y), 0.962)) - by, y, np.full(len(y), z)] for z, by in ((0.905, -0.002), (0.935, 0.006), (0.954, 0.016))]
     made = loft("load_wall_r", [*rows, *sill], pots["skin_black"], around=False, look=(-1, 0, 0), smooth=40)

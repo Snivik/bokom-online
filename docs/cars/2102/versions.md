@@ -6,7 +6,7 @@ All of them come out of the ordinary estate that `tools/car/models/2102/car.py` 
 The owner, 2027-01-01: «голубая гоночная с каркасом на НИИШпе» (a light blue racer with a cage on НИИШП tyres), and «Пусть гоночная версия будет с битым передним крылом и неработающей фарой (пассажирская сторона). Ржавчина, боевые царапки, всё вот это вот.» (with a bashed front wing and a dead headlamp on the passenger's side. Rust, battle scratches, all of that.)
 
 `race.py` makes it with the saloon's `damage.py`, `race.py` and `race_gear.py`.
-- **The corner in front on the right went in as one**: wing, lamp, the ring and all that is round it, with bare rusty metal along the folds. The glass is cracked and a piece is missing. Its material is `lens_dead`. `"dead": {"head": 1.0}` in `CarKit.KINDS` takes the light away everywhere: no beam for the driver, one halo and one beam from the left for others, half the glare. Turn signal and side light on that corner: the signal still blinks, the white half is dark.
+- **The corner in front on the right went in as one**: wing, lamp, the ring and all that is round it, with bare rusty metal along the folds. The glass is cracked and a piece is missing. Its material is `lens_dead`. `"dead": {"head": 1.0}` in `CarKit.KINDS` takes the light away everywhere: no beam for the driver, one halo and one beam from the left for others, half the glare. Of the turn lamp under it only the inner end of the glass is left, one sees the bulb, and it still blinks. The round lamp on the wing works.
 - **The damage is part of the model.** The game has no dents from driving, and "back on the road" puts a car down again without touching its looks, so nothing can repair this away. Should such dents come one day, they have to start from this model.
 - **The wheel turns free**: the arch itself was left alone. Clearance at full lock is the same as on the whole estate, 22 mm, and 10 mm with 40 mm of travel.
 - Rust starts where it does on such cars: arches, sills, lower edges of the doors, the edges of the dent. Long thin scratches lie along the sides.
@@ -29,7 +29,6 @@ The owner: «можно сделать вариант с колхозными д
 Racers on the roadside, 15 chases each (`racers_test.gd`): number 2 wins 7 with a good driver and 5 with an average one, the fir 7 and 4. With so few chases one or two either way mean nothing. The one with diodes drives exactly as the ordinary estate.
 
 ## For whoever merges this
-- This branch grew out of the fir branch, and `main` has become 0.1.0 meanwhile (network protocol 5, here still 4: take `main`'s). Both have the fir of number 9, so git sees it as added twice. Code to look at by hand: `car_kit.gd`, `car_look.gd`, `night_drive.gd`, `cabin_ore.gd`, `racers_test.gd`, `cabin_test.gd`, `net_test.gd`, `drive_test.gd`, `test.sh`.
-- `game/car/models/fir/load.*` differs between the two: take the one from here, which was built on the car with the new front.
-- The server and all packages need renewing. A game from before shows `tvaa` and `tvaa2` as the 2105, and those with a `load` as the 2105 too, since it does not know the car under it.
-- Run the whole `tools/test.sh` after it: bots that fight and the new cars have never met.
+- The branch stands on `main` of 2027-01-01 (0.1.0, network protocol 5). It adds kinds of cars and no message, so the number of the protocol was left alone.
+- **The server and all packages need renewing all the same.** A game from before shows `tvaa` and `tvaa2` as the 2105, and those with a `load` as the 2105 too, since it does not know the car under it.
+- All models of the Öre are new as well: another grille.

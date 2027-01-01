@@ -66,7 +66,11 @@
   "grille": {"made": "cast", "of": "aluminium, grey", "held_by": [["panel_front", "6 screws"]], "edges": ["grille"], "photos": [], "note": "Frame and lattice in one. Its ends lie behind the rings of the lamps, nothing hooks over them."},
   "badge": {"made": "cast", "of": "zinc, enamelled", "one_side": true, "held_by": [["grille", "2 pins"]], "photos": [], "note": "Our own."},
   "quilt": {"made": "cast", "of": "quilted cloth, tied on", "one_side": true, "held_by": [["front_frame", "string"]], "photos": [], "note": "Sewn, not cast: but no other word leaves its surface alone. Seen between the slats only."},
-  "lamp_turn_r": {"made": "cast", "of": "amber plastic, ribbed", "both": true, "held_by": [["housing_corner_r", "2 screws"]], "photos": [], "note": "The lower part of the upright lamp at the corner."},
+  "housing_turn_r": {"made": "cast", "of": "zinc, plain grey", "both": true, "held_by": [["panel_front", "2 screws from behind"]], "photos": [], "note": "A wedge: deep at the outer end, nearly nothing at the inner one."},
+  "lamp_turn_r": {"made": "cast", "of": "dull amber plastic, 3 mm", "both": true, "held_by": [["housing_turn_r", "2 screws"]], "photos": [], "note": "Nearly flat, fine ribs on the inside, a screw near each end."},
+  "screws_turn_r": {"made": "turned", "of": "steel", "both": true, "held_by": [["lamp_turn_r", "screwed in"]], "photos": []},
+  "housing_side_r": {"made": "turned", "of": "chromed steel", "both": true, "held_by": [["wing_fr", "2 screws"]], "photos": []},
+  "lamp_side_r": {"made": "cast", "of": "amber plastic", "both": true, "held_by": [["housing_side_r", "screwed in"]], "photos": []},
   "bumper_front": {"made": "sheet", "of": "chromed steel, 1.5 mm", "press": [[0, 1, 0], [1, 0, 0], [-1, 0, 0]], "held_by": [["bumper_front_holder_r", "2 bolts"], ["bumper_front_holder_l", "2 bolts"]], "photos": []},
   "bumper_front_rubber": {"made": "rubber", "of": "black rubber, drawn", "held_by": [["bumper_front", "pins"]], "photos": []},
   "bumper_front_holder_r": {"made": "strip", "of": "flat steel, 6 mm, bent", "both": true, "held_by": [["panel_front", "2 bolts"]], "photos": []},
@@ -115,9 +119,6 @@
   "moulding_quarter_r": {"made": "strip", "of": "polished aluminium", "both": true, "held_by": [["seal_quarter_r", "let into the rubber"]], "photos": []},
   "glass_quarter_r": {"made": "glass", "of": "toughened glass, 4 mm, bent a little both ways", "bent": true, "both": true, "held_by": [["seal_quarter_r", "sits in the rubber"]], "photos": []},
   "moulding_belt_r": {"made": "strip", "of": "polished aluminium", "both": true, "held_by": [["wing_br", "clips"]], "photos": []},
-  "housing_corner_r": {"made": "cast", "of": "zinc, chromed edge", "both": true, "held_by": [["wing_fr", "2 screws from behind"]], "photos": []},
-  "lamp_park_r": {"made": "cast", "of": "clear plastic, ribbed", "both": true, "held_by": [["housing_corner_r", "2 screws"]], "photos": [], "note": "The upper part of the upright lamp at the corner."},
-  "bulb_corner_r": {"made": "turned", "of": "two bulbs", "both": true, "held_by": [["housing_corner_r", "socket"]], "photos": []},
   "rack": {"made": "wire", "of": "steel tube and flat steel, black", "held_by": [["moulding_gutter_r", "clamps"], ["moulding_gutter_l", "clamps"]], "photos": [], "note": "Every dacha had one."},
   "sledge": {"one_side": true, "made": "wire", "of": "aluminium tube with red boards, tied with rope", "held_by": [["rack", "rope"]], "photos": []}
 }

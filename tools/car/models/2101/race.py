@@ -3,7 +3,7 @@
     blender -b --factory-startup -P tools/car/models/2101/race.py -- <car.glb> <race.glb>
 
 `car.glb` is what car.py wrote. Then into_game.py makes the game's files out of race.glb, as from the clean car. The numbers were read off
-the photos 47 to 52 with the wheel as the ruler, so they are good to two or three centimetres. The lamps on the corners are ours, and so is what happened to them.
+the photos 47 to 52 with the wheel as the ruler, so they are good to two or three centimetres. The fin with the lamp is ours, and so is what happened to it.
 """
 import os
 import subprocess
@@ -20,9 +20,9 @@ import race_gear  # noqa: E402
 from damage import Crease, Push, Scrape, Sheet, Skin, stick  # noqa: E402
 
 bpy = kit.bpy
-OFF = ("bumper_", "plate_front", "moulding_sill_", "mud_flap_f", "mud_flap_screws_f", "coin", "housing_plate", "lamp_plate",
+OFF = ("bumper_", "plate_front", "housing_turn_", "screws_turn_", "moulding_sill_", "mud_flap_f", "mud_flap_screws_f", "coin", "housing_plate", "lamp_plate",
        "housing_tail_r", "lamp_brake_r", "lamp_tail_r", "lamp_turn_rear_r", "reflector_r", "bulb_tail_r", "lamp_reverse_r", "ring_head_r", "seat_", "visor_", "belt_")
-GONE = ("lamp_turn_l", "lamp_park_l")  # these by their whole name: the glass of the left corner lamp is broken, its bulbs are left
+GONE = ("lamp_turn_l", "lamp_turn_r")  # these by their whole name
 
 # --- What hit it ------------------------------------------------------------------------------------------
 BLOWS = [
@@ -191,6 +191,8 @@ def main(file, to):
     bpy.context.view_layer.update()
     outside = [Sheet(one) for one in things.values() if not one.get("inside") and not one.name.startswith("wheel")]
     by = {one.name: one for one in outside}
+    for name, x in (("panel_front", -0.585), ("wing_fl", -0.585), ("panel_front", 0.585), ("wing_fr", 0.585)):
+        by[name].clip(hole((x, 1.675, 0.515), 0.105, 0.046, 0.009))
     # What the lamp on the right was screwed into: two openings for its wires, and a slot up in the fin.
     for x, z, wide, high in ((0.462, 0.742, 0.105, 0.062), (0.588, 0.738, 0.075, 0.055), (0.662, 0.845, 0.020, 0.085)):
         for name in ("panel_rear", "wing_br"):

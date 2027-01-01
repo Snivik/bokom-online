@@ -155,7 +155,7 @@ class Metal:
         y, z = np.meshgrid(np.linspace(-2.13, 1.72, 40), np.linspace(0, 1, 30), indexing="ij")
         z = 0.26 + (car.edge_z(y) + 0.01 - 0.26) * z
         out = car.flank(y, z) - np.where(z < car.crease_z(y), STEP["crease"][0], 0)
-        self.side = self.through("side", "x", np.stack([out, y, z], -1).reshape(-1, 3), (9, 7), calm=1e-5)
+        self.side = self.through("side", "x", np.stack([out, y, z], -1).reshape(-1, 3), (5, 7), calm=1e-5)
         flat = lambda yz: np.c_[0 * yz[:, :1], yz]
         y = np.linspace(1.8, -2.3, 200)
         creased = f.crease(self.side, flat(np.c_[y, car.crease_z(y)]), "x", *STEP["crease"])

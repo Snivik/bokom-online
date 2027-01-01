@@ -229,10 +229,6 @@ NUMBERS = {
     },
 }
 
-# Ours and not the old car's: ahead of this y the wing falls in less, to make room for the lamp on the corner beside the headlamp.
-# docs/decisions/0008 tells why.
-NUMBERS["flare"] = [0.75, 0.032]
-
 MANY = 40  # places along each stretch
 
 
@@ -296,8 +292,7 @@ class Skeleton:
     # The side of the car is one sheet hung between edge and crease, so every gap on it is given by y and z alone.
 
     def edge_x(self, y):
-        begins, much = self.n["flare"]
-        return swell(self.n["wing_edge"]["x"], y) + much * np.maximum(np.asarray(y, float) - begins, 0)**2
+        return swell(self.n["wing_edge"]["x"], y)
 
     def edge_z(self, y):
         """Straight, then falling evenly to the nose. Behind the door it meets the line of the fin."""
