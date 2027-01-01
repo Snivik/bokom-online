@@ -52,6 +52,11 @@ The owner's rule: nose first you are stuck, dragging along sucks the front in, a
 - On a road with one lane each way two packs would never get past each other, so there is one at a time within 1.5 km.
 - Looking for a place to appear takes a while, so a pack tries one player at a time. Twice a second for everybody was a hitch of 13 ms.
 - `--shots=pack/900/1/14/2` takes a picture from 14 m behind truck 1.
+- `MAP=cats tools/film.sh name pack/3300,0/4/24/-1,6/4/11/0` films a pack from a car behind it (`tests/film_pack.gd`). A pack is at full strength only where the road has as many lanes; the script says where.
+- **How they look:** `town/kit/trucks.gd` gives the plough (`truck`), the skip lorry and the tipper. The models come from `tools/car/street/truck.py`, where the words on them stand too ([decision 0009](decisions/0009-trucks-of-gorsugrob.md)). `tools/pictures.sh kits trucks` shows them.
+- **What moves** is in `town/plough_work.gd`, one for each truck: the blade shudders and comes up after 2.5 s of standing, brush and disc turn, salt flies, the heap before the blade grows with the snow it pushes. Two amber lights turn with the beacons and sweep the street. Nothing casts a shadow in them, so the front one hangs over the nose: over the cab it would light the seats.
+- **What one hears** is in `night_drive/plough_sound.gd`: engine, steel, brush and a clank now and then, each from its own place, for the three nearest trucks. The steel is silent when the truck stands.
+- `town/kit/vehicles.gd` still holds the truck of before, which nobody asks for any more. It can go together with the old bus.
 
 ## Controls and settings
 - `game/menu/actions.gd` is the one table of everything the player can do, with its usual keys and gamepad inputs. Nothing else in the game names a key. It puts them into Godot's own `InputMap`, so the rest asks `Input.is_action_pressed("washer")` or, for things that happen once, gets a line in `_do()` in `night_drive.gd`.

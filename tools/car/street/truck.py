@@ -32,6 +32,7 @@ OWN = {
     "tank": ((0.016, 0.016, 0.017), 0, 0.48, 0, None),  # brine, in black plastic
     "bristle": ((0.300, 0.190, 0.035), 0, 0.90, 0, None),
     "stripe": ((0.620, 0.620, 0.600), 0, 0.35, 0, "number"),  # throws light back
+    "letters": ((1.0, 1.0, 1.0), 0, 0.35, 0, "number"),  # the same film, clean and white
     "stripe_red": ((0.500, 0.022, 0.016), 0, 0.35, 0, "number"),
     "amber": ((0.500, 0.170, 0.010), 0, 0.06, 0, None),  # the dome of a beacon
     "amber_lit": ((0.800, 0.330, 0.030), 0, 0.20, 0, "sign"),
@@ -68,7 +69,7 @@ WORDS = {
     "make": "СУГРОБ",  # on the face, where others have their maker
     "service": "ГОРСУГРОБ",  # on the boards along the hopper, and small on its back
     "motto": "зима опять внезапно",  # under that
-    "behind": ("СПЕШИШЬ?", "ЛОПАТА СПЕРЕДИ"),  # for whoever waits behind it
+    "behind": ("СПЕШИШЬ?", "ЛОПАТА", "СПЕРЕДИ"),  # for whoever waits behind it
     "numbers": {"truck": "0713", "tipper": "0428", "skip_lorry": "0091"},
 }
 
@@ -392,10 +393,10 @@ def livery(bag, name, fine=True):
             block(bag, (0.004, 1.06, 0.030), (side * (HALF + 0.003), 2.55, 1.275), "stripe_yellow", fine=False)
     if name == "truck" and f:
         back = lambda z: on_back(0.27, HOP[1] - (0.006 if f else 0.014), z)
-        text(bag, WORDS["behind"][0], 0.130, back(2.485), "stripe", 1.0)
-        text(bag, WORDS["behind"][1], 0.130, back(2.305), "stripe", 0.98)
+        for line, words in enumerate(WORDS["behind"]):
+            text(bag, words, 0.185, back(2.475 - 0.245 * line), "letters", 1.0)
         if f:
-            text(bag, WORDS["service"] + " " + WORDS["numbers"][name], 0.085, back(2.165), "stripe", 1.0)
+            text(bag, WORDS["service"] + " " + WORDS["numbers"][name], 0.085, back(1.840), "stripe", 1.0)
 
 
 # --- The chassis ----------------------------------------------------------------------------------------------

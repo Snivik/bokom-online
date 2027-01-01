@@ -32,6 +32,7 @@ func _init() -> void:
 	var many := [] # how many lanes there are to clear, every 200 m
 	for u in range(0, int(pack.way.track.length), 200):
 		many.append([u, pack.way.lanes[pack.way.spot(u)].size()])
+	print("junctions: %s" % [pack.way.stops.map(func(one: Array) -> int: return int(one[0]))])
 	print("trucks that set out: %d. Lanes along the round: %s" % [pack._many, many])
 	for cue: PackedFloat64Array in cues:
 		if cue[1] >= pack._many:
@@ -40,6 +41,7 @@ func _init() -> void:
 			return
 	var clock := -SETTLES
 	var films := false
+	var was: Vector2 = _place(pack, cues[0])[0]
 	while clock < cues[-1][0]:
 		var k := 0
 		while k < cues.size() - 2 and cues[k + 1][0] <= clock:
@@ -49,10 +51,12 @@ func _init() -> void:
 		var on := smoothstep(cues[k][0], cues[mini(k + 1, cues.size() - 1)][0], clock)
 		var forward := (a[1] as Vector2).slerp(b[1], on)
 		game.look_target = (a[2] as Vector2).lerp(b[2], on)
-		var was: Vector2 = game.player.at()
 		var now := (a[0] as Vector2).lerp(b[0], on)
-		eye.ride(now, forward, clampf((now - was).dot(forward) / F, 0.0, 20.0) if films else 9.0, F, pack.cars[0].level)
+		eye.ride(now, forward, clampf((now - was).dot(forward) / F, 0.0, 20.0), F, pack.cars[0].level)
+		was = now
 		await process_frame
+		if floori(clock) != floori(clock + F):
+			print("%3.0f s: %s" % [clock, pack.cars.slice(0, pack._many).map(func(car: Traffic.Car) -> String: return "%.1f m/s" % car.speed)])
 		clock += F
 		if not films and clock >= 0.0:
 			films = true
