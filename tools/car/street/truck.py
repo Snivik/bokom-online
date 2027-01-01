@@ -1,15 +1,17 @@
 """The heavy truck of our streets: one cab and one chassis, and what a town puts on it. Nobody's truck in particular.
 
-    blender -b --factory-startup -P tools/car/street/truck.py -- plough [draft] [rough] [look=front,back]
+    blender -b --factory-startup -P tools/car/street/truck.py -- truck [draft] [rough] [look=front,back]
 
-`plough`, `skip_lorry` or `tipper`. Without `draft` it writes game/car/street/<name>/car.gltf, `look` renders into captures/street/.
+`truck` (the plough, as the game has always called it), `skip_lorry` or `tipper`. Without `draft` it writes game/car/street/<name>/car.gltf, `look` renders into captures/street/.
 Made with the kit tools/car/blender/street.py, measures as there: the nose along +Y, right is +X, up is +Z.
 
-What one knows it by: an upright cab with a deep screen under a visor, a dark belt of two slats from side to side, and the two
-planks of light of all our cars, one over the other, in the corners of a steel bumper.
+It is to remind everybody of the orange trucks that clear Moscow in packs: a short cab with flat walls whose wheel stands under its
+back edge, a plain face with a low grille of slots, a deep bumper with steps in its corners, three wipers under a dark visor, the exhaust
+upright behind it, a tent over the salt. What is ours: two planks of light in every lamp, boards in the grille, no maker's sign, and
+the service it belongs to, Горсугроб, with snowballs where the real ones have black spots.
 
 Names in the file: those of street.py, and for the plough `blade` (origin where its frame hangs on the truck), `brush` and
-`disc` (the one that throws salt), `beam` (what turns in a beacon) with the places `blade_at`, `brush_at`, `disc_at`, `beam_1` and so on.
+`disc` (the one that throws salt) with the places `blade_at` and so on, and `beam`, what turns in a beacon; facts.json says where those are.
 """
 import json
 import math
@@ -27,9 +29,9 @@ from street import Bag, Flat, Wrap, X, Y, Z, about, arc, block, curve, deeper, f
 FIRST = 48
 OWN = {
     "galvanised": ((0.300, 0.310, 0.320), 0, 0.50, 0.55, None),
-    "tank": ((0.420, 0.430, 0.400), 0, 0.42, 0, None),  # brine, in milky plastic
+    "tank": ((0.016, 0.016, 0.017), 0, 0.48, 0, None),  # brine, in black plastic
     "salt": ((0.300, 0.270, 0.245), 0, 0.95, 0, None),
-    "bristle": ((0.020, 0.050, 0.110), 0, 0.90, 0, None),
+    "bristle": ((0.300, 0.190, 0.035), 0, 0.90, 0, None),
     "stripe": ((0.620, 0.620, 0.600), 0, 0.35, 0, "number"),  # throws light back
     "stripe_red": ((0.500, 0.022, 0.016), 0, 0.35, 0, "number"),
     "amber": ((0.500, 0.170, 0.010), 0, 0.06, 0, None),  # the dome of a beacon
@@ -37,6 +39,10 @@ OWN = {
     "work": ((0.780, 0.800, 0.840), 0, 0.20, 0, "head"),
     "tarp": ((0.030, 0.052, 0.040), 0, 0.80, 0, None),
     "skip": ((0.020, 0.090, 0.160), 0, 0.50, 0, None),
+    "slush": ((0.330, 0.335, 0.345), 0, 0.93, 0, None),  # snow that was on a street
+    "stripe_yellow": ((0.620, 0.420, 0.020), 0, 0.35, 0, "number"),
+    "sign_yellow": ((0.700, 0.420, 0.030), 0, 0.50, 0, None),
+    "seal": ((0.040, 0.100, 0.230), 0, 0.50, 0, None),
     "rust": ((0.110, 0.050, 0.026), 0, 0.90, 0, None),
     "blade": ((0.620, 0.170, 0.012), 0, 0.50, 0, None),  # its own paint, whatever the truck has
 }
@@ -46,11 +52,11 @@ st.STUFF.update(OWN)
 st.NUMBER.update({name: FIRST + i for i, name in enumerate(OWN)})
 
 TOP = Flat(Z, 3.4)
-NOSE, BACK, HALF = 3.36, 1.44, 1.245
-FRONT, REAR, R = 2.42, -2.58, 0.500  # axles, wheels
+NOSE, BACK, HALF = 3.35, 1.42, 1.185  # the walls of the cab; its wings reach 1.245
+FRONT, REAR, R = 1.72, -2.58, 0.500  # axles, wheels
 TYRE, RIM = 0.290, 0.290
-LOW, BELT, ROOF = 0.93, 1.66, 2.93
-ARCH = 0.625
+ROOF = 2.96
+ARCH = 0.620
 END = -4.10  # of the frame
 WHITE = (0.55, 0.55, 0.53)
 
@@ -61,7 +67,11 @@ def mix(*those):
 
 # --- The cab -----------------------------------------------------------------------------------------------
 
-nose = curve((0.45, 3.300), (1.00, 3.350), (1.55, 3.350), (2.10, 3.255), (2.90, 3.020))  # from the side: how far ahead at each height
+def nose(z):
+    """From the side: how far ahead at each height. A flat plain face, and a screen that leans back above it."""
+    z = np.asarray(z, float)
+    over = 0.035 * np.logaddexp(0, (z - 1.930) / 0.035)
+    return 3.345 - 0.045 * np.clip((1.35 - z) / 0.9, 0, 1) ** 2 - 0.008 * ((z - 1.4) / 0.5) ** 2 * (z < 1.9) - 0.008 * (z >= 1.9) - 0.365 * over
 
 
 class Leaning(Wrap):
@@ -69,29 +79,29 @@ class Leaning(Wrap):
 
     def place(self, uv):
         at, way = super().place(uv)
-        share = np.clip((at[:, 1] - 2.0) / (self.front - 2.0), 0, 1)
-        at[:, 1] += (nose(at[:, 2]) - NOSE + 0.005) * share * (at[:, 1] > 2.0)
+        share = np.clip((at[:, 1] - 2.3) / (self.front - 2.3), 0, 1)
+        at[:, 1] += (nose(at[:, 2]) - NOSE + 0.005) * share * (at[:, 1] > 2.3)
         return at, way
 
 
 def cab_surface():
-    front = face_of("y", lambda x, z: nose(z) - 0.055 * x ** 2 - 0.05 * x ** 4)
-    side = face_of("x", lambda y, z: HALF - 0.060 * st.step((z - 1.60) / 1.5) - 0.022 * st.step((y - 2.6) / 0.8))
+    front = face_of("y", lambda x, z: nose(z) - 0.045 * x ** 2 - 0.035 * x ** 4)
+    side = face_of("x", lambda y, z: HALF - 0.055 * st.step((z - 1.75) / 1.3) - 0.030 * st.step((y - 2.6) / 0.8))
     back = face_of("y", lambda x, z: BACK + 0 * z, -1)
-    roof = face_of("z", lambda x, y: ROOF - 0.028 * x ** 2 - 0.07 * np.clip((y - 2.35) / 0.75, 0, 1.6) ** 2)
-    return meet(meet(meet(front, side, r=0.20), back, r=0.07), roof, r=0.13)
+    roof = face_of("z", lambda x, y: ROOF - 0.030 * x ** 2 - 0.10 * np.clip((y - 2.25) / 0.75, 0, 1.6) ** 2)
+    return meet(meet(meet(front, side, r=0.15), back, r=0.06), roof, r=0.15)
 
 
 class Cab:
     def __init__(self):
         self.skin = cab_surface()
-        self.wrap = Leaning(NOSE, BACK, HALF, 0.24, front=0.26, back=0.10)
+        self.wrap = Leaning(NOSE, BACK, HALF, 0.19, front=0.21, back=0.09)
 
-    def rim(self, z, most=40):
-        """The cab at a height, seen from above, as a closed line of its right half."""
-        u = np.unique(np.concatenate([np.linspace(0, self.wrap.ends[0], 8), np.linspace(*self.wrap.ends[:2], 10), np.linspace(*self.wrap.ends[1:3], 8), np.linspace(*self.wrap.ends[2:4], 6), np.linspace(*self.wrap.ends[3:], 5)]))
-        places = lift(self.skin, self.wrap, np.stack([u, np.full(len(u), z)], 1))
-        out = places[:, :2]
+    def rim(self, z):
+        """The cab at a height, seen from above, as a line of its right half."""
+        e = self.wrap.ends
+        u = np.unique(np.concatenate([np.linspace(0, e[0], 8), np.linspace(*e[:2], 10), np.linspace(*e[1:3], 8), np.linspace(*e[2:4], 6), np.linspace(*e[3:], 5)]))
+        out = lift(self.skin, self.wrap, np.stack([u, np.full(len(u), z)], 1))[:, :2]
         out[[0, -1], 0] = 0
         return out
 
@@ -100,110 +110,144 @@ class Cab:
         w, skin, f, s, b = self.wrap, self.skin, self.wrap.f, self.wrap.s, self.wrap.b
         add = lambda outline, stuff, holes=(), surface=skin, **how: sheet(bag, surface, w, outline, stuff, holes, fine=fine, **{"cell": 0.16, "turn": 11, **how})
         end = w.ends[4]
-        high = 2.785  # where the roof begins
-        # The screen: glass in a dark frame that goes down to the belt.
-        pane = soft([(0, 1.70), f(0.90, 1.70), s(3.245, 1.745), s(3.205, 2.56), f(0.92, 2.625), (0, 2.645)], [0, 0.03, 0.05, 0.07, 0.03, 0])
-        frame = [(0, 1.600), f(0.90, 1.600), s(3.170, 1.600), s(3.105, high), f(0.90, high), (0, high)]
-        add(frame, "black", [pane], gap=0.006)
-        add(pane, "glass", surface=deeper(skin, 0.004), glass=fine, gap=0.002, hem=0)
-        # The belt: a dark mouth from side to side, with the two slats.
-        mouth = soft([(0, 1.145), f(0.90, 1.145), s(3.235, 1.170), s(3.215, 1.515), f(0.90, 1.540), (0, 1.540)], [0, 0.0, 0.05, 0.05, 0.0, 0])
-        if fine:
-            add(mouth, "dark", surface=deeper(skin, 0.075), gap=0, hem=0, cell=0.3)
-        else:
-            add(mouth, "dark", surface=deeper(skin, -0.004))
-        for low, far in ((1.205, 0.010), (1.365, 0.016)):
-            slat = soft([(0, low), f(0.90, low), s(3.250, low + 0.015), s(3.235, low + 0.110), f(0.90, low + 0.115), (0, low + 0.115)], [0, 0, 0.025, 0.025, 0, 0])
-            add(slat, "paint", surface=deeper(skin, far if fine else -0.010), gap=0, hem=0.055)
-        front = [(0, LOW), f(0.90, LOW), s(3.135, LOW), s(3.170, 1.600), f(0.90, 1.600), (0, 1.600)]
-        add(front, "paint", [mouth] if fine else [], hem=[0.016, 0.075])
-        # The side: a corner, the door over the wheel, and a narrow panel behind it.
-        y0, y1 = 3.020, 1.760  # the door
-        low_door = 1.190
-        ring = arc((FRONT, R), ARCH, 20, 160, 30)
-        window = soft([s(2.925, 1.560), s(2.935, 1.700), s(2.880, 2.550), s(1.865, 2.565), s(1.850, 1.690), s(2.300, 1.690), s(2.520, 1.560)], [0.03, 0.1, 0.09, 0.07, 0.07, 0.10, 0.10])
-        door = soft([s(y0, low_door), s(y0, 1.60), s(2.955, 2.66), s(y1 + 0.02, 2.66), s(y1, 1.60), s(y1, low_door)], [0.05, 0, 0.05, 0.05, 0, 0.05])
-        add(door, "paint", [window], gap=0.008)
-        add(window, "glass", surface=deeper(skin, 0.006), glass=fine, gap=0.002, hem=0)
-        behind = [s(BACK + 0.10, 0.80), b(1.13, 0.80), b(1.13, high), s(BACK + 0.10, high), *[s(y1 - 0.0001, v) for v in (high, high)], s(y1, 2.66)]
-        # One piece round the door: corner, strip over it and panel behind, down to the arch.
-        outer = [s(3.135, LOW), s(3.170, 1.600), s(3.105, high), s(2.5, high), s(1.9, high), s(BACK + 0.10, high), b(1.10, high), b(1.10, 0.80), s(BACK + 0.10, 0.80), s(FRONT - ARCH * 0.90, 0.80), *[s(*p) for p in ring[::-1] if p[1] > 0.80], s(3.02, 0.80), s(3.135, 0.80)]
+        high, lip, gap = 2.800, 1.915, 1.005  # where the roof begins, the foot of the screen, and the joint over the bumper
+        back = BACK + 0.09
+        # The screen, low and wide, in rubber
+        pane = soft([(0, 1.985), f(0.90, 1.985), s(3.285, 2.010), s(3.265, 2.600), f(0.90, 2.655), (0, 2.670)], [0, 0.03, 0.06, 0.08, 0.03, 0])
+        frame = [(0, lip), f(0.90, lip), s(3.225, lip), s(3.195, high), f(0.90, high), (0, high)]
+        add(frame, "paint", [pane], gap=0.006)
+        rubber = st.inset(pane, 0.030)
+        add(pane, "plastic", [rubber], surface=deeper(skin, -0.004), gap=0.002, hem=0.012, cell=0.3)
+        add(rubber, "glass", surface=deeper(skin, 0.004), glass=fine, gap=0.002, hem=0)
+        # The face: a plain sheet, and low in it a grille of three slots that narrows upwards
+        mouth = soft([(0, 1.085), f(0.72, 1.085), f(0.63, 1.330), (0, 1.345)], [0, 0.03, 0.04, 0])
+        face = [(0, gap), f(0.90, gap), s(3.190, gap), s(3.225, lip), f(0.90, lip), (0, lip)]
+        add(face, "paint", [mouth], hem=[0.016, 0.060], back="ink")
+        add(mouth, "dark", surface=deeper(skin, 0.055), gap=0, hem=0, cell=0.3)
+        for k in range(3):  # boards across it, as in all our cars
+            low, x = 1.100 + 0.082 * k, 0.690 - 0.030 * k
+            add(soft([(0, low), f(x, low), f(x - 0.018, low + 0.046), (0, low + 0.048)], [0, 0.008, 0.008, 0]), "paint", surface=deeper(skin, 0.004), gap=0, hem=0.035)
+        # The side: a door with a window in two panes, and the wall behind it. Both end over the wing.
+        y0, y1, low = 3.095, 2.005, 1.245
+        front_pane = soft([s(3.000, 1.800), s(3.040, 2.560), s(2.800, 2.610), s(2.800, 1.800)], [0.04, 0.07, 0.03, 0.03])
+        rear_pane = soft([s(2.755, 1.800), s(2.755, 2.612), s(2.130, 2.620), s(2.130, 1.800)], [0.03, 0.03, 0.08, 0.06])
+        door = soft([s(y0, low), s(y0, 1.80), s(y0 + 0.01, 2.70), s(y1, 2.70), s(y1, 1.80), s(y1, low)], [0.03, 0, 0.08, 0.07, 0, 0.03])
+        add(door, "paint", [front_pane, rear_pane], gap=0.008)
+        for one in (front_pane, rear_pane):
+            inner = st.inset(one, 0.018)
+            add(one, "ink", [inner], surface=deeper(skin, -0.002), gap=0.002, hem=0.010, cell=0.3)
+            add(inner, "glass", surface=deeper(skin, 0.006), glass=fine, gap=0.002, hem=0)
+        outer = [s(3.190, gap), s(3.225, lip), s(3.195, high), s(2.5, high), s(1.9, high), s(back, high), b(1.10, high), b(1.10, 0.95), s(back, 0.95), s(2.2, 0.95), s(3.0, gap)]
         add(outer, "paint", [door], gap=0.006)
-        wall = [b(1.10, 0.80), b(1.10, high), (end, high), (end, 0.80)]
-        pane_back = soft([(end, 1.95), b(0.62, 1.95), b(0.62, 2.46), (end, 2.46)], [0, 0.06, 0.06, 0])
-        add(wall, "paint", [pane_back] if fine else [])
-        add(pane_back, "glass", surface=deeper(skin, 0.004 if fine else -0.004), glass=fine, gap=0.002, hem=0)
-        sheet(bag, skin, TOP, self.rim(high), "paint", fine=fine, cell=0.17, turn=10, gap=0.0, hem=0)
-        # A lip of plastic round the arch.
-        lip = [s(*p) for p in arc((FRONT, R), ARCH + 0.055, 24, 158, 30)] + [s(*p) for p in arc((FRONT, R), ARCH - 0.02, 158, 24, 30)]
-        add(lip, "plastic", surface=deeper(skin, -0.028), hem=0.06, gap=0)
-        # Bumper: a steel bar with the lamps in its corner.
-        steel = deeper(skin, -0.055)
-        bar = soft([(0, 0.500), f(0.90, 0.500), s(3.110, 0.560), s(3.110, 0.900), f(0.90, 0.915), (0, 0.915)], [0, 0, 0.05, 0.03, 0, 0])
-        lamp = soft([f(0.700, 0.600), f(0.95, 0.600), s(3.165, 0.625), s(3.165, 0.835), f(0.95, 0.845), f(0.700, 0.845)], 0.022)
-        add(bar, "plastic", [lamp] if fine else [], surface=steel, hem=[0.10, 0.03], gap=0.004)
-        planks = [([f(0.725, 0.745), f(0.95, 0.745), s(3.190, 0.750), s(3.190, 0.805), f(0.95, 0.812), f(0.725, 0.812)], "led_side", 0.020), ([f(0.725, 0.635), f(0.93, 0.635), f(0.93, 0.705), f(0.725, 0.705)], "led_head", 0.024), ([f(0.96, 0.637), s(3.190, 0.655), s(3.190, 0.708), f(0.96, 0.705)], "led_turn", 0.024)]
-        st.lamp(bag, steel, w, lamp, [(soft(line, 0.008), what, deep) for line, what, deep in planks], deep=0.05, fine=fine)
-        # Steps up to the door, before the wheel.
+        add([b(1.10, 0.80), b(1.10, high), (end, high), (end, 0.80)], "paint", [soft([(end, 2.05), b(0.62, 2.05), b(0.62, 2.50), (end, 2.50)], [0, 0.06, 0.06, 0])] if fine else [])
         if fine:
-            for z in (0.52, 0.80):
-                block(bag, (0.05, 0.17, 0.035), (1.225, 3.085, z), "galvanised", 0.008)
-        # Visor over the screen.
-        block(bag, (2.10 / 2, 0.20, 0.028), (2.10 / 4, 3.145, 2.735), "black", 0.012, about("x", -16), lambda p: np.stack([p[:, 0], p[:, 1] - 0.45 * np.clip(p[:, 0], 0, 1) ** 2 * 0.8, p[:, 2]], 1), fine=fine)
+            add(soft([(end, 2.05), b(0.62, 2.05), b(0.62, 2.50), (end, 2.50)], [0, 0.06, 0.06, 0]), "glass", surface=deeper(skin, 0.004), glass=True, gap=0.002, hem=0)
+        sheet(bag, skin, TOP, self.rim(high), "paint", fine=fine, cell=0.17, turn=10, gap=0.0, hem=0)
+        self.wing(bag, fine)
+        self.bumper(bag, fine, gap)
+        # The visor: dark, as wide as the cab, tipped over the screen
+        n, tipped = (9, 1.0) if fine else (4, 1.0)
+        xs = np.linspace(0, 1.13, n)
+        root = lift(deeper(skin, -0.004), w, [f(x, 2.745) if x <= 1.0 else s(3.27, 2.745) for x in xs])
+        tip = root + np.stack([0.02 * xs, 0.205 - 0.05 * xs ** 2, -0.045 - 0 * xs], 1)
+        for p, q, n_ in ((root, tip, Z), (root - [0, 0, 0.022], tip - [0, 0, 0.020], -Z), (tip, tip - [0, 0, 0.020], Y)):
+            k = np.arange(n - 1)
+            bag.add(np.concatenate([p, q]), np.tile(n_ + 0.2 * Y, (2 * n, 1)), np.concatenate([np.stack([k, k + 1, k + n + 1], 1), np.stack([k, k + n + 1, k + n], 1)]), "plastic")
         self.mirrors(bag, fine)
         if fine:
             self.trimmings(bag)
 
+    def wing(self, bag, fine):
+        """Stands out from the wall, in one line from the bumper over the wheel to behind it, where it falls to a flap."""
+        s, skin = self.wrap.s, self.skin
+        out = deeper(skin, -0.058)
+        o, r = (FRONT, R), ARCH
+        ring = arc(o, r, 12, 142, 26)
+        shell = [s(3.02, 0.95), s(3.00, 1.085), s(2.80, 1.165), s(2.45, 1.215), s(1.55, 1.215), s(1.475, 1.19), s(1.475, 1.02)]
+        line = soft([*shell, *[s(max(p[0], BACK + 0.02), p[1]) for p in ring[::-1]]], [0, 0.05, 0.10, 0.08, 0.05, 0.03, 0, *[0] * len(ring)])
+        sheet(bag, out, self.wrap, line, "paint", fine=fine, cell=0.14, turn=10, gap=0, hem=0.075)
+        edge = [s(max(p[0], BACK + 0.02), p[1]) for p in arc(o, r + 0.004, 10, 142, 26)] + [s(max(p[0], BACK + 0.02), p[1]) for p in arc(o, r - 0.045, 142, 10, 26)]
+        sheet(bag, deeper(out, -0.006), self.wrap, edge, "rubber", fine=fine, cell=0.3, gap=0, hem=0.05)
+        # Behind the wheel, past the cab
+        turned(bag, [(r, 1.235), (r, 0.72)], "plastic", 8 if fine else 3, at=(0, o[0], o[1]), arc=(-math.pi * 0.60, -math.pi * 0.20))
+        turned(bag, [(r - 0.012, 0.72), (r - 0.012, 1.235)], "plastic", 8 if fine else 3, at=(0, o[0], o[1]), arc=(-math.pi * 0.60, -math.pi * 0.20))
+        flap(bag, (0.97, o[0] - r * 0.97, 0.46), 0.52, 0.44, fine)
+
+    def bumper(self, bag, fine, gap):
+        """A deep box under the face, painted like it, with the lamps in its corners and steps behind them."""
+        w, f, s = self.wrap, self.wrap.f, self.wrap.s
+        skin = deeper(self.skin, -0.052)
+        add = lambda outline, stuff, holes=(), surface=skin, **how: sheet(bag, surface, w, outline, stuff, holes, fine=fine, **{"cell": 0.16, "turn": 11, "gap": 0, **how})
+        top, low = gap - 0.014, 0.470
+        ring = [s(*p) for p in arc((FRONT, R), ARCH, -3, 44, 12) if p[1] < top]
+        bar = [(0, low), f(0.90, low), s(3.230, low), s(2.55, low + 0.01), *ring, s(3.0, top), f(0.90, top), (0, top)]
+        bar = [(0, low), f(0.90, low), s(3.230, low), s(FRONT + ARCH + 0.02, low), *ring, *([s(FRONT + ARCH * 0.72, top)]), s(3.19, top), f(0.90, top), (0, top)]
+        lamp = soft([f(0.735, 0.700), f(0.98, 0.700), s(3.235, 0.720), s(3.235, 0.890), f(0.98, 0.900), f(0.735, 0.900)], 0.022)
+        slot = soft([(0, 0.560), f(0.52, 0.560), f(0.56, 0.650), (0, 0.650)], [0, 0.02, 0.03, 0])
+        steps = [soft([s(3.100, z), s(3.100, z + 0.130), s(FRONT + ARCH * a + 0.07, z + 0.130), s(FRONT + ARCH * a + 0.07, z)], 0.025) for z, a in ((0.545, 1.0), (0.790, 0.87))]
+        add(bar, "paint", [lamp, slot, *steps] if fine else [], hem=[0.11, 0.03, 0.05, 0.12, 0.12], back="ink")
+        add(slot, "dark", surface=deeper(skin, 0.045 if fine else -0.004), hem=0, cell=0.3)
+        for one in steps:
+            add(one, "dark", surface=deeper(skin, 0.110 if fine else -0.004), hem=0, cell=0.3)
+            if fine:
+                low_, high_ = one[:, 1].min(), one[:, 1].max()
+                add(st.between(one, low_ - 1, low_ + 0.030, 1), "galvanised", surface=deeper(skin, 0.012), hem=0.10, cell=0.3)
+        planks = [([f(0.760, 0.815), f(0.98, 0.815), s(3.250, 0.825), s(3.250, 0.872), f(0.98, 0.880), f(0.760, 0.880)], "led_side", 0.020), ([f(0.760, 0.720), f(0.955, 0.720), f(0.955, 0.790), f(0.760, 0.790)], "led_head", 0.024), ([f(0.985, 0.722), s(3.250, 0.738), s(3.250, 0.797), f(0.985, 0.792)], "led_turn", 0.024)]
+        st.lamp(bag, skin, w, lamp, [(soft(line, 0.008), what, deep) for line, what, deep in planks], deep=0.05, fine=fine)
+
     def mirrors(self, bag, fine):
-        at = (1.475, 3.075, 2.100)
+        """Big ones on a frame of tube, and a small round one over the corner."""
+        at = np.array((1.435, 3.130, 2.190))
         turn = about("z", -10)
-        block(bag, (0.215, 0.105, 0.430), at, "plastic", 0.035, turn, fine=fine)
-        block(bag, (0.215, 0.105, 0.190), (at[0], at[1], at[2] - 0.345), "plastic", 0.035, turn, fine=fine)
-        for z, high in ((at[2], 0.385), (at[2] - 0.345, 0.15)):
-            h = np.array([0.092, 0, high / 2])
-            places = np.array([(a * h[0], -0.0540, c * h[2]) for a, c in ((-1, -1), (1, -1), (1, 1), (-1, 1))]) @ turn.T + [at[0], at[1], z]
+        block(bag, (0.215, 0.10, 0.440), at, "plastic", 0.045, turn, fine=fine)
+        block(bag, (0.20, 0.10, 0.190), at - [0, 0, 0.345], "plastic", 0.045, turn, fine=fine)
+        for z, tall in ((at[2], 0.375), (at[2] - 0.345, 0.135)):
+            places = np.array([(a * 0.085, -0.0515, c * tall / 2) for a, c in ((-1, -1), (1, -1), (1, 1), (-1, 1))]) @ turn.T + [at[0], at[1], z]
             bag.add(places, np.tile(turn @ -Y, (4, 1)), [(0, 1, 2), (0, 2, 3)], "chrome")
         if fine:
-            for z in (at[2] + 0.245, at[2] - 0.46):
-                tube(bag, [(1.19, 3.02, z + (0.03 if z > 2 else -0.0)), (1.36, 3.07, z), (1.475, 3.075, z)], 0.014, "ink", 6)
-            tube(bag, [(1.475, 3.075, at[2] + 0.245), (1.475, 3.075, at[2] + 0.2)], 0.014, "ink", 6)
+            tube(bag, [(1.17, 3.08, 2.52), (1.34, 3.15, 2.50), (1.435, 3.15, 2.46), (1.435, 3.15, 2.40)], 0.014, "ink", 6)
+            tube(bag, [(1.18, 3.09, 1.70), (1.34, 3.15, 1.70), (1.435, 3.15, 1.72), (1.435, 3.15, 1.78)], 0.014, "ink", 6)
 
     def trimmings(self, bag):
-        # Handle, rail, wiper, washer, a marker on the flank, and the seams of the roof.
-        block(bag, (0.022, 0.150, 0.026), (1.244, 1.910, 1.470), "black", 0.008)
-        block(bag, (0.016, 0.022, 0.034), (1.236, 1.850, 1.470), "black", 0.006)
-        block(bag, (0.016, 0.022, 0.034), (1.236, 1.970, 1.470), "black", 0.006)
-        tube(bag, [(1.225, 1.70, 1.25), (1.275, 1.70, 1.30), (1.255, 1.70, 2.30), (1.20, 1.70, 2.36)], 0.015, "galvanised", 6)
-        path = lift(deeper(self.skin, -0.030), self.wrap, [self.wrap.f(x, z) for x, z in ((0.16, 1.655), (0.40, 1.700), (0.66, 1.760), (0.86, 1.830))])
-        tube(bag, path, 0.008, "ink", 5)
-        block(bag, (0.06, 0.05, 0.05), path[0], "ink", 0.01)
-        block(bag, (0.014, 0.080, 0.036), (1.250, 1.62, 1.08), "led_turn", 0.005, fine=False)
-        for x in (0.62, 0.86):  # clearance lamps in the edge of the roof
-            block(bag, (0.10, 0.035, 0.030), (x, 2.99 - 0.1 * x * x + 0.005, 2.845 - 0.04 * x), "led_side", 0.006, fine=False)
+        block(bag, (0.022, 0.170, 0.030), (HALF + 0.006, 2.165, 1.600), "black", 0.010)
+        for y in (2.10, 2.23):
+            block(bag, (0.018, 0.024, 0.036), (HALF, y, 1.600), "black", 0.006)
+        tube(bag, [(HALF - 0.01, 1.930, 1.45), (HALF + 0.045, 1.930, 1.50), (HALF + 0.030, 1.930, 2.42), (HALF - 0.05, 1.930, 2.47)], 0.016, "ink", 6)
+        for y in (2.72, 2.20):  # hinges, and the lamp for turning
+            block(bag, (0.014, 0.020, 0.080), (HALF + 0.004, 3.108, {2.72: 1.95, 2.20: 1.42}[y]), "ink", 0.005, fine=False)
+        block(bag, (0.016, 0.110, 0.042), (HALF + 0.062, 2.30, 1.150), "led_turn", 0.005, fine=False)
+        for x in (0.50,):  # a wiper; the third one is in the middle
+            path = lift(deeper(self.skin, -0.030), self.wrap, [self.wrap.f(x + d, z) for d, z in ((0.0, 1.945), (0.17, 2.010), (0.34, 2.065), (0.44, 2.090))])
+            tube(bag, path, 0.008, "ink", 5)
+            block(bag, (0.06, 0.05, 0.05), path[0], "ink", 0.01)
+        block(bag, (1.95 / 2, 0.02, 0.020), (1.95 / 4, 3.345, 1.925), "ink", 0.006, fine=False)
 
     def inside(self, bag):
+        path = lift(deeper(self.skin, -0.030), self.wrap, [self.wrap.f(d, z) for d, z in ((0.0, 1.945), (0.17, 2.010), (0.34, 2.065), (0.44, 2.090))]) - [0.10, 0, 0]
+        tube(bag, path, 0.008, "ink", 5)
+        block(bag, (0.06, 0.05, 0.05), path[0], "ink", 0.01)
         """What one sees through the screen: dark lining, seats, dashboard. The driver comes apart from it."""
-        block(bag, (2.36, 0.05, 1.05), (0, BACK + 0.075, 1.40), "trim", 0.01, fine=False)
-        for x in (-0.89, 0.89):
-            block(bag, (0.56, 0.05, 0.60), (x, BACK + 0.075, 2.20), "trim", 0.01, fine=False)
-        block(bag, (2.36, 0.05, 0.30), (0, BACK + 0.075, 2.63), "trim", 0.01, fine=False)
-        block(bag, (2.20, 1.35, 0.03), (0, 2.28, 2.745), "trim", 0.01, fine=False)
-        block(bag, (2.36, 1.75, 0.05), (0, 2.34, 1.215), "dark", 0.01, fine=False)
-        block(bag, (0.70, 1.30, 0.34), (0, 2.10, 1.36), "trim", 0.05)  # over the engine
+        block(bag, (2.24, 0.05, 1.05), (0, BACK + 0.075, 1.50), "trim", 0.01, fine=False)
+        for x in (-0.86, 0.86):
+            block(bag, (0.50, 0.05, 0.60), (x, BACK + 0.075, 2.28), "trim", 0.01, fine=False)
+        block(bag, (2.20, 1.35, 0.03), (0, 2.23, 2.775), "trim", 0.01, fine=False)
+        block(bag, (2.26, 1.75, 0.05), (0, 2.34, 1.265), "dark", 0.01, fine=False)
+        block(bag, (0.74, 1.40, 0.40), (0, 2.15, 1.46), "trim", 0.05)  # over the engine
         for side in (-1, 1):
-            block(bag, (0.05, 1.30, 0.36), (side * 1.175, 2.40, 1.36), "trim", 0.02)
-            st.seat(bag, (side * 0.70, 2.05, 1.66), wide=0.52, tall=0.62)
-            block(bag, (0.40, 0.42, 0.32), (side * 0.70, 2.00, 1.42), "dark", 0.02, fine=False)
-        block(bag, (2.24, 0.36, 0.34), (0, 3.015, 1.500), "trim", 0.06, swell=lambda p: np.stack([p[:, 0], p[:, 1] - 0.35 * np.abs(p[:, 0]) ** 3 * (p[:, 1] > 0), p[:, 2]], 1))
-        block(bag, (0.50, 0.08, 0.17), (-0.70, 2.83, 1.700), "ink", 0.03, about("x", 20))
-        block(bag, (0.38, 0.012, 0.10), (-0.70, 2.785, 1.695), "dash", 0.004, about("x", 20), fine=False)
-        block(bag, (0.20, 0.03, 0.14), (-0.28, 2.82, 1.720), "ink", 0.01, about("z", 18))
-        block(bag, (0.17, 0.006, 0.11), (-0.285, 2.803, 1.720), "dash", 0.002, about("z", 18), fine=False)
-        st.steering(bag, (-0.70, 2.63, 1.745), 42, 0.215)
+            block(bag, (0.05, 1.30, 0.40), (side * 1.12, 2.50, 1.50), "trim", 0.02)
+            st.seat(bag, (side * 0.68, 2.17, 1.80), wide=0.52, tall=0.60)
+            block(bag, (0.40, 0.42, 0.40), (side * 0.68, 2.12, 1.52), "dark", 0.02, fine=False)
+        block(bag, (2.14, 0.36, 0.38), (0, 3.040, 1.720), "trim", 0.06, swell=lambda p: np.stack([p[:, 0], p[:, 1] - 0.30 * np.abs(p[:, 0]) ** 3 * (p[:, 1] > 0), p[:, 2]], 1))
+        block(bag, (0.50, 0.08, 0.15), (-0.68, 2.87, 1.900), "ink", 0.03, about("x", 20))
+        block(bag, (0.38, 0.012, 0.09), (-0.68, 2.825, 1.895), "dash", 0.004, about("x", 20), fine=False)
+        for k, x in enumerate((-0.10, 0.02, 0.13)):  # an icon or two, and what hangs over the road
+            block(bag, (0.085, 0.012, 0.095), (x, 3.00, 1.955), ("sign", "white", "sign")[k], 0.004, about("x", -12), fine=False)
+        st.steering(bag, WHEEL, 48, 0.225)
 
     def driver(self):
         bag = Bag()
-        st.person(bag, (-0.70, 2.07, 1.70), "coat_a", "wool", (-0.70, 2.63, 1.745))
+        st.person(bag, (-0.68, 2.19, 1.84), "coat_a", "wool", WHEEL)
+        block(bag, (0.46, 0.275, 0.20), (-0.68, 2.03, 2.10), "sign", 0.07, about("x", 12))  # the waistcoat of the service
         return bag
 
     def snow(self, bag):
@@ -212,13 +256,134 @@ class Cab:
         st.loaf(bag, self.skin, None, np.concatenate([rim, rim[::-1][1:-1] * [-1, 1]]), 0.20, cell=0.16, chart=TOP)
 
 
+WHEEL = (-0.68, 2.72, 1.930)
+
+
+# --- Letters and signs: our own city service --------------------------------------------------------------------
+
+def text(bag, words, high, at, stuff="white", narrow=0.86):
+    """Words as flat shapes. `at(u, v)` gives the place and the way out for metres along and up; the letters are those of Noto Sans Black (OFL)."""
+    import bpy
+    curve_ = bpy.data.curves.new("words", "FONT")
+    curve_.body = words
+    curve_.font = bpy.data.fonts.load("/usr/share/fonts/noto/NotoSans-Black.ttf", check_existing=True)
+    curve_.size, curve_.resolution_u = 1.0, 2
+    made = bpy.data.objects.new("words", curve_)
+    bpy.context.collection.objects.link(made)
+    mesh = made.to_mesh()
+    mesh.calc_loop_triangles()
+    p = np.array([v.co[:2] for v in mesh.vertices]) * (high / 0.714)
+    faces = [t.vertices[:] for t in mesh.loop_triangles]
+    bpy.data.objects.remove(made)
+    p[:, 0] *= narrow
+    p[:, 0] -= (p[:, 0].max() + p[:, 0].min()) / 2
+    places, light = at(p[:, 0], p[:, 1])
+    bag.add(places, light, faces, stuff)
+
+
+def shape(bag, line, at, stuff):
+    """A flat shape round its first point's side: a fan from the middle, so only for round and simple ones."""
+    line = np.asarray(line, float)
+    p = np.concatenate([[line.mean(0)], line])
+    n = len(line)
+    places, light = at(p[:, 0], p[:, 1])
+    bag.add(places, light, [(0, k + 1, (k + 1) % n + 1) for k in range(n)], stuff)
+
+
+def round_(r, x=0.0, y=0.0, n=28):
+    t = np.linspace(0, math.tau, n, endpoint=False)
+    return np.stack([x + r * np.cos(t), y + r * np.sin(t)], 1)
+
+
+def on_side(side, y, z, x, lean=0.0):
+    """A flat place on the flank: along is to the right of somebody who looks at it."""
+    return lambda u, v: (np.stack([side * (x + lean * v), y + side * u, z + v], 1), np.tile(X * side, (len(u), 1)))
+
+
+def on_front(x, y, z, lean=0.0):
+    return lambda u, v: (np.stack([x - u, y + lean * v + 0 * u, z + v], 1), np.tile(Y, (len(u), 1)))
+
+
+def on_back(x, y, z):
+    return lambda u, v: (np.stack([x + u, y + 0 * u, z + v], 1), np.tile(-Y, (len(u), 1)))
+
+
+def emblem(bag, at, r, fine=True):
+    """The seal of the service: a shovel and a broom crossed over a snowdrift, under three flakes. Each layer a hair before the last."""
+    up = lambda k: lambda u, v: (lambda p: (p[0] + p[1] * 0.0016 * k, p[1]))(at(u, v))
+    shape(bag, round_(r), up(0), "white")
+    shape(bag, round_(r * 0.90), up(1), "seal")
+    if not fine:
+        return
+    drift = [(x, -0.34 + 0.16 * math.cos(x * 4.2) + 0.05 * math.sin(x * 9)) for x in np.linspace(-0.74, 0.74, 15)]
+    foot = [(0.80 * math.cos(a), 0.80 * math.sin(a)) for a in np.linspace(math.radians(-22), math.radians(-158), 15)]
+    shape(bag, np.array(drift + foot) * r, up(3), "white")
+    for lean, what in ((1, "spade"), (-1, "broom")):
+        turn = np.array([[math.cos(0.72 * lean), -math.sin(0.72 * lean)], [math.sin(0.72 * lean), math.cos(0.72 * lean)]])
+        stick = [(-0.035, -0.62), (0.035, -0.62), (0.035, 0.38), (-0.035, 0.38)]
+        head = [(-0.17, 0.36), (0.17, 0.36), (0.19, 0.62), (0.10, 0.74), (-0.10, 0.74), (-0.19, 0.62)] if what == "spade" else [(-0.05, 0.34), (0.05, 0.34), (0.20, 0.74), (-0.20, 0.74)]
+        shape(bag, np.array(stick) @ turn.T * r, up(2), "sign_yellow")
+        shape(bag, np.array(head) @ turn.T * r, up(2), "sign_yellow" if what == "broom" else "galvanised")
+
+
+FLEET = "0713"
+
+
+def livery(bag, name, fine=True):
+    """In place of the real names: the service is called Горсугроб (City Snowdrift). Its spots are snowballs."""
+    f, cab = fine, Cab()
+    out = 0.004 if f else 0.012
+
+    def face(x, z):
+        """Along the curved front, from a place on it. To the right of who looks at it is the left of the truck."""
+        def at(u, v):
+            where = np.stack([x - u, z + v], 1)
+            places = lift(deeper(cab.skin, -out), cab.wrap, [cab.wrap.f(abs(a), b) for a, b in where])
+            places[:, 0] *= np.where(where[:, 0] < 0, -1, 1)
+            light = st.facing(cab.skin, np.abs(places) * [1, 1, 1])
+            light[:, 0] *= np.where(where[:, 0] < 0, -1, 1)
+            return places, light
+        return at
+    ball = lambda r, n=26: round_(r, n=n if f else 8)
+    if name == "truck":  # they fly up from the blade along the truck
+        for x, z, r in ((0.80, 1.30, 0.150), (-0.86, 1.42, 0.115), (-0.66, 1.155 + 0.5, 0.055), (0.60, 1.60, 0.045)):
+            shape(bag, ball(r), face(x, z), "white")
+    if f:
+        text(bag, "СУГРОБ", 0.095, face(0, 1.440), "white", 1.25)
+    for side in (-1, 1):
+        x = HALF + out
+        if name == "truck":
+            emblem(bag, on_side(side, 2.53, 1.515, x), 0.190, f)
+            for y, z, r in ((2.90, 1.66, 0.060), (1.66, 1.42, 0.105), (1.80, 1.66, 0.045)):
+                shape(bag, ball(r, 20), on_side(side, y, z, x), "white")
+            for y, z, r in ((0.62, 2.43, 0.165), (0.02, 2.30, 0.095), (-0.52, 2.47, 0.065), (-3.04, 2.42, 0.140)):
+                shape(bag, ball(r), on_side(side, y, z, 1.187 + (0 if f else 0.02)), "white")
+            block(bag, (0.008, 1.86, 0.36), (side * 1.233, -1.84, 2.415), "paint", fine=False)  # a board over the ribs
+            text(bag, "ГОРСУГРОБ", 0.185, on_side(side, -1.84, 2.395, 1.240), "white", 1.16)
+            if f:
+                text(bag, "зима опять внезапно", 0.085, on_side(side, -1.84, 2.265, 1.240), "white", 1.05)
+                text(bag, FLEET, 0.090, on_side(side, 1.665, 1.85, x), "white", 0.8)
+        else:
+            emblem(bag, on_side(side, 2.53, 1.515, x), 0.150, f)
+            if f:
+                text(bag, {"tipper": "0428", "skip_lorry": "0091"}[name], 0.090, on_side(side, 1.665, 1.85, x), "white", 0.8)
+        if f:
+            block(bag, (0.004, 1.06, 0.030), (side * (HALF + 0.003), 2.55, 1.275), "stripe_yellow", fine=False)
+    if name == "truck":
+        back = lambda z: on_back(0.27, HOP[1] - (0.006 if f else 0.014), z)
+        text(bag, "СПЕШИШЬ?", 0.130, back(2.485), "white", 1.0)
+        text(bag, "ЛОПАТА СПЕРЕДИ", 0.130, back(2.305), "white", 0.98)
+        if f:
+            text(bag, "ГОРСУГРОБ " + FLEET, 0.085, back(2.165), "white", 1.0)
+
+
 # --- The chassis ----------------------------------------------------------------------------------------------
 
-def chassis(bag, fine=True, sides=True):
+def chassis(bag, fine=True, end=END):
     """The right half of frame, axles and wings. What differs from side to side is in `boxes`."""
-    block(bag, (0.085, 7.05, 0.270), (0.415, -0.50, 0.905), "ink", 0.01, fine=False)
+    block(bag, (0.085, 3.05 - end, 0.270), (0.415, (3.05 + end) / 2, 0.905), "ink", 0.01, fine=False)
     block(bag, (0.42, 0.10, 0.20), (0.21, 3.05, 0.86), "ink", fine=False)
-    for y in (1.35, -0.20, -1.75, -3.55, END + 0.07) if fine else (END + 0.07,):
+    for y in (1.35, -0.20, -1.75, -3.55, end + 0.07) if fine else (end + 0.07,):
         block(bag, (0.40, 0.10, 0.18), (0.20, y, 0.90), "ink", fine=False)
     # Springs and axles
     for y in (FRONT, REAR):
@@ -235,12 +400,12 @@ def chassis(bag, fine=True, sides=True):
                 block(bag, (0.11, 0.022, 0.26), (0.415, y + a, R + 0.09), "ink", fine=False)
     if fine:
         turned(bag, [(0, 0.20), (0.15, 0.17), (0.21, 0.05), (0.21, 0)], "ink", 16, at=(0, REAR, R))
-        tube(bag, [(0.0, 1.5, 0.78), (0.0, -2.4, 0.56)], 0.055, "steel", 8)
-    block(bag, (0.45, 1.30, 0.62), (0.225, 2.25, 0.84), "dark", 0.05, fine=False)  # the engine
+        tube(bag, [(0.0, 1.2, 0.78), (0.0, -2.4, 0.56)], 0.055, "steel", 8)
+    block(bag, (0.45, 1.60, 0.62), (0.225, 2.20, 0.86), "dark", 0.05, fine=False)  # the engine
     # Wing over the double wheels: a bent sheet with a lip and a flap behind it.
     wing(bag, REAR, fine)
     # Inside of the front arch
-    st.well(bag, (FRONT, R), ARCH + 0.02, 0.50, 1.20, fine)
+    st.well(bag, (FRONT, R), ARCH + 0.02, 0.50, 1.17, fine)
 
 
 def wing(bag, y, fine, r=0.600, inner=0.620, outer=1.245):
@@ -305,28 +470,52 @@ def dished(bag, wide, outer):
     turned(bag, [(0.155, -w * 0.52), (0.125, -w * 0.40), (0.120, w * 0.35), (0.100, w * 0.52), (0, w * 0.55)], "ink", 20, smooth=35)
 
 
-def boxes(bag, fine=True):
-    """What hangs on the frame: fuel on the left, batteries and air on the right, a pipe behind the cab. Not the same on both sides."""
+def boxes(bag, fine=True, high=3.12):
+    """What hangs on the frame and stands behind the cab. Not the same on both sides."""
     f = fine
-    # Fuel: a drum of checkered alloy with straps
-    turned(bag, [(0.0, 0.48), (0.24, 0.47), (0.27, 0.44), (0.27, -0.44), (0.24, -0.47), (0.0, -0.48)][::-1], "galvanised", 20 if f else 8, at=(-0.865, 1.18 - 0.05, 0.720), axis="y")
+    # Fuel: a drum with straps on the left
+    turned(bag, [(0.0, 0.48), (0.24, 0.47), (0.27, 0.44), (0.27, -0.44), (0.24, -0.47), (0.0, -0.48)][::-1], "galvanised", 20 if f else 8, at=(-0.865, 0.42, 0.760), axis="y")
     if f:
-        for y in (0.82, 1.42):
-            turned(bag, [(0.276, 0.025), (0.276, -0.025)][::-1], "ink", 20, at=(-0.865, y, 0.720), axis="y")
-            block(bag, (0.44, 0.05, 0.05), (-0.64, y, 0.980), "ink", fine=False)
-        turned(bag, [(0.05, 0), (0.05, 0.03), (0, 0.035)], "ink", 12, at=(-0.865, 1.25, 0.985), axis="z")
-    # Batteries under a lid with a grip, and two tanks of air
-    block(bag, (0.50, 0.66, 0.46), (0.90, 1.16, 0.74), "plastic", 0.03, fine=f)
+        for y in (0.12, 0.72):
+            turned(bag, [(0.276, 0.025), (0.276, -0.025)][::-1], "ink", 20, at=(-0.865, y, 0.760), axis="y")
+            block(bag, (0.44, 0.05, 0.05), (-0.64, y, 1.020), "ink", fine=False)
+        turned(bag, [(0.05, 0), (0.05, 0.03), (0, 0.035)], "ink", 12, at=(-0.865, 0.60, 1.025), axis="z")
+    # Batteries on the right
+    block(bag, (0.50, 0.62, 0.44), (0.90, 0.52, 0.78), "plastic", 0.03, fine=f)
     if f:
-        block(bag, (0.52, 0.68, 0.06), (0.90, 1.16, 0.955), "plastic", 0.02)
-        for z in (0.62, 0.72, 0.82):
-            block(bag, (0.012, 0.50, 0.030), (1.152, 1.16, z), "ink", 0.005)
-    pipe = [(-0.62, 1.30, 0.95), (-0.95, 1.30, 1.00), (-1.02, 1.30, 1.10), (-1.02, 1.30, 2.60), (-1.02, 1.24, 2.76), (-1.02, 1.12, 2.84)]
-    tube(bag, pipe, 0.050, "steel", 10 if f else 5)
-    turned(bag, [(0.095, 1.25), (0.095, 2.20)], "galvanised", 14 if f else 6, at=(-1.02, 1.30, 0), axis="z")
+        block(bag, (0.52, 0.64, 0.06), (0.90, 0.52, 0.985), "plastic", 0.02)
+        for z in (0.66, 0.76, 0.86):
+            block(bag, (0.012, 0.46, 0.030), (1.152, 0.52, z), "ink", 0.005)
+    # The exhaust: up behind the cab in a shield full of holes, its end cut and bent back. An air filter on the other side
+    at = (-0.985, 1.255)
+    turned(bag, [(0.0, 1.10), (0.118, 1.10), (0.118, 2.50), (0.0, 2.50)], "galvanised", 18 if f else 7, at=(*at, 0), axis="z")
     if f:
-        turned(bag, [(0.05, 1.22), (0.095, 1.25)], "galvanised", 14, at=(-1.02, 1.30, 0), axis="z")
-        turned(bag, [(0.095, 2.20), (0.05, 2.23)], "galvanised", 14, at=(-1.02, 1.30, 0), axis="z")
+        for k in range(9):
+            for i in range(20):
+                a = math.tau * (i + 0.5 * (k % 2)) / 20
+                n = np.array([math.cos(a), math.sin(a), 0])
+                t = np.array([-n[1], n[0], 0])
+                c = np.array([*at, 1.22 + 0.14 * k]) + n * 0.1195
+                if c[1] > BACK - 0.02 or n[0] > 0.6:
+                    continue
+                bag.add([c + t * 0.011, c + Z * 0.030, c - t * 0.011, c - Z * 0.030], np.tile(n, (4, 1)), [(0, 1, 2), (0, 2, 3)], "dark")
+    tube(bag, [(*at, 0.95), (*at, 2.78), (at[0], at[1] - 0.02, high - 0.20), (at[0], at[1] - 0.09, high - 0.07), (at[0], at[1] - 0.19, high)], 0.058, "steel", 12 if f else 5)
+    block(bag, (0.42, 0.24, 0.66), (0.90, 1.245, 1.56), "plastic", 0.03, fine=f)
+    turned(bag, [(0.0, 1.9), (0.165, 1.9), (0.165, 2.38), (0.12, 2.44), (0.0, 2.44)], "ink", 16 if f else 6, at=(0.90, 1.235, 0), axis="z")
+    if f:
+        for z in np.linspace(1.36, 1.76, 5):
+            block(bag, (0.012, 0.19, 0.030), (1.113, 1.245, z), "ink", 0.004)
+        for x in (-0.35, -0.25, 0.30, 0.42):  # hoses and cables from the cab to the frame
+            tube(bag, [(x, 1.43, 1.70), (x, 1.28, 1.60), (x * 1.1, 1.24, 1.30), (x, 1.10, 1.05)], 0.014, "ink", 5)
+
+
+def rails(bag, fine=True):
+    """Two rails along the side that keep others out from under it. The right half."""
+    for z in (0.560, 0.820):
+        block(bag, (0.028, 2.74, 0.105), (1.215, -0.56, z), "galvanised", 0.008, fine=fine)
+    for y in (0.62, -0.50, -1.70) if fine else ():
+        block(bag, (0.05, 0.05, 0.46), (1.185, y, 0.78), "ink", fine=False)
+        block(bag, (0.74, 0.05, 0.05), (0.82, y, 1.02), "ink", fine=False)
 
 
 def stripes(bag, at, wide, high, out, side=1, n=5, turn=None):
@@ -356,30 +545,31 @@ def clip(line, axis, edge, sign):
     return out
 
 
-def tail(bag, z=0.86, fine=True, boards=False):
+def tail(bag, z=0.86, fine=True, boards=False, end=END):
     """The right half of what is at the back: underrun bar, lamps of two planks."""
-    block(bag, (1.15, 0.10, 0.13), (0.575, END - 0.03, 0.56), "galvanised", 0.02, fine=fine)
-    block(bag, (0.06, 0.08, 0.34), (0.45, END - 0.02, 0.72), "ink", fine=False)
+    block(bag, (1.15, 0.10, 0.13), (0.575, end - 0.03, 0.56), "galvanised", 0.02, fine=fine)
+    block(bag, (0.06, 0.08, 0.34), (0.45, end - 0.02, 0.72), "ink", fine=False)
     for high in (z, 1.235) if boards else (z,):  # what lamps and boards hang on
-        block(bag, (1.16, 0.055, 0.06), (0.58, END + 0.035, high), "ink", 0.01, fine=False)
+        block(bag, (1.16, 0.055, 0.06), (0.58, end + 0.035, high), "ink", 0.01, fine=False)
     if boards:
         for x in (0.44, 1.10):
-            block(bag, (0.05, 0.05, 0.50), (x, END + 0.045, 1.06), "ink", fine=False)
+            block(bag, (0.05, 0.05, 0.50), (x, end + 0.045, 1.06), "ink", fine=False)
     x = 0.97
-    block(bag, (0.46, 0.07, 0.205), (x, END - 0.035, z), "ink", 0.02, fine=fine)
+    block(bag, (0.46, 0.07, 0.205), (x, end - 0.035, z), "ink", 0.02, fine=fine)
     for dz, parts in ((0.046, (("led_tail", -0.045, 0.29), ("led_turn", 0.155, 0.10))), (-0.046, (("led_brake", -0.045, 0.29), ("led_reverse", 0.155, 0.10)))):
         for what, dx, wide in parts:
-            block(bag, (wide, 0.014, 0.066), (x + dx, END - 0.076, z + dz), what, 0.006, fine=False)
+            block(bag, (wide, 0.014, 0.066), (x + dx, end - 0.076, z + dz), what, 0.006, fine=False)
 
 
 # --- The plough -------------------------------------------------------------------------------------------------
 
-HOP = (1.02, -3.42)  # where the hopper begins and ends
+HOP = (0.98, -3.42)  # where the hopper begins and ends
 RAKE = 0.27  # radians the blade is turned, so that its right end is further back
 
 
 def hopper(bag, fine=True):
-    """The right half: a wide trough that narrows to a screw at its foot, with ribs, and brine tanks where it leaves room."""
+    """The right half: a wide trough that narrows to a screw at its foot, with ribs and a tent, and brine tanks where it leaves room."""
+    rails(bag, fine)
     y0, y1 = HOP
     line = [(0.24, 1.22), (0.30, 1.30), (1.06, 2.02), (1.16, 2.16), (1.18, 2.62), (1.18, 2.70)]
     places = np.array([(x, y, z) for x, z in line for y in (y0, y1)])
@@ -406,21 +596,26 @@ def hopper(bag, fine=True):
         for y in np.linspace(y0 - 0.15, y1 + 0.15, 4):
             block(bag, (0.10, 0.12, 0.30), (0.46, y, 1.15), "ink", 0.01, fine=False)
     # Brine: three tanks a side
-    for y, long in ((0.36, 1.02), (-0.72, 1.02)) + (((-1.60, 0.62),) if fine else ()):
+    for y, long in ((0.36, 0.80), (-0.50, 0.80), (-1.36, 0.80)):
         block(bag, (0.40, long, 0.52), (1.00, y, 1.465), "tank", 0.09, swell=lambda p: np.stack([p[:, 0] - 0.55 * (p[:, 0] < 0) * (p[:, 2] < 0) - 0.0, p[:, 1], p[:, 2]], 1) if True else p, fine=fine)
         if fine:
-            for d in (-0.28, 0.0, 0.28):
+            for d in (-0.22, 0.0, 0.22):
                 if abs(d) < long / 2 - 0.1:
                     block(bag, (0.43, 0.035, 0.50), (1.00, y + d, 1.465), "tank", 0.06)
             turned(bag, [(0.07, 0), (0.07, 0.035), (0, 0.04)], "ink", 12, at=(1.03, y + long * 0.3, 1.725), axis="z")
     block(bag, (0.46, 2.85 if fine else 2.2, 0.05), (1.00, -0.50, 1.185), "ink", 0.01, fine=False)
-    # Grid over the load
-    if fine:
-        for y in np.linspace(y0 - 0.25, y1 + 0.25, 12):
-            block(bag, (1.16, 0.014, 0.030), (0.58, y, 2.665), "galvanised", fine=False)
-        for x in (0.25, 0.55, 0.85):
-            block(bag, (0.014, y0 - y1 - 0.08, 0.030), (x, (y0 + y1) / 2, 2.675), "galvanised", fine=False)
-    block(bag, (0.06, y0 - y1 - 0.04, 0.05), (0.03, (y0 + y1) / 2, 2.700), "paint", fine=False)
+    # A tent over the load, on hoops: its ridge in the middle, laced along the rim
+    ridge, rim = 2.985, 2.735
+    ys = np.linspace(y0 + 0.03, y1 - 0.03, 13 if fine else 2)
+    for (xa, za), (xb, zb) in (((0.0, ridge), (0.62, ridge - 0.085)), ((0.62, ridge - 0.085), (1.235, rim)), ((1.235, rim), (1.243, rim - 0.085))):
+        sag = lambda k: 0.014 * (k % 2)
+        p = np.array([q for k, y in enumerate(ys) for q in ((xa, y, za - sag(k) * (za < ridge)), (xb, y, zb - sag(k) * (zb > rim)))])
+        n = unit(np.array([za - zb, 0, xb - xa]))
+        bag.add(p, np.tile(n, (len(p), 1)), [q for k in range(len(ys) - 1) for q in ((2 * k, 2 * k + 1, 2 * k + 3), (2 * k, 2 * k + 3, 2 * k + 2))], "tarp")
+    for y, way in ((y0 + 0.03, 1), (y1 - 0.03, -1)):
+        bag.add([(0, y, ridge), (0.62, y, ridge - 0.085), (1.235, y, rim), (1.235, y, rim - 0.085), (0, y, rim - 0.085)], np.tile(Y * way, (5, 1)), [(0, 1, 4), (1, 2, 4), (2, 3, 4)], "tarp")
+    # Warning tape along the foot of the wall
+    block(bag, (0.006, y0 - y1 - 0.10, 0.035), (1.186, (y0 + y1) / 2, 2.185), "stripe_yellow", fine=False)
 
 
 def load(bag, y0, y1, half, high, heap, stuff, seed=4, fine=True, cell=0.16):
@@ -439,13 +634,12 @@ def load(bag, y0, y1, half, high, heap, stuff, seed=4, fine=True, cell=0.16):
     bag.add(p.reshape(-1, 3), n.reshape(-1, 3), np.concatenate([np.stack([a, a + ny, a + ny + 1], 1), np.stack([a, a + ny + 1, a + 1], 1)]), stuff)
 
 
-BEACONS = [(-0.66, 2.40, 2.985), (0.66, 2.40, 2.985), (-0.98, -3.62, 2.800)]
+BEACONS = [(-0.62, 2.20, 2.995), (0.62, 2.20, 2.995), (-1.07, -3.60, 2.785), (1.07, -3.60, 2.785)]
 
 
 def plough_back(bag, fine=True):
     """Everything on a plough that is not the same on both sides."""
     f = fine
-    load(bag, HOP[0] - 0.02, HOP[1] + 0.02, 1.10, 2.42, 0.22, "salt", fine=f)
     # Spreader: a chute from the foot of the trough to the disc.
     y = -3.86
     block(bag, (0.62, 0.52, 0.36), (0, -3.62, 1.22), "ink", 0.03, fine=f)
@@ -461,27 +655,33 @@ def plough_back(bag, fine=True):
     block(bag, (0.50, 0.02, 0.05), (0.02, END - 0.06, 0.700), "ink", fine=False)
     # Ladder on the left, up to a walk at the rim
     for x in (-1.02, -0.66):
-        tube(bag, [(x, END + 0.04, 1.44), (x, -3.62, 2.60), (x, -3.50, 2.95), (x, -3.20, 2.99)], 0.018, "galvanised", 6 if f else 4)
+        tube(bag, [(x, END + 0.04, 1.44), (x, -3.60, 2.72), (x, -3.50, 2.98), (x, -3.36, 2.98)], 0.018, "galvanised", 6 if f else 4)
     for t in np.linspace(0.06, 0.97, 5 if f else 3):
         p = (1 - t) * np.array([0, END + 0.04, 1.44]) + t * np.array([0, -3.62, 2.60])
         block(bag, (0.36, 0.035, 0.022), (-0.84, p[1], p[2]), "galvanised", fine=False)
     # A bar across the back with two work lamps and the third beacon
     block(bag, (2.10, 0.05, 0.05), (0, -3.60, 2.755), "ink", 0.01, fine=False)
-    for x in (-0.42, 0.95):
-        work_lamp(bag, (x, -3.66, 2.69), -1, 24, f)
+    for x in (-0.38, 0.72):
+        work_lamp(bag, (x, -3.67, 2.685), -1, 34, f, 0.22)
+    for side in (-1, 1):  # how wide and high it is: a red plank in each corner, and tape on the rim
+        block(bag, (0.20, 0.016, 0.040), (side * 1.07, -3.632, 2.755), "led_tail", 0.005, fine=False)
+        for k in range(4):
+            bag.add([(side * (1.20 - 0.13 * k - d), HOP[1] - 0.040 - 0.0, z) for d, z in ((0, 2.655), (0.13, 2.655), (0.13, 2.715), (0, 2.715))], np.tile(-Y, (4, 1)), [(0, 1, 2), (0, 2, 3)], "stripe" if k % 2 else "stripe_red")
+            bag.add([(side * 1.227, y, z) for y, z in ((HOP[1] + 0.9 * k + 0.1, 2.665), (HOP[1] + 0.9 * k + 0.5, 2.665), (HOP[1] + 0.9 * k + 0.5, 2.715), (HOP[1] + 0.9 * k + 0.1, 2.715))], np.tile(X * side, (4, 1)), [(0, 1, 2), (0, 2, 3)], "stripe")
     # The bar of beacons on the cab
-    block(bag, (1.62, 0.13, 0.045), (0, 2.40, 2.962), "plastic", 0.015, fine=f)
+    block(bag, (1.50, 0.15, 0.040), (0, 2.20, 2.985), "plastic", 0.012, fine=f)
+    block(bag, (0.98, 0.12, 0.085), (0, 2.20, 3.045), "amber_lit" if not f else "amber", 0.03, fine=f)
     for side in (-1, 1):
-        block(bag, (0.05, 0.10, 0.06), (side * 0.50, 2.40, 2.92), "ink", fine=False)
+        block(bag, (0.05, 0.10, 0.06), (side * 0.50, 2.20, 2.95), "ink", fine=False)
         # Raised lamps: the blade hides those in the bumper.
-        tube(bag, [(side * 0.72, 3.33, 1.56), (side * 0.74, 3.46, 1.50), (side * 0.72, 3.50, 1.54)], 0.016, "ink", 5)
-        work_lamp(bag, (side * 0.72, 3.50, 1.60), 1, 6, f, 0.25)
+        tube(bag, [(side * 0.98, 3.25, 1.80), (side * 0.98, 3.40, 1.78), (side * 0.98, 3.43, 1.80)], 0.018, "ink", 6 if f else 4)
+        work_lamp(bag, (side * 0.98, 3.43, 1.870), 1, 6, f, 0.21)
+        block(bag, (0.15, 0.06, 0.05), (side * 0.98, 3.425, 1.775), "led_turn", 0.012, fine=f)
     for at in BEACONS:
         beacon(bag, at, f)
-    tarp(bag, f)
     # Plate to hang the blade on, and its rams
-    block(bag, (0.95, 0.07, 0.50), (0, 3.465, 0.66), "ink", 0.015, fine=f)
-    st.plate(bag, (0.0, 3.405, 1.040), 1, 0, False, frame=f)
+    block(bag, (0.95, 0.07, 0.50), (0, 3.470, 0.66), "ink", 0.015, fine=f)
+    st.plate(bag, (0.0, 3.362, 1.745), 1, 0, False, frame=f)
     if f:
         for x in (-0.36, 0.36):
             block(bag, (0.06, 0.16, 0.12), (x, 3.53, 0.50), "ink", 0.01, fine=False)
@@ -489,18 +689,10 @@ def plough_back(bag, fine=True):
             tube(bag, [(x, 3.44, 0.86), (x * 1.3, 3.58, 0.93), (x * 1.5, 3.66, 0.80 - 0.02 * k), (x * 1.3, 3.70, 0.62)], 0.011, "ink", 5)
 
 
-def tarp(bag, fine):
-    """A rolled sheet along the left rim."""
-    turned(bag, [(0.0, 0.02), (0.060, 0.0), (0.066, -2.0), (0.058, -4.28), (0.0, -4.30)][::-1], "tarp", 12 if fine else 5, at=(-1.17, HOP[0] - 0.05, 2.79), axis="y", smooth=50)
-    if fine:
-        for y in (0.4, -0.9, -2.2, -3.1):
-            turned(bag, [(0.070, 0.02), (0.070, -0.02)][::-1], "ink", 12, at=(-1.17, y, 2.79), axis="y")
-
-
 def work_lamp(bag, at, out, lean, fine=True, wide=0.19):
     turn = about("x", lean * (-out))
     block(bag, (wide, 0.075, 0.13), at, "ink", 0.018, turn, fine=fine)
-    block(bag, (wide - 0.035, 0.008, 0.095), np.asarray(at) + turn @ np.array([0, out * 0.040, 0]), "work" if out > 0 else "led_reverse", 0.003, turn, fine=False)
+    block(bag, (wide - 0.035, 0.008, 0.095), np.asarray(at) + turn @ np.array([0, out * 0.040, 0]), "work", 0.003, turn, fine=False)
 
 
 def beacon(bag, at, fine):
@@ -532,8 +724,7 @@ def blade(fine=True):
     profile = curve((0.05, 0.085), (0.30, -0.040), (0.55, -0.075), (0.80, -0.030), (1.02, 0.100))  # how far ahead at each height
     zs = np.linspace(0.11, 1.0, 9 if fine else 4)
     xs = np.linspace(-half, half, 15 if fine else 3)
-    grow = lambda x: 1.0 - 0.10 * (x / half)  # higher at its right end, where the snow leaves it
-    grow = lambda x: 1.0 + 0.16 * (x / half)
+    grow = lambda x: 1.0 + 0.16 * (x / half)  # higher at its right end, where the snow leaves it
     gx, gz = np.meshgrid(xs, zs, indexing="ij")
     for off, sign, what in ((0.0, 1, "blade"), (-0.016, -1, "blade")):
         y = profile(gz) + off
@@ -557,13 +748,11 @@ def blade(fine=True):
             box((0.030, 0.012, 0.030), (x + d, 0.076, 0.150), "ink", more=about("x", 24))
     box((2 * half, 0.030, 0.06), (0, 0.040, 0.050), "rubber")
     # Ribs and two long beams on its back
-    for x in np.linspace(-1.55, 1.55, 8 if fine else 3):
-        g = float(grow(x))
-        for z0, z1 in ((0.16, 0.42), (0.42, 0.70), (0.70, 0.97)) if fine else ((0.16, 0.97),):
-            a = np.array([profile((z0)) - 0.065, 0.11 + (z0 - 0.11) * g])
-            b = np.array([profile((z1)) - 0.065, 0.11 + (z1 - 0.11) * g])
-            w = b - a
-            box((0.026, 0.120, np.linalg.norm(w) + 0.01), (x, *((a + b) / 2)), "blade", more=about("x", math.degrees(math.atan2(-w[0], w[1]))))
+    for x in np.linspace(-1.55, 1.55, 8) if fine else ():
+        zs_ = np.linspace(0.15, 0.97, 7)
+        for side in (-1, 1):
+            p = np.array([(x + side * 0.012, float(profile(z)) - 0.012 - deep * (0.11 if 0.2 < z < 0.9 else 0.03), 0.11 + (z - 0.11) * float(grow(x))) for z in zs_ for deep in (0, 1)])
+            bag.add(put(p), np.tile(turn @ (X * side), (len(p), 1)), [q for k in range(len(zs_) - 1) for q in ((2 * k, 2 * k + 1, 2 * k + 3), (2 * k, 2 * k + 3, 2 * k + 2))], "blade")
     for z in (0.36, 0.74):
         box((2 * half - 0.15, 0.085, 0.085), (0, -0.135, z), "ink", 0.012, fine_=True)
     # End plates, and rods with a flag so that the driver sees where it ends
@@ -616,25 +805,26 @@ def ram(bag, a, b):
 def brush():
     """A roller of bristles round X, as long as the truck is wide. Its rows wind round it, so that one sees it turn."""
     bag = Bag()
-    half, rings, around = 1.10, 21, 36
-    t = np.linspace(-half, half, rings)
-    a = np.linspace(0, math.tau, around, endpoint=False)
-    gt, ga = np.meshgrid(t, a, indexing="ij")
-    wave = np.sin(6 * ga + gt * 4.2)
-    r = 0.315 + 0.030 * np.sign(wave) * np.abs(wave) ** 0.5
-    p = np.stack([gt, r * np.sin(ga), r * np.cos(ga)], -1)
-    n = np.stack([0 * gt, np.sin(ga) - 0.6 * np.cos(6 * ga + gt * 4.2) * np.cos(ga), np.cos(ga) + 0.6 * np.cos(6 * ga + gt * 4.2) * np.sin(ga)], -1)
-    i, j = (g.ravel() for g in np.meshgrid(np.arange(rings - 1), np.arange(around), indexing="ij"))
-    k = (j + 1) % around
-    q = lambda i, j: i * around + j
-    kinds = np.where(wave > 0.0, "bristle", "dark").ravel()
-    bag.add(p.reshape(-1, 3), n.reshape(-1, 3), np.concatenate([np.stack([q(i, j), q(i, k), q(i + 1, k)], 1), np.stack([q(i, j), q(i + 1, k), q(i + 1, j)], 1)]), "bristle")
+    half, rows, long = 1.10, 16, 34
+    dice = np.random.default_rng(3)
+    turned(bag, [(0.225, -half), (0.225, half)], "dark", 16)
+    t = np.linspace(-half, half, long)
+    for i in range(rows):  # each a fence of bristles, longer and shorter by turns
+        a = math.tau * i / rows + t * 1.3
+        for lean, sign in ((0.0, 1), (0.10, -1)):
+            tips = np.where(np.arange(long) % 2, 0.345, 0.318) + dice.uniform(-0.008, 0.008, long)
+            foot = np.stack([t, 0.20 * np.sin(a + lean), 0.20 * np.cos(a + lean)], 1)
+            tip = np.stack([t, tips * np.sin(a + 0.16), tips * np.cos(a + 0.16)], 1)
+            out = np.stack([0 * t, np.sin(a), np.cos(a)], 1)
+            side = np.stack([0 * t, np.cos(a), -np.sin(a)], 1) * -sign
+            k = np.arange(long - 1)
+            bag.add(np.concatenate([foot, tip]), np.concatenate([side * 0.9 + out * 0.1, side * 0.5 + out * 0.9]), np.concatenate([np.stack([k, k + 1, k + long + 1], 1), np.stack([k, k + long + 1, k + long], 1)]), "bristle")
     for side in (-1, 1):
-        turned(bag, [(0.335, 0), (0.09, 0.012), (0.09, 0.07), (0, 0.07)] if side > 0 else [(0, -0.07), (0.09, -0.07), (0.09, -0.012), (0.335, 0)], ["bristle", "ink", "ink"] if side > 0 else ["ink", "ink", "bristle"], 24, at=(side * half, 0, 0))
+        turned(bag, [(0.235, 0), (0.09, 0.012), (0.09, 0.07), (0, 0.07)] if side > 0 else [(0, -0.07), (0.09, -0.07), (0.09, -0.012), (0.235, 0)], "ink", 16, at=(side * half, 0, 0))
     return bag
 
 
-BRUSH = ((0.0, 0.08, 0.335), 0.36)  # its middle, and how far it is turned
+BRUSH = ((0.0, -1.02, 0.335), 0.36)  # its middle, and how far it is turned
 
 
 def brush_frame(bag, fine):
@@ -667,40 +857,226 @@ def disc():
 DISC = (0.0, -3.97, 0.430)
 
 
+# --- The other two ----------------------------------------------------------------------------------------------------
+
+SHORT = -3.72  # where the frame of those ends
+
+
+def trough(bag, line, y0, y1, stuff, thick=0.03):
+    """A half trough along the truck: `line` are its places (x, z) from the middle outwards and up. Seen from both sides."""
+    for off, sign in ((0, 1), (thick, -1)):
+        pts = []
+        for i, (x, z) in enumerate(line):
+            a, c = np.array(line[max(i - 1, 0)]), np.array(line[min(i + 1, len(line) - 1)])
+            n = unit(np.array([(c - a)[1], -(c - a)[0]]))
+            pts.append((x - n[0] * off, z - n[1] * off))
+        for a, c in zip(pts[:-1], pts[1:]):
+            n = unit(np.array([c[1] - a[1], 0, -(c[0] - a[0])])) * sign
+            bag.add([(a[0], y0, a[1]), (a[0], y1, a[1]), (c[0], y0, c[1]), (c[0], y1, c[1])], np.tile(n, (4, 1)), [(0, 1, 2), (1, 2, 3)], stuff)
+
+
+def wall(bag, line, at, way, stuff):
+    """A flat end, right half: the places (x, z) from the middle round to the middle."""
+    p = np.array([(x, at, z) for x, z in line])
+    for sign, off in ((1, 0), (-1, 0.03)):
+        bag.add(p - [0, way * off, 0], np.tile(Y * way * sign, (len(p), 1)), [(0, k, k + 1) for k in range(1, len(p) - 1)], stuff)
+
+
+def tipper_body(bag, fine=True):
+    """A box for snow and sand, and a roof of it over the cab. The right half."""
+    f, y0, y1 = fine, 1.10, -3.72
+    trough(bag, [(0, 1.20), (1.06, 1.20), (1.19, 1.34), (1.21, 2.52)], y0, y1, "paint")
+    wall(bag, [(0, 1.20), (1.06, 1.20), (1.19, 1.34), (1.21, 2.52), (1.21, 2.93), (0, 2.93)], y0, 1, "paint")
+    wall(bag, [(0, 1.24), (1.06, 1.24), (1.17, 1.36), (1.19, 2.44), (0, 2.44)], y1 - 0.01, -1, "paint")
+    block(bag, (0.09, y0 - y1 + 0.03, 0.10), (1.20, (y0 + y1) / 2, 2.53), "paint", 0.02, fine=f)
+    for y in np.linspace(y0 - 0.06, y1 + 0.06, 7 if f else 3):
+        block(bag, (0.055, 0.09, 1.16), (1.222, y, 1.94), "paint", 0.012, about("y", 1), fine=False)
+    for y in np.linspace(y0 - 0.3, y1 + 0.3, 6) if f else ():
+        block(bag, (1.10, 0.07, 0.10), (0.55, y, 1.145), "ink", fine=False)
+    block(bag, (1.16, 0.74, 0.035), (0.58, y0 + 0.33, 3.050), "paint", 0.01, about("x", 2), fine=f)  # over the cab
+    block(bag, (1.16, 0.05, 0.19), (0.58, y0 - 0.01, 2.95), "paint", fine=False)
+    if f:
+        for x in (0.25, 0.70, 1.10):
+            block(bag, (0.05, 0.06, 1.10), (x, y1 - 0.035, 1.84), "paint", fine=False)
+            block(bag, (0.04, 0.70, 0.05), (x, y0 + 0.33, 3.085), "paint", fine=False)
+        block(bag, (1.17, 0.06, 0.07), (0.585, y1 - 0.035, 2.43), "paint", fine=False)
+        turned(bag, [(0.055, -0.05), (0.055, 0.07), (0, 0.07)], "ink", 10, at=(1.19, y1 - 0.02, 2.50))  # what the gate hangs on
+        block(bag, (0.05, 0.06, 0.16), (1.17, y1 - 0.05, 1.28), "ink", 0.01, fine=False)
+    block(bag, (0.10, 4.5, 0.16), (0.415, -1.30, 1.10), "ink", fine=False)
+
+
+def tipper_rest(bag, fine=True):
+    load(bag, 1.06, -3.70, 1.16, 2.30, 0.52, "slush", 9, fine, 0.20)
+    load(bag, 0.55, -1.30, 0.62, 2.60, 0.22, "slush", 12, fine, 0.20)
+    st.plate(bag, (0.0, SHORT - 0.065, 0.700), -1, frame=fine)
+    block(bag, (0.50, 0.02, 0.05), (0, SHORT - 0.02, 0.700), "ink", fine=False)
+    st.plate(bag, (0.0, 3.395, 0.705), 1, 0, False, frame=fine)
+    if fine:  # the ram that lifts it, and a shovel
+        turned(bag, [(0.10, 0.75), (0.10, 2.6)], "ink", 14, at=(0.0, 1.20, 0), axis="z")
+        tube(bag, [(-1.285, 0.55, 1.45), (-1.285, -0.55, 1.50)], 0.016, "rust", 6)
+        block(bag, (0.02, 0.34, 0.24), (-1.285, -0.72, 1.51), "steel", 0.01)
+
+
+def skip_body(bag, fine=True):
+    """A skip between two arms. The right half."""
+    f = fine
+    block(bag, (0.90, 4.72, 0.09), (0.45, -1.33, 1.115), "ink", 0.01, fine=False)
+    block(bag, (0.06, 4.72, 0.16), (0.90, -1.33, 1.10), "paint", 0.01, fine=False)
+    block(bag, (1.16, 0.10, 0.90), (0.58, 0.98, 1.55), "paint", 0.02, fine=f)  # a wall behind the cab
+    # The skip: wider and longer above
+    low, high, wide = (0.25, -1.95), (0.72, -2.50), (0.78, 0.95)
+    z0, z1 = 1.18, 2.36
+    corner = {"a": (wide[0], low[0], z0), "b": (wide[0], low[1], z0), "c": (wide[1], high[0], z1), "d": (wide[1], high[1], z1)}
+    for off, sign in ((0, 1), (0.03, -1)):
+        q = {k: np.array(v, float) - [off, off if k in "ac" else -off, 0] for k, v in corner.items()}
+        for names, n in (("abcd", (1, 0, -0.15)), (("a", "c", "a0", "c0"), (0, 1, -0.35)), (("b", "d", "b0", "d0"), (0, -1, -0.4))):
+            p = np.array([q[k[0]] * ([0, 1, 1] if len(k) > 1 else 1) for k in names])
+            bag.add(p, np.tile(np.array(n, float) * sign, (4, 1)), [(0, 1, 2), (1, 2, 3)], "skip")
+    block(bag, (0.075, high[0] - high[1] + 0.06, 0.075), (wide[1], sum(high) / 2, z1), "skip", 0.015, fine=f)
+    for y in high:
+        block(bag, (wide[1], 0.075, 0.075), (wide[1] / 2, y, z1), "skip", 0.015, fine=f)
+    for t in (0.2, 0.5, 0.8) if f else ():
+        a = np.array([wide[0], low[0] + (low[1] - low[0]) * t, z0])
+        c = np.array([wide[1], high[0] + (high[1] - high[0]) * t, z1])
+        block(bag, (0.05, 0.07, np.linalg.norm(c - a)), (a + c) / 2 + [0.02, 0, 0], "skip", turn=about("y", 8), fine=False)
+    # Arms: from a foot at the back up and forward over the skip, a ram under each, chains to the lugs
+    x = 1.10
+    foot, knee, head = np.array([x, -3.10, 1.18]), np.array([x, -2.98, 2.42]), np.array([x, -1.35, 2.97])
+    for a, c, size in ((foot, knee, 0.20), (knee, head, 0.17)):
+        way = c - a
+        block(bag, (0.12, np.linalg.norm(way) + 0.10, size), (a + c) / 2, "paint", 0.02, about("x", math.degrees(math.atan2(way[2], way[1]))), fine=f)
+    if f:
+        ram(bag, (x, -1.05, 1.20), knee + [0, 0.35, 0.02])
+        for p in (foot, knee, head):
+            turned(bag, [(0, -0.09), (0.055, -0.09), (0.055, 0.09), (0, 0.09)], "steel", 12, at=p)
+        for y in (-0.10, -1.72):
+            lug = np.array([1.00, y, 1.98])
+            n = 9
+            for k in range(n):
+                p = head + [-0.03, 0, -0.06] + (lug - head) * (k + 0.5) / n
+                way = lug - head
+                block(bag, (0.035 if k % 2 else 0.016, 0.016 if k % 2 else 0.035, np.linalg.norm(way) / n * 1.15), p, "steel", 0.006, about("x", math.degrees(math.atan2(-way[1], way[2]))), fine=False)
+            block(bag, (0.07, 0.07, 0.09), lug, "ink", 0.01)
+        # Legs it stands on while it lifts
+        block(bag, (0.12, 0.12, 0.70), (0.80, -3.50, 0.85), "ink", 0.01)
+        turned(bag, [(0.11, 0), (0.11, 0.03), (0.04, 0.05)], "steel", 12, at=(0.80, -3.50, 0.46), axis="z")
+    block(bag, (1.10, 0.11, 0.11), (0.55, -3.02, 1.20), "paint", 0.02, fine=f)
+
+
+def skip_rest(bag, fine=True):
+    load(bag, 0.66, -2.44, 0.90, 2.20, 0.34, "slush", 5, fine, 0.20)
+    dice = np.random.default_rng(8)
+    for k in range(7 if fine else 0):  # what people throw away
+        at = np.array([dice.uniform(-0.6, 0.6), dice.uniform(-2.0, 0.3), 2.44])
+        block(bag, dice.uniform((0.25, 0.3, 0.05), (0.5, 0.7, 0.3)), at, ["rust", "ink", "tarp", "galvanised"][k % 4], 0.03, about("z", dice.uniform(0, 180)) @ about("x", dice.uniform(-35, 35)))
+    st.plate(bag, (0.0, SHORT - 0.065, 0.700), -1, frame=fine)
+    block(bag, (0.50, 0.02, 0.05), (0, SHORT - 0.02, 0.700), "ink", fine=False)
+    st.plate(bag, (0.0, 3.395, 0.705), 1, 0, False, frame=fine)
+    beacon(bag, (0, 1.95, 2.955), fine)
+
+
 # --- Put together --------------------------------------------------------------------------------------------------
 
-def plough(fine=True, loaded=False):
-    """Everything of the plough that does not move."""
-    cab = Cab()
-    bag = Bag()
+def truck(name, fine=True):
+    """Everything of one that does not move."""
+    cab, bag = Cab(), Bag()
     cab.outside(bag, fine)
-    chassis(bag, fine)
-    hopper(bag, fine)
-    tail(bag, 0.86, fine, True)
+    if name == "truck":
+        chassis(bag, fine)
+        hopper(bag, fine)
+        tail(bag, 0.86, fine, True)
+    else:
+        chassis(bag, fine, SHORT)
+        {"tipper": tipper_body, "skip_lorry": skip_body}[name](bag, fine)
+        tail(bag, 0.86, fine, False, SHORT)
+    if name != "truck":
+        rails(bag, fine)
     bag.mirror()
+    livery(bag, name, fine)
     if fine:
         cab.inside(bag)
     else:
-        block(bag, (2.2, 1.4, 1.2), (0, 2.3, 1.5), "dark", fine=False)
+        block(bag, (2.2, 1.4, 1.1), (0, 2.3, 1.5), "dark", fine=False)
     boxes(bag, fine)
-    plough_back(bag, fine)
-    brush_frame(bag, fine)
+    if name == "truck":
+        plough_back(bag, fine)
+        brush_frame(bag, fine)
+    else:
+        {"tipper": tipper_rest, "skip_lorry": skip_rest}[name](bag, fine)
     return bag
 
 
-MOVING = {"blade": None, "brush": BRUSH, "disc": (DISC, 0.0)}
+def moving(name, fine=True):
+    """What moves on a plough: name -> [bag, place, turn]."""
+    if name != "truck":
+        return {}
+    made, hang = blade(fine)
+    return {"blade": [made, hang, None], "brush": [brush() if fine else far_brush(), BRUSH[0], about("z", -math.degrees(BRUSH[1]))], "disc": [disc(), DISC, None]}
+
+
+def far_brush():
+    bag = Bag()
+    turned(bag, [(0, -1.1), (0.33, -1.1), (0.33, 1.1), (0, 1.1)], "bristle", 8)
+    return bag
+
+
+def whole(name, fine, snow=False):
+    """One piece of everything, with its wheels: from afar, or at the roadside."""
+    bag = truck(name, fine)
+    for one, at, turn in moving(name, fine).values():
+        bag.take(one, at, turn)
+    front, back = wheels(fine)
+    for hub, (x, y, z) in wheel_places().items():
+        for side in (1, -1):
+            bag.take(front if hub == "wheel_f" else back, (x * side, y, z), None if side > 0 else about("z", 180))
+    if snow:
+        Cab().snow(bag)
+        sides = {"truck": (1.14, HOP[0] - 0.05, HOP[1] + 0.05, 2.735), "tipper": (1.14, 1.0, -3.65, 2.62), "skip_lorry": (0.88, 0.62, -2.42, 2.42)}[name]
+        half, y0, y1, z = sides
+        ring = soft([(-half, y1), (half, y1), (half, y0), (-half, y0)], 0.15)
+        st.loaf(bag, face_of("z", lambda x, y: z + 0 * x), None, ring, 0.30, cell=0.24, edge=0.3, chart=TOP)
+    return bag
+
+
+def build(name, folder):
+    """All parts, written for the game."""
+    near = truck(name)
+    with st.eased():
+        stand = whole(name, True, True)
+    far = whole(name, False)
+    front, back = wheels()
+    things = {"body": near, "stand": stand, "far": far, "driver": Cab().driver(), "wheel": front, "wheel_back": back}
+    for hub, (x, y, z) in wheel_places().items():
+        things[hub + "r"], things[hub + "l"] = (x, y, z), (-x, y, z)
+    for part, (bag, at, turn) in moving(name).items():
+        things[part], things[part + "_at"] = bag, tuple(at)
+    place = lambda p: [round(float(p[0]), 3), round(float(p[2]), 3), round(float(-p[1]), 3)]
+    size = {"length": 8.70 if name == "truck" else 7.60, "width": 2.50, "height": 3.18 if name == "truck" else 3.05, "wheelbase": FRONT - REAR, "wheel": R, "tyre": 0.30, "front_axle": -FRONT,
+        "head": place((0.98, 3.47, 1.870) if name == "truck" else (0.93, 3.38, 0.78)), "tail": place((0.97, (END if name == "truck" else SHORT) - 0.08, 0.86)), "eye": [-0.68, 2.52, -2.02]}
+    if name == "truck":
+        things["beam"] = beam()
+        size |= {"flash": [place((x, y, z + 0.10)) for x, y, z in BEACONS], "work": place((0.17, -3.72, 2.66)), "brush_turned": BRUSH[1], "grit": place((DISC[0], DISC[1], DISC[2]))}
+    for part in ("body", "stand", "far"):
+        data = things[part].whole()
+        many = np.bincount(data[3][data[2][:, 0]] % st.SLOTS, minlength=st.SLOTS)
+        print("MADE OF", part, len(data[2]), {k: int(many[i]) for k, i in st.NUMBER.items() if many[i]})
+    st.write(os.path.join(folder, "car.gltf"), things, {"size": size})
+    with open(os.path.join(folder, "facts.json"), "w") as out:
+        json.dump(size, out)
+    with open(os.path.join(folder, "..", "trucks.json"), "w") as out:  # what only trucks are made of, from number FIRST on
+        json.dump({"first": FIRST, "stuff": [[k, [*map(float, c)], float(p), float(r), float(m), st.SHINES.index(s)] for k, (c, p, r, m, s) in OWN.items()]}, out, indent=0)
 
 
 def wheel_places():
     x = HALF - 0.005 - TYRE / 2
-    return {"wheel_f": (x - 0.02, FRONT, R), "wheel_b": (0.940, REAR, R)}
+    return {"wheel_f": (x + 0.035, FRONT, R), "wheel_b": (0.940, REAR, R)}
 
 
-def show(name, parts, clay, views, colour=(0.62, 0.15, 0.008), samples=40):
+def show(name, parts, clay, views, colour=(0.72, 0.125, 0.008), samples=40):
     """`parts` are [bag, place, turn]."""
     kit = st.kit
     kit.fresh()
-    kit.stage()
+    kit.stage((42, 215 if views[0] in ("back", "stern", "tail", "rear_low") else 20))
     paints = st.paints_for(colour, clay)
     for n, (bag, at, turn) in enumerate(parts):
         for kind in ("body", "glass"):
@@ -712,31 +1088,37 @@ def show(name, parts, clay, views, colour=(0.62, 0.15, 0.008), samples=40):
     folder = os.path.abspath(os.path.join(HERE, "..", "..", "..", "captures", "street"))
     os.makedirs(folder, exist_ok=True)
     sights = {"front": ((6.8, 10.5, 2.2), (0, 0.5, 1.35), 50), "back": ((-6.4, -10.5, 2.5), (0, -0.4, 1.40), 50), "side": ((17, 0, 1.6), (0, 0, 1.40), 62), "left": ((-17, 0, 1.6), (0, 0, 1.40), 62), "nose": ((0, 15, 1.6), (0, 0, 1.45), 90), "tail": ((0, -15, 1.6), (0, 0, 1.45), 90),
-        "top": ((5.5, 7.5, 7.0), (0, 0, 1.2), 50), "cab": ((3.9, 6.2, 2.0), (0.2, 2.6, 1.65), 55), "blade": ((3.6, 6.4, 1.1), (0.2, 3.7, 0.6), 50), "hang": ((3.2, 3.2, 0.9), (0.3, 3.65, 0.62), 55), "brush": ((3.6, 0.9, 0.75), (0.5, -0.1, 0.75), 42), "stern": ((-2.4, -7.2, 1.9), (0, -3.7, 1.45), 50), "wheel": ((2.9, -1.4, 0.9), (0.95, -2.6, 0.6), 50), "driver": ((-1.6, 5.4, 2.1), (-0.4, 2.6, 2.0), 75), "below": ((-3.6, -0.2, 0.8), (-0.5, 0.5, 0.8), 42)}
+        "top": ((5.5, 7.5, 7.0), (0, 0, 1.2), 50), "cab": ((4.2, 6.6, 2.1), (0.2, 2.5, 1.75), 52), "blade": ((3.6, 6.4, 1.1), (0.2, 3.7, 0.6), 50), "hang": ((3.2, 3.2, 0.9), (0.3, 3.65, 0.62), 55), "brush": ((3.6, 0.9, 0.75), (0.5, -0.1, 0.75), 42), "stern": ((-2.4, -7.2, 1.9), (0, -3.7, 1.45), 50), "wheel": ((2.9, -1.4, 0.9), (0.95, -2.6, 0.6), 50), "driver": ((-1.6, 5.4, 2.1), (-0.4, 2.6, 2.0), 75), "below": ((-3.6, -0.2, 0.8), (-0.5, 0.5, 0.8), 42)}
     for one in views:
         eye, at, lens = sights[one]
         kit.shoot(os.path.join(folder, f"{name}_{one}.png"), eye, at, (1600, 1000), lens, samples=samples)
 
 
+COLOURS = {"truck": (0.72, 0.125, 0.008), "skip_lorry": (0.72, 0.125, 0.008), "tipper": (0.72, 0.125, 0.008)}
+
+
 def main():
-    given = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else ["plough"]
+    given = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else ["truck"]
     name, *how = given
-    views = [v for one in how if one.startswith("look=") for v in one[5:].split(",")] or ["front", "back", "side"]
-    cab = Cab()
-    front, back = wheels()
-    body = {"plough": plough}[name](fine="far" not in how)
-    parts = [(body, (0, 0, 0), None), (cab.driver(), (0, 0, 0), None)]
-    for hub, (x, y, z) in wheel_places().items():
-        for side in (1, -1):
-            parts.append((front if hub == "wheel_f" else back, (x * side, y, z), None if side > 0 else about("z", 180)))
-    if name == "plough":
-        made, hang = blade()
-        parts.append((made, hang, None))
-        parts.append((brush(), BRUSH[0], about("z", -math.degrees(BRUSH[1]))))
-        parts.append((disc(), DISC, None))
-        parts += [(beam(), at, None) for at in BEACONS]
+    views = [v for one in how if one.startswith("look=") for v in one[5:].split(",")]
+    if "draft" not in how:
+        build(name, os.path.join("game/car/street", name))
+    if not views:
+        return
+    parts = [(Cab().driver(), (0, 0, 0), None)]
+    if "far" in how or "stand" in how:
+        with st.eased(1.0 if "far" in how else 1.9):
+            parts = [(whole(name, "stand" in how, False), (0, 0, 0), None)]
+    else:
+        parts.append((truck(name), (0, 0, 0), None))
+        front, back = wheels()
+        for hub, (x, y, z) in wheel_places().items():
+            for side in (1, -1):
+                parts.append((front if hub == "wheel_f" else back, (x * side, y, z), None if side > 0 else about("z", 180)))
+        parts += moving(name).values()
+        parts += [(beam(), at, None) for at in BEACONS] if name == "truck" else []
     print("TRIANGLES", [one[0].count() for one in parts])
-    show(name, parts, "rough" in how, views, samples=16 if "draft" in how else 40)
+    show(name, parts, "rough" in how, views, COLOURS[name], 16 if "draft" in how else 40)
 
 
 if __name__ == "__main__":
