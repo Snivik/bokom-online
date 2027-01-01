@@ -113,7 +113,7 @@ class Sheets(sheets.Sheets):
         whole = whole[whole[:, 0] > GAP / 2]
         outline = f.onto(skin, np.concatenate([whole, [[GAP / 2, whole[-1, 1], whole[-1, 2]]], inner[::-1][1:-1], [[GAP / 2, whole[0, 1], whole[0, 2]]]]), AHEAD)
         hole = f.onto(skin, line["window_gate"], AHEAD)
-        seen = f.press("gate_r", skin, TAIL, outline, self.paint, holes=[hole], hem=[16 * MM, 12 * MM], rows=self.metal.rows_gate())
+        seen = f.press("gate_r", skin, TAIL, outline, self.paint, holes=[hole], hem=[INNER - 1 * MM, 12 * MM], rows=self.metal.rows_gate())  # folded over onto the inner sheet
         # Its inner sheet, which closes the door towards the load. The card that covers it is in loading.py.
         deep = lambda places: self.metal.tail(places) + INNER
         rim_ = f.onto(deep, f.aside(self.skin, np.concatenate([whole, [[GAP / 2, whole[-1, 1], whole[-1, 2]]], inner[::-1][1:-1], [[GAP / 2, whole[0, 1], whole[0, 2]]]]), 3 * MM), AHEAD)

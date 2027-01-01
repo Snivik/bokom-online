@@ -141,6 +141,7 @@ func _light_tail(about: Dictionary) -> void:
 		back_light.spot_angle = 82.0
 		back_light.spot_angle_attenuation = 0.7
 		back_light.rotation = Vector3(-0.42, PI, 0)
+		back_light.light_volumetric_fog_energy = about.get("haze", 1.0)
 		_tail = back_light
 	else:
 		var glow := OmniLight3D.new()

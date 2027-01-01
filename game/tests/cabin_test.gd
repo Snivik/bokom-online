@@ -632,17 +632,46 @@ func _loaded_version() -> void:
 	check(load.kept == 1.0 and load.swing.length() < 0.01 and load.shiver < 0.01, "in five minutes it is white again, and stands still")
 
 
+## The estate has the cabin, engine, wheels and front half of the Öre, at the same places, and a tail of its own.
+func _estate() -> void:
+	var usual := CarKit.of("ore", game.town.noise, game.town.plates)
+	var kit := CarKit.of("tvaa", game.town.noise, game.town.plates)
+	check(kit.parts.wheel == usual.parts.wheel and kit.low == usual.low and EngineVoice.of("tvaa") == EngineVoice.of("ore") and EngineVoice.of("tvaa"), "the estate shares wheel, height and engine with the saloon")
+	var apart := 0.0
+	for hub: String in ["wheel_fl", "wheel_fr", "wheel_bl", "wheel_br"]:
+		apart = maxf(apart, (kit.places[hub] as Transform3D).origin.distance_to((usual.places[hub] as Transform3D).origin))
+	var mine := (load("res://car/models/tvaa/inside.gltf") as PackedScene).instantiate()
+	var theirs := (load("res://car/models/ore/inside.gltf") as PackedScene).instantiate()
+	for one: String in ["steering", "shifter", "handbrake", "needle_speed", "mirror_inside", "pedal_gas"]:
+		apart = maxf(apart, (mine.find_child(one, true, false) as Node3D).position.distance_to((theirs.find_child(one, true, false) as Node3D).position))
+	check(apart < 0.0005, "and everything one holds is where it was (%.2f mm)" % (apart * 1000.0))
+	var back: AABB = ((mine.find_child("glass_back", true, false) as MeshInstance3D).mesh as Mesh).get_aabb()
+	check(back.end.z > 1.6 and back.size.z < 0.25, "its rear windows stand upright %.2f m behind the middle" % back.end.z)
+	mine.free()
+	theirs.free()
+	var lamps: ArrayMesh = kit.parts.lamps_rear
+	var box := AABB()
+	for i in lamps.get_surface_count():
+		if lamps.surface_get_material(i).resource_name == "lens_tail":
+			for p: Vector3 in lamps.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
+				box = box.expand(p) if box.has_surface() else AABB(p, Vector3.ONE * 0.0001)
+	check(box.size.y > 0.5 and box.end.y > 1.28 and box.end.x < 0.68, "its tail lamps are pylons, red from %.2f to %.2f m, and stay within the body" % [box.position.y, box.end.y])
+	var whole := usual.parts.body as Mesh
+	check((kit.parts.body as Mesh).get_aabb().end.z < whole.get_aabb().end.z and kit.about.has("tail") and kit.about.tail != usual.about.tail, "it is a little shorter than the saloon, and its light comes from its own lamps")
+
+
 func _init() -> void:
 	game = (load("res://night_drive/night_drive.tscn") as PackedScene).instantiate()
 	game.records = Records.new("user://records_cabin_test.cfg")
 	game.map_id = GameMap.DEFAULT
-	game.car_id = "ore9fir" if "ore9fir" in OS.get_cmdline_user_args() else "ore9" if "ore9" in OS.get_cmdline_user_args() else "ore"
+	var wanted := Array(OS.get_cmdline_user_args()).filter(func(one: String) -> bool: return CarKit.DRIVEN.has(one))
+	game.car_id = wanted[0] if wanted else "ore"
 	root.add_child(game)
 	for i in 2000:
 		if game.ready_to_play:
 			break
 		await process_frame
-	check(game.cabin.kind == game.car_id and game.player.MASS == CarKit.numbers(game.car_id).MASS and game.cabin.has_node("stickers") == (game.car_id != "ore"), "%s: one sits in the car that was chosen" % game.car_id)
+	check(game.cabin.kind == game.car_id and game.player.MASS == CarKit.numbers(game.car_id).MASS and game.cabin.has_node("stickers") == game.cabin.kit.parts.has("stickers"), "%s: one sits in the car that was chosen" % game.car_id)
 	check(game.cabin is OreCabin and Cabin.of("2105") is not OreCabin, "each car has its own cabin")
 	check(CarKit.driven("ore") == "ore" and CarKit.driven("tank") == "2105" and CarKit.driven(7) == "2105" and CarKit.driven(null) == "2105", "nobody can bring a car that does not exist")
 	cabin = game.cabin
@@ -686,7 +715,8 @@ func _init() -> void:
 	game.menu.open("cars")
 	await process_frame
 	var words: Array = game.menu._list.get_children().map(func(one: Control) -> String: return one.text if one is Button else "")
-	check(words == [CarKit.DRIVEN.ore[0], CarKit.DRIVEN.ore9[0], CarKit.DRIVEN.ore9fir[0], CarKit.DRIVEN["2105"][0], "Back"], "the menu offers every car: %s" % [words])
+	check(words == CarKit.DRIVEN.values().map(func(one: Array) -> String: return one[0]) + ["Back"], "the menu offers every car: %s" % [words])
 	_racing_version()
 	_loaded_version()
+	_estate()
 	done()

@@ -44,10 +44,11 @@ func _init(which := "ore") -> void:
 	eye_at = Vector3(-0.330, 1.140, -0.070)
 	screen = [[0.665, 0.9915, 0.0252, -1.0218, 0.1305], [0.600, 1.356, 0.024, -0.7444, 0.1036], Vector3.ZERO]
 	panes = {"middles": [-0.422, 0.443], "split": 0.0, "foot": 0.950, "back": 0.985, "slope": 1.25}
+	panes.merge(CarKit.facts(kind).get("panes", {}), true)
 	weather = GlassWeather.new({"front": Vector2(0.665, 0.458), "beside": Vector2(0.410, 0.385), "hubs": [Vector2(-0.368, -0.036), Vector2(0.126, -0.040)], "blade": 0.485, "to": 1.88})
 	card_at = Vector3(0.380, 0.9461, -0.920)
 	tray_at = Vector3.ZERO
-	cup_at = Transform3D(Basis.IDENTITY, Vector3(0.095, 0.7950, -0.772))
+	cup_at = Transform3D(Basis.IDENTITY, Vector3(0.095, 0.7950, -0.7715))
 	standing = {"duck": [Vector3(-0.590, 0.9437, -0.905), 0.35], "clock": [Vector3(0.035, 0.9561, -0.965), 0.384], "dog": [Vector3(0.175, 0.9416, -0.930), 0.432]}
 	dash_slope = 0.46
 	stereo_at = Transform3D(Basis.from_euler(Vector3(-0.30, -0.36, 0.0)), Vector3(0.118, 0.722, -0.800))

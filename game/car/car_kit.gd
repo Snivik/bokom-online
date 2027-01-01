@@ -33,6 +33,12 @@ const KINDS := {
 	# The same with fir branches on its roof (docs/cars/2101/fir.md). `load` is what lies on top of the car that it is `like`; of its own it has nothing else.
 	"ore9fir": {"like": "ore9", "load": "fir",
 		"drive": {"MASS": 1009, "YAW_INERTIA": 1420, "WEIGHT_TRANSFER": 0.235, "AIR": 0.67, "PRESS": 0.45}}, # 24 kg high up, more wind, and the downforce it is said to make. PRESS 0 switches that off
+	# The estate (docs/cars/2102). Cabin, engine, wheels and front half are the Öre's, and so is its origin: it stands 4 cm ahead of the true middle.
+	"tvaa": {"like": "ore", "tail": Vector3(0.660, 0.790, 1.82), "plates": [[Vector3(0, 0.4055, -2.0155), Vector3(0, 0.2875, -1.9800)], [Vector3(0, 0.4890, 1.8765), Vector3(0, 0.3770, 1.8765)]],
+		"panes": {"slope": 1.035}, # its rear windows stand nearly upright
+		"haze": 0.0, # its tail light does not shine in the air: that close to an upright tail it made a red blotch in the middle of the doors
+		"repainted": {"doors": ["door_br", Vector3(0.88, 0.80, 0.88)], "body": ["wing_fl", Vector3(1.06, 1.10, 1.45)]},
+		"drive": {"MASS": 1130, "YAW_INERTIA": 1700, "FRONT_AXLE": 1.235, "REAR_AXLE": 1.189, "WEIGHT_TRANSFER": 0.235, "WHEEL_RADIUS": 0.285, "WHEEL_INERTIA": 72, "ROLLING": 145, "AIR": 0.68, "GEARS": [3.753, 2.303, 1.493, 1], "FINAL_DRIVE": 4.44, "TORQUE": 142, "BITE": 300, "LIMIT": 6800, "SHIFT_UP": 6200, "SHIFTING": 0.28, "HOLDS": 0.85}, "slower": 1.03},
 	"uaz469": {"head": Vector3(0.610, 0.900, -1.74), "tail": Vector3(0.720, 0.830, 1.80), "paint": {}, "plates": []},
 }
 ## Those one can sit in, the usual one first: name and a line about it in the menu. Each has a Cabin.
@@ -40,6 +46,7 @@ const DRIVEN := {
 	"ore": ["Амбар Öre", "Built part by part from photos of a 1974 saloon. Silver dials, no rev counter."],
 	"ore9": ["Амбар Öre №9", "The same car after some winters of racing on ice. Nobody has straightened anything."],
 	"ore9fir": ["Амбар Öre №9 с ёлкой", "Number 9 with fir branches, glass balls and snow on its roof. They say it presses the car down."],
+	"tvaa": ["Амбар Tvåa", "The estate: barn doors at the back, potatoes inside, a sledge on the roof. The heavy end swings out late and far."],
 	"2105": ["2105", "The first car of this game, with a rev counter."],
 }
 ## Colours these cars really came in: white, beige, cherry, dark blue, green, aubergine, wet asphalt, red, light blue, yellow.
@@ -47,12 +54,14 @@ const PAINTS := [Color(0.62, 0.62, 0.59), Color(0.44, 0.37, 0.25), Color(0.115, 
 const BODY := ["body", "bonnet", "doors", "wipers"] # snow and grime land on these
 const WORN := ["body", "bonnet", "doors"] # and the years on these
 ## The painted sheets, in the order in which tools/car/into_game.py numbers them.
-const PANELS := ["", "wing_fl", "wing_fr", "wing_bl", "wing_br", "door_fl", "door_fr", "door_bl", "door_br", "bonnet", "boot", "roof", "panel_front", "panel_rear", "sill_l", "sill_r", "flap"]
-## One door and one wing were sprayed again some time, nearly in the right shade: which, and what became of the colour.
+const PANELS := ["", "wing_fl", "wing_fr", "wing_bl", "wing_br", "door_fl", "door_fr", "door_bl", "door_br", "bonnet", "boot", "roof", "panel_front", "panel_rear", "sill_l", "sill_r", "flap", "gate_l", "gate_r"]
+## One door and one wing were sprayed again some time, nearly in the right shade: which, and what became of the colour. That was mixed for red;
+## a kind with another colour brings its own, `repainted`.
 const REPAINTED := {"doors": ["door_fr", Vector3(0.88, 0.74, 0.88)], "body": ["wing_fl", Vector3(1.04, 1.40, 1.15)]}
 ## The lamp glasses of our own cars: what lights them (see car_lens.gdshader), and the colour of that light.
 const LENSES := {
 	"lens_head": [Vector4(1, 0, 0, 0), Color(1.0, 0.70, 0.34)], "lens_side": [Vector4(0, 0, 1, 0), Color(1.0, 0.36, 0.03)], "lens_turn": [Vector4(0, 0, 1, 0), Color(1.0, 0.36, 0.03)],
+	"lens_park": [Vector4(0.35, 0, 0, 0), Color(1.0, 0.72, 0.40)], # the white half of the corner lamp
 	"lens_tail": [Vector4(0, 0.5, 0, 0), Color(1.0, 0.02, 0.008)], "lens_brake": [Vector4(0, 1, 0, 1), Color(1.0, 0.03, 0.015)], "lens_number": [Vector4(0, 0.4, 0, 0), Color(1.0, 0.85, 0.6)],
 	"lens_reverse": [Vector4.ZERO, Color.WHITE],
 }
@@ -210,9 +219,10 @@ func _load(which: String, noise: Texture2D, plates: Texture2D, parked: bool) -> 
 					skin.set_shader_parameter("age", about.age)
 					skin.set_shader_parameter("chromed", float(from.resource_name == "chrome"))
 					skin.set_shader_parameter("axles", Vector3(places.wheel_fr.origin.z, places.wheel_br.origin.z, radius + low))
-					if REPAINTED.has(part):
-						skin.set_shader_parameter("other_panel", PANELS.find(REPAINTED[part][0]))
-						skin.set_shader_parameter("other", REPAINTED[part][1])
+					var again: Dictionary = about.get("repainted", REPAINTED)
+					if again.has(part):
+						skin.set_shader_parameter("other_panel", PANELS.find(again[part][0]))
+						skin.set_shader_parameter("other", again[part][1])
 					if part in about.get("sprayed", {}) and from.resource_name == "paint_red":
 						var can: Color = about.sprayed[part]
 						skin.set_shader_parameter("sprayed", Vector4(can.r, can.g, can.b, 1.0))

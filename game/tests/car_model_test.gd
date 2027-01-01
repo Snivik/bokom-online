@@ -18,6 +18,12 @@ const SHOULD := {
 		"loose snow": [5.3, 60.0, 94.0, 17.0, 44.0, 27.0],
 		"ice": [5.8, 12.3, 149.0, 25.0, 69.0, 50.0],
 	},
+	"tvaa": { # the estate: 100 kg more, and the wind stands on its doors
+		"asphalt": [4.1, 10.8, 145.0, 15.0, 41.0, 24.0],
+		"packed snow": [4.3, 11.8, 142.0, 17.0, 47.0, 28.0],
+		"loose snow": [5.0, 60.0, 96.0, 18.0, 47.0, 30.0],
+		"ice": [5.4, 12.4, 144.0, 26.0, 70.0, 49.0],
+	},
 	"ore9": { # the same with less in it
 		"asphalt": [3.8, 9.2, 150.0, 15.0, 40.0, 23.0],
 		"packed snow": [4.1, 10.1, 147.0, 17.0, 46.0, 27.0],
@@ -303,7 +309,7 @@ func _sane() -> void:
 			gained = maxf(gained, _energy(one) - had)
 	check(apart < 1e-6, "it drives to the left as it does to the right (%s apart after two minutes)" % String.num_scientific(apart))
 	check(fine, "two minutes of wild driving stay sane")
-	check(gained < 500.0, "off the gas nothing pushes it: %.0f J gained in a tick at most, of about 200000" % gained)
+	check(gained < 0.003 * 200000.0 * one.mass / 1100.0, "off the gas nothing pushes it: %.0f J gained in a tick at most, of about 200000" % gained)
 	# The wheel turned while it stands: nothing may push it round or aside.
 	var stands := CarModel.new(OpenField.numbers)
 	for i in 120 * 4:

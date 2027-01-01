@@ -28,8 +28,21 @@ fixed = car.fittings.make
 car.fittings.make = lambda metal, paints: [*fixed(metal, paints), *loading.outside(metal, paints)]
 car.inner.bulkhead = lambda paint: []  # the load space is open to the cabin
 car.below.TAIL = -2.030
+MIDDLE = -0.2245  # of the saloon's length. The estate is 8 cm shorter, but the game puts both down by this, so that cabin, driver and hands fit both
 HINGE = (*stern.PIN, 0.75)
 car.TURNS = {**{name: at for name, at in car.TURNS.items() if name != "boot"}, "gate": HINGE}
+together = car.car
+
+
+def estate(*wanted):
+    made = together(*wanted)
+    for one in made:
+        if one.name == "roof":
+            one["middle"] = MIDDLE
+    return made
+
+
+car.car = estate
 
 if __name__ == "__main__":
     car.main("reference/cars/2102/model")
