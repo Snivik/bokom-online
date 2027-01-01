@@ -5,7 +5,7 @@ extends StreetCars
 ## Models come from tools/car/street/truck.py, where the words on them stand too. Asked for like StreetCars, which does most of the work.
 ## "truck" is the plough, as the game has always called it. What moves on it is turned by PloughWork.
 
-const ORANGE := Color(0.80, 0.24, 0.012) # with less green in it, amber light turns it red
+const ORANGE := Color(0.80, 0.24, 0.012) # the orange of city vehicles. Any less green, and street lamps make it tomato red
 const FADED := Color(0.075, 0.16, 0.27) # blue once
 const KHAKI := Color(0.125, 0.125, 0.065)
 const PALE := Color(0.50, 0.50, 0.48)

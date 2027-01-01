@@ -53,14 +53,14 @@ func _init(town: Town, node: Node3D, about: Dictionary) -> void:
 		bulb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		town.trucks._dress(bulb, [Color.BLACK, Color(0, 0, 0, 1.0)])
 		beacon.add_child(bulb)
-		town.halo([Transform3D.IDENTITY], AMBER, 3.0, 2.2, beacon).set_shader_parameter("faces", Vector3.FORWARD)
+		town.halo([Transform3D.IDENTITY], AMBER, 2.6, 1.5, beacon).set_shader_parameter("faces", Vector3.FORWARD)
 		_beacons.append(beacon)
-	var ends := [NOSE, flash[-1].z] if _blade else ([flash[0].z] if flash.size() < 3 else [flash[0].z, flash[-1].z])
+	var ends := [NOSE, flash[-1].z + 0.5] if _blade else ([flash[0].z] if flash.size() < 3 else [flash[0].z, flash[-1].z])
 	for z: float in ends:
 		var sweep := SpotLight3D.new()
 		sweep.position = Vector3(0, flash[0].y + 0.25, z)
 		sweep.light_color = AMBER
-		sweep.light_energy = 55.0
+		sweep.light_energy = 32.0 # brighter burns out on snow, and on the truck it drowns the letters
 		sweep.light_specular = 0.5
 		sweep.light_volumetric_fog_energy = 0.35
 		sweep.spot_range = 24.0
@@ -87,7 +87,7 @@ func _light_work(node: Node3D, about: Dictionary) -> void:
 	lamp.position = (about.work as Vector3) + Vector3(0, 0.45, 1.9)
 	lamp.rotation = Vector3(-0.90, 0, 0)
 	lamp.light_color = Color(1.0, 0.95, 0.86)
-	lamp.light_energy = 11.0
+	lamp.light_energy = 5.0
 	lamp.light_volumetric_fog_energy = 0.5
 	lamp.spot_range = 9.0
 	lamp.spot_angle = 56.0
