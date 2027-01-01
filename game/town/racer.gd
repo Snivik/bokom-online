@@ -37,7 +37,7 @@ const APART := 1.0 # metres higher or lower than its line: that is another road
 const ROOM := 1.35 # metres from the middle of the car to the snow when it goes round somebody
 const HALF := 0.1 # share of the oncoming half that its line may use
 const ROAMS := 29.0 # metres per second at most while nobody chases it
-const CHASED := 0.91 # of what its line allows while somebody chases it: it gets through the traffic better than it used to
+const CHASED := 0.85 # of what its line allows while somebody chases it: it gets through the traffic better than it used to
 const HUNTS := 0.96 # and while it hunts somebody, for the same reason
 const SIGNALS := 0.5 # radians of a turn that it uses its indicators for
 

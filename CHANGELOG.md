@@ -4,6 +4,19 @@ What changed for somebody who plays, newest first. The reasons are in `docs/deci
 
 Numbers go up like this: the last one for repairs and small things, the middle one for something new to play. Packages from before this list were called 0.3; counting starts again here.
 
+## 0.1.1 (not given out yet)
+
+It gets along with 0.1.0. Computer drivers and traffic get better as soon as the server is new; your own car, and driving alone, need the new package.
+
+### Mended
+- On full gas from walking pace the car could stay at 12 km/h until you let go of the gas. It pulls away now.
+- Across a strip of snow between two roads you could stand for ever. It gives way slowly now.
+
+### Better
+- Computer drivers get going again sooner when they are stuck, in the snow or against a car, and do not aim at a free road beyond a snowbank.
+- They wait for snow ploughs that are turning, instead of slipping past them.
+- Cars that were knocked in the middle of a junction drive on instead of blocking it.
+
 ## 0.1.0 (2027-01-01)
 
 **It does not mix with 0.0.2 or anything older:** everybody, and the server, needs the same version. The server "Котаны" still runs 0.0.2, so this version cannot join it yet. Driving alone needs no server.

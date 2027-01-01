@@ -105,7 +105,7 @@ A few locals race through every map in free roam. Honk near one and they take it
 - **`racer.gd` drives.** A racer has no route. It picks the next streets as it goes (`racing_roads.gd`, which knows how wide and how straight every street is), and pulls a line through them a little in each step (`line_maker.gd`, the same code that makes the lines of the rivals). It looks far ahead for traffic, passes when nobody comes, and shows with indicators where it will turn.
 - **`racers.gd` decides who is out.** Each player meets one every 2 to 3 minutes. It starts out of sight, on a street that leads to where the player is or soon will be, and goes home when nobody has it around any more. Now and then two race each other. It also hears the horns. With nobody to take it up, somebody in the traffic may honk back.
 - **`pursuit.gd` holds the rules of a chase**, all as numbers at the top, in two halves, `ON` and `SHAKES`. While you chase, they wait a little for somebody who falls behind, but not for ever, and after 70 s they tire. The chase is over 250 m away, or after 13 s out of sight. While they hunt, they follow your own track through whatever streets you take. What you gained of the 12 seconds drains away when they come closer. After 90 s they begin to tire, and from 180 s on they are 12% slower. Knocking a racer aside stops the count for 5 s. They make more mistakes with somebody on their bumper.
-- **It is meant to be hard** (the owner, 2027-01-01: «надо чтобы прям сложно было»). **To tune:** `tests/racers_test.gd -- chases ore good` lets a scripted driver chase through the full streets. On that night `good` won 25 of 72 and `average` 14 of 64. The same day racers learned to get through traffic better (see below), which made them harder to catch, so `CHASED` takes 5% off while somebody chases them. `good` and `average` are in `tests/pursuer.gd`.
+- **It is meant to be hard** (the owner, 2027-01-01: «надо чтобы прям сложно было»). **To tune:** `tests/racers_test.gd -- chases ore good` lets a scripted driver chase through the full streets. On that night `good` won 25 of 72 and `average` 14 of 64. The same day racers learned to get through traffic better (see below), which made them harder to catch, so `CHASED` takes 15% off while somebody chases them, and `HUNTS` 4% while they hunt. `good` and `average` are in `tests/pursuer.gd`.
 - How often a player has passed each of them is kept with the best times (`beaten` in the records), and is shown under Free roam and in the pause menu. Whoever has been beaten tries a little harder next time.
 - `night_drive/racers_view.gd` shows it all: stickers, extra lamps, the line about who is in, the distance. `night_drive/horns.gd` makes the horns, two notes worked out by code. `menu/name_tags.gd` writes the names over racers and friends.
 - `sim.racers.on = false` sends the racers home, for films. Whoever waits at a gathering or races from there is left alone by them.
@@ -147,7 +147,21 @@ Lads stand by a fire at the roadside (`races/lads.gd`), two or more places on ea
 | wins before | 0 of 20 | 1 of 20 | 3 of 20 | 1 of 20 | 5 of 80 |
 | wins now | 0 of 20 | 2 of 20 | 6 of 20 | 13 of 20 | 21 of 80 |
 
-Who gets stuck needs 10 seconds on average until they really drive on, as before, and one in ten needs 20: mostly behind knocked cars on a narrow street. Before, it was often the server that moved them: 301 times, 185 of them in sight. Now 29 times, and never in sight. Knocks are about as frequent as before, also around ploughs (18 in 80 races, 11 before): there bots touch each other, not the trucks.
+The second round, the same evening (0.1.0 against 0.1.1, the same 80 races; 0.1.0 measured again next to it):
+
+| | before 0.1.0 | 0.1.0 | 0.1.1 |
+|---|---|---|---|
+| somebody near | 36% | 65%, again 66% | 64% |
+| seconds from getting stuck to driving on, average and slowest tenth | 11 and 24 | 10 and 20, again 10 and 23 | 8 and 15 |
+| stops that take longer than 20 s | | 74 | 30 |
+| seconds that a bot stands in a race | 6 | 11 | 7 |
+| knocks near ploughs | 11 | 18, again 12 | 12 |
+| bots that finish, of 240 | 227 | 221, again 218 | 221 |
+| moved by the server, in sight | 301, 185 | 29, 0; again 48, 0 | 18, 0 |
+
+- **Who does not finish is not stuck.** The race is over once the last person is in or has given up. Of the 19 in the last run 13 were still driving 360 to 960 m behind a fast person, and 6 were in two races that the scripted person gave up after standing for 75 s.
+- **The engine could catch itself** (`CarModel._drive`, `SPINS`): on full gas at walking pace in first gear the clutch let go and bit again in every step, and the car stayed at 12 km/h. A quarter of all slow rolling starts did that, for players as well, and a bot could crawl through a whole race. `car_model_test.gd` tries them all.
+- **Ploughs scatter**: 8 to 23 knocks in runs of nearly the same code. What is certain is that nobody slips past a plough that is turning any more (`TURNS` in `_slip`): 0 knocks with those in 48 races on the three routes with most ploughs, 6 before.
 
 **To tune:** `tools/field.py` runs the races of all gatherings with a scripted person (weak, average, good, ace) and prints how close it was, who won, how long bots stood and for what. A change is only better if that says so: one race proves nothing, and single numbers jump by a third between two runs. To change things while it runs, give it a copy: `GAME=/some/copy/of/game tools/field.py`. `tests/field_test.gd -- cats ring good tell` tells the story of one race, and `tests/race_bots_test.gd` holds the rules. `tools/film.sh name race/podushkino/25/20` films such a race from the seat (`MAP=rublevka`). The person in these tests has eyes of its own (`person_eyes.gd`, those of a racer of 2027-01-01), so it does not get better along with the bots.
 
