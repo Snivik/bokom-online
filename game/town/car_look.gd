@@ -163,7 +163,7 @@ func _light_tail(about: Dictionary) -> void:
 		glow.omni_range = 9.0
 		glow.omni_attenuation = 2.0
 		_tail = glow
-	_tail.position = Vector3(-about.get("dead", {}).get("tail", 0.0) * about.tail.x * 0.6, about.tail.y, about.tail.z + (0.12 if about.has("ours") else 0.65))
+	_tail.position = Vector3(-about.get("dead", {}).get("tail", 0.0) * about.tail.x * 0.6, about.tail.y, about.tail.z + (about.get("behind", 0.12) if about.has("ours") else 0.65))
 	_tail.light_color = Color(1.0, 0.05, 0.02)
 	_tail.light_cull_mask = 1
 	node.add_child(_tail)
