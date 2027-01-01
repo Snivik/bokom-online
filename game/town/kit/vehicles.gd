@@ -1,8 +1,9 @@
 class_name KitVehicles
 extends RefCounted
-## The vehicles of a Moscow street today, built from code: electric buses, taxis,
-## modern cars, vans and snow ploughs. Each kind is one mesh and one drawn picture
-## of all its panels, so a whole row of parked cars costs a few draw calls.
+## Large vehicles of a Moscow street today, built from code: electric buses, snow ploughs
+## and skip lorries. Each kind is one mesh and one drawn picture of all its panels, so a whole
+## row costs a few draw calls. Ordinary cars are StreetCars; "taxi" and "suv" in FORMS are
+## only the lines that KitEscort draws its patrol cars from.
 ## -Z is forward, the origin is on the ground in the middle, as in CarKit.
 
 enum {RIGHT, LEFT, FRONT, REAR, TOP, SIDES} # views in a vehicle's picture; SIDES draws both sides
@@ -14,13 +15,6 @@ const LARGE := ["electrobus", "truck", "skip_lorry"] # seen from further away
 ## Metres. `front_axle` is its z; the rear one is `wheelbase` further back.
 ## `head` and `tail` are the middles of the right-hand lamps.
 const SIZES := {
-	"sedan": {"length": 4.42, "width": 1.73, "height": 1.47, "wheelbase": 2.60, "wheel": 0.310, "tyre": 0.20, "front_axle": -1.37, "head": Vector3(0.64, 0.68, -2.10), "tail": Vector3(0.68, 0.83, 2.10)},
-	"taxi": {"length": 4.84, "width": 1.84, "height": 1.46, "wheelbase": 2.82, "wheel": 0.330, "tyre": 0.21, "front_axle": -1.49, "head": Vector3(0.68, 0.68, -2.31), "tail": Vector3(0.70, 0.86, 2.32)},
-	"hatch": {"length": 3.98, "width": 1.70, "height": 1.50, "wheelbase": 2.50, "wheel": 0.300, "tyre": 0.19, "front_axle": -1.20, "head": Vector3(0.62, 0.70, -1.88), "tail": Vector3(0.70, 0.90, 1.90)},
-	"crossover": {"length": 4.40, "width": 1.81, "height": 1.68, "wheelbase": 2.64, "wheel": 0.350, "tyre": 0.22, "front_axle": -1.34, "head": Vector3(0.68, 0.86, -2.09), "tail": Vector3(0.74, 0.98, 2.10)},
-	"suv": {"length": 4.90, "width": 1.96, "height": 1.84, "wheelbase": 2.84, "wheel": 0.385, "tyre": 0.25, "front_axle": -1.50, "head": Vector3(0.74, 0.96, -2.34), "tail": Vector3(0.82, 1.08, 2.36)},
-	"van": {"length": 5.95, "width": 2.05, "height": 2.68, "wheelbase": 3.66, "wheel": 0.345, "tyre": 0.21, "front_axle": -2.02, "head": Vector3(0.80, 0.98, -2.84), "tail": Vector3(0.94, 1.05, 2.96)},
-	"van_parcel": {"length": 5.95, "width": 2.05, "height": 2.68, "wheelbase": 3.66, "wheel": 0.345, "tyre": 0.21, "front_axle": -2.02, "head": Vector3(0.80, 0.98, -2.84), "tail": Vector3(0.94, 1.05, 2.96)},
 	"electrobus": {"length": 12.0, "width": 2.55, "height": 3.38, "wheelbase": 5.98, "wheel": 0.480, "tyre": 0.29, "front_axle": -3.28, "head": Vector3(0.93, 0.72, -5.94), "tail": Vector3(1.08, 1.10, 5.98)},
 	"truck": {"length": 8.70, "width": 2.50, "height": 3.18, "wheelbase": 5.00, "wheel": 0.500, "tyre": 0.30, "front_axle": -2.42, "head": Vector3(0.72, 1.60, -3.46), "tail": Vector3(1.00, 0.95, 4.22),
 		"flash": [Vector3(-0.48, 3.09, -2.62), Vector3(0.48, 3.09, -2.62), Vector3(-1.10, 2.80, 3.90)]},
@@ -32,44 +26,18 @@ const SIZES := {
 ## point given twice is a crease. `flank`, `nose` and `stern` say how far the body
 ## is drawn in at a height, from 0 at the sill to 1 at the belt.
 const FORMS := {
-	"sedan": {
-		"plan": [Vector2(-2.21, 0.0), Vector2(-2.205, 0.25), Vector2(-2.175, 0.48), Vector2(-2.11, 0.665), Vector2(-1.99, 0.785), Vector2(-1.82, 0.843), Vector2(-1.37, 0.862), Vector2(-0.6, 0.865), Vector2(0.6, 0.865), Vector2(1.23, 0.858), Vector2(1.72, 0.838), Vector2(1.95, 0.79), Vector2(2.09, 0.69), Vector2(2.17, 0.50), Vector2(2.205, 0.26), Vector2(2.21, 0.0)],
-		"belt": [Vector2(-2.21, 0.70), Vector2(-2.0, 0.755), Vector2(-1.75, 0.82), Vector2(-1.3, 0.885), Vector2(-0.9, 0.915), Vector2(0.0, 0.935), Vector2(1.0, 0.965), Vector2(1.6, 0.99), Vector2(2.05, 1.0), Vector2(2.21, 0.99)],
-		"top": [Vector2(-2.21, 0.70), Vector2(-2.05, 0.795), Vector2(-1.85, 0.865), Vector2(-1.5, 0.93), Vector2(-1.12, 0.975), Vector2(-1.12, 0.975), Vector2(-0.75, 1.195), Vector2(-0.36, 1.385), Vector2(-0.36, 1.385), Vector2(-0.1, 1.44), Vector2(0.3, 1.47), Vector2(0.75, 1.445), Vector2(1.05, 1.385), Vector2(1.05, 1.385), Vector2(1.36, 1.23), Vector2(1.68, 1.065), Vector2(1.68, 1.065), Vector2(1.9, 1.05), Vector2(2.12, 1.045), Vector2(2.21, 0.99)],
-		"screens": [-1.12, -0.36, 1.05, 1.68], "glass": [1.50, 0.98], "pillars": [0.04, 1.02], "sill": 0.19, "arch": 0.365,
-		"lean": 0.40, "crown": 0.05, "face": "low"},
 	"taxi": {
 		"plan": [Vector2(-2.42, 0.0), Vector2(-2.413, 0.28), Vector2(-2.38, 0.53), Vector2(-2.30, 0.725), Vector2(-2.17, 0.845), Vector2(-1.97, 0.90), Vector2(-1.49, 0.918), Vector2(-0.6, 0.92), Vector2(0.6, 0.92), Vector2(1.33, 0.915), Vector2(1.86, 0.89), Vector2(2.12, 0.84), Vector2(2.28, 0.74), Vector2(2.375, 0.54), Vector2(2.413, 0.28), Vector2(2.42, 0.0)],
 		"belt": [Vector2(-2.42, 0.69), Vector2(-2.2, 0.745), Vector2(-1.9, 0.815), Vector2(-1.4, 0.88), Vector2(-0.9, 0.915), Vector2(0.0, 0.94), Vector2(1.0, 0.975), Vector2(1.7, 1.005), Vector2(2.2, 1.02), Vector2(2.42, 1.01)],
 		"top": [Vector2(-2.42, 0.69), Vector2(-2.26, 0.785), Vector2(-2.0, 0.86), Vector2(-1.6, 0.925), Vector2(-1.14, 0.98), Vector2(-1.14, 0.98), Vector2(-0.72, 1.205), Vector2(-0.28, 1.39), Vector2(-0.28, 1.39), Vector2(0.0, 1.44), Vector2(0.4, 1.46), Vector2(0.85, 1.43), Vector2(1.15, 1.37), Vector2(1.15, 1.37), Vector2(1.55, 1.215), Vector2(1.96, 1.075), Vector2(1.96, 1.075), Vector2(2.12, 1.065), Vector2(2.33, 1.07), Vector2(2.42, 1.01)],
 		"screens": [-1.14, -0.28, 1.15, 1.96], "glass": [1.78, 1.18], "pillars": [0.13, 1.14], "sill": 0.18, "arch": 0.39,
 		"lean": 0.42, "crown": 0.05, "face": "wide"},
-	"hatch": {
-		"plan": [Vector2(-1.99, 0.0), Vector2(-1.985, 0.24), Vector2(-1.95, 0.47), Vector2(-1.88, 0.65), Vector2(-1.77, 0.765), Vector2(-1.62, 0.825), Vector2(-1.2, 0.845), Vector2(-0.5, 0.85), Vector2(0.6, 0.85), Vector2(1.3, 0.845), Vector2(1.66, 0.825), Vector2(1.84, 0.775), Vector2(1.93, 0.68), Vector2(1.975, 0.48), Vector2(1.988, 0.25), Vector2(1.99, 0.0)],
-		"belt": [Vector2(-1.99, 0.72), Vector2(-1.8, 0.775), Vector2(-1.55, 0.835), Vector2(-1.1, 0.905), Vector2(-0.7, 0.935), Vector2(0.0, 0.955), Vector2(0.9, 0.99), Vector2(1.5, 1.02), Vector2(1.99, 1.01)],
-		"top": [Vector2(-1.99, 0.72), Vector2(-1.84, 0.815), Vector2(-1.65, 0.885), Vector2(-1.35, 0.945), Vector2(-1.02, 0.99), Vector2(-1.02, 0.99), Vector2(-0.68, 1.20), Vector2(-0.30, 1.41), Vector2(-0.30, 1.41), Vector2(0.0, 1.475), Vector2(0.4, 1.50), Vector2(1.0, 1.475), Vector2(1.44, 1.42), Vector2(1.44, 1.42), Vector2(1.60, 1.27), Vector2(1.80, 1.05), Vector2(1.80, 1.05), Vector2(1.93, 1.03), Vector2(1.99, 1.01)],
-		"screens": [-1.02, -0.30, 1.47, 1.80], "glass": [1.42, 1.22], "pillars": [0.12, 0.98], "sill": 0.19, "arch": 0.355,
-		"lean": 0.36, "crown": 0.05, "face": "low"},
-	"crossover": {
-		"plan": [Vector2(-2.20, 0.0), Vector2(-2.19, 0.28), Vector2(-2.155, 0.53), Vector2(-2.08, 0.71), Vector2(-1.96, 0.825), Vector2(-1.78, 0.88), Vector2(-1.34, 0.90), Vector2(-0.6, 0.905), Vector2(0.6, 0.905), Vector2(1.30, 0.90), Vector2(1.78, 0.88), Vector2(2.0, 0.835), Vector2(2.11, 0.735), Vector2(2.17, 0.53), Vector2(2.195, 0.28), Vector2(2.20, 0.0)],
-		"belt": [Vector2(-2.20, 0.90), Vector2(-2.0, 0.945), Vector2(-1.7, 0.995), Vector2(-1.2, 1.045), Vector2(-0.8, 1.06), Vector2(0.0, 1.075), Vector2(1.0, 1.11), Vector2(1.7, 1.15), Vector2(2.20, 1.13)],
-		"top": [Vector2(-2.20, 0.90), Vector2(-2.05, 0.995), Vector2(-1.8, 1.05), Vector2(-1.5, 1.09), Vector2(-1.13, 1.125), Vector2(-1.13, 1.125), Vector2(-0.80, 1.355), Vector2(-0.44, 1.575), Vector2(-0.44, 1.575), Vector2(-0.1, 1.645), Vector2(0.4, 1.68), Vector2(1.1, 1.665), Vector2(1.62, 1.61), Vector2(1.62, 1.61), Vector2(1.80, 1.42), Vector2(1.99, 1.19), Vector2(1.99, 1.19), Vector2(2.12, 1.165), Vector2(2.20, 1.13)],
-		"screens": [-1.13, -0.44, 1.65, 1.99], "glass": [1.62, 1.40], "pillars": [0.08, 1.02], "sill": 0.26, "arch": 0.415,
-		"lean": 0.33, "crown": 0.05, "face": "tall", "cladding": 0.13},
 	"suv": {
 		"plan": [Vector2(-2.45, 0.0), Vector2(-2.44, 0.32), Vector2(-2.41, 0.60), Vector2(-2.34, 0.80), Vector2(-2.21, 0.915), Vector2(-2.02, 0.96), Vector2(-1.50, 0.975), Vector2(-0.6, 0.98), Vector2(0.8, 0.98), Vector2(1.34, 0.975), Vector2(1.95, 0.96), Vector2(2.24, 0.92), Vector2(2.37, 0.83), Vector2(2.43, 0.60), Vector2(2.445, 0.32), Vector2(2.45, 0.0)],
 		"belt": [Vector2(-2.45, 1.03), Vector2(-2.2, 1.075), Vector2(-1.8, 1.12), Vector2(-1.2, 1.15), Vector2(-0.8, 1.16), Vector2(0.0, 1.17), Vector2(1.2, 1.19), Vector2(2.0, 1.21), Vector2(2.45, 1.20)],
 		"top": [Vector2(-2.45, 1.03), Vector2(-2.30, 1.13), Vector2(-2.0, 1.185), Vector2(-1.6, 1.215), Vector2(-1.16, 1.235), Vector2(-1.16, 1.235), Vector2(-0.88, 1.48), Vector2(-0.56, 1.72), Vector2(-0.56, 1.72), Vector2(-0.2, 1.80), Vector2(0.4, 1.84), Vector2(1.4, 1.83), Vector2(2.06, 1.785), Vector2(2.06, 1.785), Vector2(2.18, 1.56), Vector2(2.30, 1.25), Vector2(2.30, 1.25), Vector2(2.38, 1.235), Vector2(2.45, 1.20)],
 		"screens": [-1.16, -0.56, 2.08, 2.30], "glass": [2.10, 1.94], "pillars": [0.06, 1.06], "sill": 0.30, "arch": 0.455,
 		"lean": 0.27, "crown": 0.05, "face": "tall", "cladding": 0.05},
-	"van": {
-		"plan": [Vector2(-2.975, 0.0), Vector2(-2.965, 0.32), Vector2(-2.925, 0.62), Vector2(-2.83, 0.83), Vector2(-2.66, 0.945), Vector2(-2.45, 0.99), Vector2(-2.02, 1.012), Vector2(-1.3, 1.02), Vector2(1.6, 1.02), Vector2(2.4, 1.015), Vector2(2.80, 1.005), Vector2(2.90, 0.985), Vector2(2.945, 0.93), Vector2(2.965, 0.80), Vector2(2.972, 0.45), Vector2(2.975, 0.0)],
-		"belt": [Vector2(-2.975, 0.98), Vector2(-2.75, 1.05), Vector2(-2.45, 1.13), Vector2(-2.05, 1.20), Vector2(-1.5, 1.22), Vector2(2.975, 1.22)],
-		"top": [Vector2(-2.975, 0.98), Vector2(-2.86, 1.09), Vector2(-2.62, 1.20), Vector2(-2.34, 1.30), Vector2(-2.34, 1.30), Vector2(-1.96, 1.74), Vector2(-1.58, 2.17), Vector2(-1.58, 2.17), Vector2(-1.36, 2.42), Vector2(-1.05, 2.60), Vector2(-0.6, 2.665), Vector2(0.4, 2.68), Vector2(1.6, 2.68), Vector2(2.78, 2.66), Vector2(2.89, 2.60), Vector2(2.89, 2.60), Vector2(2.945, 1.40), Vector2(2.975, 1.22)],
-		"flank": [Vector2(0.0, 0.05), Vector2(0.10, 0.015), Vector2(0.35, 0.0), Vector2(0.55, 0.012), Vector2(0.8, 0.0), Vector2(1.0, 0.006)],
-		"stern": [Vector2(0.0, 0.03), Vector2(0.12, 0.0), Vector2(0.30, 0.0), Vector2(0.36, 0.02), Vector2(1.0, 0.02)],
-		"screens": [-2.34, -1.58], "glass": [-0.98, -1.02], "glass_top": 2.02, "pillars": [-1.0], "sill": 0.30, "arch": 0.415, "ledge": 0.004,
-		"lean": 0.075, "crown": 0.06, "round": 0.13, "face": "van", "grain": 200.0, "plate_front": 0.50, "plate_back": 0.62, "snow": 1.1, "mud": 1.15},
 	"electrobus": {
 		"plan": [Vector2(-6.0, 0.0), Vector2(-5.985, 0.45), Vector2(-5.94, 0.82), Vector2(-5.84, 1.07), Vector2(-5.66, 1.21), Vector2(-5.36, 1.265), Vector2(-3.28, 1.275), Vector2(0.0, 1.275), Vector2(2.7, 1.275), Vector2(5.45, 1.27), Vector2(5.72, 1.25), Vector2(5.88, 1.19), Vector2(5.96, 1.07), Vector2(5.985, 0.82), Vector2(5.995, 0.45), Vector2(6.0, 0.0)],
 		"belt": [Vector2(-6.0, 2.84), Vector2(6.0, 2.84)],
@@ -90,7 +58,7 @@ const FORMS := {
 		"screens": [-3.29, -3.07], "glass": [-2.02, -2.05], "glass_top": 2.52, "pillars": [], "sill": 0.55, "arch": 0.66, "ledge": 0.006,
 		"lean": 0.12, "crown": 0.06, "round": 0.14, "face": "truck", "grain": 150.0, "snow": 0.8, "mud": 1.5, "plate_front": 0.70, "long": 8.70},
 }
-const LIKE := {"van_parcel": "van", "skip_lorry": "truck"} # the same body or cab
+const LIKE := {"skip_lorry": "truck"} # the same body or cab
 const FLANK := [Vector2(0.0, 0.075), Vector2(0.10, 0.022), Vector2(0.28, 0.012), Vector2(0.46, 0.026), Vector2(0.66, 0.006), Vector2(0.82, 0.0), Vector2(1.0, 0.042)]
 const NOSE := [Vector2(0.0, 0.10), Vector2(0.12, 0.030), Vector2(0.42, 0.0), Vector2(0.55, 0.012), Vector2(0.80, 0.045), Vector2(1.0, 0.105)]
 const STERN := [Vector2(0.0, 0.12), Vector2(0.14, 0.035), Vector2(0.42, 0.0), Vector2(0.52, 0.028), Vector2(0.80, 0.036), Vector2(0.95, 0.045), Vector2(1.0, 0.065)]
@@ -135,7 +103,7 @@ static var routes := [["т47", "Белорусская"], ["м1", "Бегова�
 
 ## Today's paints: white, black, graphite, silver, dark blue, white, black, brown, dark red, grey green.
 const PAINTS := [Color(0.60, 0.60, 0.58), Color(0.008, 0.008, 0.009), Color(0.060, 0.063, 0.068), Color(0.30, 0.31, 0.32), Color(0.010, 0.024, 0.080), Color(0.58, 0.58, 0.57), Color(0.012, 0.012, 0.013), Color(0.085, 0.055, 0.035), Color(0.150, 0.010, 0.012), Color(0.075, 0.090, 0.080)]
-const OWN_PAINT := {"taxi": Color(0.80, 0.44, 0.006), "van": Color(0.58, 0.58, 0.565), "van_parcel": Color(0.58, 0.58, 0.565), "electrobus": Color(0.008, 0.115, 0.56), "truck": Color(0.62, 0.150, 0.008), "skip_lorry": Color(0.62, 0.150, 0.008)}
+const OWN_PAINT := {"electrobus": Color(0.008, 0.115, 0.56), "truck": Color(0.62, 0.150, 0.008), "skip_lorry": Color(0.62, 0.150, 0.008)}
 
 static var _shapes := {} # kind -> Shape
 
@@ -510,13 +478,13 @@ class Shape:
 		var skin := _shell(true)
 		_trim(skin, true)
 		body = skin.mesh()
-		var round := _wheel(12)
+		var round := _wheel(36)
 		wheel = round.mesh()
 		_put_wheels(skin, round)
 		whole = skin.mesh()
 		var plain := _shell(false)
 		_trim(plain, false)
-		_put_wheels(plain, _wheel(8))
+		_put_wheels(plain, _wheel(20))
 		far = plain.mesh()
 
 	func hubs() -> Array:
@@ -724,6 +692,9 @@ class Shape:
 
 	## Ploughed and swept snow lying against a car that nobody has moved for days.
 	func heap() -> ArrayMesh:
+		return heap_round(size)
+
+	static func heap_round(size: Dictionary) -> ArrayMesh:
 		var points := []
 		for i in 33:
 			var a := TAU * i / 32.0
@@ -752,7 +723,6 @@ class Shape:
 					_truck_trim(skin, fine)
 				else:
 					_skip(skin)
-			"van": _van_trim(skin)
 			_: _car_trim(skin, fine)
 		if form.face == "truck":
 			return
@@ -797,13 +767,6 @@ class Shape:
 		var paint := swatch("paint")
 		var glass := swatch("chrome")
 		skin.grid(points, func(_p: Vector3, _way: Vector3, r: int) -> Vector3: return Vector3(glass.x, glass.y, 0) if r == 0 else Vector3(paint.x, paint.y, 0), deep)
-
-	func _van_trim(skin: Hull) -> void:
-		for side: float in [-1.0, 1.0]:
-			skin.block(Vector3(0.20, 0.34, 0.12), Transform3D(Basis(Vector3.UP, side * -0.2), Vector3(side * 1.17, 1.50, -1.86)), swatch("plastic"), Vector2(0.9, 0.7), 0.0, 0.05)
-			skin.block(Vector3(0.16, 0.05, 0.06), Transform3D(Basis.IDENTITY, Vector3(side * 1.04, 1.36, -1.84)), swatch("plastic"))
-		for x: float in [-0.42, 0.42]:
-			skin.block(Vector3(0.09, 0.055, 0.11), Transform3D(Basis.IDENTITY, Vector3(x, 2.665, -0.72)), swatch("beacon"), Vector2(0.7, 0.6))
 
 	func _bus_trim(skin: Hull, fine: bool) -> void:
 		var paint := swatch("paint")
@@ -1050,9 +1013,6 @@ class Shape:
 		wheel_grain = 200.0
 		wheel_spot = Vector2(20 + across + 100, 12 + high + 110)
 		pixels = Vector2i(ceili((24 + across + wide * d * 2.0) / 8.0) * 8, ceili((16 + high + maxf(wide * d, 224.0)) / 8.0) * 8)
-		if kind == "van_parcel":
-			corner[LEFT] = Vector2(4, pixels.y + 4)
-			pixels.y += ceili(high / 8.0 + 1.0) * 8
 		if form.face == "truck":
 			corner.blade = Vector2(4, pixels.y + 4)
 			corner.stripes = Vector2(334, pixels.y + 4)
@@ -1141,7 +1101,6 @@ class Picture:
 		match shape.form.face:
 			"bus": _bus()
 			"truck": _truck()
-			"van": _van()
 			_: _car()
 
 	func _ink(stuff: Array) -> Color:
@@ -1211,8 +1170,6 @@ class Picture:
 		_screen(s[2] + 0.03, s[3] - 0.04, false)
 		_front()
 		_back()
-		if shape.kind == "taxi":
-			_taxi()
 
 	func _side_windows() -> void:
 		var form := shape.form
@@ -1395,95 +1352,6 @@ class Picture:
 			line(REAR, [Vector2(-0.05, high - 0.040), Vector2(w * 0.54, high - 0.036)], RED_BULB, 0.020)
 
 	## White and black squares that swell towards the tail, and the word on the lamp.
-	func _taxi() -> void:
-		var from := -0.92
-		var to := 1.02
-		var n := 22
-		for i in n:
-			var z := lerpf(from, to, float(i) / n)
-			var z1 := lerpf(from, to, float(i + 1) / n)
-			var mid := 0.655
-			var h0 := lerpf(0.018, 0.085, float(i) / n)
-			var h1 := lerpf(0.018, 0.085, float(i + 1) / n)
-			for half in 2:
-				var sign_y := 1.0 if half == 0 else -1.0
-				fill(SIDES, [Vector2(z, mid), Vector2(z1, mid), Vector2(z1, mid + h1 * sign_y), Vector2(z, mid + h0 * sign_y)], INK if (i + half) % 2 else WHITE)
-		var spot := shape.wheel_spot + Vector2(130, -100)
-		draw_rect(Rect2(spot, Vector2(120, 44)), Color(0, 0.4, 0) if made else Color(0.98, 0.50, 0.04))
-		draw_string(face, spot + Vector2(0, 34), "ТАКСИ", HORIZONTAL_ALIGNMENT_CENTER, 120, 33, _ink(INK))
-
-
-	# Vans
-
-	func _van() -> void:
-		var form := shape.form
-		var axles := [shape.size.front_axle, shape.size.front_axle + shape.size.wheelbase]
-		if shape.kind == "van_parcel":
-			_parcels()
-		fill(SIDES, box(-9.0, 9.0, 0.0, 0.42), PLASTIC)
-		fill(SIDES, box(-1.55, 2.97, 0.72, 0.80), PLASTIC)
-		for axle: float in axles:
-			disc(SIDES, Vector2(axle, shape.size.wheel), form.arch + 0.055, PLASTIC)
-			disc(SIDES, Vector2(axle, shape.size.wheel), form.arch + 0.010, DARK)
-		_side_windows()
-		_screen(form.screens[0] + 0.06, form.screens[1] - 0.05, true)
-		# Cab door, sliding door with its rail, panel seams.
-		line(SIDES, [Vector2(-1.94, 1.24), Vector2(-1.55, 1.02), Vector2(-1.55, 0.44), Vector2(-0.92, 0.44), Vector2(-0.92, 2.06), Vector2(-1.45, 2.10)], GAP, 0.010)
-		line(RIGHT, [Vector2(-0.84, 0.44), Vector2(-0.84, 2.24), Vector2(0.44, 2.24), Vector2(0.44, 0.44)], GAP, 0.012)
-		line(RIGHT, [Vector2(0.44, 1.30), Vector2(1.78, 1.30)], GAP, 0.022)
-		for z: float in [0.62, 1.72, 2.70] if shape.kind == "van" else []:
-			line(SIDES, [Vector2(z, 0.84), Vector2(z, 2.42)], SHADE, 0.012)
-		line(SIDES, [Vector2(-0.75, 2.44), Vector2(2.88, 2.44)], SHADE, 0.014)
-		for z: float in [-1.02, -0.70]:
-			fill(SIDES, box(z - 0.09, z + 0.09, 1.06, 1.12), PLASTIC)
-		_van_ends()
-
-	func _van_ends() -> void:
-		# Nose: a grey bumper, a dark grille, tall lamps that wrap round.
-		fill(FRONT, box(-0.05, 1.1, 0.0, 0.66), PLASTIC)
-		fill(FRONT, box(-0.05, 0.58, 0.36, 0.58), DARK)
-		disc(FRONT, Vector2(0.78, 0.50), 0.055, HOUSING)
-		fill(FRONT, [Vector2(-0.05, 0.955), Vector2(0.52, 0.955), Vector2(0.46, 0.70), Vector2(-0.05, 0.70)], DARK)
-		for i in 4:
-			line(FRONT, [Vector2(-0.05, 0.74 + i * 0.058), Vector2(0.465 + i * 0.014, 0.74 + i * 0.058)], CHROME if i == 3 else PLASTIC, 0.018)
-		line(FRONT, [Vector2(-0.05, 1.0), Vector2(0.60, 1.0), Vector2(0.98, 1.08)], GAP, 0.012)
-		fill(FRONT, [Vector2(0.58, 0.96), Vector2(0.74, 1.05), Vector2(1.1, 1.12), Vector2(1.1, 0.80), Vector2(0.72, 0.76), Vector2(0.60, 0.80)], HOUSING)
-		fill(SIDES, [Vector2(-3.1, 1.11), Vector2(-2.62, 1.12), Vector2(-2.50, 1.13), Vector2(-2.62, 0.90), Vector2(-3.1, 0.80)], HOUSING)
-		disc(FRONT, Vector2(0.72, 0.89), 0.062, BULB)
-		disc(FRONT, Vector2(0.86, 0.93), 0.045, BULB)
-		fill(FRONT, [Vector2(0.60, 0.79), Vector2(0.95, 0.82), Vector2(0.95, 0.795), Vector2(0.60, 0.765)], AMBER)
-		# Tail: two tall doors, hinges, upright lamps.
-		fill(REAR, box(-0.05, 1.1, 0.0, 0.50), PLASTIC)
-		line(REAR, [Vector2(0.0, 0.52), Vector2(0.0, 2.52)], GAP, 0.022)
-		line(REAR, [Vector2(-0.05, 0.52), Vector2(0.86, 0.52), Vector2(0.86, 2.45), Vector2(0.78, 2.53), Vector2(-0.05, 2.53)], GAP, 0.012)
-		for y: float in [0.72, 1.50, 2.25]:
-			fill(REAR, box(0.83, 0.93, y - 0.05, y + 0.05), SHADE)
-		fill(REAR, box(0.05, 0.12, 1.02, 1.30), PLASTIC)
-		fill(REAR, box(0.10, 0.78, 1.55, 2.25), SHADE)
-		fill(REAR, box(0.88, 1.05, 0.72, 1.36), PLASTIC)
-		fill(REAR, box(0.895, 1.05, 0.98, 1.34), RED)
-		fill(REAR, box(0.895, 1.05, 1.24, 1.32), RED_BULB)
-		fill(REAR, box(0.895, 1.05, 0.87, 0.96), AMBER)
-		fill(REAR, box(0.895, 1.05, 0.75, 0.85), HOUSING)
-		fill(SIDES, box(2.86, 3.1, 0.75, 1.34), RED)
-		fill(REAR, box(-0.05, 0.24, 2.555, 2.585), RED)
-
-	## An invented parcel service: a magpie's black, white and teal.
-	func _parcels() -> void:
-		var teal := [Color(0.0, 0.52, 0.52), Color(0, 0.6, 0)]
-		var deep := [Color(0.02, 0.12, 0.17), Color(0, 0.6, 0)]
-		var wave := PackedVector2Array([Vector2(3.0, 0.3), Vector2(3.0, 2.7)])
-		var crest := PackedVector2Array([Vector2(3.0, 0.3), Vector2(3.0, 2.30)])
-		for i in 17:
-			var t := i / 16.0
-			wave.append(Vector2(lerpf(1.55, -0.35, t), lerpf(2.7, 0.3, smoothstep(0.0, 1.0, t)) + 0.10 * sin(t * 9.0)))
-			crest.append(Vector2(lerpf(2.35, 0.75, t), lerpf(2.30, 0.3, smoothstep(0.0, 1.0, t))))
-		fill(SIDES, wave, teal)
-		fill(SIDES, crest, deep)
-		fill(REAR, box(-0.05, 1.1, 0.5, 1.42), teal)
-		_words("СОРОКА", 0.05, 1.86, 0.52, deep)
-		_words("посылки за вечер", -0.10, 1.53, 0.145, deep)
-
 	## Words along both sides, so that they read the right way round on each. `z` is where they start towards the nose, `y` their foot.
 	func _words(text: String, z: float, y: float, tall: float, stuff: Array, sides := [RIGHT, LEFT]) -> void:
 		for view: int in sides:
@@ -1677,15 +1545,6 @@ class Picture:
 # --- To look at ----------------------------------------------------------------
 
 func demo() -> Array:
-	var x := 5.2
-	var i := 0
-	for z: float in [-8.0, -13.6, -19.2, -24.8, -30.4, -36.0, -41.6, -47.2, -52.8, -58.4, -64.0, -69.6, -75.2, -80.8, -86.4]:
-		var kind: String = ["sedan", "crossover", "hatch", "taxi", "suv"][i % 5]
-		parked(kind, Transform3D(Basis.IDENTITY, Vector3(x, 0, z)), {"seed": i, "snow": [0.0, 1.0, 0.35, 0.0, 1.0, 1.0, 0.0, 0.8][i % 8] if kind != "taxi" else 0.0})
-		i += 1
-	parked("van", Transform3D(Basis.IDENTITY, Vector3(-5.6, 0, -9)), {"seed": 1})
-	parked("van_parcel", Transform3D(Basis.IDENTITY, Vector3(-5.6, 0, -16)), {"seed": 2})
-	parked("van", Transform3D(Basis.IDENTITY, Vector3(-5.6, 0, -23)), {"seed": 3, "snow": 1.0})
 	parked("electrobus", Transform3D(Basis(Vector3.UP, PI), Vector3(-5.4, 0, -36)), {"seed": 4, "snow": 0.4, "lit": 1.0})
 	var bus := moving("electrobus", {"seed": 9, "snow": 0.4})
 	bus.position = Vector3(1.9, 0, -112)
@@ -1697,9 +1556,6 @@ func demo() -> Array:
 	town.home(plough.position).add_child(plough)
 	show_lamps(plough, 18.0, 5.0)
 	return [
-		["vans", Vector3(0.5, 1.15, -2.5), Vector3(-5.0, 1.1, -13)],
-		["van_front", Vector3(-0.4, 1.15, -29.5), Vector3(-5.2, 1.1, -21)],
-		["parcel", Vector3(1.6, 1.15, -16.5), Vector3(-5.2, 1.3, -16)],
 		["bus_front", Vector3(0.6, 1.15, -22.5), Vector3(-4.6, 1.6, -34)],
 		["bus_side", Vector3(3.6, 1.15, -98.0), Vector3(2.0, 1.6, -110)],
 		["bus_left", Vector3(-3.6, 1.15, -103.0), Vector3(1.6, 1.7, -111)],
@@ -1708,12 +1564,4 @@ func demo() -> Array:
 		["bus_right", Vector3(9.4, 1.5, -107.5), Vector3(3.0, 1.6, -112)],
 		["truck_side", Vector3(4.6, 1.5, -136), Vector3(-1.8, 1.5, -140)],
 		["skip", Vector3(0.6, 1.15, -51.5), Vector3(-5.0, 1.5, -60)],
-		["taxi_side", Vector3(2.0, 1.15, -25.6), Vector3(5.2, 0.75, -24.8)],
-		["sedan_nose", Vector3(3.6, 1.15, -12.0), Vector3(5.2, 0.7, -8.6)],
-		["fronts", Vector3(0.6, 1.15, -22.0), Vector3(5.4, 0.7, -17.0)],
-		["row", Vector3(0, 1.15, 0), Vector3(3.6, 0.9, -14)],
-		["sedan", Vector3(0.8, 1.15, -4.0), Vector3(5.2, 0.8, -8.0)],
-		["crossover", Vector3(0.8, 1.15, -9.6), Vector3(5.2, 0.8, -13.6)],
-		["taxi", Vector3(0.6, 1.15, -28.4), Vector3(5.2, 0.7, -24.6)],
-		["back", Vector3(0.8, 1.15, -30.0), Vector3(5.2, 0.8, -36.0)],
 	]

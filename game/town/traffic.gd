@@ -19,7 +19,7 @@ const LEFT := 230.0 # cars further away than this may be needed more elsewhere
 class Car:
 	var MASS := 1350.0
 	var INERTIA := 2050.0
-	var kind := "2105" # of CarKit, or of KitVehicles
+	var kind := "saloon" # as Town.fleet knows it, or of CarKit
 	var half := Vector2(Bump.HALF_LONG, Bump.HALF_WIDE)
 	var lane := [] # [edge, way, lane]
 	var track: Track # the lane, or the turn into the next one
@@ -170,7 +170,7 @@ var _others: Array = []
 
 
 ## The Bukhanka shares the streets with four generations of Zhiguli. A map can name others.
-const KINDS := ["2101", "2108", "uaz452", "2105", "2105", "uaz469", "2108", "2101", "2105"]
+const KINDS := ["saloon", "crossover", "van", "minivan", "saloon", "taxi", "crossover", "saloon", "crossover"]
 
 
 ## `count` cars and the motorcades of the map, and `more` for its big roads. A server wants a few `groups` of them.
@@ -745,6 +745,22 @@ func move(car: Car, dt: float) -> void:
 	_follow_lane(car)
 
 
+## From wherever it stands on a junction into the lane `to`.
+func _drive_out(car: Car, to: Array) -> void:
+	var lane: Track = plan.edges[to[0]].lanes[to[1]][to[2]]
+	var front := car.where + car.forward() * car.axle()
+	var goal := lane.at(0.0)
+	join(car, to.slice(0, 3))
+	if (goal - front).dot(car.forward()) < 2.0: # it is there already
+		return
+	car.next = to.slice(0, 3) + [Track.turn_between(front, car.forward(), goal, lane.heading(0.0)), 0.0, 0.0]
+	car.track_after = lane
+	car.track = car.next[3]
+	car.joining = true
+	car.u = 0.0
+	car.d = 0.0
+
+
 ## Knocked out of its lane it slides where it was thrown.
 func glide(car: Car, dt: float) -> void:
 	car.where += car.velocity * dt
@@ -783,7 +799,10 @@ func _slide(car: Car, dt: float, eye: Vector2) -> void:
 			var f := lane.heading(spot[3])
 			if absf(wrapf(car.yaw - atan2(f.x, -f.y), -PI, PI)) < (1.8 if again else 1.0) and spot[3] < lane.length - 1.0: # gathers its wits and drives on
 				_release(car)
-				join(car, spot)
+				if choices or spot[3] < 1.0: # on a junction
+					_drive_out(car, spot)
+				else:
+					join(car, spot)
 				car.speed = 0.0
 				car.pushy = 6.0
 				return
@@ -825,10 +844,9 @@ func _takes_up(car: Car, askew: float) -> bool:
 
 ## Give every car a body and lamps.
 func build(town: Town, beam_pattern: Texture2D) -> void:
-	var paints := [Color.BLACK, Color.BLACK, Color.BLACK, CarKit.PAINTS[2], CarKit.PAINTS[3], Color.BLACK, Color.BLACK, CarKit.PAINTS[8], CarKit.PAINTS[4]] # black: as it came
 	for i in cars.size():
 		var car := cars[i]
-		car.look = town.look_of(self, car.kind, paints[i % paints.size()], i / 9.0 + 0.05, beam_pattern, car.flashing)
+		car.look = town.look_of(self, car.kind, CarKit.PAINTS[i % CarKit.PAINTS.size()], i / 9.0 + 0.05, beam_pattern, car.flashing)
 		car.node = car.look.node
 	draw()
 

@@ -45,6 +45,11 @@ var escort: KitEscort: # the cars of a motorcade and what the rich drive
 			has_escort = true
 		return escort
 var has_escort := false
+var street: StreetCars: # the ordinary cars
+	get:
+		if not street:
+			street = StreetCars.new(self)
+		return street
 const REST := 25 # milliseconds of work between two pictures
 var _progress := Callable() # while it is being built
 var _done := 0.0
@@ -53,12 +58,12 @@ var _rested := 0
 
 ## Size, lamps and wheels of a car that one of the kits builds; empty for those one can drive.
 static func about_car(kind: String) -> Dictionary:
-	return KitVehicles.SIZES.get(kind, KitEscort.CARS.get(kind, {}))
+	return StreetCars.facts(kind) if StreetCars.has(kind) else KitVehicles.SIZES.get(kind, KitEscort.CARS.get(kind, {}))
 
 
 ## The kit that builds a car.
 func fleet(kind: String) -> KitVehicles:
-	return escort if KitEscort.CARS.has(kind) else vehicles
+	return street if StreetCars.has(kind) else escort if KitEscort.CARS.has(kind) else vehicles
 
 
 func look_of(parent: Node3D, kind: String, paint: Color, plate: float, beam_pattern: Texture2D, flash := false) -> CarLook:
@@ -96,6 +101,7 @@ func build(progress := Callable()) -> void:
 			await progress.call(_done)
 			_rested = Time.get_ticks_msec()
 		await steps[i].call()
+	street.finish()
 	_progress = Callable()
 	scenery.city = null
 	_marks = null

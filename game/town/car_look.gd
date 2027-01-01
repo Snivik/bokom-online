@@ -60,9 +60,9 @@ func _init(town: Town, parent: Node3D, what: String, paint: Color, plate: float,
 	kind = what
 	parent.add_child(node)
 	var about: Dictionary
-	if KitVehicles.SIZES.has(kind):
-		about = KitVehicles.SIZES[kind]
-		var made := town.vehicles.moving(kind, {"seed": int(plate * 9000.0), "snow": 0.3})
+	about = Town.about_car(kind)
+	if about:
+		var made := town.fleet(kind).moving(kind, {"seed": int(plate * 9000.0), "snow": 0.3})
 		node.add_child(made)
 		_glasses = [made.get_node("body"), made.get_node("far")]
 		for part in made.get_children():
@@ -163,7 +163,7 @@ func _light_tail(about: Dictionary) -> void:
 		glow.omni_range = 9.0
 		glow.omni_attenuation = 2.0
 		_tail = glow
-	_tail.position = Vector3(-about.get("dead", {}).get("tail", 0.0) * about.tail.x * 0.6, about.tail.y, about.tail.z + (0.12 if about.has("ours") else 0.65))
+	_tail.position = Vector3(-about.get("dead", {}).get("tail", 0.0) * about.tail.x * 0.6, about.tail.y, about.tail.z + (about.get("behind", 0.12) if about.has("ours") else 0.65))
 	_tail.light_color = Color(1.0, 0.05, 0.02)
 	_tail.light_cull_mask = 1
 	node.add_child(_tail)

@@ -5,7 +5,7 @@ class_name MapLists
 ## The word that says what a row is, and what may stand behind it. An empty list: anything.
 static func words(yard: bool) -> Dictionary:
 	var all := {"edge": KitEdges.KINDS.keys() + KitFences.KINDS.keys(), "lamp": KitProps.LAMPS, "cars": [], "put": things(), "house": []}
-	return all.merged({"car": KitVehicles.SIZES.keys() + KitEscort.CARS.keys(), "tree": [], "light": [], "trim": ["round_tower"]} if yard else {"trees": [], "mark": KitLandmarks.KINDS, "mark_on": KitLandmarks.KINDS, "forest": []})
+	return all.merged({"car": StreetCars.STREET.keys() + KitVehicles.SIZES.keys() + KitEscort.CARS.keys(), "tree": [], "light": [], "trim": ["round_tower"]} if yard else {"trees": [], "mark": KitLandmarks.KINDS, "mark_on": KitLandmarks.KINDS, "forest": []})
 
 
 static func things() -> Array:
