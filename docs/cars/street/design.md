@@ -21,3 +21,18 @@ The taxi is the saloon with a sign and squares on its doors; the delivery van is
 Lengths are usual for the type and are not those of one real car. No photo or model of anybody was used.
 
 Built with the lighter way: `.claude/skills/build-car/references/street.md`.
+
+## What stood here before, and was too close to a real car
+Looked through on 2027-01-01, kind by kind, before the old shapes went.
+
+| Old shape | Too close to | Now |
+|---|---|---|
+| taxi | a known saloon of the big taxi firms: wide chrome nose, and a chequer that fades out along the doors | our saloon with a sign and plain squares |
+| suv | a well-known large off-roader in its nose and glass | gone; the crossover stands there |
+| van, and the parcel van | a well-known tall delivery van | our minivan without rear windows; no firm's name on it |
+| sedan, hatch, crossover | nothing in particular, only crude | our three |
+| lorry and skip lorry | a well-known Russian lorry in the cab | the session of the ploughs |
+| electric bus | the blue livery of the city of Moscow | the session of the bus |
+| patrol cars of the motorcade | they use the lines of the old taxi and suv (`FORMS` in `vehicles.gd`) | the session of the motorcade, and then those lines can go |
+
+The Öre and the Tvåa are a case of their own: built by us, but from photos of one real car each, under a name of our own. The owner chose that on purpose (`memory/real-cars.md`).

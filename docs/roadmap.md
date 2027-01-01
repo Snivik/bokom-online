@@ -75,6 +75,8 @@ On 2026-12-27 a rare crash was mended: the game could vanish while a map loaded 
 - [ ] Special cars for races, to mix with the generic ones. The owner wants them later
 - [ ] Judged by the owner
 
+**Known weakness, found on 2027-01-01, not fixed:** online, hits between two of the light cars are felt unevenly. The one who is hit gets up to 1.6 times what the other loses, and now and then more on a slow line (140 ms). It was so in 0.2.0 already. The `hits` part of `net_test.gd` still measures with the weight of the first car (1420 kg), for which `Friend.hit_me` was tuned.
+
 **For milestone 4:** the owner wants a police car. It has to be one of our own, perhaps an Öre in white and blue.
 
 ## Milestone 0 is done when

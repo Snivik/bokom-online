@@ -164,6 +164,7 @@ func _one_hit(plan: TownPlan, start: Vector2, way: Vector2, late: float, n: int)
 		var car := FreeCar.new(plan)
 		sim.cars.append(car)
 		var friend := Friend.new(plan, 1 - i)
+		friend.car.becomes(car.model.numbers) # both know what the cars weigh: 1420 kg, for which this was tuned. Two of the light cars feel up to 1.6 times as much, see docs/roadmap.md
 		sim.friends.append(friend)
 		sim.cars.append(friend.car)
 		sims.append(sim)
