@@ -136,6 +136,9 @@ func thump(pose: Transform3D, carried: Vector3, side: float, hard: float) -> voi
 		splash(pose * Vector3(0.9 * side, 0.4, z), carried * 0.6, 0.5 + 1.2 * hard)
 
 
+const MIST := 45.0 # metres from which the thin cloud of a brush is not seen: it is large and see-through, so it is dear
+
+
 ## The cloud of powder that follows every moving car. `others` holds pairs of
 ## a CarLook and what moves it.
 func follow_traffic(others: Array, eye: Vector3) -> void:
@@ -164,6 +167,7 @@ func follow_traffic(others: Array, eye: Vector3) -> void:
 				plume.amount_ratio = Wake.thrown(pair[1]) if near else 0.0
 				var mist: GPUParticles3D = plume.get_child(0)
 				mist.amount_ratio = plume.amount_ratio
+				mist.visible = look.node.global_position.distance_squared_to(eye) < MIST * MIST
 				if look.work:
 					look.work.pushes = pair[1].pushes
 				continue

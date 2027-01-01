@@ -5,6 +5,8 @@ extends SceneTree
 ## second the car is so many metres behind that truck and to the right of it, and it drifts from each place to the next.
 ## Without a film and with --measure it says how long the pictures take, such a pack being the most one meets:
 ##   godot --path game --windowed --resolution 1920x1080 --disable-vsync -s res://tests/film_pack.gd -- pack/3300,0/4/24/-1,15/3/11/2 --map=cats --measure
+## With --costs it drives behind the pack (the first place, and no other) and leaves out one thing after the other, in turns of half a
+## second. So the busy minutes of a computer hit all of them alike, and it says what each thing costs the graphics card.
 const F := 1.0 / 60.0
 const SETTLES := 5.0 # seconds until the snow before the blades has gathered
 
@@ -41,11 +43,16 @@ func _init() -> void:
 			print("SCRIPT ERROR: truck %d stays at home" % cue[1])
 			quit(1)
 			return
+	var costs := {} # what is left out -> milliseconds on the graphics card, and on the processor for drawing
+	var order := ["nothing", "all their lights", "two of three lights", "(lights on all)", "work lamps", "grit", "mist", "snow wave", "beacons", "trucks"] if "--costs" in OS.get_cmdline_user_args() else []
+	for left_out: String in order:
+		costs[left_out] = [[], []]
+	var turn := 0
 	var clock := -SETTLES
 	var films := false
 	var measures := "--measure" in OS.get_cmdline_user_args()
 	var screen := root.get_viewport_rid()
-	RenderingServer.viewport_set_measure_render_time(screen, measures)
+	RenderingServer.viewport_set_measure_render_time(screen, measures or "--costs" in OS.get_cmdline_user_args())
 	var took := [[], [], []] # milliseconds of each picture: in all, on the graphics card, on the processor for drawing
 	var last := Time.get_ticks_usec()
 	var was: Vector2 = _place(pack, cues[0])[0]
@@ -61,7 +68,14 @@ func _init() -> void:
 		var now := (a[0] as Vector2).lerp(b[0], on)
 		eye.ride(now, forward, clampf((now - was).dot(forward) / F, 0.0, 20.0), F, pack.cars[0].level)
 		was = now
+		if costs and films:
+			_leave_out(game, pack, order[turn / 30 % order.size()])
 		await process_frame
+		if costs and films:
+			if turn % 30 > 9: # the picture measured is an older one, and lights take their time
+				costs[order[turn / 30 % order.size()]][0].append(RenderingServer.viewport_get_measured_render_time_gpu(screen))
+				costs[order[turn / 30 % order.size()]][1].append(RenderingServer.viewport_get_measured_render_time_cpu(screen) + RenderingServer.get_frame_setup_time_cpu())
+			turn += 1
 		if measures and films:
 			took[0].append((Time.get_ticks_usec() - last) / 1000.0)
 			took[1].append(RenderingServer.viewport_get_measured_render_time_gpu(screen))
@@ -76,11 +90,35 @@ func _init() -> void:
 	for i in 3 if measures else 0:
 		took[i].sort()
 		print("%s: a tenth of the pictures within %.2f ms, half within %.2f ms, 95%% within %.2f ms" % [["in all", "graphics card", "drawing on the processor"][i], took[i][took[i].size() / 10], took[i][took[i].size() / 2], took[i][took[i].size() * 95 / 100]])
+	for left_out: String in order:
+		for times: Array in costs[left_out]:
+			times.sort()
+		print("without %-20s graphics card %.2f ms, processor %.2f ms" % [left_out, costs[left_out][0][costs[left_out][0].size() / 2], costs[left_out][1][costs[left_out][1].size() / 2]])
 	if measures:
 		print("drawn: %d objects, %d triangles" % [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
 	game.queue_free()
 	await process_frame
 	quit()
+
+
+## Called after the game has moved everything, so what it hides stays hidden for one picture.
+func _leave_out(game: Node3D, pack: Ploughs, what: String) -> void:
+	PloughWork.most = {"all their lights": 0, "two of three lights": 1, "(lights on all)": 9}.get(what, 3)
+	for car: Traffic.Car in pack.cars.slice(0, pack._many):
+		var work := car.look.work
+		work._among = work._is_among_nearest() # at once
+		work._lit = 1.0 if work._among else 0.0
+		if what == "work lamps":
+			work._lamp.visible = false
+		work._grit.visible = what != "grit"
+		for beacon in work._beacons:
+			beacon.visible = what != "beacons"
+		if what == "trucks":
+			car.node.visible = false
+		var wave: GPUParticles3D = game.spray.plumes.get(car.look)
+		if wave:
+			wave.layers = 0 if what == "snow wave" else 1
+			(wave.get_child(0) as GPUParticles3D).layers = 0 if what == "mist" else 1
 
 
 func _place(pack: Ploughs, cue: PackedFloat64Array) -> Array:
