@@ -20,9 +20,9 @@ import race_gear  # noqa: E402
 from damage import Crease, Push, Scrape, Sheet, Skin, stick  # noqa: E402
 
 bpy = kit.bpy
-OFF = ("bumper_", "plate_front", "housing_turn_", "screws_turn_", "moulding_sill_", "mud_flap_f", "mud_flap_screws_f", "coin", "housing_plate", "lamp_plate",
+OFF = ("bumper_", "plate_front", "moulding_sill_", "mud_flap_f", "mud_flap_screws_f", "coin", "housing_plate", "lamp_plate",
        "housing_tail_r", "lamp_brake_r", "lamp_tail_r", "lamp_turn_rear_r", "reflector_r", "bulb_tail_r", "lamp_reverse_r", "ring_head_r", "seat_", "visor_", "belt_")
-GONE = ("lamp_turn_l", "lamp_turn_r")  # these by their whole name
+GONE = ("lamp_turn_l", "lamp_park_l")  # these by their whole name: the glass of the left corner lamp is broken, its bulbs are left
 
 # --- What hit it ------------------------------------------------------------------------------------------
 BLOWS = [
@@ -45,7 +45,8 @@ BLOWS = [
     # The flaps behind the wheels have been bent back by every rut.
     Push((-0.625, -1.480, 0.150), (0.170, 0.130, 0.170), (0.15, -1, 0.25), 0.055, flat=0.1, ragged=0.3, seed=151),
     Push((0.625, -1.480, 0.150), (0.170, 0.130, 0.170), (0.25, -1, 0.15), 0.040, flat=0.1, ragged=0.3, seed=161),
-    # In front only the lower edge, and one wing.
+    # In front only the lower edge, one wing and the tip of one fin.
+    Push((0.690, 1.600, 0.960), (0.090, 0.130, 0.075), (-0.80, -0.55, -0.20), 0.030, flat=0.10, folds=0.006, ragged=0.25, seed=171),
     Push((0.350, 1.690, 0.400), (0.180, 0.110, 0.080), (0, -1, 0.25), 0.026, flat=0.15, folds=0.006, seed=101),
     Push((-0.500, 1.690, 0.380), (0.140, 0.110, 0.070), (0.2, -1, 0.2), 0.018, flat=0.15, folds=0.004, seed=111),
     Push((0.790, 1.470, 0.690), (0.110, 0.130, 0.080), (-1, 0, 0), 0.014, flat=0.1, folds=0.003, seed=121),
@@ -92,6 +93,8 @@ SCRAPES = [
     # In front and at the doors
     Scrape([(0.25, 1.68, 0.365), (0.44, 1.68, 0.370)], 0.011, 0.9, None, 41),
     Scrape([(-0.58, 1.67, 0.360), (-0.44, 1.68, 0.355)], 0.010, 0.9, None, 42),
+    Scrape([(0.69, 1.61, 0.945), (0.71, 1.50, 0.930), (0.72, 1.38, 0.905)], 0.011, 1.0, None, 50),
+    Scrape([(-0.69, 1.60, 0.950), (-0.71, 1.46, 0.925)], 0.006, 0.85, None, 51),
     Scrape([(0.80, 1.45, 0.700), (0.79, 1.52, 0.690)], 0.006, 0.8, None, 43),
     Scrape([(0.80, -0.50, 0.545), (0.80, -0.74, 0.560)], 0.0035, 0.7, RIGHT, 44),
     Scrape([(-0.80, 0.09, 0.500), (-0.80, 0.27, 0.520)], 0.0040, 0.7, LEFT, 45),
@@ -191,8 +194,6 @@ def main(file, to):
     bpy.context.view_layer.update()
     outside = [Sheet(one) for one in things.values() if not one.get("inside") and not one.name.startswith("wheel")]
     by = {one.name: one for one in outside}
-    for name, x in (("panel_front", -0.585), ("wing_fl", -0.585), ("panel_front", 0.585), ("wing_fr", 0.585)):
-        by[name].clip(hole((x, 1.675, 0.515), 0.105, 0.046, 0.009))
     # What the lamp on the right was screwed into: two openings for its wires, and a slot up in the fin.
     for x, z, wide, high in ((0.462, 0.742, 0.105, 0.062), (0.588, 0.738, 0.075, 0.055), (0.662, 0.845, 0.020, 0.085)):
         for name in ("panel_rear", "wing_br"):

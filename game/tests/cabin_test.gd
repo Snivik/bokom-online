@@ -656,6 +656,10 @@ func _estate() -> void:
 			for p: Vector3 in lamps.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
 				box = box.expand(p) if box.has_surface() else AABB(p, Vector3.ONE * 0.0001)
 	check(box.size.y > 0.5 and box.end.y > 1.28 and box.end.x < 0.68, "its tail lamps are pylons, red from %.2f to %.2f m, and stay within the body" % [box.position.y, box.end.y])
+	var fronts := ["ore", "ore9", "tvaa"].map(func(which: String) -> bool:
+		var some: Mesh = CarKit.of(which, game.town.noise, game.town.plates).parts.lamps_front
+		return range(some.get_surface_count()).any(func(i: int) -> bool: return some.surface_get_material(i).resource_name == "lens_park") and absf(some.get_aabb().end.x - 0.778) < 0.004)
+	check(not false in fronts, "all cars of our make wear the same front, with a lamp on each corner: %s" % [fronts])
 	var whole := usual.parts.body as Mesh
 	check((kit.parts.body as Mesh).get_aabb().end.z < whole.get_aabb().end.z and kit.about.has("tail") and kit.about.tail != usual.about.tail, "it is a little shorter than the saloon, and its light comes from its own lamps")
 

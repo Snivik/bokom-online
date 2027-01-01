@@ -14,7 +14,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SALOON = os.path.join(HERE, "..", "2101")
 sys.path[:0] = [os.path.join(HERE, "..", "..", "blender"), SALOON, HERE]
 import skeleton  # noqa: E402
-from skeleton import FRONT, MANY, bow, rounded  # noqa: E402
+from skeleton import MANY, bow, rounded  # noqa: E402
 
 GONE = ("boot_middle", "tail_middle", "wing_end", "strip_c", "back", "pillar_c_front", "pillar_c_rear", "boot_front", "boot_side", "boot_rear",
         "seam_deck", "seam_tail")
@@ -30,7 +30,6 @@ LINES = {**{name: what for name, what in skeleton.LINES.items() if name not in G
 NUMBERS = copy.deepcopy(skeleton.NUMBERS)
 for name in ("back", "boot", "boot_middle", "tail", "bar_rear"):
     del NUMBERS[name]
-NUMBERS.update(copy.deepcopy(FRONT))
 NUMBERS.update({
     "window_line": {**NUMBERS["window_line"], "ends": [0.6, -2.08]},
     "wing_edge": {**NUMBERS["wing_edge"], "tail": -2.10},

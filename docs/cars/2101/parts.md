@@ -325,3 +325,9 @@ Built on 2026-12-31 (`tools/car/models/2101/below.py`), because a car on its nos
 
 - **It stands 30 mm lower than built** ("two fingers on worn springs", picked by the owner): `LOW` in `wheels.py` puts the wheels higher in the model, and `low` in `CarKit.KINDS` lets the whole car down by as much. Change both together.
 - The floor has a hump over the gearbox, so that lever and bellows stand on something from below as well.
+
+## The front of our make (2027-01-01)
+The wings grow into pointed fins with an air intake, an upright lamp stands on each corner, and the grille has slats like a roof ([decision 0008](../../decisions/0008-the-face-of-ambar.md)). `FRONT` in `skeleton.py` has its measures, `face.py` its parts. What is said above about the turn lamps under the headlamps, the round lamps on the wings and the slats of the grille describes the car before that day. The estate takes this front from here, so build and look at both after a change.
+
+- The fin rises from y 840 to its tip at y 1600, 155 over the edge of the wing. The wing is two sheets now, joined along the ridge.
+- From the driver's seat the right fin shows as a small triangle at the edge of the bonnet, the left one is behind the steering wheel.

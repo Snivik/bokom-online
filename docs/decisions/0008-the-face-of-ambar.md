@@ -14,4 +14,5 @@
 
 ## What it costs
 - Whoever changes a shared part of the 2101 changes the estate too, and has to build and look at both.
+- The Öre, №9 and №9 with the fir lost their old front for good. It is in the history before 2027-01-01.
 - The fins are seen from the driver's seat. They were checked not to hide the road.

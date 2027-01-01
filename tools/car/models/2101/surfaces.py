@@ -181,7 +181,7 @@ class Metal:
         y, z = np.meshgrid(np.linspace(-2.13, 1.72, 40), np.linspace(0, 1, 30), indexing="ij")
         z = 0.26 + (car.edge_z(y) + 0.01 - 0.26) * z
         out = car.flank(y, z) - np.where(z < car.crease_z(y), STEP["crease"][0], 0)
-        self.side = self.through("side", "x", np.stack([out, y, z], -1).reshape(-1, 3), (9 if "flare" in n else 5, 7), calm=1e-5)
+        self.side = self.through("side", "x", np.stack([out, y, z], -1).reshape(-1, 3), (9, 7), calm=1e-5)
         flat = lambda yz: np.c_[0 * yz[:, :1], yz]
         y = np.linspace(1.8, -2.3, 200)
         creased = f.crease(self.side, flat(np.c_[y, car.crease_z(y)]), "x", *STEP["crease"])
@@ -304,12 +304,7 @@ class Metal:
         fold, soft, begins, full = n["top"]["edge"]
         beside = lambda places: smooth((places[..., 1] - begins) / (full - begins))
         self.crisp = lambda places: fold + (soft - fold) * beside(places)
-        edge_ = line["wing_edge"]
-        along = measured(self.flank, self.front, edge_[edge_[:, 1] > -0.35], 1)
-        close = lambda places: along(places) + (0.10 - along(places)) * beside(places)  # round the nose the two stand square
-        ahead_of, plain = (edge(self.flank, one, self.crisp, close) for one in (self.front, front(lambda places: nose(places, plain=True))))
-        if "fin" in n:
-            ahead_of, plain = self.with_fin(nose, front)
+        ahead_of, plain = self.with_fin(nose, front)
         self.rear(n)
 
         def whole(rear, ahead_of=ahead_of):
@@ -542,8 +537,7 @@ class Metal:
         edge_ = line["wing_edge"]
         out["wing"] = rows_between(self.flank, self.front, self.crisp, edge_[edge_[:, 1] > -0.25])
         self.rows_rear(out)
-        if "fin" in self.car.n:
-            self.rows_fin(out)
+        self.rows_fin(out)
         out["bonnet_side"] = rows_between(self.strip, self.folded, 0.25, line["bonnet_side"][line["bonnet_side"][:, 1] < 1.55], 3)
         out["crease"] = f.rows_of_crease(self.flank, line["crease"][line["crease"][:, 1] < 1.0], "x", STEP["crease"][1], 10)
         out["arches"] = [row for arch, _ in self.arches for row in f.rows_of_crease(self.flank, arch, "x", STEP["arch"][1])]

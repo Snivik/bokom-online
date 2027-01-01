@@ -60,7 +60,7 @@ const PANELS := ["", "wing_fl", "wing_fr", "wing_bl", "wing_br", "door_fl", "doo
 const REPAINTED := {"doors": ["door_fr", Vector3(0.88, 0.74, 0.88)], "body": ["wing_fl", Vector3(1.04, 1.40, 1.15)]}
 ## The lamp glasses of our own cars: what lights them (see car_lens.gdshader), and the colour of that light.
 const LENSES := {
-	"lens_head": [Vector4(1, 0, 0, 0), Color(1.0, 0.70, 0.34)], "lens_side": [Vector4(0, 0, 1, 0), Color(1.0, 0.36, 0.03)], "lens_turn": [Vector4(0, 0, 1, 0), Color(1.0, 0.36, 0.03)],
+	"lens_head": [Vector4(1, 0, 0, 0), Color(1.0, 0.70, 0.34)], "lens_turn": [Vector4(0, 0, 1, 0), Color(1.0, 0.36, 0.03)],
 	"lens_park": [Vector4(0.35, 0, 0, 0), Color(1.0, 0.72, 0.40)], # the white half of the corner lamp
 	"lens_tail": [Vector4(0, 0.5, 0, 0), Color(1.0, 0.02, 0.008)], "lens_brake": [Vector4(0, 1, 0, 1), Color(1.0, 0.03, 0.015)], "lens_number": [Vector4(0, 0.4, 0, 0), Color(1.0, 0.85, 0.6)],
 	"lens_reverse": [Vector4.ZERO, Color.WHITE],

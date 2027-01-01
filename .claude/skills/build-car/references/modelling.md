@@ -90,7 +90,7 @@ Big before small. Each stage is looked at and found right before the next begins
 The game finds parts by name. Metres, the nose along -Z, Y up in the exported file, the ground at 0, the middle of the car at x = 0. Each moving part has its origin where it turns.
 
 - Outside: `body`, `bonnet`, `boot`, `door_fl` `_fr` `_bl` `_br`, `bumper_front` `bumper_rear`, `glass_front` `glass_rear` `glass_side_*`, `mirror_l` `mirror_r`, `wiper_l` `wiper_r`, `plate_front` `plate_rear`, `wheel_fl` `_fr` `_bl` `_br`
-- Lamps: `lamp_head_l` `_r`, `lamp_side_*`, `lamp_turn_*`, `lamp_tail_*`, `lamp_brake_*`, `lamp_reverse_*`, `reflector_*`, `lamp_plate`
+- Lamps: `lamp_head_l` `_r`, `lamp_side_*`, `lamp_park_*`, `lamp_turn_*`, `lamp_tail_*`, `lamp_brake_*`, `lamp_reverse_*`, `reflector_*`, `lamp_plate`
 - Moving inside: `steering`, `stalk_turn`, `stalk_wiper`, `lever_heat`, `lever_fan`, `shifter`, `handbrake`, `pedal_gas` `pedal_brake` `pedal_clutch`, `needle_speed`, `needle_fuel`, `needle_water`, `drum_1` to `drum_6`, `warn_<what>`, `mirror_inside`
 - Still inside: `cabin`, `dash`, `seat_fl` `seat_fr` `seat_back`
 - Empty places for the game: `at_eye`, `at_toy`, `at_dash`, `at_cup`, `at_phone`, `at_stereo`, `at_exhaust`, `at_hand_wheel_l` `_r`, `at_hand_shifter`, `at_hand_brake`, `at_hand_heat`, `at_hand_stereo`, `at_hand_back` (the passenger's headrest), `at_seat_fr` `at_seat_bl` `at_seat_br`

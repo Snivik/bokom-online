@@ -151,8 +151,7 @@ class Sheets:
         self.weld_nose = on([line["arch_front"][-1], (0.60, 1.66, 0.50), *behind_ring, (0.512, 1.71, 0.77), (0.511, 1.71, 0.80)], AHEAD)
         self.weld_foot = on([base[0], self.hole[np.argmax(self.hole[:, 0])]], (0.6, 0.6, 0.5))
         self.weld_head = self.pillar_head()
-        if "fin" in metal.car.n:
-            self.seam_ridge = self.ridge_seam()
+        self.seam_ridge = self.ridge_seam()
         self.welds_rear()
         self.folds = metal.rows()
 
@@ -213,7 +212,7 @@ class Sheets:
 
     def wing(self):
         line, on = self.metal.lines, self.on
-        way = (1, 0.8, 0.9 if "fin" in self.metal.car.n else 0.35)  # from there one sees the nose as well, and the ridge of the fin
+        way = (1, 0.8, 0.9)  # from there one sees the nose as well, and the ridge of the fin
         behind = self.behind_door(self.beside_wing, line["arch_front"][0, 2], -GAP / 2)
         arch = line["arch_front"]
         inner = rim(self.skin, self.weld_nose, way, -1)
@@ -221,16 +220,12 @@ class Sheets:
         beside = on(np.concatenate([lid[::-1], line["bonnet_side"][::-1][1:]]), (0, 0.5, 1))
         # In front the gap lies in the turn from the bonnet to the nose, where the same way over the metal is a shorter one.
         beside = f.aside(self.skin, beside, -GAP / 2 - 1.5 * MM * s.smooth((0.622 - beside[:, :1]) / 0.012))
-        inside = None
-        if "fin" in self.metal.car.n:
-            inside, beside = self.beside_fin(beside, way)
+        inside, beside = self.beside_fin(beside, way)
         outline = chain([behind, on([behind[-1], arch[0]], WING), on(arch, WING), inner, beside, rim(self.skin, f.aside(self.skin, self.weld_long, -1.4 * MM), way, 1)[::-1]], way)
         lamp = self.metal.car.n["ring"]
         t = np.linspace(0, 2 * np.pi, 60, endpoint=False)
         hole = np.array(lamp["middle"]) + 0.098 * np.stack([np.cos(t), 0 * t, np.sin(t)], -1)
         hole = f.onto(self.metal.wing_front, hole, AHEAD)
-        if inside is None:
-            return f.press("wing_fr", self.metal.wing_front, way, outline, self.paint, holes=[hole], rows=self.rows("wing", "bonnet_side", "crease", "arches", "band"))
         n = self.metal.car.n["intake"]
         corners = f.cornered(n["points"], n["round"])
         intake = f.onto(self.metal.wing_front, np.c_[corners[:, 0], 0 * corners[:, 0] + 1.75, corners[:, 1]], AHEAD)

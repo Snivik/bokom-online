@@ -1,4 +1,4 @@
-"""The face of the 21011: headlamps, turn lamps, side lamps, the grille with our badge, bumper and plate.
+"""The front of our cars: headlamps, grille with our badge, bumper and plate. What makes it ours and nobody else's is in face.py.
 
     make(metal, paints) -> its parts, both sides. `metal` is a shapes.Metal: every part asks it where the body is.
 
@@ -108,60 +108,9 @@ def headlamp(metal, paints):
     return [ring, group("housing_head_r", [housing, *screws]), *rest]
 
 
-# --- Turn lamps and side lamps ----------------------------------------------------------------------------
-
-def turn_lamp(metal, paints):
-    """A flat amber cover on a grey wedge. The metal falls away to the side of the car and the lamp looks ahead, so its
-    housing is next to nothing at the inner end and deep at the outer one. p353, p358 and p019 show it from close by."""
-    x0, x1, z0, z1 = 0.5285, 0.6395, 0.4880, 0.5405
-    skin = lambda line: metal.front(line[:, 0], line[:, 1])
-    inner = float(metal.front(x0, (z0 + z1) / 2)[0])
-    plane = lambda x: inner + 9 * MM - 0.030 * (x - x0)
-
-    def row(by, r, y, outer=0.0):
-        """`outer` makes the foot wider on the side where it is deep: its walls lean, or it would stay in its mould."""
-        line = outline(x0 - by, x1 + by, z0 - by, z1 + by, r, 4)
-        share = np.clip((line[:, 0] - x0) / (x1 - x0), 0, 1)
-        line[:, 0] += outer * share
-        line[:, 1] += outer * 0.45 * share * np.sign(line[:, 1] - (z0 + z1) / 2)
-        return np.stack([line[:, 0], y(line), line[:, 1]], 1)
-    face_ = lambda off: lambda line: plane(line[:, 0]) + off
-    on = lambda off: lambda line: skin(line) + off
-    seal = loft("seal", [row(5 * MM, 7 * MM, on(-3 * MM), 7 * MM), row(5 * MM, 7 * MM, on(1.6 * MM), 7 * MM), row(3.4 * MM, 6 * MM, on(2.2 * MM), 7 * MM), row(1 * MM, 5 * MM, on(2.0 * MM), 7 * MM)], paints["rubber"], look=(0, 1, 0), caps=False)
-    foot = loft("foot", [row(3.4 * MM, 6 * MM, on(0.5 * MM), 7 * MM), row(3.0 * MM, 6 * MM, on(2.4 * MM), 6.6 * MM), row(1.6 * MM, 4 * MM, face_(-1.2 * MM)), row(0.6 * MM, 3.4 * MM, face_(0)),
-                         row(-1.2 * MM, 2.4 * MM, face_(0)), row(-1.6 * MM, 2.2 * MM, face_(-0.6 * MM)), row(-1.6 * MM, 2.2 * MM, face_(-5 * MM))], paints["alloy"], look=(0, 1, 0), caps=False, smooth=30)
-    back = loft("back", [row(-1.2 * MM, 2.2 * MM, face_(-4.6 * MM)), row(-26.2 * MM, 0.1 * MM, face_(-4.6 * MM))], paints["mirror"], look=(0, 1, 0), caps=False)
-    lens = [row(-1.9 * MM, 2 * MM, face_(-2.6 * MM)), row(-1.9 * MM, 2 * MM, face_(1.2 * MM)), row(-2.4 * MM, 2 * MM, face_(2.0 * MM)), row(-3.6 * MM, 2 * MM, face_(2.4 * MM)), row(-14 * MM, 1 * MM, face_(2.7 * MM))]
-    lens = loft("lamp_turn_r", lens, paints["turn"], smooth=30)
-    # Fine upright ribs on its inner side: they stiffen the cover and break the light
-    many = 26
-    xs, rows = np.linspace(x0 + 4 * MM, x1 - 4 * MM, 2 * many + 1), []
-    for k, x in enumerate(xs):
-        y = float(plane(x)) - (2.7 if k % 2 else 3.5) * MM
-        rows.append([(x, y, z0 + 4 * MM), (x, y, z1 - 4 * MM)])
-    ribs = loft("ribs", rows, paints["side"], around=False, caps=False, look=(0, 1, 0), smooth=None)
-    screws = []
-    for x, z in ((x0 + 10 * MM, z0 + 12 * MM), (x1 - 10 * MM, z0 + 10 * MM)):
-        screws.append(f.bolt("screw", (x, float(plane(x)) + 2.5 * MM, z), (0.03, 1, 0), paints["iron"], 6.6 * MM, 1.8 * MM, "cross"))
-        screws.append(block("slot", (4.2 * MM, 0.5 * MM, 0.9 * MM), (x, float(plane(x)) + 4.2 * MM, z), paints["under"], 0))
-    return [group("housing_turn_r", [seal, foot, back]), group("lamp_turn_r", [lens, ribs]), group("screws_turn_r", screws)]
-
-
-def side_lamp(metal, paints):
-    """Small and round, high on the wing: a chrome cone with an amber cap that has a flat step in its middle."""
-    y, z = 1.609, 0.758
-    at = np.array([metal.side(y, z)[0], y, z])
-    way = metal.out(at)[0]
-    cone = lathe("housing_side_r", kit.rounded([(0.0180, -0.006), (0.0180, 0.0014), (0.0172, 0.0030), (0.0158, 0.0062), (0.0146, 0.0066), (0.0140, 0.0050), (0.0140, -0.004)], 0.001, 2), at, paints["chrome"], way, 36)
-    cap = lathe("lamp_side_r", kit.rounded([(0.0142, 0.0035), (0.0136, 0.0075), (0.0118, 0.0102), (0.0082, 0.0112), (0.0078, 0.0124), (0.0060, 0.0128), (0.0, 0.0129)], 0.0012, 3), at, paints["side"], way, 36, smooth=30)
-    return [cone, cap]
-
-
 # --- Grille -----------------------------------------------------------------------------------------------
 
 G = CAR.n["grille"]
-SLATS = np.linspace(G["top"] - 0.0275, G["low"] + 0.0300, 7)
-BARS, PITCH = 19, 0.0497
 
 
 def grille_front(x, z):
@@ -182,33 +131,13 @@ def grille_sides():
 
 
 def grille(paints):
-    """One casting: a frame, seven slats, bright and unbroken, and nineteen thin uprights a little further back."""
+    """One casting: a frame, and slats that lie like the boards of a roof."""
     sides = grille_sides()
     chart = lambda xz, high=0.0: np.stack([xz[:, 0], grille_front(xz[:, 0], xz[:, 1]) + high, xz[:, 1]], 1)
     section = [(0, -16), (0, -1.6), (1.2, -0.2), (3, 0), (7, -0.5), (7.8, -1.4), (7.8, -6), (6, -6.5), (6, -16)]
     out = [f.framed("frame", sides, [1.5 * MM] * len(sides), chart, np.array(section) * MM, paints["chrome"], smooth=40, step=0.05)]
     within = beside(f.ring(sides, [1.5 * MM] * len(sides), 0, step=0.01))
-    if "fin" in CAR.n:
-        return [group("grille", out + face_.roof_slats(chart, within, paints, G["low"], G["top"]))]
-    lean = G["plane"][2]
-    slat = np.array([(-0.015, 0.0020), (-0.0060, 0.0036), (-0.0012, 0.0045), (-0.0002, 0.0041), (0.0004, 0.0010), (0.0, -0.0040), (-0.0010, -0.0045), (-0.0060, -0.0036), (-0.015, -0.0020)])
-    for z in SLATS:
-        x = np.linspace(0.40, 0.56, 1601)
-        end = x[within(np.c_[x, 0 * x + z]) < -4 * MM][-1]
-        x = np.linspace(-end, end, 15)
-        out.append(sweep("slat", chart(np.c_[x, 0 * x + z]), slat, paints["chrome"], up=(0, lean, 1), smooth=40))
-    for k in range(BARS):
-        x = (k - BARS // 2) * PITCH
-        z = np.linspace(G["low"], G["top"], 200)
-        z = z[within(np.c_[0 * z + x, z]) < -4 * MM]
-        out.append(sweep("bar", chart(np.c_[[x, x, x], np.linspace(z[0], z[-1], 3)], -0.0110), outline(-0.0010, 0.0010, -0.0100, 0.0, 0.0004, 1), paints["chrome"], up=(0, 1, 0), smooth=40))
-    # Small ears with screws hold it from behind.
-    for x in (-0.375, 0.0, 0.375):
-        z = SLATS[0] + 8 * MM
-        y = float(grille_front(x, z)) - 0.0120
-        out.append(block("ear", (0.013, 0.0016, 0.026), (x, y, z), paints["chrome"], 0.0004, 1))
-        out.append(f.bolt("screw", (x, y + 0.8 * MM, z - 0.002), (0, 1, 0), paints["iron"], 7 * MM, 2.4 * MM, "cross"))
-    return [group("grille", out)]
+    return [group("grille", out + face_.roof_slats(chart, within, paints, G["low"], G["top"]))]
 
 
 def our_badge(paints):
@@ -267,7 +196,7 @@ def front_plate(paints):
 
 def make(metal, paints):
     pairs = headlamp(metal, paints)
-    pairs += [*face_.corner_lamp(metal, paints), *face_.intake(metal, paints)] if "fin" in CAR.n else [*turn_lamp(metal, paints), *side_lamp(metal, paints)]
+    pairs += [*face_.corner_lamp(metal, paints), *face_.intake(metal, paints)]
     blade, rubber, holder = bumper(metal, paints)
     pairs.append(holder)
     return [*pairs, *[f.mirrored(one) for one in pairs], *grille(paints), *our_badge(paints), *quilt(paints), blade, rubber, *front_plate(paints)]

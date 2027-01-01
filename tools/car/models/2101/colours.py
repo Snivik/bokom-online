@@ -34,7 +34,6 @@ def paints():
         "bulb": kit.paint("bulb", (0.80, 0.62, 0.30), 0.25),
         "pane": glass("glass", (0.020, 0.028, 0.026), 0.80),
         "lens": glass("lens_head", (0.85, 0.87, 0.86), 0.72),
-        "side": glass("lens_side", (1.0, 0.30, 0.012), 0.40, 0.08),
         "park": glass("lens_park", (0.90, 0.90, 0.88), 0.50, 0.08),
         "turn": glass("lens_turn", (0.95, 0.145, 0.010), 0.38, 0.05),
         "tail": glass("lens_tail", (0.36, 0.004, 0.010), 0.25, 0.08),

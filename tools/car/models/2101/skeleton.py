@@ -230,7 +230,7 @@ NUMBERS = {
 }
 
 # The face of our make, drawn by the owner: each front wing grows into a pointed fin with an air intake in it, and an upright
-# lamp stands on the corner under it. docs/decisions/0008 tells why. A car wears it if these stand among its numbers.
+# lamp stands on the corner under it. docs/decisions/0008 tells why.
 FRONT = {
     # Ahead of this y the wing falls in less than the old car's, to make room for the lamp beside the headlamp.
     "flare": [0.75, 0.032],
@@ -245,6 +245,8 @@ FRONT = {
     # The air intake: x and z of its corners on the slanting face of the fin, and the radius in them.
     "intake": {"points": [[0.6765, 0.8370], [0.7325, 0.8370], [0.7070, 0.9300]], "round": 0.004},
 }
+
+NUMBERS.update(FRONT)
 
 MANY = 40  # places along each stretch
 
@@ -309,11 +311,8 @@ class Skeleton:
     # The side of the car is one sheet hung between edge and crease, so every gap on it is given by y and z alone.
 
     def edge_x(self, y):
-        x = swell(self.n["wing_edge"]["x"], y)
-        if "flare" in self.n:
-            begins, much = self.n["flare"]
-            x = x + much * np.maximum(np.asarray(y, float) - begins, 0)**2
-        return x
+        begins, much = self.n["flare"]
+        return swell(self.n["wing_edge"]["x"], y) + much * np.maximum(np.asarray(y, float) - begins, 0)**2
 
     def fin_rises(self, y):
         """How high the front fin stands over the wing's edge, and how far its ridge lies inside of that edge."""
