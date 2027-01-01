@@ -23,7 +23,7 @@ Metres in the model: the nose points along +Y, right is +X, up is +Z, and y = 0 
 The estate is 8 cm shorter than the Öre, but takes its origin (`MIDDLE` in `car.py`), so eyes, hands, dials, lamps and people fit without numbers of their own. Only its tail, plates, rear windows and weight stand in `CarKit.KINDS`.
 
 ## Known faults
-- The doors open in the model only. In the game they stay shut.
+- The doors open in the model only. In the game they stay shut. **Idea for later, not wanted now (2027-01-01):** rear doors that open in the game. The model is ready for it: each leaf turns about its hinges to 100° without touching anything.
 - The glass beside the load is bent both ways, which a real glass works would not like.
 
 ## How it drives
