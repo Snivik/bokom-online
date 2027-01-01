@@ -2,10 +2,12 @@
 
     blender -b --factory-startup -P tools/car/street/saiga.py -- saiga_tent [draft] [rough] [look=front,back] [firm=perforatych]
 
+With `into=game/car/street` it writes the model for the game instead of pictures; `all` instead of a name does all five.
 `saiga_van` (panel van), `saiga_bed` (open, with drop sides), `saiga_tent`, `saiga_box` or `saiga_tow`. Made with the kit tools/car/blender/street.py
 and the surfaces of car.py. All are drawn with the same numbers, the nose at y = NOSE; `finish` moves the middle of each to the origin, as the game wants it.
 
 What is ours: two planks of light in every lamp, boards in the grille, and the horns of a saiga where others have their maker's sign."""
+import json
 import math
 import os
 import pickle
@@ -26,7 +28,7 @@ TOP = car.TOP = st.Flat(Z, 3.4)  # higher than the roof of the van: a sheet is p
 FIRST = 36
 OWN = {
     "canvas": ((1, 1, 1), 0, 0.72, 0, None),  # with print on it
-    "panel": ((1, 1, 1), 0, 0.30, 0, None),  # the same on a smooth wall
+    "panel": ((1, 1, 1), 1, 0.30, 0, None),  # the same on a smooth wall, which is painted like a car
     "wood": ((0.16, 0.095, 0.050), 0, 0.85, 0, None),
     "zinc": ((0.34, 0.35, 0.36), 0, 0.50, 0.55, None),
     "grey": ((0.10, 0.10, 0.105), 0, 0.50, 0, None),  # bumpers
@@ -35,10 +37,14 @@ OWN = {
     "film_red": ((0.50, 0.022, 0.016), 0, 0.35, 0, "number"),
     "film_white": ((0.62, 0.62, 0.60), 0, 0.35, 0, "number"),
     "green": ((0.004, 0.25, 0.070), 0, 0.30, 0, None),
+    "sack": ((0.34, 0.31, 0.24), 0, 0.90, 0, None),
+    "fir": ((0.018, 0.060, 0.022), 0, 0.95, 0, None),
 }
 for i, (name, one) in enumerate(OWN.items()):
     st.STUFF[name], st.NUMBER[name] = one, FIRST + i
 PRINT = ("canvas", "panel")
+st.PRINTED.extend(PRINT)
+INDOORS = ("dome", "strap", "film_red", "film_white")  # those that no dirt lies on
 
 NOSE, HALF, R, ARCH, TYRE = 2.75, 1.02, 0.345, 0.405, 0.205
 AXLE = 1.78
@@ -207,6 +213,7 @@ class Cab(car.Car):
         badge(bag, self, fine)
         if not fine:
             return
+        block(bag, (1.00, 0.03, 0.26), (0, 2.575, 0.79), "dark", fine=False)  # or one looks through the corners of the grille, out under the cab
         i = p["inside"]
         seat_y, seat_z, (dash_y, dash_z) = i["seat"], i["high"], i["dash"]
         inner, floor = HALF - 0.13, 0.52
@@ -231,14 +238,18 @@ class Cab(car.Car):
 
 
 def badge(bag, one, fine):
-    """Two horns that bend like a lyre, with rings: whoever knows the antelope knows the lorry."""
+    """Two horns that bend like a lyre, with rings, over a long face: whoever knows the antelope knows the lorry. As wide as a hand."""
     if not fine:
         return
+    on = lambda x, z: np.array([car.y_on(one.skin, abs(a), b, 1) for a, b in zip(x, z)])
     t = np.linspace(0, 1, 9)
     for side in (-1, 1):
-        x, z = side * (0.014 + 0.034 * np.sin(t * 2.6) ** 1.2), 0.905 + 0.085 * t
-        y = np.array([car.y_on(one.skin, abs(a), b, 1) for a, b in zip(x, z)]) if fine else 0
-        tube(bag, np.stack([x, y + 0.006, z], 1), 0.0062, "chrome", 5)
+        x, z = side * (0.016 + 0.052 * np.sin(t * 2.5) ** 1.2), 0.925 + 0.120 * t
+        line = np.stack([x, on(x, z) + 0.008, z], 1)
+        tube(bag, line, 0.0105, "chrome", 6)
+        for k in (2, 3, 4, 5):
+            tube(bag, [line[k] - 0.25 * (line[k + 1] - line[k]), line[k] + 0.25 * (line[k + 1] - line[k])], 0.0145, "chrome", 6)
+    block(bag, (0.040, 0.024, 0.058), (0, float(on([0], [0.908])[0]) + 0.006, 0.908), "chrome", 0.010)
 
 
 # --- What stands on the frame -------------------------------------------------------------------------------
@@ -346,6 +357,98 @@ def bed(bag, front, back, half, fine=True, sides=0.40, stuff="paint"):
             tube(bag, [(-half + 0.04, front, z_), (half - 0.04, front, z_)], 0.018, "zinc", 6)
         for x in (-half + 0.04, 0, half - 0.04):
             tube(bag, [(x, front, BED + 0.70), (x, front, BED + 1.17)], 0.018, "zinc", 6)
+
+
+def belt(bag, y, line):
+    """A belt over a load at y, from one side of the bed to the other. `line` are places (x, z)."""
+    grid(bag, [[(x, y - 0.025, z), (x, y + 0.025, z)] for x, z in line], "strap")
+    for x, z in (line[0], line[-1]):
+        block(bag, (0.03, 0.07, 0.06), (x, y, z + 0.02), "zinc", 0.005, fine=False)
+
+
+def boards(bag, front, back, fine):
+    """A stack of timber, and a few that did not want to lie straight."""
+    long, z = front - back - 0.25, BED + 0.02
+    mid = (front + back) / 2
+    for layer in range(4 if fine else 1):
+        high = 0.10 if fine else 0.44
+        for i in range(6 if fine else 1):
+            wide = 0.26 if fine else 1.62
+            slip = 0.05 * math.sin(layer * 5.1 + i * 2.3) if fine else 0
+            block(bag, (wide - 0.012, long - 0.12, high - 0.012), ((i - 2.5) * 0.27 if fine else 0, mid + slip, z + high * (layer + 0.5) + 0.008 * layer), "wood", 0.006, fine=False)
+    if fine:
+        for x, turn in ((-0.38, 2.0), (0.16, -2.6), (0.46, 1.0)):
+            block(bag, (0.22, long - 0.3, 0.045), (x, mid, z + 0.455), "wood", 0.006, about("z", turn), fine=False)
+    for y in (mid + long * 0.28, mid - long * 0.28):
+        belt(bag, y, [(-0.98, BED + 0.03), (-0.84, BED + 0.44), (-0.70, BED + 0.51), (0.70, BED + 0.51), (0.84, BED + 0.44), (0.98, BED + 0.03)])
+
+
+def moving_house(bag, front, back, fine):
+    """A sofa, a fridge, a carpet: somebody moves."""
+    z = BED + 0.015
+    y = front - 0.50
+    block(bag, (0.62, 0.62, 1.45), (-0.55, y, z + 0.725), "white", 0.03, fine=fine)  # the fridge stands with its door to the back, as it should not
+    if fine:
+        block(bag, (0.61, 0.01, 0.012), (-0.55, y - 0.311, z + 0.95), "dark", 0.001, fine=False)
+        for a, b in ((0.55, 0.88), (1.02, 1.28)):
+            block(bag, (0.025, 0.03, b - a), (-0.79, y - 0.325, z + (a + b) / 2), "zinc", 0.008, fine=False)
+    block(bag, (0.80, 0.50, 0.95), (0.32, front - 0.42, z + 0.475), "wood", 0.015, fine=fine)  # a chest of drawers
+    for k in range(3) if fine else ():
+        block(bag, (0.72, 0.02, 0.26), (0.32, front - 0.675, z + 0.19 + 0.29 * k), "wood", 0.008, fine=False)
+        block(bag, (0.12, 0.02, 0.02), (0.32, front - 0.69, z + 0.22 + 0.29 * k), "zinc", 0.004, fine=False)
+    at = back + 1.02  # the sofa looks at whoever drives behind
+    for size, place, r in (((1.84, 0.80, 0.24), (0, at, z + 0.20), 0.05), ((1.84, 0.24, 0.52), (0, at + 0.34, z + 0.56), 0.08), ((0.22, 0.84, 0.46), (-0.86, at, z + 0.34), 0.08), ((0.22, 0.84, 0.46), (0.86, at, z + 0.34), 0.08)):
+        block(bag, size, place, "coat_c", r, fine=fine)
+    for x in (-0.37, 0.37):
+        block(bag, (0.72, 0.62, 0.17), (x, at - 0.07, z + 0.40), "coat_c", 0.06, fine=fine)
+    block(bag, (0.44, 0.16, 0.34), (0.42, at + 0.14, z + 0.62), "strap", 0.07, about("x", -14), fine=fine)  # a cushion
+    tube(bag, [(0.0, front - 0.95, z + 0.15), (0.0, front - 0.95 - 0.02, z + 0.16)], 0.02, "sack", 4)
+    tube(bag, [(-0.90, at + 0.72, z + 0.14), (0.90, at + 0.72, z + 0.14)], 0.13, "red", 10 if fine else 5)  # a rolled carpet
+    belt(bag, at - 0.16, [(-0.99, BED + 0.03), (-0.985, z + 0.56), (-0.76, z + 0.58), (-0.70, z + 0.495), (0.70, z + 0.495), (0.76, z + 0.58), (0.985, z + 0.56), (0.99, BED + 0.03)])
+    belt(bag, y, [(-0.99, BED + 0.03), (-0.88, z + 1.46), (-0.22, z + 1.465), (-0.05, z + 0.97), (0.73, z + 0.965), (0.99, BED + 0.03)])
+
+
+def sacks(bag, front, back, fine):
+    """Cement, and a fir tree in its net that came along."""
+    z = BED + 0.015
+    for row in range(3):
+        for layer in range(2 if row else 3):
+            for x in (-0.66, -0.06):
+                shift = 0.03 * math.sin(row * 3.7 + layer * 2.1 + x * 9)
+                block(bag, (0.56, 0.84, 0.19), (x + shift, front - 0.58 - row * 0.90, z + 0.09 + 0.165 * layer), "sack", 0.085, about("z", 4 * math.sin(row * 5 + layer * 3 + x)), fine=fine)
+    # The tree lies along the right side, its foot to the front
+    steps = 7 if fine else 2
+    y0, y1 = front - 0.35, back + 0.22
+    rim = [(y0 - 0.30, 0.10), (y0 - 0.34, 0.30)]
+    for k in range(steps):
+        t = (k + 1) / steps
+        rim += [(y0 - 0.34 - (y0 - 0.34 - y1) * t, 0.30 * (1 - t) ** 0.8 + 0.02)] + ([(y0 - 0.34 - (y0 - 0.34 - y1) * t, 0.30 * (1 - t) ** 0.8 + 0.065)] if fine and k < steps - 1 else [])
+    turns = np.linspace(0, math.tau, 11 if fine else 6)
+    wobble = 1 + 0.10 * np.sin(turns * 4)
+    grid(bag, [[(0.62 + r * w * math.cos(a), y, z + 0.33 + r * w * math.sin(a)) for a, w in zip(turns, wobble)] for y, r in rim], "fir", flip=True)
+    tube(bag, [(0.62, y0, z + 0.33), (0.62, y0 - 0.34, z + 0.33)], 0.05, "wood", 7)
+    belt(bag, front - 1.0, [(-0.99, BED + 0.03), (-0.95, z + 0.50), (0.24, z + 0.53), (0.44, z + 0.64), (0.80, z + 0.64), (0.99, BED + 0.03)])
+    belt(bag, front - 2.0, [(-0.99, BED + 0.03), (-0.95, z + 0.36), (0.24, z + 0.37), (0.48, z + 0.54), (0.76, z + 0.54), (0.99, BED + 0.03)])
+
+
+LOADS = (boards, moving_house, sacks)  # which one it is the game picks, as it picks the grilles of other cars
+
+
+def drift(bag, x0, x1, y0, y1, z, depth, stuff="snow"):
+    """Snow on something flat. At rest it lies just under it; the game lifts it."""
+    edge = 0.16
+    line = lambda a, b: np.unique(np.concatenate([[a, a + edge * 0.3, a + edge], np.arange(a + edge, b - edge, 0.35), [b - edge, b - edge * 0.3, b]]))
+    xs, ys = line(x0, x1), line(y0, y1)
+    x, y = np.meshgrid(xs, ys, indexing="ij")
+    near = np.minimum(np.minimum(x - x0, x1 - x), np.minimum(y - y0, y1 - y))
+    deep = depth * np.sqrt(np.clip(1 - (1 - np.clip(near / edge, 0, 1)) ** 2, 0, 1))
+    a, b = np.gradient(deep, xs, axis=0), np.gradient(deep, ys, axis=1)
+    light = unit(np.stack([-a, -b, np.ones_like(a)], -1).reshape(-1, 3))
+    m, n = x.shape
+    i, j = (g.ravel() for g in np.meshgrid(np.arange(m - 1), np.arange(n - 1), indexing="ij"))
+    at = i * n + j
+    faces = np.concatenate([np.stack([at, at + n, at + n + 1], 1), np.stack([at, at + n + 1, at + 1], 1)])
+    bag.lists["body"].append((np.stack([x.ravel(), y.ravel(), np.full(x.size, z - 0.006)], 1), light, faces, np.full(x.size, st.NUMBER[stuff]), np.stack([deep.ravel(), 0 * deep.ravel()], 1)))
 
 
 def tent(bag, front, back, half, low, high, fine=True, bays=5):
@@ -456,13 +559,13 @@ def platform(bag, front, back, half, fine=True):
             block(bag, (0.20, 0.20, 0.03), (side * 0.90, y, 0.29), "ink", 0.008, fine=False)
 
 
-def beacons(bag, fine=True):
-    """A bar of amber light on the cab, and a sign under it that says whose it is."""
+def beacons(bag, fine=True, y=0.72, z=2.165):
+    """A bar of amber light on a roof: on the cab of the tow truck, and with other numbers on the pickup of the patrol."""
     for side in (-1, 1):
-        block(bag, (0.46, 0.20, 0.10), (side * 0.40, 0.72, 2.215), "dome", 0.04, fine=fine)
-        block(bag, (0.05, 0.10, 0.10), (side * 0.45, 0.72, 2.14), "ink", 0.01, fine=False)
-    block(bag, (1.30, 0.22, 0.03), (0, 0.72, 2.165), "ink", 0.01, fine=False)
-    block(bag, (0.32, 0.20, 0.10), (0, 0.72, 2.215), "ink", 0.03, fine=fine)
+        block(bag, (0.46, 0.20, 0.10), (side * 0.40, y, z + 0.05), "dome", 0.04, fine=fine)
+        block(bag, (0.05, 0.10, 0.10), (side * 0.45, y, z - 0.025), "ink", 0.01, fine=False)
+    block(bag, (1.30, 0.22, 0.03), (0, y, z), "ink", 0.01, fine=False)
+    block(bag, (0.32, 0.20, 0.10), (0, y, z + 0.05), "ink", 0.03, fine=fine)
 
 
 def straps(bag, wheels, r, half, fine=True):
@@ -486,7 +589,7 @@ KINDS = {
 }
 
 
-def build(name, fine=True, carried="saloon"):
+def build(name, fine=True, loaded=True):
     """A bag with everything but the wheels, and where those go, in the numbers of the drawing."""
     k = KINDS[name]
     van = name == "saiga_van"
@@ -508,6 +611,10 @@ def build(name, fine=True, carried="saloon"):
             bag.take(st.wheel(R, TYRE, 0.205, "steel", fine=False, steps=20), (side * (x - TYRE - 0.03), rear, R))  # the second tyre of each pair
     if name in ("saiga_bed", "saiga_tent"):
         bed(bag, CAB - 0.12, end, 1.05, fine)
+    if name == "saiga_bed" and loaded:
+        for i, one_load in enumerate(LOADS):
+            with st.picked("grille", i):
+                one_load(bag, CAB - 0.16, end + 0.05, fine)
     if name == "saiga_tent":
         tent(bag, CAB - 0.13, end - 0.02, 1.085, BED + 0.36, BED + 1.80, fine)
     if name == "saiga_box":
@@ -549,6 +656,87 @@ def decals(bag, one):
         bag.add(p, light * [side, 1, 1], faces, "panel", extra=spots / [livery.WIDE, livery.HIGH])
 
 
+# --- For the game ---------------------------------------------------------------------------------------------
+CARRIES = ("saloon", "crossover", "minivan")
+MASS = {"saiga_van": 2600, "saiga_bed": 3000, "saiga_tent": 3200, "saiga_box": 3000, "saiga_tow": 4800}  # kilograms; above 5000 the game takes it for a bus
+DRIVER = (-0.46, 0.68, 0.96)
+
+
+def snow_on(name, one):
+    """What lies on one that has stood for days."""
+    bag = one.snow()
+    end = KINDS[name]["end"]
+    front = CAB - 0.12
+    if name == "saiga_bed":
+        drift(bag, -1.0, 1.0, end + 0.04, front - 0.04, BED + 0.02, 0.14)
+    if name == "saiga_tent":
+        drift(bag, -1.05, 1.05, end, front, BED + 1.85, 0.22)
+    if name == "saiga_box":
+        drift(bag, -1.05, 1.05, end, front, BED + 1.57, 0.22)
+    if name == "saiga_tow":
+        for side in (-1, 1):
+            drift(bag, side * 0.72 - 0.25, side * 0.72 + 0.25, end + 0.1, CAB - 0.55, DECK, 0.10)
+    return bag
+
+
+def moved(bag, by):
+    for those in bag.lists.values():
+        those[:] = [(places + [0, by, 0], *rest) for places, *rest in those]
+    return bag
+
+
+def export(name, folder):
+    """All parts as StreetCars wants them, with the middle of the lorry at the origin."""
+    end = KINDS[name]["end"]
+    shift = -(NOSE + end) / 2
+    wheel = st.wheel(R, TYRE, 0.205, "lorry", bright="steel")
+    plain = st.wheel(R, TYRE, 0.205, "lorry", fine=False, steps=16)
+
+    def on_wheels(bag, hubs, wheel):
+        for x, y, z in hubs.values():
+            for side in (1, -1):
+                bag.take(wheel, (x * side, y, z), None if side > 0 else about("z", 180))
+        return bag
+    one, body, hubs = build(name)
+    with st.eased():
+        stand = on_wheels(build(name)[1], hubs, wheel)
+        stand.take(snow_on(name, one))
+    far = on_wheels(build(name, fine=False)[1], hubs, plain)
+    driver, riders = Bag(), Bag()
+    st.person(driver, DRIVER, "coat_a", "wool", one.wheel_at)
+    st.person(riders, (0.55, 0.68, 0.96), "coat_b", "trim")
+    st.person(riders, (0.10, 0.68, 0.96), "coat_c", "coat_b", tall=0.94)
+    things = {"body": body, "stand": stand, "far": far, "driver": driver, "riders": riders}
+    tail = np.array([0.82, end - 0.02, 0.70])
+    if name == "saiga_van":
+        tail = lift(one.skin, one.wrap, [np.mean(np.asarray(one.tail_lamp()), 0)])[0]
+    head = lift(one.skin, one.wrap, [np.mean(np.asarray(one.p["lamp"](one.wrap)), 0)])[0]
+    tall = float(far.whole()[0][:, 2].max())
+    place = lambda at: [round(float(at[0]), 3), round(float(at[2]), 3), round(float(-(at[1] + shift)), 3)]
+    facts = {"length": round(NOSE - end, 3), "width": HALF * 2 if name == "saiga_van" else 2.17, "height": round(tall, 3), "wheelbase": round(AXLE - KINDS[name]["rear"], 3), "wheel": R, "tyre": TYRE, "front_axle": round(-(AXLE + shift), 3),
+        "head": place(head), "tail": place(tail), "eye": place((DRIVER[0], DRIVER[1] - 0.18, DRIVER[2] + 0.70)), "mass": MASS[name]}
+    if name == "saiga_tow":
+        facts |= {"flash": [place((side * 0.40, 0.72, 2.27)) for side in (-1, 1)], "load": place((0, LOAD, DECK)), "carries": list(CARRIES)}
+        for kind in CARRIES:
+            p = __import__(kind).LINES
+            belts = Bag()
+            x = p["half"] + p.get("track_in", -0.020) - p["tyre"] / 2
+            straps(belts, [(x, y + LOAD) for y in p["axles"]], p["r"], 1.05, False)
+            things["straps_" + kind] = belts
+    for bag in things.values():
+        moved(bag, shift)
+    things["wheel"] = wheel
+    for hub, (x, y, z) in hubs.items():
+        things[hub + "r"], things[hub + "l"] = (x, y + shift, z), (-x, y + shift, z)
+    st.write(os.path.join(folder, name, "car.gltf"), things, {"size": facts})
+    with open(os.path.join(folder, name, "facts.json"), "w") as out:
+        json.dump(facts, out)
+    with open(os.path.join(folder, "saiga.json"), "w") as out:  # what the materials from FIRST on are, and the prints
+        json.dump({"first": FIRST, "stuff": [one for one in st.stuff_list() if one[0] in OWN], "indoors": INDOORS, "print": livery.list_for_game()}, out, indent=0, ensure_ascii=False)
+    livery.atlas(os.path.join(folder, "saiga.png"), ground=False)
+    print("FACTS", name, json.dumps(facts))
+
+
 # --- Pictures ------------------------------------------------------------------------------------------------
 
 def carried_car(bag, kind):
@@ -564,7 +752,8 @@ def carried_car(bag, kind):
     straps(bag, [(x, y + LOAD) for x, y, _ in hubs.values()], module.LINES["r"], 1.05)
 
 
-def show(name, bag, hubs, views, firm, colour, clay=False):
+def show(name, bag, hubs, views, firm, colour, clay=False, ends=None, tall=1.0):
+    """`ends` are tail and nose, `tall` how high it is beside a lorry."""
     kit, bpy = st.kit, st.kit.bpy
     kit.fresh()
     kit.stage()
@@ -599,11 +788,13 @@ def show(name, bag, hubs, views, firm, colour, clay=False):
         uv[:, 1] = 1 - (uv[:, 1] + np.where(strip, 0, row))
         layer.data.foreach_set("uv", uv.astype(np.float32).ravel())
     low, high = -2.9 if "tow" not in name else -5.2, 2.75
+    low, high = ends or (low, high)
     mid, size = (low + high) / 2, (high - low) / 5.8
     sights = {"front": ((6.2 * size, mid + 7.2 * size, 1.9), (0, mid + 0.1, 1.12), 58), "back": ((5.9 * size, mid - 7.8 * size, 2.1), (0.2, mid + 0.1, 1.15), 47), "left": ((-7.6, mid - 5.6, 1.9), (0, mid, 1.15), 55 / size), "side": ((15 * size, mid, 1.5), (0, mid, 1.22), 78),
         "face": ((2.6, 6.4, 1.5), (0.1, 2.2, 1.05), 62), "nose": ((0, 10, 1.3), (0, 2, 1.15), 85), "tail": ((0, low - 7, 1.4), (0, low, 1.2), 65), "top": ((4.5, 6.5, 5.0), (0, 0.4, 0.9), 50)}
     for one in views:
         eye, at, lens = sights[one]
+        at = (*at[:2], at[2] * tall)
         kit.shoot(os.path.join(folder, f"{name}_{firm}_{one}.png"), eye, at, (1280, 800) if "FULL" in os.environ else (960, 600), lens, samples=40 if "FULL" in os.environ else 12)
 
 
@@ -611,6 +802,10 @@ def main():
     given = sys.argv[sys.argv.index("--") + 1:]
     name = given[0]
     said = dict(one.split("=") for one in given[1:] if "=" in one)
+    if "into" in said:
+        for one in KINDS if name == "all" else [name]:
+            export(one, said["into"])
+        return
     firm = said.get("firm", "perforatych")
     kept = os.path.join(HERE, "..", "..", "..", "captures", "street", f"{name}_{said.get('load', '')}.pickle")  # only to take more pictures of the same thing: `again`
     if "again" in given:

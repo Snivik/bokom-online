@@ -11,7 +11,7 @@ import subprocess
 import sys
 
 SIDE, BACK, TALL = 3.20, 2.10, 1.60  # metres
-FINE = 256  # dots for a metre in the game
+FINE = 240  # dots for a metre in the game
 SANS, SERIF, THIN = "Open Sans", "Noto Serif", "Open Sans Condensed"
 
 
@@ -85,6 +85,9 @@ def crocodile(skin="#0d7a45", belly="#d9f032"):
     <path d="M-0.70 -0.42 L-0.72 -0.60 L-0.52 -0.60 M-0.02 -0.42 L0.00 -0.60 L0.20 -0.60" fill="none" stroke="{skin}" stroke-width="0.11" stroke-linecap="round"/>'''
 
 
+DOORS = (0.55, 1.55)  # the middle of each back door in the picture of a back. Rods and hinges leave 0.84 m of each free
+
+
 # --- The firms -------------------------------------------------------------------------------------------
 # Each: the colour of the body (also of the roof and the front, which have no picture), what is on its side and what on its back.
 
@@ -92,7 +95,8 @@ def duckery():
     leaf, yolk, ink = "#2fa84f", "#ffcf1f", "#15351f"
     side = [f'<path d="M0 {TALL} L0 1.18 C0.9 1.02 1.7 1.42 {SIDE} 1.12 L{SIDE} {TALL}Z" fill="{yolk}"/>', at(0.56, 0.68, 0.43, duck()),
         text(1.14, 0.78, 0.32, "УТКОВОЗ", "white", wide=0.85), text(1.16, 1.02, 0.115, "Кря — и ужин дома", yolk, weight=700), text(0.16, 1.47, 0.10, "молоко · хлеб · яйца · всё, что плохо плавает", ink, weight=700, font=THIN)]
-    back = [f'<path d="M0 {TALL} L0 1.22 C0.6 1.06 1.3 1.40 {BACK} 1.18 L{BACK} {TALL}Z" fill="{yolk}"/>', text(BACK / 2, 0.44, 0.20, "НЕ КРЯКАЙ!", "white", anchor="middle"), text(BACK / 2, 0.66, 0.125, "Везём яйца", yolk, anchor="middle"), at(BACK / 2 - 0.05, 1.02, 0.26, duck())]
+    left, right = DOORS
+    back = [f'<path d="M0 {TALL} L0 1.22 C0.6 1.06 1.3 1.40 {BACK} 1.18 L{BACK} {TALL}Z" fill="{yolk}"/>', text(left, 0.46, 0.20, "НЕ", "white", anchor="middle"), text(left, 0.70, 0.135, "КРЯКАЙ!", "white", anchor="middle", wide=0.82), text(left, 0.96, 0.100, "Везём яйца", yolk, anchor="middle", wide=0.90), at(right - 0.03, 0.72, 0.35, duck())]
     return leaf, side, back
 
 
@@ -114,14 +118,16 @@ def movers():
 def draught():
     sky = "#2b7fb8"
     side = [at(0.52, 0.72, 0.38, window()), text(1.14, 0.80, 0.30, "СКВОЗНЯК", "white", wide=0.78), text(1.16, 1.03, 0.115, "окна и балконы", "#d8f1ff", weight=700), text(SIDE / 2, 1.43, 0.11, "Дует? Значит, ещё не наши!", "white", weight=700, anchor="middle")]
-    back = [text(BACK / 2, 0.50, 0.15, "НЕ СТУЧАТЬ:", "white", anchor="middle"), text(BACK / 2, 0.80, 0.19, "СТЕКЛО", "#ffe45c", anchor="middle"), text(BACK / 2, 1.32, 0.095, "Было двенадцать окон", "#d8f1ff", weight=700, anchor="middle")]
+    left, right = DOORS
+    back = [text(left, 0.50, 0.20, "НЕ", "white", anchor="middle"), text(left, 0.76, 0.125, "СТУЧАТЬ:", "white", anchor="middle", wide=0.84), text(left, 1.04, 0.150, "СТЕКЛО", "#ffe45c", anchor="middle", wide=0.86), at(right - 0.06, 0.66, 0.34, window()), text(right, 1.20, 0.085, "Было", "#d8f1ff", weight=700, anchor="middle"), text(right, 1.34, 0.085, "двенадцать окон", "#d8f1ff", weight=700, anchor="middle", wide=0.74)]
     return sky, side, back
 
 
 def dumplings():
     beet, cream = "#8f1d22", "#fff3dc"
     side = [at(0.56, 0.72, 0.42, dumpling()), text(1.14, 0.62, 0.235, "ДЯДЯ ПЕЛЬМЕНЬ", cream, SERIF, 900, wide=0.63), text(1.16, 0.90, 0.12, "ручная лепка", "#ffc65a", SERIF, 700), text(SIDE / 2, 1.42, 0.115, "Сметана едет следующей машиной", cream, SERIF, 700, "middle", wide=0.92)]
-    back = [at(BACK / 2, 0.52, 0.36, dumpling()), text(BACK / 2, 1.14, 0.135, "Внутри −18°", cream, SERIF, 900, "middle"), text(BACK / 2, 1.36, 0.105, "Снаружи как повезёт", "#ffc65a", SERIF, 700, "middle", wide=0.9)]
+    left, right = DOORS
+    back = [text(left, 0.52, 0.115, "Внутри", cream, SERIF, 900, "middle"), text(left, 0.84, 0.215, "−18°", cream, SERIF, 900, "middle"), text(left, 1.10, 0.095, "Снаружи", "#ffc65a", SERIF, 700, "middle"), text(left, 1.27, 0.095, "как повезёт", "#ffc65a", SERIF, 700, "middle", wide=0.92), at(right, 0.74, 0.39, dumpling())]
     return beet, side, back
 
 
@@ -135,20 +141,43 @@ def trees():
 
 def baker():
     flour, crust, ink = "#f4e3c1", "#c9782b", "#5a2c0f"
-    side = [at(0.60, 0.74, 0.42, loaf()), text(1.22, 0.72, 0.235, "БАТОН БАТОНЫЧ", ink, SERIF, 900, wide=0.57), text(1.24, 0.98, 0.12, "хлеб ещё тёплый", crust, SERIF, 700), box(0, 1.20, SIDE, 0.05, crust), text(SIDE / 2, 1.45, 0.10, "Горбушку не обещаем: водитель тоже человек", ink, SERIF, 700, "middle", wide=0.86)]
-    back = [at(BACK / 2, 0.56, 0.42, loaf()), text(BACK / 2, 1.08, 0.135, "Тише едешь —", ink, SERIF, 900, "middle", wide=0.9), box(0, 1.20, BACK, 0.05, crust), text(BACK / 2, 1.45, 0.125, "корка целее", crust, SERIF, 900, "middle")]
+    side = [at(0.60, 0.74, 0.42, loaf()), text(1.22, 0.72, 0.235, "СУХАРЬ МЕДОВИЧ", ink, SERIF, 900, wide=0.57), text(1.24, 0.98, 0.12, "хлеб ещё тёплый", crust, SERIF, 700), box(0, 1.20, SIDE, 0.05, crust), text(SIDE / 2, 1.45, 0.10, "Горбушку не обещаем: водитель тоже человек", ink, SERIF, 700, "middle", wide=0.86)]
+    left, right = DOORS
+    back = [text(left, 0.48, 0.125, "Тише", ink, SERIF, 900, "middle"), text(left, 0.69, 0.125, "едешь —", ink, SERIF, 900, "middle", wide=0.95), text(left, 0.92, 0.115, "корка", crust, SERIF, 900, "middle"), text(left, 1.10, 0.115, "целее", crust, SERIF, 900, "middle"), at(right, 0.74, 0.34, loaf()), box(0, 1.20, BACK, 0.05, crust)]
     return flour, side, back
 
 
 def plain():
-    """An old blue tent without any firm. Somebody had a finger and some time."""
-    dust = 'fill-opacity="0.55" font-style="italic"'
-    side = [text(1.75, 1.22, 0.12, "тут был Вася", "#14202c", SANS, 400, more=dust, turn=-4)]
-    back = [text(0.34, 0.66, 0.17, "Помой меня!", "#14202c", SANS, 400, more=dust, turn=-5), text(0.62, 1.10, 0.12, "сам помойся", "#14202c", SANS, 400, more=dust, turn=3)]
-    return "#47617c", side, back
+    """A faded tent without any firm."""
+    return "#5b7184", [], []
 
 
-FIRMS = {"utkovoz": duckery, "perforatych": puncher, "movers": movers, "skvoznyak": draught, "pelmen": dumplings, "elki": trees, "baton": baker, "plain": plain}
+# --- A finger in the dirt --------------------------------------------------------------------------------
+# On hard bodies without a firm. In the picture is only where the finger went: the game leaves out the grime there, so the paint shines through.
+
+def finger(x, y, high, words, turn=0, wide=1.0):
+    """Somebody in gloves: thick, round strokes."""
+    return text(x, y, high, words, "white", SANS, 400, "middle", f'stroke="white" stroke-width="{high * 110:.0f}" stroke-linejoin="round" stroke-linecap="round" font-style="italic"', turn, wide)
+
+
+def face(x, y, size):
+    return at(x, y, size, '<path d="M-0.9 0 A0.9 0.9 0 1 0 0.9 0 A0.9 0.9 0 1 0 -0.9 0 M-0.34 0.36 v-0.16 M0.34 0.36 v-0.16 M-0.48 -0.22 Q0 -0.70 0.48 -0.22" fill="none" stroke="white" stroke-width="0.15" stroke-linecap="round"/>')
+
+
+def wash_me():
+    left, right = DOORS
+    return "#dcdcd6", [finger(2.30, 1.14, 0.12, "тут был Вася", -4)], [finger(left, 0.66, 0.145, "Помой", -6), finger(left + 0.02, 0.90, 0.145, "меня!", -5), finger(right, 1.02, 0.105, "сам", 4), finger(right, 1.20, 0.105, "помойся", 3, 0.95)]
+
+
+def was_white():
+    left, right = DOORS
+    return "#dcdcd6", [finger(0.80, 1.20, 0.11, "помой меня!", 3)], [finger(left, 0.84, 0.12, "тут был", -5), finger(left, 1.04, 0.14, "Вася", -3), face(right, 0.84, 0.22)]
+
+
+BY_HAND = ("wash_me", "was_white")  # those whose picture is a finger's, not a printer's
+
+
+FIRMS = {"utkovoz": duckery, "perforatych": puncher, "movers": movers, "skvoznyak": draught, "pelmen": dumplings, "elki": trees, "suhar": baker, "plain": plain, "wash_me": wash_me, "was_white": was_white}
 
 
 # --- The tow truck ---------------------------------------------------------------------------------------
@@ -174,6 +203,47 @@ def tow():
     return skirt, door, head, board
 
 
+# --- Small cars ------------------------------------------------------------------------------------------
+PARCEL, HATCH, FRUIT = (1.40, 0.96), (1.60, 0.96), (1.00, 0.46)  # side and back of the каблучок's box, and the front doors of the taxi
+INK, RED = "#1b1b1d", "#d8322a"
+
+
+def net(ink=INK, thing=RED):
+    """A string bag, and in it a parcel. Perhaps yours."""
+    cords = "".join(f'<path d="M{-0.62 + i * 0.31:.2f} 0.16 Q{-0.80 + i * 0.40:.2f} -0.40 {-0.30 + i * 0.15:.2f} -0.90" fill="none" stroke="{ink}" stroke-width="0.055"/>' for i in range(5))
+    across = "".join(f'<path d="M{-w} {y} Q0 {y - 0.12} {w} {y}" fill="none" stroke="{ink}" stroke-width="0.055"/>' for w, y in ((0.70, -0.12), (0.66, -0.42), (0.50, -0.70)))
+    return (f'<path d="M-0.44 0.34 L0.40 0.44 L0.48 -0.52 L-0.36 -0.62Z" fill="{thing}"/><path d="M-0.02 0.39 L0.06 -0.57" stroke="#ffe08a" stroke-width="0.10"/>{cords}{across}'
+        f'<path d="M-0.64 0.16 C-0.60 1.10 -0.10 1.10 -0.06 0.20 M0.06 0.20 C0.10 1.10 0.60 1.10 0.64 0.16" fill="none" stroke="{ink}" stroke-width="0.09"/>')
+
+
+def cherries(red="#c8102e", leaf="#1f8a3b", stalk="#3b2a1a"):
+    fruit = "".join(f'<circle cx="{x}" cy="{y}" r="{r}" fill="{red}"/><circle cx="{x - 0.15}" cy="{y + 0.15}" r="0.08" fill="white"/>' for x, y, r in ((-0.46, -0.48, 0.44), (0.48, -0.56, 0.42)))
+    return (f'<path d="M-0.42 -0.20 C-0.30 0.30 0.00 0.66 0.34 0.90 M0.46 -0.30 C0.48 0.20 0.44 0.60 0.34 0.90" fill="none" stroke="{stalk}" stroke-width="0.09" stroke-linecap="round"/>'
+        f'<path d="M0.34 0.88 C-0.10 1.10 -0.50 0.96 -0.66 0.62 C-0.24 0.46 0.14 0.56 0.34 0.88Z" fill="{leaf}"/>{fruit}')
+
+
+def small():
+    w, h = PARCEL
+    side = [at(0.26, 0.44, 0.23, net()), text(0.50, 0.40, 0.17, "ГДЕ-ТО", INK, wide=0.95), text(0.50, 0.61, 0.13, "МАРКЕТ", RED, wide=0.95), text(w / 2, 0.86, 0.078, "Найдётся. Когда-нибудь.", INK, weight=700, anchor="middle", wide=0.92)]
+    w, h = HATCH
+    back = [at(w / 2, 0.27, 0.20, net()), text(w / 2, 0.66, 0.105, "ВАШ ЗАКАЗ ПОЧТИ ТУТ", INK, anchor="middle", wide=0.80), text(w / 2, 0.84, 0.080, "Каблучок, не наступи", RED, weight=700, anchor="middle")]
+    w, h = FRUIT
+    door = [at(0.17, 0.22, 0.15, cherries()), text(0.35, 0.22, 0.095, "ЧЕРЕШНЯ", INK, wide=0.95), text(0.355, 0.335, 0.048, "такси без косточек", INK, weight=700, wide=0.90)]
+    return side, back, door
+
+
+# --- The road patrol -------------------------------------------------------------------------------------
+FLANK, GATE = (1.86, 0.46), (1.40, 0.30)  # along both doors of the pickup, and its tailgate
+
+
+def patrol():
+    w, h = FLANK
+    flank = [teeth(0, w, 0, 0.09, LEMON), at(0.42, 0.25, 0.22, crocodile(LEMON, "white")), text(0.86, 0.30, 0.140, "ЦАП", "white"), text(1.34, 0.30, 0.082, "патруль", LEMON, weight=700, wide=0.86), text(0.865, 0.415, 0.058, "Прикроем хвостом", "white", weight=700)]
+    w, h = GATE
+    gate = [box(0, 0, w, h, LEMON, 0.03), text(w / 2, 0.135, 0.085, "ОБЪЕЗЖАЙ,", "#0b3d24", anchor="middle"), text(w / 2, 0.255, 0.085, "НЕ ГЛАЗЕЙ", "#0b3d24", anchor="middle")]
+    return flank, gate
+
+
 def clip(x, y, w, h, drawn):
     return f'<svg x="{x}" y="{y}" width="{w}" height="{h}" viewBox="0 0 {w} {h}">{"".join(drawn)}</svg>'
 
@@ -183,28 +253,41 @@ def save(file, wide, tall, drawn, fine=FINE):
     subprocess.run(["rsvg-convert", "-o", file], input=svg.encode(), check=True)
 
 
-WIDE, HIGH = SIDE + BACK, TALL * len(FIRMS) + 1.0  # of the atlas, metres
+WIDE, HIGH = SIDE + BACK, TALL * len(FIRMS) + 2.0  # of the atlas, metres
 
 
 def places():
     """Where each picture of the atlas lies: name -> x, y, width, height in metres. For the firms the back is beside the side."""
     row = TALL * len(FIRMS)
-    return {"skirt": (0, row, *SKIRT), "door": (0, row + 0.26, *DOOR), "head": (1.05, row + 0.26, *HEAD), "board": (1.05, row + 0.53, *BOARD)}
+    return {"skirt": (0, row, *SKIRT), "door": (0, row + 0.26, *DOOR), "head": (1.05, row + 0.26, *HEAD), "board": (1.05, row + 0.53, *BOARD), "parcel": (0, row + 1.02, *PARCEL), "hatch": (1.45, row + 1.02, *HATCH), "fruit": (3.10, row + 1.02, *FRUIT), "flank": (3.15, row + 0.30, *FLANK), "gate": (3.10, row + 1.52, *GATE)}
 
 
-def atlas(file, fine=FINE):
+def linear(colour):
+    """#rrggbb as the game's shader counts it."""
+    parts = [int(colour[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    return [round(c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4, 4) for c in parts]
+
+
+def list_for_game():
+    """What the game must know about the picture: in which row each firm is, and the colour under its print."""
+    return {"rows": {name: i for i, name in enumerate(FIRMS)}, "ground": [linear(firm()[0]) for firm in FIRMS.values()], "by_hand": [list(FIRMS).index(one) for one in BY_HAND], "row": round(TALL / HIGH, 6), "strips": round(TALL * len(FIRMS) / HIGH, 6)}
+
+
+def atlas(file, fine=FINE, ground=True):
+    """Without `ground` what is not printed is clear, and the body's own colour shows there: so the game wants it."""
     out = []
     for i, firm in enumerate(FIRMS.values()):
-        ground, side, back = firm()
-        out += [clip(0, i * TALL, SIDE, TALL, [box(0, 0, SIDE, TALL, ground), *side]), clip(SIDE, i * TALL, BACK, TALL, [box(0, 0, BACK, TALL, ground), *back])]
-    for (x, y, w, h), drawn in zip(places().values(), tow()):
+        colour, side, back = firm()
+        under = lambda w: [box(0, 0, w, TALL, colour)] if ground else []
+        out += [clip(0, i * TALL, SIDE, TALL, [*under(SIDE), *side]), clip(SIDE, i * TALL, BACK, TALL, [*under(BACK), *back])]
+    for (x, y, w, h), drawn in zip(places().values(), (*tow(), *small(), *patrol())):
         out.append(clip(x, y, w, h, drawn))
     save(file, WIDE, HIGH, out, fine)
 
 
 if __name__ == "__main__":
     if sys.argv[1] == "atlas":
-        atlas(sys.argv[2])
+        atlas(sys.argv[2], ground=False)
     else:
         os.makedirs(sys.argv[1], exist_ok=True)
         atlas(os.path.join(sys.argv[1], "all.png"), 200)

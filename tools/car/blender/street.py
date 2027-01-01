@@ -72,6 +72,9 @@ _pick = [0]
 EASE = [1.0]  # above 1 while the parked version is built: wider triangles, and plain boxes where nobody looks
 
 
+PRINTED = ["plate", "board"]  # things with a picture on them, whose corners know their place in it
+
+
 class picked:
     def __init__(self, what, which):
         self.now = 0 if which is None else 1 + PICKS.index(what) * 3 + which
@@ -922,7 +925,7 @@ def write(file, things, said=None):
                 continue
             places, light, faces, kinds, extra = all_
             snow = np.where(np.isin(kinds, [NUMBER["snow"], NUMBER["swept"]]), extra[:, 0], 0)
-            picture = np.where(np.isin(kinds, [NUMBER["plate"], NUMBER["board"]])[:, None], extra, 0)
+            picture = np.where(np.isin(kinds, [NUMBER[one] for one in PRINTED])[:, None], extra, 0)
             rows = np.concatenate([np.round(places, 5), np.round(light, 3), kinds[:, None], np.round(snow, 4)[:, None], np.round(picture, 4)], 1)
             rows, back = np.unique(rows, axis=0, return_inverse=True)
             faces = back.reshape(-1)[faces]
