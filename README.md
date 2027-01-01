@@ -22,9 +22,10 @@ It grows out of [Bokom](docs/reference-bokom.md), a single-player browser drift 
 
 ![Six Ladas on the start line of a race](docs/images/race-start.jpg)
 
-Needs [Godot 4.8](https://godotengine.org/download). On a Mac with Godot in Applications, from this folder:
+Needs [Godot 4.8](https://godotengine.org/download), the standard one, and nothing else: everything is in this repository. On a Mac with Godot in Applications, from this folder:
 
 ```bash
+/Applications/Godot.app/Contents/MacOS/Godot --headless --path game --import # once, and again after every pull
 /Applications/Godot.app/Contents/MacOS/Godot --path game
 ```
 
