@@ -13,7 +13,7 @@ extends RefCounted
 ##                               car/ore/60/2.5/0/7 puts a car of that kind there, 60 m along the tour and 2.5 m to the right,
 ##                               turned by 0 degrees and in paint 7, or in its own colour with -1. A number instead of the kind takes that one of the
 ##                               street racers, with all that is stuck to the car. After it near/-4/2/1.2/50 looks at it from 4 m behind its
-##                               middle, 2 m to its right and 1.2 m up, with a lens of 50 degrees; dark/ switches its lamps off, toy/dice hangs something on its mirror.
+##                               middle, 2 m to its right and 1.2 m up, with a lens of 50 degrees; dark/ switches its lamps off, blink/left, blink/right or blink/both lights its indicators, toy/dice hangs something on its mirror.
 ##                               glass/ready/1/25/60/2 changes the windows for the pictures after it: see age_glass().
 ##                               desk shows or hides the sliders for the windows.
 ##                               pops/300/90 tells what would appear suddenly on 90 m of road, seen from there.
@@ -190,6 +190,9 @@ func _shots() -> void:
 				var tips := deg_to_rad(one[5].to_float())
 				there = there * Transform3D(Basis(Vector3.BACK, tips), Vector3(0.0, 0.81 * sin(tips), 0.0))
 			stands.show_at(there, 1.0, 0.0)
+			continue
+		if shot[0].begins_with("blink/"):
+			stands.show_at(stands.node.transform.translated_local(Vector3.UP * stands._low), 1.0, 0.0, {"left": CarLook.LEFT, "right": CarLook.RIGHT, "both": CarLook.BOTH}.get(shot[0].get_slice("/", 1), 0.0))
 			continue
 		if shot[0].begins_with("toy/"):
 			stands.hang(shot[0].get_slice("/", 1))
