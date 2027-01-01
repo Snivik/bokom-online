@@ -106,7 +106,7 @@ func _lamps() -> void:
 	_drive_past(game)
 	var one: Traffic.Car
 	for other in traffic.cars:
-		if other.node.visible and not other.convoy:
+		if other.out and other.node.visible and not other.convoy:
 			one = other
 	one.loose = true
 	one.braking = false

@@ -188,7 +188,8 @@ func show_at(place: Transform3D, level: float, rolled: float, blinkers := 0.0, s
 		_flash.visible = fposmod(KitEscort.clock * 1.3 + _beat, 1.0) < 0.42
 	if near != _near:
 		_near = near
-		_air.visible = near # no fog is worked out that far away
+		if _air: # a motorcade has none
+			_air.visible = near # no fog is worked out that far away
 		for wheel in _wheels: # a few black pixels on a black road
 			wheel.visible = near
 	if not near:

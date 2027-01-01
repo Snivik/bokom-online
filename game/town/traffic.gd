@@ -13,7 +13,6 @@ const GATHERS := 3.5 # seconds after a knock until they drive on
 const ASTRAY := 11.0 # metres from its way that it may be thrown and still go on along it
 const BUMPED := 6.0 # seconds since the first one until they do even if somebody keeps nudging them, or whole jams begin with them
 const CLOSE := 90.0 # metres from which nobody sees its wheels turn, or is splashed by it
-const DISTANT := 150.0 # from there on they think and move half as often, twice as far each time
 const LEFT := 230.0 # cars further away than this may be needed more elsewhere
 
 
@@ -62,7 +61,6 @@ class Car:
 	var came := [] # the lane and the turn by which it came into this lane
 	var pushy := 0.0 # seconds that it still squeezes past whoever stands across its way
 	var number := 0 # in the traffic
-	var distant := false # from everybody, see DISTANT
 	var yields := 0.0 # seconds that it still keeps to the right, because somebody behind it honks or flashes
 	var highway := false # one of those that are only about where somebody drives on a big road
 	var life := 0 # goes up whenever it starts afresh somewhere
@@ -523,21 +521,14 @@ func tick(dt: float, others: Array, eye: Vector2) -> void:
 				_start_afresh(car, eye)
 		if not car.out:
 			continue
-		if (_thinking + i) % 30 == 0:
-			car.distant = _nearest(car.where, eye) > DISTANT
 		car.honks = maxf(car.honks - dt, 0.0)
 		car.yields = maxf(car.yields - dt, 0.0)
 		if car.loose:
 			_slide(car, dt, eye)
 			_climb(car)
 			continue
-		if (_thinking + i * 2) % (24 if car.distant else 12) == 0:
+		if (_thinking + i * 2) % 12 == 0:
 			_think(car)
-		if car.distant:
-			if (_thinking + i) % 2:
-				move(car, dt * 2.0)
-				_climb(car)
-			continue
 		move(car, dt)
 		if watchers.is_empty(): # a server has nobody to splash
 			splash(car)
