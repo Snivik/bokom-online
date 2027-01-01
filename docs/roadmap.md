@@ -62,7 +62,7 @@ On 2026-12-27 a rare crash was mended: the game could vanish while a map loaded 
 
 **Next:** people on the new server, and somebody who starts the package on a real Mac and a real Windows computer: neither was possible here. They have said nothing about the chases or the traffic in particular. After that the family races (wished for on 2026-12-25).
 
-**Motorcades that guard** (asked for on 2027-01-01, `memory/motorcades.md`, [decision 0009](decisions/0009-motorcades-guard.md)):
+**Motorcades that guard** (asked for on 2027-01-01, `memory/motorcades.md`, [decision 0011](decisions/0011-motorcades-guard.md)):
 - [x] They guard one car, warn, block, squeeze and ram, and can be beaten; on the server, for everybody
 - [x] Cars of our own in place of the shapes made by code
 - [x] Siren, whoops and quacking horn made by code after measurements

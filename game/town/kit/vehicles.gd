@@ -2,8 +2,7 @@ class_name KitVehicles
 extends RefCounted
 ## Large vehicles of a Moscow street today, built from code: electric buses, snow ploughs
 ## and skip lorries. Each kind is one mesh and one drawn picture of all its panels, so a whole
-## row costs a few draw calls. Ordinary cars are StreetCars; "taxi" and "suv" in FORMS are
-## only the lines that KitEscort draws its patrol cars from.
+## row costs a few draw calls. Ordinary cars are StreetCars, those of a motorcade KitEscort.
 ## -Z is forward, the origin is on the ground in the middle, as in CarKit.
 
 enum {RIGHT, LEFT, FRONT, REAR, TOP, SIDES} # views in a vehicle's picture; SIDES draws both sides
@@ -26,18 +25,6 @@ const SIZES := {
 ## point given twice is a crease. `flank`, `nose` and `stern` say how far the body
 ## is drawn in at a height, from 0 at the sill to 1 at the belt.
 const FORMS := {
-	"taxi": {
-		"plan": [Vector2(-2.42, 0.0), Vector2(-2.413, 0.28), Vector2(-2.38, 0.53), Vector2(-2.30, 0.725), Vector2(-2.17, 0.845), Vector2(-1.97, 0.90), Vector2(-1.49, 0.918), Vector2(-0.6, 0.92), Vector2(0.6, 0.92), Vector2(1.33, 0.915), Vector2(1.86, 0.89), Vector2(2.12, 0.84), Vector2(2.28, 0.74), Vector2(2.375, 0.54), Vector2(2.413, 0.28), Vector2(2.42, 0.0)],
-		"belt": [Vector2(-2.42, 0.69), Vector2(-2.2, 0.745), Vector2(-1.9, 0.815), Vector2(-1.4, 0.88), Vector2(-0.9, 0.915), Vector2(0.0, 0.94), Vector2(1.0, 0.975), Vector2(1.7, 1.005), Vector2(2.2, 1.02), Vector2(2.42, 1.01)],
-		"top": [Vector2(-2.42, 0.69), Vector2(-2.26, 0.785), Vector2(-2.0, 0.86), Vector2(-1.6, 0.925), Vector2(-1.14, 0.98), Vector2(-1.14, 0.98), Vector2(-0.72, 1.205), Vector2(-0.28, 1.39), Vector2(-0.28, 1.39), Vector2(0.0, 1.44), Vector2(0.4, 1.46), Vector2(0.85, 1.43), Vector2(1.15, 1.37), Vector2(1.15, 1.37), Vector2(1.55, 1.215), Vector2(1.96, 1.075), Vector2(1.96, 1.075), Vector2(2.12, 1.065), Vector2(2.33, 1.07), Vector2(2.42, 1.01)],
-		"screens": [-1.14, -0.28, 1.15, 1.96], "glass": [1.78, 1.18], "pillars": [0.13, 1.14], "sill": 0.18, "arch": 0.39,
-		"lean": 0.42, "crown": 0.05, "face": "wide"},
-	"suv": {
-		"plan": [Vector2(-2.45, 0.0), Vector2(-2.44, 0.32), Vector2(-2.41, 0.60), Vector2(-2.34, 0.80), Vector2(-2.21, 0.915), Vector2(-2.02, 0.96), Vector2(-1.50, 0.975), Vector2(-0.6, 0.98), Vector2(0.8, 0.98), Vector2(1.34, 0.975), Vector2(1.95, 0.96), Vector2(2.24, 0.92), Vector2(2.37, 0.83), Vector2(2.43, 0.60), Vector2(2.445, 0.32), Vector2(2.45, 0.0)],
-		"belt": [Vector2(-2.45, 1.03), Vector2(-2.2, 1.075), Vector2(-1.8, 1.12), Vector2(-1.2, 1.15), Vector2(-0.8, 1.16), Vector2(0.0, 1.17), Vector2(1.2, 1.19), Vector2(2.0, 1.21), Vector2(2.45, 1.20)],
-		"top": [Vector2(-2.45, 1.03), Vector2(-2.30, 1.13), Vector2(-2.0, 1.185), Vector2(-1.6, 1.215), Vector2(-1.16, 1.235), Vector2(-1.16, 1.235), Vector2(-0.88, 1.48), Vector2(-0.56, 1.72), Vector2(-0.56, 1.72), Vector2(-0.2, 1.80), Vector2(0.4, 1.84), Vector2(1.4, 1.83), Vector2(2.06, 1.785), Vector2(2.06, 1.785), Vector2(2.18, 1.56), Vector2(2.30, 1.25), Vector2(2.30, 1.25), Vector2(2.38, 1.235), Vector2(2.45, 1.20)],
-		"screens": [-1.16, -0.56, 2.08, 2.30], "glass": [2.10, 1.94], "pillars": [0.06, 1.06], "sill": 0.30, "arch": 0.455,
-		"lean": 0.27, "crown": 0.05, "face": "tall", "cladding": 0.05},
 	"electrobus": {
 		"plan": [Vector2(-6.0, 0.0), Vector2(-5.985, 0.45), Vector2(-5.94, 0.82), Vector2(-5.84, 1.07), Vector2(-5.66, 1.21), Vector2(-5.36, 1.265), Vector2(-3.28, 1.275), Vector2(0.0, 1.275), Vector2(2.7, 1.275), Vector2(5.45, 1.27), Vector2(5.72, 1.25), Vector2(5.88, 1.19), Vector2(5.96, 1.07), Vector2(5.985, 0.82), Vector2(5.995, 0.45), Vector2(6.0, 0.0)],
 		"belt": [Vector2(-6.0, 2.84), Vector2(6.0, 2.84)],

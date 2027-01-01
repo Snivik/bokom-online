@@ -10,4 +10,4 @@ On the sound, with two recordings of real ones (never to be put into git or the 
 
 On the cars: «Смешно да, крякалки. Норм, делаем. Можно эти же машины без полицейской аттрибутики в пул NPC отправить.» (funny, good; the same cars without the police things may join the ordinary traffic). Shapes, КРЯ and the drake are approved.
 
-First shapes were sleek and could have been from anywhere; they were dropped for square, domestic ones. How it is built: `docs/decisions/0009-motorcades-guard.md`.
+First shapes were sleek and could have been from anywhere; they were dropped for square, domestic ones. How it is built: `docs/decisions/0011-motorcades-guard.md`.

@@ -1,4 +1,4 @@
-# 0009: Motorcades guard one car, and can be beaten
+# 0011: Motorcades guard one car, and can be beaten
 
 **Status:** Proposed (Claude, 2027-01-01). What they should do is the owner's: drive fast, sound like the police, not let you pass, shield the car they guard, squeeze, quack and ram.
 
