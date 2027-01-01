@@ -84,3 +84,18 @@ static func touch(a: Object, b: Object) -> bool:
 	a.struck(maxf(-closing, 0.0))
 	b.struck(maxf(-closing, 0.0))
 	return true
+
+
+## Are two cars within `air` metres of each other? Says so without moving them.
+static func reaches(a: Object, b: Object, air: float) -> bool:
+	var between: Vector2 = a.at() - b.at()
+	var mine := _half(a) + Vector2(air, air)
+	var theirs := _half(b)
+	var a_f: Vector2 = a.forward()
+	var a_r: Vector2 = a.right()
+	var b_f: Vector2 = b.forward()
+	var b_r: Vector2 = b.right()
+	for axis: Vector2 in [a_f, a_r, b_f, b_r]:
+		if absf(between.dot(axis)) > absf(a_f.dot(axis)) * mine.x + absf(a_r.dot(axis)) * mine.y + absf(b_f.dot(axis)) * theirs.x + absf(b_r.dot(axis)) * theirs.y:
+			return false
+	return true

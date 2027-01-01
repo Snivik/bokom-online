@@ -6,7 +6,8 @@ extends RefCounted
 ## "convoys" road, comes there now and then from out of everybody's sight, and past the
 ## end of the stretch goes on only as long as somebody could see it vanish.
 
-const SIDEWAYS := 5.5 # metres per second squared it takes bends with
+const SIDEWAYS := 6.4 # metres per second squared it takes bends with
+const HASTE := 1.16 # times the pace that a map gives it
 const MASSES := {"long_saloon": 5200.0, "big_saloon": 2300.0, "box_offroader": 2600.0, "big_suv": 2700.0, "escort_van": 3000.0, "patrol_saloon": 1600.0, "patrol_suv": 2000.0, "low_coupe": 1500.0, "estate_dark": 1900.0} # kilograms
 const NEAR := 240.0 # it only comes when somebody is this near its road
 const CREEP := 12.0 # seconds one of them stands nose to nose with somebody before it works its way round
@@ -42,6 +43,8 @@ var gathers := 3.4 # metres per second squared
 var brakes := 7.5
 var every := [30.0, 90.0] # seconds between two of them, once somebody is near
 var rng := RandomNumberGenerator.new()
+var brushes := 0.72 # share of its top speed that it goes past somebody with
+var wits := 2.5 # seconds that one which was hit stands before it drives on
 var _wait := 0.0
 var _trail := PackedFloat32Array() # where its first car drove, for those behind it
 var _gone := {} # cars that were knocked out for good
@@ -65,7 +68,7 @@ static func ways_of(plan: TownPlan) -> Array:
 	back.from = back.track.locate(there.track.at(there.to)).x
 	back.to = back.track.locate(there.track.at(there.from)).x
 	for one: Way in [there, back]:
-		_pace(one, told.get("pace", 31.0), SIDEWAYS)
+		_pace(one, told.get("pace", 31.0) * HASTE, SIDEWAYS)
 	return [there, back]
 
 
@@ -137,7 +140,7 @@ func tick(dt: float, others: Array, eye: Vector2) -> void:
 			continue
 		if car.loose:
 			traffic.glide(car, dt)
-			if car.rest > 2.5 and not _gone.has(k):
+			if car.rest > wits and not _gone.has(k):
 				_back_in_line(k)
 			elif car.rest > 9.0: # nobody wants to see the road blocked for good
 				_back_in_line(k, PI)
@@ -283,8 +286,9 @@ func _drive(car: Traffic.Car, dt: float) -> void:
 	car.speed = move_toward(car.speed, car.target, (brakes if car.target < car.speed else gathers) * dt)
 	car.u = fposmod(car.u + car.speed * dt, way.track.length)
 	car.rolled += car.speed * dt
-	car.sway += ((car.aside - car.d) * 3.2 - car.sway * 3.4) * dt
-	var most := minf(car.speed * (0.6 if car.waited > CREEP else 0.13), 3.2)
+	var hands := _hands(car)
+	car.sway += ((car.aside - car.d) * hands.x - car.sway * hands.y) * dt
+	var most := minf(car.speed * (0.6 if car.waited > CREEP else 0.13 * hands.z / 3.2), hands.z)
 	car.sway = clampf(car.sway, -most, most)
 	car.d += car.sway * dt
 	var front := way.track.beside(car.u, car.d)
@@ -297,6 +301,11 @@ func _drive(car: Traffic.Car, dt: float) -> void:
 		_trail[way.spot(car.u)] = car.d
 
 
+## How it is steered: how hard towards where it wants to be, how calmly, and how many metres per second sideways at most.
+func _hands(_car: Traffic.Car) -> Vector3:
+	return Vector3(3.2, 3.4, 3.2)
+
+
 func k_of(car: Traffic.Car) -> int:
 	return cars.find(car)
 
@@ -307,7 +316,7 @@ func _before(k: int) -> int:
 	var found := -1
 	var least := INF
 	for j in cars.size():
-		if j == k or _gone.has(j) or not cars[j].out or cars[j].loose:
+		if j == k or _is_away(j):
 			continue
 		var gap := way.apart(cars[j].u, cars[k].u)
 		if (gap > 0.0 or (gap == 0.0 and j < k)) and gap < least:
@@ -316,9 +325,14 @@ func _before(k: int) -> int:
 	return found
 
 
+## Has this one no place in the line just now?
+func _is_away(k: int) -> bool:
+	return _gone.has(k) or not cars[k].out or cars[k].loose
+
+
 func _first() -> int:
 	for k in cars.size():
-		if not _gone.has(k) and cars[k].out and not cars[k].loose and _before(k) < 0:
+		if not _is_away(k) and _before(k) < 0:
 			return k
 	return 0
 
@@ -339,9 +353,19 @@ func _think(k: int, others: Array) -> void:
 		for j in cars.size():
 			if not _gone.has(j) and cars[j].out and way.apart(car.u, cars[j].u) > 60.0 + 16.0 * cars.size():
 				target = minf(target, way.pace[here] * 0.75) # wait for those behind
+	_steer(car, liked, target, others)
+
+
+## Is somebody in the traffic in the way of this one of its cars?
+func _minds(_car: Traffic.Car, other: Traffic.Car) -> bool:
+	return other.convoy != self or other.loose
+
+
+## As near to where it would like to drive, and to how fast, as those before it allow. `others` have a driver.
+func _steer(car: Traffic.Car, liked: float, target: float, others: Array) -> void:
 	var blocks := [] # [metres to it, right of the middle, its speed this way, half its width, half the road there]
 	for other in traffic.cars:
-		if other.out and other != car and (other.convoy != self or other.loose) and absf(other.high - car.high) < 4.0:
+		if other.out and other != car and _minds(car, other) and absf(other.high - car.high) < 4.0:
 			_notice(blocks, car, other.where, other.velocity, other.half, other.forward())
 	for other: FreeCar in others:
 		if absf(other.high - car.high) < 4.0:
@@ -374,7 +398,7 @@ func _think(k: int, others: Array) -> void:
 				target = minf(target, sqrt(pow(maxf(block[2], 0.0), 2.0) + 9.0 * maxf(mine - 5.0, 0.0)))
 				nose = nose or block[0] < 6.0
 			elif absf(best - block[1]) < need + 0.5:
-				target = minf(target, maxf(top * 0.72, block[2] + 6.0)) # past somebody, but not brushing by
+				target = minf(target, maxf(top * brushes, block[2] + 6.0)) # past somebody, but not brushing by
 	car.aside = best
 	if car.waited > CREEP:
 		car.waited += 0.1
@@ -414,7 +438,7 @@ func presses(car: Traffic.Car) -> bool:
 	var f := first.forward()
 	var along := to.dot(f)
 	if along > 0.0:
-		return along < 190.0 and absf(to.cross(f)) < 10.0 + along * 0.2
+		return along < 220.0 and absf(to.cross(f)) < 10.0 + along * 0.2
 	for one in cars:
 		if one.out and not one.loose and one.speed > 1.0: # one that got stuck needs the room they stand in
 			to = car.where - one.where
