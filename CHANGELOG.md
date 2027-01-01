@@ -16,6 +16,7 @@ It gets along with 0.1.0. Computer drivers and traffic get better as soon as the
 - Computer drivers get going again sooner when they are stuck, in the snow or against a car, and do not aim at a free road beyond a snowbank.
 - They wait for snow ploughs that are turning, instead of slipping past them.
 - Cars that were knocked in the middle of a junction drive on instead of blocking it.
+- A little smoother where many cars are about: 1 to 3 pictures a second more on the 1905 map.
 
 ## 0.1.0 (2027-01-01)
 
