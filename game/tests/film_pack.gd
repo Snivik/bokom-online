@@ -75,7 +75,7 @@ func _init() -> void:
 			print("film begins at frame %d" % Engine.get_process_frames())
 	for i in 3 if measures else 0:
 		took[i].sort()
-		print("%s: half of the pictures within %.2f ms, 95%% within %.2f ms" % [["in all", "graphics card", "drawing on the processor"][i], took[i][took[i].size() / 2], took[i][took[i].size() * 95 / 100]])
+		print("%s: a tenth of the pictures within %.2f ms, half within %.2f ms, 95%% within %.2f ms" % [["in all", "graphics card", "drawing on the processor"][i], took[i][took[i].size() / 10], took[i][took[i].size() / 2], took[i][took[i].size() * 95 / 100]])
 	if measures:
 		print("drawn: %d objects, %d triangles" % [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
 	game.queue_free()
