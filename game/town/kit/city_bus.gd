@@ -135,15 +135,15 @@ func _skin(which: String) -> ShaderMaterial:
 
 static func livery_of(dice: float) -> int:
 	var one := fmod(dice * 5.31, 1.0)
-	return 0 if one < 0.5 else 1 if one < 0.75 else 2
+	return 0 if one < 0.67 else 1
 
 
-## For tools/pictures.sh kits city_bus: one of each livery, with a racer beside it, behind it, and nobody about.
+## For tools/pictures.sh kits city_bus: both liveries, with a racer beside it, behind it, and nobody about.
 func demo() -> Array:
 	var shots := []
 	for i in 3:
 		var seed := i * 40
-		while livery_of(_state(KIND, {"seed": seed}, 1)[1].b) != i:
+		while livery_of(_state(KIND, {"seed": seed}, 1)[1].b) != i % 2:
 			seed += 1
 		var z := -14.0 - i * 34.0
 		var node := moving(KIND, {"seed": seed})

@@ -1,12 +1,12 @@
 // What is printed on the city bus: the bands of game/car/street/bus/livery.png, as tools/car/street/bus/livery.py lays them out.
 
 const float MIDDLE = 0.28; // metres before the middle of the bus: there the lettering has its own middle
-const vec2 PICTURE = vec2(12.0, 5.03125); // its size in metres
+const vec2 PICTURE = vec2(12.0, 3.734375); // its size in metres
 
-// Most of them purr.
+// Two of three say that they are a cat.
 int livery_of(float dice) {
 	float one = fract(dice * 5.31);
-	return one < 0.5 ? 0 : one < 0.75 ? 1 : 2;
+	return one < 0.67 ? 0 : 1;
 }
 
 // `at` is a place on the closed bus, `out` which way the metal looks there.
@@ -22,7 +22,7 @@ vec4 printed(sampler2D livery, int which, vec3 at, vec3 out_) {
 		bool ahead = out_.z < 0.0;
 		across = 1.3 + (ahead ? -at.x : at.x);
 		there = abs(at.z) > 5.6 && abs(out_.z) > 0.5 && abs(at.x) < 1.25 && (ahead ? at.y > 0.625 && at.y < 1.015 : at.y > 1.045 && at.y < 1.735);
-		down = 3.93 + (ahead ? 1.02 - at.y : 2.14 - at.y);
+		down = 2.62 + (ahead ? 1.02 - at.y : 2.14 - at.y);
 		across += float(which) * 2.6;
 	}
 	float along = side ? at.z : at.x;

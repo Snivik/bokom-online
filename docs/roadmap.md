@@ -102,6 +102,6 @@ One street, one detailed cabin, a slow and a fast pass, no gameplay. The only mi
 - [ ] It runs on macOS and Linux
 
 **The city bus with children who wave** (asked for on 2027-01-01, `docs/cars/bus/design.md`):
-- [x] The bus itself after Moscow's electric ones, in three parody liveries, mixed in the traffic of the cats map
+- [x] The bus itself after Moscow's electric ones, in two parody liveries that the owner chose, mixed in the traffic of the cats map
 - [x] Passengers who notice racers, turn, press to the glass and wave, also at the rear window. The owner has not judged them yet
 - [ ] Stops, bus lanes, doors and indicators; buses on the other maps; frame rate against main; the full test run

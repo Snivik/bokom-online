@@ -1,6 +1,6 @@
 """Draws what is printed on the city bus: lettering, ornament, emblem, little signs. Ours from the first line to the last; see docs/cars/bus/design.md.
 
-    python3 tools/car/street/bus/livery.py <folder> [purr|horns|wave]       # needs rsvg-convert and the font Noto Sans
+    python3 tools/car/street/bus/livery.py <folder> [purr|horns]       # needs rsvg-convert and the font Noto Sans
 
     python3 tools/car/street/bus/livery.py atlas game/car/street/bus/livery.png
 
@@ -15,9 +15,8 @@ SIDE, END = 12.0, 2.6
 DOT = 1000 / 3.0  # dots for a metre
 FONT = "Noto Sans"
 SAYS = {
-    "purr": {"high": 0.37, "big": "Это мурлобус.", "small": [["Не гудит,", "а мурлычет"], ["Усы, лапы", "и аккумулятор"]], "ornament": "paws", "back": "Это мурлобус."},
+    "purr": {"high": 0.37, "big": "Это котобус.", "small": [["Не гудит,", "а мурлычет"], ["Усы, лапы", "и аккумулятор"]], "ornament": "paws", "back": "едет воняет"},
     "horns": {"high": 0.315, "big": "Это не троллейбус.", "small": [["Рога", "отпали сами"], ["Не привязан,", "просто гуляет"]], "ornament": "plugs", "back": "Рогов нет."},
-    "wave": {"high": 0.37, "big": "Машем всем.", "small": [["Обгоняешь?", "Улыбнись"], ["Детям —", "место у окна"]], "ornament": "mittens", "back": "Помаши нам."},
 }
 BIG = 0.685  # foot of the big letters: they end below the panes where the children sit
 
@@ -67,10 +66,6 @@ def ornament(kind, x0, x1, z):
     if kind == "paws":  # somebody walked along here
         for i in range(many):
             out.append(at(x0 + (i + 0.5) * step, z + (0.050 if i % 2 else -0.050), 0.105, paw(), 78 + (8 if i % 2 else -8)))
-    elif kind == "mittens":
-        for i in range(many):
-            out.append(at(x0 + (i + 0.5) * step, z, 0.105, mitten() if i % 2 else f'<g transform="scale(-1 1)">{mitten()}</g>', -22 if i % 2 else 22))
-        out.append(f'<path d="M{x0} {TALL - z + 0.125} ' + " ".join(f"q{step / 2} 0.05 {step} 0" for _ in range(many)) + '" fill="none" stroke="white" stroke-width="0.018"/>')
     else:  # a cord that winds, and now and then a plug that looks for its socket
         d, x = f"M{x0} {TALL - z}", x0
         while x < x1 - 1.6:
@@ -106,8 +101,8 @@ def front(says):
 
 def back(says):
     x = END / 2
-    return [text(x, 1.525 - 0.035, 0.155, says["back"], 500, "middle"), at(x, 1.175, 0.085, emblem(ground="#1a86d8")), text(x + 0.13, 1.145, 0.055, "Мургортранс", 500), text(x + 0.88, 1.28, 0.050, "003003", 600, "end"),
-        text(x - 0.86, 1.15, 0.055, "Машем в ответ", 500)]
+    return [text(x, 1.285, 0.165 if says["back"].islower() else 0.140, says["back"], 600, "middle"), at(x, 1.135, 0.080, emblem(ground="#1a86d8")), text(x + 0.13, 1.105, 0.055, "Мургортранс", 500), text(x + 0.88, 1.20, 0.050, "003003", 600, "end"),
+        text(x - 0.86, 1.105, 0.055, "Машем в ответ", 500)]
 
 
 def save(file, wide, drawn):
@@ -130,7 +125,7 @@ def atlas(file):
     for i, says in enumerate(SAYS.values()):
         rows.append(clip(i, i * END, z, END, AHEAD, front(says)))
         rows.append(clip(i, i * END, z + 0.40, END, BEHIND, back(says)))
-    tall = 1288 / FINE  # 5.03 m, and a multiple of four dots
+    tall = 956 / FINE  # 3.73 m, and a multiple of four dots
     svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {SIDE} {tall}" width="{SIDE * FINE:.0f}" height="{tall * FINE:.0f}">{"".join(rows)}</svg>'
     subprocess.run(["rsvg-convert", "-o", file], input=svg.encode(), check=True)
 

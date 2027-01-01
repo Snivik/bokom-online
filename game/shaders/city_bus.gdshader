@@ -152,5 +152,5 @@ void fragment() {
 		lit = vec3(1.0, 0.94, 0.82) * on * mix(0.55, 1.1, smoothstep(1.1, 2.4, local.y)) * (1.0 - dark * 0.75) * 0.8;
 		ALBEDO = vec3(0.02);
 	}
-	EMISSION = lit * (1.0 - film * 0.5) * (1.0 - snow) + ALBEDO * (wash + print * 0.07) * (1.0 - inside);
+	EMISSION = lit * (1.0 - film * 0.5) * (1.0 - snow) + ALBEDO * (wash + print * (rear > 0.5 ? 0.16 : 0.07)) * (1.0 - inside);
 }
