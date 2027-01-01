@@ -22,8 +22,11 @@ const SLOWLY := 3.0 # seconds in which most of a change of heart happens
 const LAST := 500.0 # metres before the end from which on it cares less and less where the others are: nobody is given a win
 const STRAIGHT := 2.5 # seconds after the start in which it keeps to its lane on the grid
 const IMPATIENT := 1.2 # seconds behind somebody after which it flashes
+const HURRY := 0.4 # share of its patience for those who stand
 const HELP := 0.06 # share of engine power on top, far behind and with nobody looking. The one thing that is not driving
 const MESSES_UP := 0.30 # of the corners, so many when it is far ahead
+const BESIDE := 10.0 # metres per second at most on a road beside the way, which may turn off anywhere
+const MISSES := 4.0 # seconds off the way after which it gives up finding back by itself
 const SEES_ME := 130.0 # metres from people in which it gets no help
 
 ## What they are like:
@@ -43,6 +46,7 @@ var strolls := 0.0 # 0 to 1: how much it waits
 var left := INF # metres to the end, set by the race
 var unseen := false # nobody of the people is near enough to see what its engine does
 var home := false # it has finished and drives on through the town like anybody at night
+var _missed := 0.0 # seconds that the race has not counted what it drives
 var _torque := 0.0
 var _lane := 0.0 # metres off its line where it stood on the grid
 var _astray := 0.0 # seconds
@@ -61,7 +65,7 @@ func _init(drives: FreeCar, along: Rival.Line, how_good: float, number: int, is_
 	late = sort.late
 	keeps = sort.keeps
 	dice.seed = number
-	exit.patience = sort.waits
+	stands_off = 2.5
 	nimble = 3.6
 	_wait = (number % 8) / 240.0 # not all in the same tick
 	_torque = car.model.torque
@@ -94,6 +98,15 @@ func feel(gaps: PackedFloat32Array, dt: float) -> void:
 	car.model.torque = _torque * (1.0 + (HELP * smoothstep(0.4, 1.0, heart) if unseen else 0.0))
 
 
+## The race says whether it is on the way, and where it was the last time. Whoever leaves out a part, on the road beside it
+## for example, has to go back there: what comes after it does not count, however well it drives.
+func misses(off: bool, last: Vector2, dt: float) -> void:
+	_missed = _missed + dt if off else 0.0
+	if _missed > MISSES:
+		u = line.line.locate(last, u, 400.0).x
+		lost_for = Sim.PATIENCE + 1.0
+
+
 ## It is over for it. From here on it drives home through the streets that are there, and out of everybody's way.
 func go_home(through: RacingRoads) -> void:
 	home = true
@@ -123,6 +136,8 @@ func _signal(dt: float) -> void:
 func _allowed(speed: float) -> float:
 	if home:
 		return super(speed)
+	if _apart:
+		return BESIDE
 	var share := lerpf(lerpf(skill, BEST if heart > 0.0 else EASY, absf(heart)), WAITS, strolls)
 	var rest := maxf(line.line.length - u - 6.0, 0.0) if not line.line.closed else INF
 	return minf(minf(line.speed_at(u + speed * 0.12) * share * pace * _nerves(), lerpf(lerpf(TOPS, CRUISE, maxf(-heart, 0.0)), STROLLS, strolls)), sqrt(7.0 * rest))
@@ -142,7 +157,7 @@ func think(dt: float, others: Array[FreeCar]) -> void:
 		_lane = line.line.locate(car.at(), u, 30.0).y
 		aside = _lane
 	super(dt, others)
-	_astray = _astray + dt if (absf(_across) > 15.0 or absf(_across) > 6.0 and exit.tries > 1) and not home else 0.0 # in another street, or beyond a strip of snow
+	_astray = _astray + dt if (absf(_across) > 15.0 or absf(_across) > 6.0 and exit.tries > 1 or _apart) and not home else 0.0 # in another street, beyond a strip of snow, or down on the road beside it
 	if _astray > 6.0:
 		_astray = 3.0
 		lost_for = Sim.PATIENCE + 1.0
@@ -163,6 +178,19 @@ func _look_out(others: Array[FreeCar]) -> Vector2:
 		return found
 	_off += 1.0 / 30.0
 	return Vector2(_lane, found.y if _shy_now < INF else INF)
+
+
+## Behind somebody who moves one may wait a little. Whoever stands is gone round at once.
+func _patience() -> float:
+	for other in traffic.near(car.at(), 16.0):
+		if other.velocity.length_squared() > 1.0 and _is_before(other.where, other.high):
+			return sort.waits
+	return sort.waits * HURRY
+
+
+func _is_before(there: Vector2, high: float) -> bool:
+	var to := there - car.at()
+	return to.dot(car.forward()) > 0.0 and absf(to.dot(car.right())) < 3.0 and _is_level(there, high)
 
 
 ## Half of the grid stands in the lane of those who come the other way.
@@ -198,5 +226,6 @@ func put_back(sim: Sim) -> void:
 			aside = 0.0
 			lost_for = 0.0
 			_furthest = -INF
+			_missed = 0.0
 			exit.reset()
 			return

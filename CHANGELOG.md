@@ -4,18 +4,27 @@ What changed for somebody who plays, newest first. The reasons are in `docs/deci
 
 Numbers go up like this: the last one for repairs and small things, the middle one for something new to play. Packages from before this list were called 0.3; counting starts again here.
 
-## Next
+## 0.2.0 (2027-01-01)
 
-**The server and everybody's game need renewing:** an older one shows the new cars as a 2105.
+**Everybody and the server should have this version.** It can still play with 0.1.0, but there the new cars are shown as a 2105, and a server with 0.1.0 shows them so to everybody. It does not mix with 0.0.2 or anything older, and the server "Котаны" still runs 0.0.2. Driving alone needs no server.
 
 ### New: the estate Амбар Tvåa
 - An estate of our own make: barn doors with a cross, lamps like pylons on the rear corners, a rack with a sledge, and potatoes in the back. It drives like the Öre, a little heavier.
 - "№2", light blue, ready for races: a cage, spare wheels in the back, a bashed front corner, and only the left headlamp works.
 - One with a load of fir branches on the rack.
 - One with home-made diodes in its rear lamps. Some are dead, and on bumps they all flicker.
+- You find all four under Esc, Car.
+
+### Mended
+- On full gas from walking pace the car could stay at 12 km/h until you let go of the gas. It pulls away now.
+- Across a strip of snow between two roads you could stand for ever. It gives way slowly now.
 
 ### Better
 - The Öre and both its versions have a new grille of our make, like a roof.
+- Computer drivers get going again sooner when they are stuck, in the snow or against a car, and do not aim at a free road beyond a snowbank.
+- They wait for snow ploughs that are turning, instead of slipping past them.
+- Cars that were knocked in the middle of a junction drive on instead of blocking it.
+- A little smoother where many cars are about: 1 to 2 pictures a second more on the 1905 map.
 
 ## 0.1.0 (2027-01-01)
 

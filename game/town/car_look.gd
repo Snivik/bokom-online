@@ -31,6 +31,8 @@ var dead := 0.0 # which headlamp gives no light: 1 right, -1 left
 var _high: Node3D # what one sees of those, if it has any
 var _front := [] # where its headlamps are
 var _beam := SpotLight3D.new()
+var _air: FogVolume
+var _near := true
 static var _no_air: FogMaterial
 var _strong := 380.0
 var _glare: ShaderMaterial
@@ -126,7 +128,8 @@ func _init(town: Town, parent: Node3D, what: String, paint: Color, plate: float,
 	beam.distance_fade_length = 40.0
 	beam.distance_fade_shadow = 38.0
 	node.add_child(beam)
-	node.add_child(_clear_air(beam.position))
+	_air = _clear_air(beam.position)
+	node.add_child(_air)
 
 
 ## The snowy air right at a lamp would shine many times brighter than all of it further on, in one block
@@ -198,6 +201,12 @@ func show_at(place: Transform3D, level: float, rolled: float, blinkers := 0.0, s
 			glass.set_instance_shader_parameter("own_lamps", lamps)
 	if _flash:
 		_flash.visible = fposmod(KitEscort.clock * 1.3 + _beat, 1.0) < 0.42
+	if near != _near:
+		_near = near
+		if _air: # a motorcade has none
+			_air.visible = near # no fog is worked out that far away
+		for wheel in _wheels: # a few black pixels on a black road
+			wheel.visible = near
 	if not near:
 		return
 	for wheel in _wheels:

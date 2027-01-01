@@ -53,6 +53,17 @@ def line(name, all_):
         ", ".join("%s %.0f" % (k, v) for k, v in sorted(why.items(), key=lambda kv: -kv[1]) if v >= 0.5)))
 
 
+def parts(found):
+    """Where the time goes from each stop to driving on: seconds of the average one."""
+    bots = [r for one in found for r in one["rows"] if r["bot"] and "parts" in r]
+    stops = sum(len(r["frees"]) for r in bots) or 1
+    sums = {}
+    for r in bots:
+        for k, v in r["parts"].items():
+            sums[k] = sums.get(k, 0) + v / stops
+    print("of each stop: " + ", ".join("%s %.1f" % (k, v) for k, v in sorted(sums.items(), key=lambda kv: -kv[1]) if v >= 0.05))
+
+
 def table(found):
     print(HEAD)
     for name in sorted({(one["map"], one["meet"]) for one in found}):
@@ -61,6 +72,7 @@ def table(found):
         if any(one["how"] == how for one in found):
             line("all, " + how, [one for one in found if one["how"] == how])
     line("all", found)
+    parts(found)
 
 
 def main():
@@ -79,6 +91,8 @@ def main():
     for map_ in sorted(os.listdir(os.path.join(GAME, "maps"))):
         path = os.path.join(GAME, "maps", map_, "meets.json")
         for one in json.load(open(path))["meets"] if os.path.exists(path) else []:
+            if one.get("kind"): # a rally, a contest or an errand: nobody races there
+                continue
             if not a.only or any(w in (map_, f"{map_}/{one['id']}") for w in a.only.split(",")):
                 jobs += [(map_, one["id"], how, d, a.more) for how in a.how.split(",") for d in a.dice.split(",")]
     jobs.sort(key=lambda j: j[:2] != ("rublevka", "ring")) # the longest first

@@ -2,7 +2,7 @@ extends Check
 ## Other cars must look real to somebody who drives through the town: nobody sees
 ## one appear or vanish, none turns tighter than a car can, and there are always
 ## some about. Arguments: the map, or none for all, and
-## `highways` for the usual traffic with what comes on top on big roads.
+## `highways` for the usual traffic with what comes on top on big roads, or `knocked` for those that somebody ran into.
 
 const STEP := 1.0 / 120.0
 
@@ -10,9 +10,48 @@ const STEP := 1.0 / 120.0
 func _init() -> void:
 	var wanted := OS.get_cmdline_user_args()
 	for id: String in wanted if wanted else GameMap.ids():
-		if id != "highways":
+		if id == "knocked":
+			_knock()
+		elif id != "highways":
 			_watch(id, "highways" in wanted)
 	done()
+
+
+## Whoever was hit drives on by itself, in the middle of a junction as well, and if others keep nudging it. They used to
+## stand there for good, with everybody behind them.
+func _knock() -> void:
+	var plan := TownPlan.of("cats")
+	var way: Track = plan.route(plan.map.data.tour.map(GameMap.spot), true)
+	var hit := 0
+	var gone := 0
+	var longest := 0.0
+	for k in 16:
+		var traffic := Traffic.new()
+		var eye := way.at(k * 450.0)
+		traffic.setup(plan, plan.map.busy(), eye, k + 1)
+		traffic.facing = way.heading(k * 450.0)
+		var car: Traffic.Car
+		for i in 120 * 60: # until somebody is right in a turn
+			traffic.tick(STEP, [] as Array[FreeCar], eye)
+			var turning := traffic.cars.filter(func(one: Traffic.Car) -> bool: return one.out and one.joining and not one.convoy and one.speed > 3.0 and absf(one.u - one.track.length * 0.5) < 2.0 and one.where.distance_to(eye) < 200.0)
+			if turning:
+				car = turning[0]
+				break
+		if car:
+			hit += 1
+			car.shove(car.right() * 4200.0 * (1.0 if k % 2 else -1.0), car.forward() * 0.6)
+			car.struck(4.0)
+			var took := 0.0
+			while took < 30.0 and car.loose:
+				traffic.tick(STEP, [] as Array[FreeCar], eye)
+				took += STEP
+				if fmod(took, 1.5) < STEP and car.loose: # those who want to get past
+					car.shove(car.forward() * 900.0, Vector2.ZERO)
+					car.struck(1.2)
+			gone += int(not car.loose)
+			longest = maxf(longest, took)
+		traffic.free()
+	check(hit >= 8 and gone == hit and longest < 16.0, "%d cars were hit in the middle of a turn and nudged on, %d of them drove on, the last after %.1f s" % [hit, gone, longest])
 
 
 ## With the cars for the highways there are more junctions at which two turn into each other, so the limits are wider.

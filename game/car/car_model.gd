@@ -32,6 +32,7 @@ const LIMIT := 6900.0 # the ignition cuts out
 const SHIFT_UP := 6300.0 # at the latest, when the wheels spin
 const SHIFTING := 0.17 # seconds that a change of gear takes
 const HOLDS := 0.0 # a gear that it took because the wheels spun stays in down to this share of the speed. Long gears need it: they would change up and down for ever
+const SPINS := 0.05 # slip from which on the wheels spin rather than roll
 const REVS := 58.0 # how quickly a free engine follows: rpm per second for each newton metre
 const BITE := 420.0 # newton metres that the clutch passes on while it slips
 const RPM := 9.549 / WHEEL_RADIUS # of a wheel, for each metre per second
@@ -291,7 +292,10 @@ func _drive(handbrake: bool, reverse: bool, drifting: float, h: float) -> float:
 	if wheel_speed < 0.0:
 		turning = -turning
 	var apart := rpm - turning
-	if absf(apart) < 60.0 and turning > IDLE:
+	# In a low gear the engine moves the wheels by more than that within one step. Without the room for it the clutch let go and
+	# bit again in turns, and the car stayed at 12 km/h on full gas.
+	var jumps := absf(_push(traction)) * ratio / wheel_radius / wheel_inertia * h * turns * ratio
+	if absf(apart) < 60.0 + (jumps * 1.5 if throttle > 0.3 and wheelspin < SPINS else 0.0) and turning > IDLE:
 		rpm = turning
 		return _push(traction) * ratio / wheel_radius * 0.96
 	# It bites the harder the faster the engine turns, so that nobody can stall it.

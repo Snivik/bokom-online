@@ -19,13 +19,20 @@ const AGAIN := 0.25 # seconds between two looks while it moves
 const CLEAR := 7.5 # what the way on may cost for it to stop backing
 const WHEELS := [-1.25, 0.0, 1.25] # along the car: three circles are its shape
 const WIDE := 0.92 # metres: half of it
+const SQUEEZES := 0.15 # metres that it thinks itself narrower for every try that did not help: then it leans on a bumper or two
 const AIR := 0.25 # metres it would like between itself and anything
-const CREEPS := 4.0 # metres per second backwards
-const GOES := 6.0 # and forwards, until it is past
-const TURNS_AT := 3.8 # and with the wheel turned: any faster and it needs more room than it thinks
-const PAST := 7.0 # metres forwards after which it is out of it, whatever lies beside it
+const CREEPS := 5.5 # metres per second backwards
+const GOES := 7.0 # and forwards, until it is past
+const TURNS_AT := 5.0 # and with the wheel turned: any faster and it needs more room than it thinks
+const PAST := 4.5 # metres forwards after which it is out of it, whatever lies beside it
 const STRAYS := 4.0 # metres further off its line than it was that it may end up
-const GIVES_UP := 1.1 # seconds without moving in one part of a try
+const OVER := 1.5 # metres, with half the car in it: a strip of snow between two roads that is no deeper can be crawled over, see Snowbank._gives
+const STEEP := 0.3 # but not up or down the slope between two roads
+const BURIED := 0.4 # metres that a nose is in the snow and only goes back
+const STIRS := 0.5 # metres: a try in which it moved less did nothing
+const CRAWLS := 0.1 # metres per second: over a strip of snow that is getting on
+const LOOKS := 5 # without a way, and it squeezes more
+const GIVES_UP := 0.8 # seconds without moving in one part of a try
 
 var patience := 2.0 # seconds without getting on before it looks for a way out
 var tries := 0 # since it last got on
@@ -41,13 +48,17 @@ var _still := 0.0
 var _off := 0.0 # metres off its line where the try began
 var _shut := false # no way on from here just now
 var _gone := 0.0 # metres forwards in this try
+var _moved := 0.0 # and in any direction
 var _rolled := 0.0
 var _deep := 0.0 # how far in the snow it is where it stands
+var _looks := 0 # in a row that found no way at all
 var _failed := {} # [back, turn] that did not help
+var _tried := Vector2.ZERO # the one that it is trying
 
 
 func reset() -> void:
 	tries = 0
+	_looks = 0
 	busy = false
 	since = 0.0
 	_at = Vector2.INF
@@ -60,7 +71,7 @@ func watch(dt: float, car: FreeCar, may_wait: bool) -> void:
 		if not busy:
 			since = 0.0
 		_at = car.at()
-	elif not may_wait:
+	elif not may_wait and not (car.bank.gives and car.model.speed > CRAWLS):
 		since += dt
 	if not busy and tries > 0 and car.model.vx > 6.0:
 		reset()
@@ -77,7 +88,12 @@ func look(car: FreeCar, line: Track, u: float, traffic: Traffic, others: Array[F
 	var yaw := car.model.yaw
 	var best := INF
 	var found := []
+	var nose := car.at() + car.forward() * Bump.HALF_LONG
+	var deeper := car.plan.outward(nose, car.level)
+	var buried := car.plan.edge(nose, car.level) > BURIED and car.forward().dot(deeper) > 0.4 and not Snowbank.is_strip(car.plan, nose, deeper, car.level)
 	for back in BACKS:
+		if buried and back == 0.0: # nobody gets out of a bank through it
+			continue
 		for turn in TURNS if back > 0.0 else [0.0] as Array[float]:
 			var at := from
 			var angle := yaw
@@ -101,18 +117,24 @@ func look(car: FreeCar, line: Track, u: float, traffic: Traffic, others: Array[F
 				found = [back, turn, on[1], on[2]]
 	if found.is_empty() or best > 90.0:
 		if _deep < WIDE: # somebody is all around it, and will drive on
+			_looks += 1
+			if _looks % LOOKS == 0: # or they wait for it: then it has to be content with less room
+				tries += 1
 			return false
 		var out := car.plan.outward(car.at(), car.level) # deep in the snow: whatever leads back to the road
 		found = [BACKS[2] if car.forward().dot(out) > -0.2 else 0.0, 0.0, -signf(car.right().dot(out)), ONS[1]]
+	_looks = 0
 	_back = found[0]
 	_back_turn = found[1]
 	_on_turn = found[2]
 	_on = found[3]
 	_due = AGAIN
 	_shut = false
-	_failed[Vector2(_back, _back_turn)] = int(_failed.get(Vector2(_back, _back_turn), 0)) + 1
+	_tried = Vector2(_back, _back_turn)
+	_failed[_tried] = int(_failed.get(_tried, 0)) + 1
 	_still = 0.0
 	_gone = 0.0
+	_moved = 0.0
 	_rolled = car.rolled
 	tries += 1
 	busy = true
@@ -164,11 +186,12 @@ func _drive_on(car: FreeCar, line: Track, u: float, at: Vector2, angle: float, s
 func _bad(car: FreeCar, at: Vector2, angle: float, things: Array, gone: float) -> float:
 	var ahead := Vector2(sin(angle), -cos(angle))
 	var cost := 0.0
+	var wide := WIDE - minf(maxi(tries - 1, 0) * SQUEEZES, 0.45)
 	for w: float in WHEELS:
 		var p := at + ahead * w
 		var snow := car.plan.edge(p, car.level) + WIDE
 		if snow > 0.1:
-			if snow > maxf(0.55, _deep - gone * 0.15):
+			if snow > maxf(0.55, _deep - gone * 0.15) and (snow > OVER or car.plan.climb(p, car.level).length() > STEEP or not Snowbank.is_strip(car.plan, p, car.plan.outward(p, car.level), car.level)):
 				return 100.0
 			cost += minf(snow, 1.5) * 1.5
 		for thing: PackedFloat32Array in things:
@@ -176,7 +199,7 @@ func _bad(car: FreeCar, at: Vector2, angle: float, things: Array, gone: float) -
 			var along := absf(away.x * thing[2] + away.y * thing[3]) - thing[4]
 			var across := absf(away.x * thing[3] - away.y * thing[2]) - thing[5]
 			var near := maxf(along, across) if along < 0.0 or across < 0.0 else sqrt(along * along + across * across)
-			near -= WIDE
+			near -= wide
 			if near < AIR:
 				if near < 0.0 and gone > 1.0 or near < -0.35: # it may touch them where it stands now
 					return 100.0
@@ -208,7 +231,7 @@ func _things(car: FreeCar, traffic: Traffic, others: Array[FreeCar]) -> Array:
 func _add(found: Array, at: Vector2, along: Vector2, half: Vector2, moving: Vector2) -> void:
 	found.append(PackedFloat32Array([at.x, at.y, along.x, along.y, half.x, half.y]))
 	if moving.length_squared() > 2.0:
-		at += moving * 1.2
+		at += moving * 0.9
 		found.append(PackedFloat32Array([at.x, at.y, along.x, along.y, half.x, half.y]))
 
 
@@ -216,7 +239,8 @@ func _add(found: Array, at: Vector2, along: Vector2, half: Vector2, moving: Vect
 func drive(dt: float, car: FreeCar, line: Track, u: float, traffic: Traffic, others: Array[FreeCar]) -> bool:
 	var moved := absf(car.rolled - _rolled)
 	_rolled = car.rolled
-	_still = _still + dt if absf(car.model.vx) < 0.35 else 0.0
+	_moved += moved
+	_still = _still + dt if absf(car.model.vx) < (CRAWLS if car.bank.gives else 0.35) else 0.0
 	car.handbrake = false
 	_due -= dt
 	if _due <= 0.0:
@@ -237,11 +261,13 @@ func drive(dt: float, car: FreeCar, line: Track, u: float, traffic: Traffic, oth
 			_shut = true
 	if _back > 0.0:
 		_back -= moved if car.model.vx < 0.0 else 0.0
+		if _still > GIVES_UP and _moved < STIRS:
+			_failed[_tried] += 2 # no use at all, whatever it is that holds it
 		if _still > GIVES_UP or _back <= 0.0:
 			_back = 0.0
 			_still = 0.0
 		car.gas = 0.0
-		car.brakes = 0.9 if car.model.vx > -CREEPS and _back > 0.3 else 0.0
+		car.brakes = 1.0 if car.model.vx > -CREEPS and _back > 0.3 else 0.0
 		car.steer = _back_turn # backwards the same lock turns the nose the other way
 		return true
 	if car.model.vx > 0.0:
@@ -252,10 +278,12 @@ func drive(dt: float, car: FreeCar, line: Track, u: float, traffic: Traffic, oth
 		since = 0.0
 		return false
 	if _still > GIVES_UP:
+		if _moved < STIRS:
+			_failed[_tried] += 3
 		busy = false
 		since = patience * 0.75
 		return false
-	car.gas = 0.75 if car.model.vx < (TURNS_AT if _on > 0.0 and _on_turn else GOES) and not _shut else 0.0
+	car.gas = 1.0 if car.model.vx < (TURNS_AT if _on > 0.0 and _on_turn else GOES) and not _shut else 0.0
 	car.brakes = 0.6 if _shut and car.model.vx > 0.3 else 0.0
 	car.steer = _on_turn if _on > 0.0 else clampf(car.forward().angle_to(line.heading(u + 3.0)) * 2.5, -1.0, 1.0)
 	return true

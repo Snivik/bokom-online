@@ -1,7 +1,7 @@
 extends Check
 ## What the bots of a race can do: care about how far away the people are, get out of a tight spot, and get past a pack of
 ## ploughs without a pile-up. How whole races go is measured by field_test.gd.
-##   godot --headless --path game -s res://tests/race_bots_test.gd -- heart | stuck | ploughs
+##   godot --headless --path game -s res://tests/race_bots_test.gd -- heart | stuck | ridge | missed | ploughs
 
 var plan: TownPlan
 
@@ -9,7 +9,7 @@ var plan: TownPlan
 func _init() -> void:
 	plan = TownPlan.of("estate")
 	var wanted := OS.get_cmdline_user_args()
-	for part: String in wanted if wanted else ["heart", "stuck", "ploughs"]:
+	for part: String in wanted if wanted else ["heart", "stuck", "ridge", "missed", "ploughs"]:
 		call("_" + part)
 	done()
 
@@ -98,6 +98,66 @@ func _stuck() -> void:
 	_seconds_to_get_going("one in front and one behind", 0.0, 0.0, [[4.6, 0.3, 0.1], [-7.5, 0.0, 0.0]])
 	_seconds_to_get_going("the nose in a snowbank", 3.4, 0.9, [])
 	_seconds_to_get_going("across the road", 1.0, 1.6, [])
+
+
+## Across the snow between the way and a road two metres below it: four wheels in it, and no way up.
+func _ridge() -> void:
+	plan = TownPlan.of("cats")
+	var ring: Dictionary = plan.map.meets.filter(func(one: Dictionary) -> bool: return one.id == "ring")[0]
+	var line := Rival.plan_line(plan, Meet.way_of(plan, ring))
+	var u := 2857.0
+	for turn: float in [-1.35, 1.35]:
+		for off: float in [-7.1, -5.2]:
+			var traffic := Traffic.new()
+			traffic.setup(plan, 1)
+			traffic.awake = 0
+			var sim := Sim.new(plan, traffic)
+			var car := FreeCar.new(plan)
+			car.place(line.line.beside(u, off), line.line.heading(u).rotated(turn))
+			sim.cars.append(car)
+			var bot := RaceBot.new(car, line, 0.86, 3, 1)
+			bot.u = u
+			bot._off = 99.0
+			sim.drivers.append(bot)
+			var clock := 0.0
+			while clock < 20.0 and bot.u < u + 25.0:
+				clock += Sim.TICK
+				sim.eye = car.at() - line.line.heading(u) * 30.0
+				traffic.facing = line.line.heading(u)
+				sim.step()
+			check(clock < 10.0, "over the snow between two roads, the nose %s: drives on after %.1f s" % ["down" if turn < 0.0 else "up", clock])
+			traffic.free()
+	plan = TownPlan.of("estate")
+
+
+## Whoever left out a part of the way goes back to it: what comes after that does not count for the race.
+func _missed() -> void:
+	var line := _line()
+	var traffic := Traffic.new()
+	traffic.setup(plan, 1)
+	traffic.awake = 0
+	var sim := Sim.new(plan, traffic)
+	var on := line.line
+	var car := FreeCar.new(plan)
+	car.place(on.at(700.0), on.heading(700.0), 12.0, on.level(700.0))
+	sim.cars.append(car)
+	var bot := RaceBot.new(car, line, 0.86, 3, 1)
+	bot._off = 99.0
+	sim.drivers.append(bot)
+	var run := func(seconds: float, seen: bool) -> void:
+		for i in int(seconds * 120.0):
+			sim.eye = car.at() + Vector2(25.0, 0.0) if seen else car.at() + Vector2(3000.0, 0.0)
+			traffic.facing = Vector2.LEFT
+			bot.misses(true, on.at(450.0), Sim.TICK)
+			var was := car.at()
+			sim.step()
+			if car.at().distance_to(was) > 5.0:
+				return
+	run.call(8.0, true)
+	check(bot._missed > RaceBot.MISSES and car.at().distance_to(on.at(450.0)) > 60.0, "a bot that missed a part is not moved while somebody looks")
+	run.call(8.0, false)
+	check(car.at().distance_to(on.at(450.0)) < 60.0, "and then goes on where it left the way, %.0f m from there" % car.at().distance_to(on.at(450.0)))
+	traffic.free()
 
 
 # --- Ploughs --------------------------------------------------------------------------------------

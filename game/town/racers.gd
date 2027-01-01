@@ -380,6 +380,8 @@ func _get_ready() -> void:
 			_next = null
 		elif _next.ready_after(Racer.WORK * 3):
 			var there := roads.at(_place[0], _place[1]) if not mate else mate.line.line.at(mate.u - BESIDE)
+			var drives := _next._maker.made.line
+			there = drives.at(drives.locate(there).x) # where it really will be: that may be some metres nearer to somebody
 			_place = []
 			if _is_free(there):
 				_come(there)

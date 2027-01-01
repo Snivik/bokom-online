@@ -10,6 +10,8 @@ const BEHIND := 170.0 # further back than this nobody notices either
 const HEARS := 38.0 # metres from which somebody notices who honks or flashes behind them
 const YIELDS := 3.5 # seconds that they keep to the right then
 const GATHERS := 3.5 # seconds after a knock until they drive on
+const ASTRAY := 11.0 # metres from its way that it may be thrown and still go on along it
+const BUMPED := 6.0 # seconds since the first one until they do even if somebody keeps nudging them, or whole jams begin with them
 const CLOSE := 90.0 # metres from which nobody sees its wheels turn, or is splashed by it
 const LEFT := 230.0 # cars further away than this may be needed more elsewhere
 
@@ -34,6 +36,7 @@ class Car:
 	var waited := 0.0
 	var loose := false # knocked out of its lane
 	var rest := 0.0 # seconds since it came to a stop after a knock
+	var dazed := 0.0 # and since the knock itself
 	var where := Vector2.ZERO
 	var yaw := 0.0 # positive turns right, as in CarModel
 	var velocity := Vector2.ZERO
@@ -268,6 +271,7 @@ func join(car: Car, lane: Array) -> void:
 	car.joining = false
 	car.loose = false
 	car.rest = 0.0
+	car.dazed = 0.0
 	car.waited = 0.0
 	car.yaw_rate = 0.0
 	_choose(car)
@@ -665,7 +669,7 @@ func _think(car: Car) -> void:
 		target = minf(target, 2.0 if car.d > car.aside * 0.85 and straight < 0.05 else 6.0)
 		target = minf(target, sqrt(8.0 * maxf(car.ends() - car.u - 3.0, 0.0)))
 	if not pressed and not car.joining and car.lane[2] == road.kind.ways[car.lane[1]].size() - 1:
-		if _is_hurried(car):
+		if _is_hurried(car) or car.speed < 1.0 and _is_faced(car):
 			car.yields = YIELDS
 		if car.yields > 0.0 and car.ends() - car.u > 15.0:
 			car.aside = clampf(road.kind.half - absf(road.kind.ways[car.lane[1]][-1]) - car.half.y - 0.5, 0.0, 1.3)
@@ -683,6 +687,15 @@ func _is_hurried(car: Car) -> bool:
 	return false
 
 
+## Nose to nose with somebody who got past the others and cannot go on: if nobody makes room, nobody gets home.
+func _is_faced(car: Car) -> bool:
+	for other: FreeCar in _others:
+		var to := other.at() - car.where
+		if to.length_squared() < 16.0 * 16.0 and absf(other.high - car.high) < 4.0 and other.model.speed < 3.0 and other.forward().dot(car.forward()) < -0.3 and to.dot(car.forward()) > 0.0 and absf(to.dot(car.right())) < 3.5:
+			return true
+	return false
+
+
 ## The speed that still lets it stop behind something that long, whose nose points `along`.
 func _room(car: Car, there: Vector2, moving: Vector2, long: float, along: Vector2) -> float:
 	var away := there - car.where
@@ -691,7 +704,7 @@ func _room(car: Car, there: Vector2, moving: Vector2, long: float, along: Vector
 		return INF
 	var found := INF
 	for part: float in ([0.0] if far > 30.0 else [-0.8, 0.0, 0.8]): # up close its corners count too
-		var p := there + along * long * part
+		var p := there + along * long * part - car.right() * clampf(car.d, 0.0, car.aside) # it may be keeping to the edge of the road
 		var to := p.distance_to(car.where)
 		var on_way := car.ahead_at(to)
 		if on_way.distance_to(p) > 1.95:
@@ -754,8 +767,10 @@ func glide(car: Car, dt: float) -> void:
 
 func _slide(car: Car, dt: float, eye: Vector2) -> void:
 	glide(car, dt)
-	var again := car.rest > 9.0 and fmod(car.rest, 4.0) < dt # it turns round on the spot rather than block the road
-	if again or (car.rest > GATHERS and car.rest - dt <= GATHERS):
+	car.dazed += dt
+	var nudged := car.dazed > BUMPED and car.speed < 1.5 and fmod(car.dazed, 1.0) < dt
+	var again := (car.rest > 9.0 and fmod(car.rest, 4.0) < dt) or (nudged and car.dazed > BUMPED + 3.0) # it turns round on the spot rather than block the road
+	if again or nudged or (car.rest > GATHERS and car.rest - dt <= GATHERS):
 		var spot := plan.lane_at(car.where, car.forward(), car.level)
 		if spot and absf(spot[4]) < 6.0 and plan.edges[spot[0]].road.kind.traffic:
 			var lane: Track = plan.edges[spot[0]].lanes[spot[1]][spot[2]]
@@ -770,11 +785,40 @@ func _slide(car: Car, dt: float, eye: Vector2) -> void:
 				car.speed = 0.0
 				car.pushy = 6.0
 				return
+		if _takes_up(car, 1.8 if again else 1.0):
+			return
 	if car.rest > 12.0 and _nearest(car.where, eye) > NEAREST and not _is_seen_by_any(car.where, eye):
 		if watchers:
 			_send_away(car)
 		else:
 			_start_afresh(car, eye)
+
+
+## In the middle of a junction there is no lane near it: it goes on with the turn that it was making.
+func _takes_up(car: Car, askew: float) -> bool:
+	if not car.track or car.next.is_empty():
+		return false
+	var spot := car.track.locate(car.where + car.forward() * car.axle())
+	var f := car.track.heading(spot.x)
+	if absf(spot.y) > ASTRAY or absf(wrapf(car.yaw - atan2(f.x, -f.y), -PI, PI)) > askew:
+		if car.joining and car.track != car.track_after: # or with the street after it
+			var lane := car.next.slice(0, 3)
+			car.track = car.track_after
+			car.joining = false
+			car.lane = lane
+			_choose(car)
+			return _takes_up(car, askew)
+		return false
+	car.u = spot.x
+	car.d = spot.y
+	car.loose = false
+	car.rest = 0.0
+	car.dazed = 0.0
+	car.waited = 0.0
+	car.yaw_rate = 0.0
+	car.speed = 0.0
+	car.pushy = 6.0
+	return true
 
 
 ## Give every car a body and lamps.

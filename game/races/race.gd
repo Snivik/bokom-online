@@ -166,6 +166,7 @@ func _follow(delta: float, clock: float) -> void:
 			one.rival.left = long - driven(one)
 			one.rival.unseen = near > RaceBot.SEES_ME
 			one.rival.feel(gaps, delta)
+			one.rival.misses(one.progress.off, meet.route.at(one.progress.u), delta)
 	var still := drivers.any(func(one: Entry) -> bool: return one.player and not one.out and one.took == INF)
 	if not over and (not still or clock > minf(maxf(_first * CLOSES, _first + AT_LEAST), _bot * LATEST)):
 		over = true
