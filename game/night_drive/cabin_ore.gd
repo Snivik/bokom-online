@@ -56,7 +56,7 @@ func _init(which := "ore") -> void:
 	phone_foot = Transform3D(Basis.from_euler(Vector3(0.459, 0, 0)), Vector3(0.245, 0.9352, -0.915))
 	charm_at = CarKit.facts(kind).charm
 	glows = [[Vector3(-0.380, 0.935, -0.815), Color(1.0, 0.52, 0.20), 0.0040, 0.45], [Vector3(-0.222, 0.935, -0.815), Color(1.0, 0.52, 0.20), 0.0040, 0.45], [Vector3(0.10, 0.78, -0.70), Color(0.25, 1.0, 0.7), 0.0050, 0.6], [Vector3(-0.045, 0.885, -0.600), Color(1.0, 0.56, 0.24), 0.0045, 0.34]]
-	if CarKit.KINDS[kind].has("load"): # two weak lights stand for all bulbs of the garland
+	if CarKit.garlanded(kind): # two weak lights stand for all bulbs of the garland
 		glows.append_array([[Vector3(-0.320, 1.030, -0.860), Color(1.0, 0.50, 0.24), 0.0060, 0.42], [Vector3(0.290, 0.960, -0.810), Color(1.0, 0.50, 0.24), 0.0075, 0.46]])
 
 

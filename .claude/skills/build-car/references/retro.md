@@ -71,3 +71,11 @@ Add to this after each car.
 - **The disc threw its light, and nobody would have seen it.** It hung so still that the spots always fell behind the seat. Stills had shown them, for there the disc was turned by hand. It took ten seconds of film to notice.
 - **Coffee fogged the glass exactly behind the toy.** Compare with another toy, or take it off, before calling an effect too weak.
 - **A new gadget has a side.** The list said "left hand" for the wiper stalk, but on this car it stands on the right. Look at the cabin before believing the list.
+
+## The estate, built without the owner (1 January 2027)
+
+The whole list is in `docs/cars/2102/skill-log.md`. What mattered most:
+- **Fins were approved on a flat drawing and dropped on the car**, after they had been built in full. A rough shape in 3D first.
+- **Two thirds of the car were there already**, because it took the saloon's program and changed lines. The time went into what was new: tail, doors, load.
+- **The first sack was a ball**, and nobody complained until somebody looked at the open load space. Small things in the back are looked at from 50 cm too.
+- **A version with other lamps took an hour**, since lamps were a part of their own. Keep what may differ apart from the body.

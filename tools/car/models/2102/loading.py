@@ -83,16 +83,39 @@ def cards(pots):
     return [card, f.mirrored(card), reveal, f.mirrored(reveal), pull, f.mirrored(pull), *bar]
 
 
+def sack(at, pots):
+    """Sackcloth: it has slumped under its own weight, potatoes push it out from inside, and the string gathers it in folds."""
+    round_ = np.linspace(0, math.tau, 72, endpoint=False)
+    shape = np.array([(0.0005, 0.100), (0.003, 0.146), (0.014, 0.170), (0.040, 0.184), (0.080, 0.186), (0.120, 0.176), (0.160, 0.156), (0.195, 0.124), (0.220, 0.086), (0.237, 0.050), (0.246, 0.037), (0.255, 0.037), (0.268, 0.050), (0.285, 0.064), (0.302, 0.069)])
+    far = np.r_[0, np.cumsum(np.linalg.norm(np.diff(shape, axis=0), axis=1))]
+    fine = np.linspace(0, far[-1], 46)
+    z, r = (np.interp(fine, far, shape[:, k]) for k in (0, 1))
+    for _ in range(3):
+        z[1:-1], r[1:-1] = (z[:-2] + 2 * z[1:-1] + z[2:]) / 4, (r[:-2] + 2 * r[1:-1] + r[2:]) / 4
+    rng = np.random.default_rng(12)
+    # Potatoes in rows like bricks, each a little out of its place
+    knobs = [((k + 0.5 * (row % 2) + rng.uniform(-0.2, 0.2)) * math.tau / 15, 0.030 + 0.042 * row + rng.uniform(-0.009, 0.009), rng.uniform(0.027, 0.036), rng.uniform(0.007, 0.014)) for row in range(4) for k in range(15)]
+    phase, rows = rng.uniform(0, math.tau, 6), []
+    for h, wide in zip(z, r):
+        out = np.full(len(round_), wide)
+        push = [much * np.exp(-(np.hypot(np.angle(np.exp(1j * (round_ - a))) * 0.17, h - high) / size)**2 * 1.4) for a, high, size, much in knobs]
+        out += np.sum(np.array(push)**3, axis=0)**(1 / 3)  # the cloth lies on the one that stands out most
+        neck = np.exp(-((h - 0.250) / 0.045)**2)
+        fold = np.sin(14 * round_ + phase[0] + 0.8 * np.sin(3 * round_ + phase[1])) + 0.5 * np.sin(23 * round_ + phase[2])
+        out *= 1 + 0.070 * neck * fold * (0.45 if 0.243 < h < 0.258 else 1)
+        out += 0.006 * np.sin(2 * round_ + phase[3]) * min(1, h / 0.05) * (h < 0.2)  # leaning to one side
+        mouth = 0.008 * max(h - 0.27, 0) / 0.03 * np.sin(3 * round_ + phase[4])
+        rows.append(np.c_[at[0] + 1.08 * out * np.cos(round_), at[1] + 0.92 * out * np.sin(round_) + 0.10 * max(h - 0.1, 0), at[2] + h + mouth])
+    inner = [np.c_[rows[-1][:, :2] * (1 - by) + np.array([at[0], at[1] + 0.02]) * by, rows[-1][:, 2] - drop] for by, drop in ((0.05, 0.001), (0.30, 0.022), (0.60, 0.045))]
+    return loft("sack", [*rows, *inner], pots["sack"], smooth=80, caps=True)
+
+
 def junk(pots):
     """A sack of potatoes, a crate with two jars of pickles, a can and a shovel for the snow. All of it lower than the windows."""
     made = []
     t = np.linspace(0, math.tau, 28, endpoint=False)
-    at = np.array([-0.335, -1.520, FLOOR])
-    rows = []
-    for z, r in ((0.002, 0.10), (0.010, 0.155), (0.060, 0.178), (0.120, 0.172), (0.180, 0.145), (0.225, 0.085), (0.240, 0.040), (0.252, 0.036), (0.285, 0.062), (0.300, 0.070)):
-        lump = 1 + 0.050 * np.sin(5 * t + z * 40) * np.sin(z * 30 + 1) + 0.030 * np.sin(9 * t - z * 60)
-        rows.append(np.c_[at[0] + 1.12 * r * lump * np.cos(t), at[1] + 0.92 * r * lump * np.sin(t) + 0.10 * max(z - 0.1, 0), at[2] + 0 * t + z])
-    made.append(loft("sack", rows, pots["sack"], smooth=70, caps=True))
+    at = np.array([-0.325, -1.490, FLOOR])
+    made.append(sack(at, pots))
     tie = np.c_[at[0] + 0.046 * np.cos(t), at[1] + 0.014 + 0.038 * np.sin(t), at[2] + 0 * t + 0.246]
     made.append(sweep("tie", tie, outline(-3 * MM, 3 * MM, -3 * MM, 3 * MM, 2 * MM, 1), pots["rope"], closed=True))
     # The crate

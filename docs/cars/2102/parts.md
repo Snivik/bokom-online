@@ -29,3 +29,6 @@ The estate is 8 cm shorter than the Öre, but takes its origin (`MIDDLE` in `car
 
 ## How it drives
 0 to 60 km/h in 4.1 s and 145 km/h at most on asphalt, where the Öre needs 3.9 s and does 150. The rally takes the computer's driver 253 s and 251 s. Racers on the roadside, an average driver: of the 15 chases in `racers_test.gd` the estate happens to win 6, and of 45 others 11, where the Öre won 16 (2027-01-01). So it is the harder car, and the test lets it have 6.
+
+## Frame rate
+1920 × 1080, the two cars in turn, on a computer that others were using: avenue 82 to 83 frames with the estate and 84 with the Öre, map `estate` 96 to 97 and 97 (2027-01-01). An earlier 42 was other programs' load: measured alone, one after the other, such numbers mean nothing here.

@@ -539,7 +539,7 @@ func _electrics_inside() -> void:
 		for i in 60:
 			game._shine(DT, revs, 0.0)
 			cabin._move_things(0.0)
-		dark.append([game.headlights[1].light_energy, cabin.bulbs[0].light_energy, cabin._dials[0].get_shader_parameter("lit"), lit("lens_lamps")])
+		dark.append([game.headlights[0 if CarKit.facts(game.car_id).get("dead", {}).get("head", 0.0) == 1.0 else 1].light_energy, cabin.bulbs[0].light_energy, cabin._dials[0].get_shader_parameter("lit"), lit("lens_lamps")])
 	var follow := true
 	for k in 4:
 		follow = follow and dark[1][k] < dark[0][k] * 0.85
@@ -656,12 +656,94 @@ func _estate() -> void:
 			for p: Vector3 in lamps.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
 				box = box.expand(p) if box.has_surface() else AABB(p, Vector3.ONE * 0.0001)
 	check(box.size.y > 0.5 and box.end.y > 1.28 and box.end.x < 0.68, "its tail lamps are pylons, red from %.2f to %.2f m, and stay within the body" % [box.position.y, box.end.y])
-	var fronts := ["ore", "ore9", "tvaa"].map(func(which: String) -> bool:
+	var fronts := ["ore", "ore9", "tvaa", "tvaa2"].map(func(which: String) -> bool:
 		var some: Mesh = CarKit.of(which, game.town.noise, game.town.plates).parts.lamps_front
-		return range(some.get_surface_count()).any(func(i: int) -> bool: return some.surface_get_material(i).resource_name == "lens_park") and absf(some.get_aabb().end.x - 0.778) < 0.004)
+		return range(some.get_surface_count()).any(func(i: int) -> bool: return some.surface_get_material(i).resource_name == "lens_park") and absf(maxf(-some.get_aabb().position.x, some.get_aabb().end.x) - 0.778) < 0.004) # two of them have lost one
 	check(not false in fronts, "all cars of our make wear the same front, with a lamp on each corner: %s" % [fronts])
 	var whole := usual.parts.body as Mesh
 	check((kit.parts.body as Mesh).get_aabb().end.z < whole.get_aabb().end.z and kit.about.has("tail") and kit.about.tail != usual.about.tail, "it is a little shorter than the saloon, and its light comes from its own lamps")
+
+
+
+
+## The estate with branches: they lie on its rack, over the sledge, and cut into neither roof nor sledge.
+func _loaded_estate() -> void:
+	var plain := CarKit.of("tvaa", game.town.noise, game.town.plates)
+	var kit := CarKit.of("tvaafir", game.town.noise, game.town.plates)
+	check(["body", "doors", "glass", "wheel"].all(func(part: String) -> bool: return kit.parts[part] == plain.parts[part]) and kit.parts.has("load_garland") and CarKit.numbers("tvaafir").PRESS > 0.0, "the estate with branches is the estate itself, with lights on its dashboard")
+	var top := {} # how high the car is, by centimetres
+	for part: String in ["body", "doors"]:
+		var mesh: ArrayMesh = kit.parts[part]
+		for i in mesh.get_surface_count():
+			for p: Vector3 in mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
+				if p.y > 1.2 and p.z > -0.4:
+					var cell := Vector2i(floori(p.x * 100.0), floori(p.z * 100.0))
+					top[cell] = maxf(top.get(cell, 0.0), p.y)
+	var through := 0
+	var lowest := INF
+	var ends := [INF, -INF]
+	for part: String in ["load_needles", "load_trim", "load_snow"]:
+		for p: Vector3 in (kit.parts[part] as Mesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			lowest = minf(lowest, p.y)
+			ends = [minf(ends[0], p.z), maxf(ends[1], p.z)]
+			through += int(part == "load_needles" and p.y < top.get(Vector2i(floori(p.x * 100.0), floori(p.z * 100.0)), 0.0) - 0.002)
+	check(through == 0, "%d corners of a needle are inside of the car" % through)
+	check(ends[0] > -0.45 and ends[1] < 1.95 and lowest > 1.15, "they end behind the windscreen (%.2f) and do not hang before the rear doors (%.2f), at the sides down to %.2f m" % [ends[0], ends[1], lowest])
+
+
+## The estate made ready for races: its bashed corner in front is part of the model, and the lamp in it gives no light to anybody.
+func _one_lamp() -> void:
+	var plain := CarKit.of("tvaa", game.town.noise, game.town.plates)
+	var kit := CarKit.of("tvaa2", game.town.noise, game.town.plates)
+	check(kit.parts.wheel == plain.parts.wheel and EngineVoice.of("tvaa2") == EngineVoice.of("tvaa") and CarKit.numbers("tvaa2").TORQUE == CarKit.numbers("tvaa").TORQUE and CarKit.numbers("tvaa2").MASS < CarKit.numbers("tvaa").MASS, "the racing estate has the estate's wheels and engine, and less to carry")
+	var mine: ArrayMesh = kit.parts.lamps_front
+	var sides := {}
+	for i in mine.get_surface_count():
+		var box := AABB(mine.surface_get_arrays(i)[Mesh.ARRAY_VERTEX][0], Vector3.ZERO)
+		for p: Vector3 in mine.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
+			box = box.expand(p)
+		sides[mine.surface_get_material(i).resource_name] = [box.position.x, box.end.x, (kit.dressed.lamps_front[i] as ShaderMaterial).get_shader_parameter("kind") if kit.dressed.lamps_front[i] is ShaderMaterial else null]
+	check(sides.lens_head[1] < 0.0 and sides.lens_park[1] < 0.0 and sides.lens_dead[0] > 0.0 and sides.lens_dead[2] == Vector4.ZERO and sides.lens_turn[1] > 0.6, "nothing glows in the right lamp, and that side still blinks: %s" % [sides])
+	var bashed := func(from: CarKit) -> float: # how far ahead the right corner reaches, less the left one
+		var far := [-INF, -INF]
+		var skin: ArrayMesh = from.parts.body
+		for i in skin.get_surface_count():
+			if skin.surface_get_material(i).resource_name == "paint_red":
+				for p: Vector3 in skin.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
+					if absf(p.x) > 0.55 and p.y > 0.55 and p.y < 0.85:
+						far[int(p.x > 0.0)] = maxf(far[int(p.x > 0.0)], -p.z)
+		return far[1] - far[0]
+	check(absf(bashed.call(plain)) < 0.003 and bashed.call(kit) < -0.05, "its right wing was pushed in by %d mm" % roundi(-1000.0 * bashed.call(kit)))
+	var parent := Node3D.new()
+	root.add_child(parent)
+	var looks := ["tvaa", "tvaa2"].map(func(which: String) -> CarLook: return CarLook.new(game.town, parent, which, Color.WHITE, 0.5, null))
+	check(looks[0]._front.size() == 2 and looks[1]._front.size() == 1 and (looks[1]._front[0] as Transform3D).origin.x < 0.0, "others see one light come towards them")
+	check(looks[1]._beam.position.x < -0.5 and looks[0]._beam.position.x == 0.0 and is_equal_approx(looks[1]._strong * 2.0, looks[0]._strong), "which lights the road from the left, with half as much")
+	parent.free()
+	var on: Array = game.headlights.map(func(beam: SpotLight3D) -> bool: return beam.visible and beam.light_energy > 1.0)
+	check(on == ([true, false] if game.car_id == "tvaa2" else [true, true]), "and whoever drives it has the left one only: %s" % [on])
+
+
+## The estate with diodes: only its tail lamps are others. They go out for moments on the road and never while it stands.
+func _mended_lamps() -> void:
+	var plain := CarKit.of("tvaa", game.town.noise, game.town.plates)
+	var kit := CarKit.of("tvaaled", game.town.noise, game.town.plates)
+	check(plain.parts.keys().all(func(part: String) -> bool: return part in ["plate", "wheel_shade"] or (kit.parts[part] == plain.parts[part]) == (part != "lamps_rear")), "the estate with diodes is the estate itself but for its tail lamps")
+	var names := range(kit.parts.lamps_rear.get_surface_count()).map(func(i: int) -> String: return kit.parts.lamps_rear.surface_get_material(i).resource_name)
+	check(["lens_diode_tail", "lens_diode_brake", "lens_diode_turn", "lens_dead", "lens_reverse", "lens_number", "tape_blue"].all(func(one: String) -> bool: return one in names) and not "lens_tail" in names and not "lens_brake" in names, "their glass is gone but for the reversing lamp: %s" % [names])
+	var box: AABB = kit.parts.lamps_rear.get_aabb()
+	var old: AABB = plain.parts.lamps_rear.get_aabb()
+	check(box.size.x < old.size.x + 0.02 and box.end.z < old.end.z + 0.01 and not CarKit.garlanded("tvaaled") and CarKit.garlanded("tvaafir"), "they stay where the old ones were, and bring no lights for the dashboard")
+	var parent := Node3D.new()
+	root.add_child(parent)
+	var look := CarLook.new(game.town, parent, "tvaaled", Color.WHITE, 0.5, null)
+	var out := [0, 0]
+	for i in 6000:
+		out[0] += int(look.contact(0.0, 1.0 / 60.0) < 0.5)
+	for i in 6000:
+		out[1] += int(look.contact(0.25, 1.0 / 60.0) < 0.5)
+	check(out[0] == 0 and out[1] > 120 and out[1] < 900, "they are steady while it stands, and dark for %.1f%% of the time at 54 km/h" % (out[1] / 60.0))
+	parent.free()
 
 
 func _init() -> void:
@@ -723,4 +805,7 @@ func _init() -> void:
 	_racing_version()
 	_loaded_version()
 	_estate()
+	_loaded_estate()
+	_one_lamp()
+	_mended_lamps()
 	done()

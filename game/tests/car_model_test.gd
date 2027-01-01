@@ -24,6 +24,19 @@ const SHOULD := {
 		"loose snow": [5.0, 60.0, 96.0, 18.0, 47.0, 30.0],
 		"ice": [5.4, 12.4, 144.0, 26.0, 70.0, 49.0],
 	},
+	"tvaa2": { # the estate for races: a little less to carry
+		"asphalt": [4.0, 10.5, 146.0, 15.0, 41.0, 24.0],
+		"packed snow": [4.2, 11.4, 143.0, 17.0, 47.0, 28.0],
+		"loose snow": [4.9, 60.0, 96.0, 18.0, 47.0, 30.0],
+		"ice": [5.3, 12.1, 144.0, 25.0, 70.0, 49.0],
+	},
+	# The one with diodes has no numbers of its own, so it has to do what the estate does.
+	"tvaafir": { # and the estate with fir branches on its rack
+		"asphalt": [4.2, 11.1, 144.0, 15.0, 40.0, 23.0],
+		"packed snow": [4.3, 12.2, 141.0, 17.0, 46.0, 28.0],
+		"loose snow": [5.1, 60.0, 95.0, 18.0, 46.0, 30.0],
+		"ice": [5.3, 12.6, 143.0, 25.0, 69.0, 49.0],
+	},
 	"ore9": { # the same with less in it
 		"asphalt": [3.8, 9.2, 150.0, 15.0, 40.0, 23.0],
 		"packed snow": [4.1, 10.1, 147.0, 17.0, 46.0, 27.0],
@@ -58,11 +71,11 @@ func _init() -> void:
 
 
 func _numbers() -> void:
-	for surface: String in SHOULD[which]:
+	for surface: String in SHOULD.get(which, SHOULD.get(CarKit.model(which))):
 		var is_now := [_reach(surface, 60.0), _reach(surface, 100.0), _top(surface), _stop(surface, 60.0), _stop(surface, 100.0), _circle(surface, 60.0)]
 		var off := 0.0
 		for i in is_now.size():
-			off = maxf(off, absf(is_now[i] / SHOULD[which][surface][i] - 1.0))
+			off = maxf(off, absf(is_now[i] / SHOULD.get(which, SHOULD.get(CarKit.model(which)))[surface][i] - 1.0))
 		check(off < 0.10, "%s: 0 to 60 in %.1f s and to 100 in %.1f s, %.0f km/h at most, stops from 60 in %.0f m and from 100 in %.0f m, a circle of %.0f m at 60" % ([surface] + is_now))
 	var bend := 12.0 if which == "2105" else 14.0 # the first gear of the Öre is too long to pull it round tighter
 	check(_circle("packed snow", 40.0) < bend, "a street corner of %.0f m can be taken at 40 km/h on packed snow" % bend)
@@ -121,7 +134,7 @@ func _circle(surface: String, kmh: float) -> float:
 ## Lift, brake or pull the handbrake and turn in on keys, hold it on the gas, then let go of the wheel.
 func _slides() -> void:
 	var angles := {}
-	for surface: String in SHOULD[which]:
+	for surface: String in SHOULD.get(which, SHOULD.get(CarKit.model(which))):
 		for way: String in ["lift", "brake", "handbrake"]:
 			var car := OpenField.car_on(surface, 75.0)
 			var least := INF

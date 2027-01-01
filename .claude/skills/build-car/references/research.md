@@ -1,5 +1,7 @@
 # Steps 1 to 3: photos, numbers, sound
 
+**Search `docs/` and `memory/` first.** A wish may have been looked up for another car: what НИИШП tyres are stood in the notes of number 9. Photos of earlier cars are only on the owner's computer, in `reference/` of the main folder; a worktree does not have them.
+
 ## Photos
 
 ```bash
@@ -13,7 +15,7 @@ node tools/car/gather.mjs sheets <id> new
 
 The first three only fill the list, `get` fetches. Look at the list and drop what the title already rules out before you fetch. A category two levels deep already wanders into every sister model: stay at depth 1 and give it words to skip.
 
-Wikimedia tells programs to rest for ten minutes after about a hundred pictures. The tool then stops asking it. Do as it says: run `get` again later in the background, and do not edit `photos.json` yourself while it runs. (Photos that the owner adds in the wizard meanwhile are kept.)
+Wikimedia tells programs to rest for ten minutes after about a hundred pictures. The tool then keeps what it has and stops (exit code 3 while searching). Do as it says: run `get` again later in the background, and do not edit `photos.json` yourself while it runs. (Photos that the owner adds in the wizard meanwhile are kept.)
 
 Then look at every sheet and write into `photos.json` for each photo:
 - `view`: front, front34, side, rear34, rear, detail, dash, inside, engine, under (or others that `car.json` names),
