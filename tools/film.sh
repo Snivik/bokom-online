@@ -4,12 +4,13 @@
 # Each item is second/gas/yaw/pitch, and a fifth part for the handbrake or a key, see game/tests/film.gd. CAR=2105 and MAP=cats pick others; HEAR=inside leaves only
 # that kind of sound, see game/music/volumes.gd.
 #   tools/film.sh fight race/ring/60/25      a race of a gathering, see game/tests/film_race.gd
+#   MAP=rublevka tools/film.sh ram motorcade/0/3/10/30    somebody tries to get past a motorcade, see game/tests/film_motorcade.gd
 cd "$(dirname "$0")/.." || exit 1
 GODOT="${GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}"
 command -v "$GODOT" >/dev/null || GODOT=godot
-[ -n "$2" ] || { sed -n '2,6p' "$0"; exit 1; }
+[ -n "$2" ] || { sed -n '2,7p' "$0"; exit 1; }
 mkdir -p captures
-case $2 in race/*) script=film_race ;; *) script=film ;; esac
+case $2 in race/*) script=film_race ;; motorcade/*) script=film_motorcade ;; *) script=film ;; esac
 raw="$PWD/captures/$1.avi"
 said=$("$GODOT" --path game --windowed --resolution "${SIZE:-1280x720}" --disable-vsync --fixed-fps 60 --write-movie "$raw" -s res://tests/$script.gd -- "$2" "--map=${MAP:-estate}" "--car=${CAR:-ore}" ${HEAR:+"--hear=$HEAR"} 2>&1)
 echo "$said" | grep -E 'SCRIPT ERROR|ERROR: [^0-9]|film begins'

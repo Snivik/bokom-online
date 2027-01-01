@@ -43,7 +43,7 @@ var gathers := 3.4 # metres per second squared
 var brakes := 7.5
 var every := [30.0, 90.0] # seconds between two of them, once somebody is near
 var rng := RandomNumberGenerator.new()
-var brushes := 0.72 # share of its top speed that it goes past somebody with
+var brushes := 0.72 # share of its top speed that it goes past somebody with who has pulled over
 var wits := 2.5 # seconds that one which was hit stands before it drives on
 var _wait := 0.0
 var _trail := PackedFloat32Array() # where its first car drove, for those behind it
@@ -398,7 +398,7 @@ func _steer(car: Traffic.Car, liked: float, target: float, others: Array) -> voi
 				target = minf(target, sqrt(pow(maxf(block[2], 0.0), 2.0) + 9.0 * maxf(mine - 5.0, 0.0)))
 				nose = nose or block[0] < 6.0
 			elif absf(best - block[1]) < need + 0.5:
-				target = minf(target, maxf(top * brushes, block[2] + 6.0)) # past somebody, but not brushing by
+				target = minf(target, maxf(top * (brushes if absf(block[1]) > 2.5 else 0.66), block[2] + 6.0)) # past somebody, but not brushing by
 	car.aside = best
 	if car.waited > CREEP:
 		car.waited += 0.1

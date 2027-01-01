@@ -15,6 +15,7 @@ const GUARDED := ["long_saloon", "big_saloon"] # the first of these in a motorca
 const GUARD := "box_offroader" # and what others of them are in truth
 const TOUGH := 7.5 # metres per second of a knock that a guard drives on after
 const SEES := 190.0 # metres from which they know of somebody
+const HEAVY := 14.0 # and the one they guard, which weighs five tonnes
 const FAR := 75.0 # metres behind the last one from which nobody minds
 const NEAR_BY := 32.0 # and from which it gets serious
 const NOTICED := 0.15 # nerves, from 0 on: the noise begins
@@ -27,6 +28,7 @@ const TEASES := 62.0 # metres that it keeps ahead of them then: further away it 
 const WAKE := 130.0 # metres behind it that the road stays free
 const EASES := 0.88 # of its pace, while somebody is catching up: a fight is better than an empty road
 const SWERVES := 2.5 # metres per second that a guard moves sideways: less than a nimble car does, so one can wrong-foot it
+const BESIDE := 0.65 # how often a guard in front of somebody comes at them from the side rather than brake
 const GLANCES := [0.6, 1.3] # seconds between two looks in the mirror, at least and at most
 const LATE := 0.3 # seconds until a guard has seen what somebody does
 const SWINGS_OUT := 0.75 # seconds before it rams, in which one can see it coming
@@ -65,7 +67,7 @@ class Pest:
 class Duty:
 	var pest: Pest
 	var wave := 0 # 0 is right in front of them, 1 further ahead and on the other side
-	var phase := 0 # 0 blocks, 1 swings out, 2 rams, 3 gets over it
+	var phase := 0 # 0 blocks, 1 swings out, 2 rams, 3 gets over it, 4 comes beside them first
 	var left := 0.0 # seconds of that
 	var aim := 0.0 # where across the road it strikes
 	var how := 0 # -1 from behind, 0 from the side, 1 by braking in front of them
@@ -117,7 +119,7 @@ func tick(dt: float, others: Array, eye: Vector2) -> void:
 	if running:
 		for k in cars.size():
 			_feel(k)
-			cars[k].tough = TOUGH if cars[k].speed > 8.0 else 2.5 # who leans on somebody at a walk would end up inside them
+			cars[k].tough = (HEAVY if k == guarded else TOUGH) if cars[k].speed > 8.0 else 2.5 # who leans on somebody at a walk would end up inside them
 		if _turn % 12 == 0:
 			_watch(others, dt * 12.0)
 			_send_guards()
@@ -144,7 +146,7 @@ func _back_in_line(k: int, askew := 1.2) -> void:
 ## It drives along a line, but is not glued to it: what somebody gave it since it was last moved pushes it about.
 func _feel(k: int) -> void:
 	var car := cars[k]
-	if not car.out or car.loose or _left[k][0] == Vector2.INF:
+	if not car.out or car.loose or car.speed < 5.0 or _left[k][0] == Vector2.INF: # at a walk it works its way round whoever it touches, or it would never get free
 		return
 	var moved: Vector2 = car.where - _left[k][0]
 	var given: Vector2 = car.velocity - _left[k][1]
@@ -258,7 +260,7 @@ func _judge(one: Pest, flees: Traffic.Car, tail: int, dt: float) -> void:
 	else:
 		change = -0.10
 	for k: int in duties: # a guard stays back to keep them busy; it is not for that one to say how near they are
-		if duties[k].pest == one and absf(way.apart(one.u, cars[k].u)) < 25.0:
+		if absf(way.apart(one.u, cars[k].u)) < (25.0 if duties[k].pest == one else 32.0):
 			change = maxf(change, 0.14) if hurries > -7.0 else change
 			if way.apart(one.u, cars[k].u) > -2.0: # level with it, or past
 				change = maxf(change, 0.26)
@@ -330,12 +332,27 @@ func _fight(k: int, dt: float) -> void:
 				how = 1
 			elif on > 0.0 and on < 18.0:
 				how = -1
-			if how < 2:
+			if how == 1 and rng.randf() < BESIDE: # which leaves the way before them open for a moment
+				duty.phase = 4
+				duty.left = 2.6
+				duty.aim = -1.0 if one.d > 0.0 else 1.0
+			elif how < 2:
 				duty.how = how
 				duty.phase = 1
 				duty.left = SWINGS_OUT
 				duty.hit = false
 				strikes += 1
+	elif duty.phase == 4:
+		var on := way.apart(one.u, car.u - car.axle())
+		if absf(on) < 2.5 and absf(one.d - car.d) < 5.5:
+			duty.how = 0
+			duty.phase = 1
+			duty.left = SWINGS_OUT
+			duty.hit = false
+			strikes += 1
+		elif duty.left <= 0.0 or on > 8.0: # they got away
+			duty.phase = 0
+			one.rests = 2.0
 	elif duty.phase == 1:
 		if duty.left <= 0.0:
 			duty.phase = 2
@@ -418,6 +435,9 @@ func _think(k: int, others: Array) -> void:
 			else:
 				target = one.pace + 7.0
 				liked = duty.aim
+		4:
+			liked = one.d + duty.aim * (car.half.y + Bump.HALF_WIDE + 0.9)
+			target = clampf(one.pace + on * 1.1, one.pace - 7.0, one.pace + 3.0)
 		3:
 			target = pace * 0.72
 			liked = way.liked[way.spot(car.u)]

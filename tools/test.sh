@@ -72,6 +72,9 @@ for map in game/maps/*/; do
 		done
 	fi
 done
+for part in nerves two wins traffic; do
+	run "motorcade-$part" "$GODOT" --headless --path game -s res://tests/motorcade_test.gd -- "$part" & pids="$pids $!"
+done
 for part in heart stuck ridge missed ploughs; do
 	run "race-bots-$part" "$GODOT" --headless --path game -s res://tests/race_bots_test.gd -- "$part" & pids="$pids $!"
 done

@@ -843,4 +843,6 @@ func draw() -> void:
 		var blinkers := 0.0
 		if car.loose: # the amber ones only: were the red ones to flash too, so would your whole cabin when you are right behind
 			blinkers = CarLook.BOTH if fmod(car.blink, 0.8) < 0.4 else 0.0
+		elif car.mood == Motorcade.RAMS: # about to ram somebody: it can be seen coming
+			blinkers = CarLook.BOTH if fposmod(KitEscort.time(), 0.22) < 0.12 else 0.0
 		car.look.show_at(plan.settle(Transform3D(Basis(Vector3.UP, -car.yaw), Vector3(car.where.x, 0.0, car.where.y)), car.level), bright, car.rolled, blinkers, NAN, car.where.distance_squared_to(_eye) < CLOSE * CLOSE)
