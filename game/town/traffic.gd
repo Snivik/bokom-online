@@ -10,6 +10,7 @@ const BEHIND := 170.0 # further back than this nobody notices either
 const HEARS := 38.0 # metres from which somebody notices who honks or flashes behind them
 const YIELDS := 3.5 # seconds that they keep to the right then
 const GATHERS := 3.5 # seconds after a knock until they drive on
+const CLOSE := 90.0 # metres from which nobody sees its wheels turn, or is splashed by it
 const LEFT := 230.0 # cars further away than this may be needed more elsewhere
 
 
@@ -153,6 +154,7 @@ var reach := 420.0 # metres from which everything is lost in the haze
 var rng := RandomNumberGenerator.new()
 var _spots := {} # 64 m cell -> places a car can start from: [edge, way, lane, u, position]
 var _highway_spots := {} # the same for big roads only
+var _eye := Vector2.ZERO # where the player is now
 var _was := Vector2.INF # where the player was a tick ago
 var crossings: Crossings # who may drive over a junction
 var _cells := {} # 72 m cell -> cars that are out there, a moment ago
@@ -481,6 +483,7 @@ func _follow_lane(car: Car) -> void:
 ## One fixed step. `others` are the cars with a driver; `eye` is where the player is.
 func tick(dt: float, others: Array, eye: Vector2) -> void:
 	_others = others
+	_eye = eye
 	if shared:
 		shared.step(dt, others)
 		return
@@ -525,7 +528,8 @@ func tick(dt: float, others: Array, eye: Vector2) -> void:
 		move(car, dt)
 		if watchers.is_empty(): # a server has nobody to splash
 			splash(car)
-		_climb(car)
+		if (_thinking + i) % 2: # a hand's breadth further on the road is no higher
+			_climb(car)
 	for car in cars:
 		if not car.out or not (car.number < awake or car.convoy):
 			continue
@@ -582,6 +586,8 @@ func _clear(car: Car) -> void:
 
 
 func splash(car: Car) -> void:
+	if car.where.distance_squared_to(_eye) > CLOSE * CLOSE:
+		return
 	var deep := maxf(plan.puddle_at(car.where + car.right() * 0.7, car.level), plan.puddle_at(car.where - car.right() * 0.7, car.level))
 	if deep > 0.1 and not car.in_puddle:
 		car.splashed = maxf(car.splashed, clampf(deep * car.speed / 12.0, 0.0, 1.0))
@@ -791,4 +797,4 @@ func draw() -> void:
 		var blinkers := 0.0
 		if car.loose: # the amber ones only: were the red ones to flash too, so would your whole cabin when you are right behind
 			blinkers = CarLook.BOTH if fmod(car.blink, 0.8) < 0.4 else 0.0
-		car.look.show_at(plan.settle(Transform3D(Basis(Vector3.UP, -car.yaw), Vector3(car.where.x, 0.0, car.where.y)), car.level), bright, car.rolled, blinkers)
+		car.look.show_at(plan.settle(Transform3D(Basis(Vector3.UP, -car.yaw), Vector3(car.where.x, 0.0, car.where.y)), car.level), bright, car.rolled, blinkers, NAN, car.where.distance_squared_to(_eye) < CLOSE * CLOSE)
