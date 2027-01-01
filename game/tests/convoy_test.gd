@@ -72,6 +72,9 @@ func _meet(plan: TownPlan, place: String, kind: int) -> void:
 				if not car.out:
 					continue
 				hits += int(car.loose and not loose.get(car, false))
+				if OS.has_environment("SAY") and car.loose and not loose.get(car, false): # what did it hit?
+					var near := traffic.cars.filter(func(other: Traffic.Car) -> bool: return other != car and other.out and other.where.distance_to(car.where) < 8.0)
+					print("%.1f s: %s at %.0f km/h, %.1f m from me, beside %s" % [step / 120.0, car.kind, car.velocity.length() * 3.6, car.where.distance_to(me.at()), near.map(func(other: Traffic.Car) -> String: return "%s %.1f m at %.0f km/h%s" % [other.kind, other.where.distance_to(car.where), other.velocity.length() * 3.6, " loose" if other.loose else ""])])
 				loose[car] = car.loose
 				if car.where.distance_to(me.at()) < 9.0:
 					var deep := _inside(car, me)

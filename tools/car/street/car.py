@@ -204,8 +204,9 @@ class Car:
         # Doors
         bottom = p["door_low"]
         cut([*S(top_f, *between(top_f[0], top_m[0]), top_m, *d2[1:], (d2[-1][0], bottom), (d1[-1][0], bottom), *d1[:0:-1])], "paint", rows=self.rows)
-        rear_door = [*S(top_m, *between(top_m[0], top_r[0]), top_r, *d3[1:], (d3[-1][0], bottom), (d2[-1][0], bottom), *d2[:0:-1])]
-        cut(rear_door, "paint", rows=self.rows)
+        for a, b in zip([d2, *p.get("more_doors", ())], [*p.get("more_doors", ()), d3]):  # a long car has more than two sheets on its side
+            top_a, top_b = ((line[0][0], float(belt(line[0][0]))) for line in (a, b))
+            cut([*S(top_a, *between(top_a[0], top_b[0]), top_b, *b[1:], (b[-1][0], bottom), (a[-1][0], bottom), *a[:0:-1])], "paint", rows=self.rows)
         # The band and its glass
         bandline = [*open_, *S(*[q for q in belt_back[1:-1]])]
         panes = [self.soft(S(*one), p.get("pane_r", 0.022)) for one in p["panes"]]
@@ -251,7 +252,7 @@ class Car:
         base = self.pillar[0]
         foot_line = self._foot_of_screen(base[0])
         cut([*behind[::-1], *TOP.flat(edge[k + 1:]), *TOP.flat(foot_line)], "plastic", chart=TOP, cell=0.2)
-        slant = Flat(unit(np.array([0, *p.get("screen_way", (0.55, 0.84))])))
+        slant = Flat(unit(np.array([0, *p.get("screen_way", (0.55, 0.84))])), start=p.get("slant_start", 2.5))
         head = self._head_of_screen(self.pillar[-1], self.roof_edge[0])
         glass = [*slant.flat(foot_line[::-1]), *slant.flat(self.pillar[1:]), *slant.flat(head[1:])]
         self._screen(bag, slant, glass, fine, p.get("frit", 0.035), low=0.05)
@@ -369,7 +370,7 @@ class Car:
         if p["deck"]:
             k = np.argmin(np.abs(self.deck_edge[:, 0] - gate[-1][0]) + 9 * (self.deck_edge[:, 1] > p["tail"] + 0.25))
             # The lid, above and behind
-            slant = Flat(unit(np.array([0, *p.get("rear_way", (-0.5, 0.87))])))
+            slant = Flat(unit(np.array([0, *p.get("rear_way", (-0.5, 0.87))])), start=p.get("slant_start", 2.5))
             rp = self.rear_pillar  # from above downwards
             foot = self._foot_of_rear(rp[-1])
             glass = [*slant.flat(roof_back[::-1]), *slant.flat(rp), *slant.flat(foot[1:])]
@@ -650,9 +651,11 @@ def build(car, folder, *how):
         at = lift(car.skin, car.wrap, [np.mean(np.asarray(line), 0)])[0]
         size[name] = [round(float(v), 3) for v in (at[0], at[2], -at[1])]
     size["eye"] = [-0.36, round(float(i["high"] + 0.72), 3), round(float(-(i["seat"] - 0.16)), 3)]
+    if "facts" in p:  # what the game has to know about this one alone
+        size |= p["facts"](car)
     for name in ("body", "stand", "far"):
         kinds, faces = things[name].whole()[3], things[name].whole()[2]
-        many = np.bincount(kinds[faces[:, 0]] % st.SLOTS, minlength=len(st.STUFF))
+        many = np.bincount(kinds[faces[:, 0]] % st.SLOTS, minlength=st.SLOTS)
         print("MADE OF", name, {k: int(many[i]) for k, i in st.NUMBER.items() if many[i]})
     st.write(os.path.join(folder, "car.gltf"), things, {"size": size})
     print("SIZE", car.name, json.dumps(size))
@@ -663,7 +666,7 @@ def build(car, folder, *how):
     return things, hubs
 
 
-def show(name, things, hubs, clay=False, colour=(0.05, 0.10, 0.20), samples=40, views=("front", "side", "back", "wheel", "top")):
+def show(name, things, hubs, clay=False, colour=(0.05, 0.10, 0.20), samples=40, views=("front", "side", "back", "wheel", "top"), far=1.0):
     """Renders into captures/street/."""
     kit = st.kit
     kit.fresh()
@@ -686,6 +689,7 @@ def show(name, things, hubs, clay=False, colour=(0.05, 0.10, 0.20), samples=40, 
         "wheel": ((2.5, 2.5, 0.75), (0.8, 1.35, 0.45), 60), "top": ((3.6, 3.9, 4.0), (0, 0, 0.6), 50), "nose": ((0, 8.5, 1.1), (0, 0, 0.72), 90), "tail": ((0, -8.5, 1.2), (0, 0, 0.75), 90), "lamp": ((1.7, 3.6, 0.95), (0.66, 2.1, 0.62), 70), "tail_lamp": ((1.7, -3.8, 1.15), (0.66, -2.1, 0.85), 70), "cowl": ((1.9, 2.3, 1.7), (0.7, 1.05, 0.98), 75), "door": ((2.6, 0.6, 1.3), (0.9, -0.3, 0.95), 60), "corner": ((2.2, -3.4, 2.2), (0.6, -1.9, 1.35), 70), "inside": ((2.2, 1.2, 1.35), (0, 0.1, 0.95), 50)}
     for one in views:
         eye, at, lens = sights[one]
+        eye = tuple(v * far for v in eye[:2]) + eye[2:]
         kit.shoot(os.path.join(folder, f"{name}_{one}.png"), eye, at, (1280, 800), lens, samples=samples)
 
 
@@ -695,7 +699,7 @@ def main(name, p):
     things, hubs = build(car, folder, *how)
     views = [one[5:].split(",") for one in how if one.startswith("look=")]
     if "look" in how or views:
-        show(name, things, hubs, "rough" in how, p.get("shown", (0.05, 0.10, 0.20)), 16 if "draft" in how else 40, *views)
+        show(name, things, hubs, "rough" in how, p.get("shown", (0.05, 0.10, 0.20)), 16 if "draft" in how else 40, *views, far=p.get("sight", 1.0))
 
 
 def kit_arguments(folder):
