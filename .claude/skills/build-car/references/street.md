@@ -33,13 +33,15 @@ Add `rough` for plain clay. Several cars can be built at the same time.
 4. Full build with `look=front,back,side,wheel,lamp,tail_lamp,corner,cowl,inside`, and look at each.
 5. Put its name into `STREET` in `game/town/kit/street_cars.gd`. Then see it in the game, parked and driving, at night and by day.
 
+In the game: `town.fleet(kind)` gives the kit, `.parked(kind, place, options)` stands one somewhere, `town.look_of(...)` gives one that drives, `Town.about_car(kind)` its size. `tools/pictures.sh kits street_cars` shows all of them. A bus or a truck made this way needs the same names in its file, and then only its line in `STREET`; what flashes or shines around it is `flash` in its facts, see CarLook.
+
 `extras` is a list of functions `(car, bag, fine)` that add what only this car has, such as a sign on the roof. `blind` lists the windows that are metal. For something that isn't a passenger car (bus, truck), use the kit without `car.py`: `st.Bag()`, `st.wheel(...)`, `st.sheet(...)`, `st.block(...)`, and `st.write(...)` at the end.
 
 ## What one file holds
 
-`body` (everything one cannot see through), `body_glass`, `wheel` (once; `wheel_fl` to `wheel_br` say where it stands), `driver`, `riders`, `snow` (a skin over the car, which the game lifts as it snows), `far` (the whole car in one, about 2,500 triangles). Each is one draw. A corner says with its u what it is made of: `(number + 0.5) / 64` in the table STUFF. Lamps are materials too (`led_brake`, `led_turn`), so the game lights them by number. New materials go at the end of the table, or every old file changes its meaning.
+`body` (everything one cannot see through), `body_glass`, `wheel`, `wheel_b`, `wheel_c` (three kinds of rim; `wheel_fl` to `wheel_br` say where they go), `driver`, `riders`, `stand` and `stand_glass` (the parked car in one piece, with its wheels and its snow, made by the same lines with wider triangles: `with st.eased():`), `far` (the whole car in one, about 2,500 triangles, which also casts all shadows). Each is one draw. Beside it lies `facts.json`: size, lamps, axles. A corner says with its u what it is made of: `(number + 0.5) / 64` in the table STUFF. Lamps are materials too (`led_brake`, `led_turn`), so the game lights them by number. **Picks** make a street of many faces at no cost: in `with st.picked("grille", 1):` everything built is the second of three grilles. All three are in the mesh, and the shader drops two, by the car's seed. There are `rim`, `grille` and `lamp`. New materials go at the end of the table, or every old file changes its meaning.
 
-About 25,000 triangles near by, without wheels. The far one must not cost more than what it replaces, for there are hundreds.
+About 33,000 triangles near by, a third of them picks that are dropped, and 22,000 for a parked one. Godot thins both further with distance. The far one must not cost more than what it replaces, for there are hundreds.
 
 ## What went wrong, so that it doesn't again
 

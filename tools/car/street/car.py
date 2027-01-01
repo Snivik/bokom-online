@@ -179,7 +179,7 @@ class Car:
         (fa, ra), r, R = p["axles"], p["r"], p["arch"]
         sill, skirt = p["sill"], p["under"] + 0.012
         low = lambda z: math.degrees(math.asin(np.clip((r - z) / R, -1, 1)))  # where the arch meets a height, below its middle
-        n = 30 if fine else 9
+        n = 46 if fine else 9
         foot = low(sill)
         seam_f, seam_r = p["seam_front"], p["seam_rear"]  # degrees on the arches where the bumpers begin
         belt = curve(*p["belt"])
@@ -210,22 +210,38 @@ class Car:
         bandline = [*open_, *S(*[q for q in belt_back[1:-1]])]
         panes = [self.soft(S(*one), p.get("pane_r", 0.022)) for one in p["panes"]]
         blind = p.get("blind", ())
-        cut(bandline, "black", [one for i, one in enumerate(panes) if i not in blind], hem=[0.012] + [0.010] * (len(panes) - len(blind)), cell=0.2)
+        cut(bandline, p.get("band_stuff", "black"), [one for i, one in enumerate(panes) if i not in blind], hem=[0.012] + [0.010] * (len(panes) - len(blind)), cell=0.2, back="black")
         for i, one in enumerate(panes):
             if i not in blind:
                 sheet(bag, deeper(f, 0.0035), w, one, "glass", gap=0, hem=0, cell=0.16, glass=fine, fine=fine)
+            elif fine:  # metal where others have a window
+                sheet(bag, deeper(f, -0.005), w, one, "paint", gap=0, hem=0.008, cell=0.16)
         # Front: bumper with lamp and openings
         front_top = self.front_edge[: len(self.front_edge) - len(front_join) + 1]
-        lamp = self.soft(p["lamp"](w), p.get("lamp_r", 0.012))
+        lamp = self.soft(self.tuck(p["lamp"](w)), p.get("lamp_r", 0.012))
+        self.planks = [(self.tuck(one), *rest) for one, *rest in p["lamp_planks"](w)]
         bumper = [(0, sill), *self.up(front_top), *S(*arc(fx, R, seam_f, -foot, n // 2))]
         mouths = [self.soft(one(w), 0.014) for one in p["mouths"]]
-        cut(bumper, "paint", [lamp, *mouths], hem=[0.016, 0.02] + [0.06] * len(mouths), back="black")
-        st.lamp(bag, f, w, lamp, [(plank(lambda *q: q, one, 0.004 if fine else 0), what, *far) for one, what, *far in p["lamp_planks"](w)], fine=fine)
+        cut(bumper, p.get("bumper", "paint"), [lamp, *mouths], hem=[0.016, 0.02] + [0.06] * len(mouths), back="black")
+        planks = [(plank(lambda *q: q, one, 0.004 if fine else 0), what, *far) for one, what, *far in self.planks]
+        if fine:
+            st.lamp(bag, f, w, lamp, [one for one in planks if one[1] not in ("led_side", "led_head")])
+            for i in range(3):
+                with st.picked("lamp", i):
+                    st.light_up(bag, f, w, self.lamp_pick(i))
+        else:
+            st.lamp(bag, f, w, lamp, planks, fine=False)
         for one in mouths:
             sheet(bag, deeper(f, 0.055 if fine else 0.0), w, one, "dark", gap=0, hem=0, cell=0.2, fine=fine)
         if fine:
-            for one, what, far in p["slats"](w):
-                sheet(bag, deeper(f, far), w, plank(lambda *q: q, one, 0.003), what, gap=0, hem=0.03, cell=0.12, turn=14)
+            raw = [one(w) for one in p["mouths"]]
+            tall = max(range(len(raw)), key=lambda k: np.ptp(np.asarray(raw[k], float)[:, 1]))
+            fence = [(one, "alloy_dark", 0.012) for k, mouth in enumerate(raw) for one in (st.boards(mouth, 9, 0.5, True) if k == tall else st.boards(mouth, 1, 0.35))]
+            wide = [(one, "alloy", 0.008) for mouth in raw for one in st.boards(mouth, 1, 0.30)]
+            for i, those in enumerate((p["slats"](w), fence, wide)):
+                with st.picked("grille", i):
+                    for one, what, far in those:
+                        sheet(bag, deeper(f, far), w, one, what, gap=0, hem=0.03, cell=0.12, turn=14)
         # Bonnet, what lies under the windscreen, and the roof
         edge = self.front_edge
         back = p["bonnet_back"]
@@ -251,6 +267,36 @@ class Car:
         if p.get("cladding"):
             self._cladding(bag, fine)
         return bag
+
+    def tuck(self, points):
+        """Places of the headlamp, moved down where its glass would reach over the edge of the bonnet."""
+        points = np.asarray(points, float)
+        glass = np.asarray(self.p["lamp"](self.wrap), float)
+        edge = self.wrap.flat(self.front_edge)
+        edge = edge[np.argsort(edge[:, 0])]
+        u = np.linspace(glass[:, 0].min(), glass[:, 0].max(), 60)
+        top = np.array([st.between(glass, a - 1e-4, a + 1e-4)[:, 1].max() if 0 < i < 59 else -9 for i, a in enumerate(u)])
+        over = np.maximum(top - np.interp(u, edge[:, 0], edge[:, 1]) + 0.016, 0)
+        over[0], over[-1] = over[1], over[-2]
+        return points - np.stack([0 * points[:, 0], np.interp(points[:, 0], u, over)], 1)
+
+    def lamp_pick(self, which):
+        """What shines ahead: one long plank over three blocks, a plank in three pieces over one wide block, or a short plank over two blocks."""
+        all_ = self.planks
+        side, heads = [one for one in all_ if one[1] == "led_side"][0], [one for one in all_ if one[1] == "led_head"]
+        board = np.asarray(side[0], float)
+        a, b = board[:, 0].min(), board[:, 0].max()
+        h = [np.asarray(one[0], float) for one in heads]
+        far = heads[0][2:]
+        if which == 0:
+            lines = [(board, *side[1:]), *[(one, "led_head", *far) for one in h]]
+        elif which == 1:
+            lines = [(st.between(board, a + (b - a) * t, a + (b - a) * (t + 0.28)), *side[1:]) for t in (0.0, 0.36, 0.72)] + [(np.array([h[0][0], h[-1][1], h[-1][2], h[0][3]]), "led_head", *far)]
+        else:
+            mid = (h[len(h) // 2][[0, 3]] + h[len(h) // 2][[1, 2]]) / 2
+            gap = np.array([0.008, 0])
+            lines = [(st.between(board, a + (b - a) * 0.42, b), *side[1:]), (np.array([h[0][0], mid[0] - gap, mid[1] - gap, h[0][3]]), "led_head", *far), (np.array([mid[0] + gap, h[-1][1], h[-1][2], mid[1] + gap]), "led_head", *far)]
+        return [(plank(lambda *q: q, one, 0.003), *rest) for one, *rest in lines]
 
     def behind_bonnet(self, corner):
         """Its rear edge from above, from the corner to the middle."""
@@ -334,8 +380,11 @@ class Car:
         else:
             glass = self.soft(p["gate_glass"](w), 0.03)
             outline = [*B(*gate), *self.up(roof_back), (middle, gate[0][1])]
-            cut(outline, "paint", [glass, *dips], rows=self.gate_rows)
-            self._screen(bag, w, glass, fine, p.get("frit", 0.03))
+            cut(outline, "paint", [*([] if p.get("gate_blind") else [glass]), *dips], rows=self.gate_rows)
+            if not p.get("gate_blind"):
+                self._screen(bag, w, glass, fine, p.get("frit", 0.03))
+            elif fine:
+                sheet(bag, deeper(f, -0.006), w, glass, "paint", gap=0, hem=0.01, cell=0.16)
         for one in dips:
             sheet(bag, deeper(f, 0.022 if fine else 0.0), w, one, "black", gap=0, hem=0, cell=0.2, fine=fine)
         st.lamp(bag, f, w, lamp, planks, glass="red", fine=fine)
@@ -343,7 +392,7 @@ class Car:
         ra, r, R = p["axles"][1], p["r"], p["arch"]
         foot = math.degrees(math.asin(np.clip((r - p["sill"]) / R, -1, 1)))
         seam = arc((ra, r), R, 180 - p["seam_rear"], 180 + foot, 15 if fine else 5)
-        cut([*S(*seam), (middle, p["sill"]), (middle, gate[0][1]), *B(gate[0])], "paint", [self.soft(one(w), 0.014) for one in p.get("tail_mouths", ())], back="black")
+        cut([*S(*seam), (middle, p["sill"]), (middle, gate[0][1]), *B(gate[0])], p.get("bumper_back", "paint"), [self.soft(one(w), 0.014) for one in p.get("tail_mouths", ())], back="black")
         for one in p.get("tail_mouths", ()):
             sheet(bag, deeper(f, 0.03 if fine else 0), w, self.soft(one(w), 0.014), "plastic", gap=0, hem=0, cell=0.2, fine=fine)
 
@@ -362,7 +411,7 @@ class Car:
         a = math.degrees(math.asin(np.clip((r - p["sill"]) / R, -1, 1)))
         b = math.degrees(math.asin(np.clip((r - p["sill"]) / (R + wide), -1, 1)))
         for at in p["axles"]:
-            outline = [w.s(*q) for q in [*arc((at, r), R - 0.006, -a, 180 + a, 30 if fine else 9), *arc((at, r), R + wide, 180 + b, -b, 30 if fine else 9)]]
+            outline = [w.s(*q) for q in [*arc((at, r), R - 0.006, -a, 180 + a, 46 if fine else 9), *arc((at, r), R + wide, 180 + b, -b, 46 if fine else 9)]]
             sheet(bag, deeper(self.skin, -0.012 if fine else -0.004), w, outline, "plastic", gap=0, hem=0.022, cell=0.2, turn=12, fine=fine)
 
     # --- Under, in and on it
@@ -437,7 +486,7 @@ class Car:
         st.steering(bag, self.wheel_at)
         for x in (-0.36, 0.36):
             st.seat(bag, (x, seat_y, seat_z))
-        for row in i.get("rows", [back_y]):
+        for row in i.get("rows", [back_y]):  # none in a van for parcels
             for x in (-0.33, 0.33):
                 st.seat(bag, (x, row, seat_z + i.get("step", 0.02)), 0.60, 0.56)
         block(bag, (0.22, 0.03, 0.055), (0, self.pillar[-1, 1] + 0.14, self.pillar[-1, 2] - 0.085), "ink", 0.012)  # the mirror inside
@@ -466,11 +515,11 @@ class Car:
         head, rear = self._head_of_screen(self.pillar[-1], self.roof_edge[0]), self._back_of_roof()
         st.loaf(bag, self.skin, None, trimmed([*TOP.flat(head[::-1]), *TOP.flat(self.roof_edge[1:]), *TOP.flat(rear[1:])]), 0.19)
         foot = self._foot_of_screen(self.pillar[0][0])
-        st.loaf(bag, self.skin, None, trimmed([*TOP.flat(foot[::-1]), *TOP.flat(self.pillar[1:]), *TOP.flat(head[1:])], 0.03), lambda x, y: 0.10 + 0 * x, edge=0.10)
+        st.loaf(bag, self.skin, None, trimmed([*TOP.flat(foot[::-1]), *TOP.flat(self.pillar[1:]), *TOP.flat(head[1:])], 0.03), 0.10, edge=0.10, stuff="swept")
         if p["deck"]:
             under = self._foot_of_rear(self.rear_pillar[-1])
             st.loaf(bag, self.skin, None, trimmed([*TOP.flat(under[::-1]), *TOP.flat(self.deck_edge)]), 0.16)
-            st.loaf(bag, self.skin, None, trimmed([*TOP.flat(rear[::-1]), *TOP.flat(self.rear_pillar[1:]), *TOP.flat(under[1:])], 0.03), 0.10, edge=0.10)
+            st.loaf(bag, self.skin, None, trimmed([*TOP.flat(rear[::-1]), *TOP.flat(self.rear_pillar[1:]), *TOP.flat(under[1:])], 0.03), 0.10, edge=0.10, stuff="swept")
         return bag.mirror()
 
 
@@ -546,24 +595,39 @@ def build(car, folder, *how):
     """All parts, written for the game."""
     p = car.p
     print("ROOF", name_of(car), np.round(car._back_of_roof()[::3], 3).tolist())
-    half = car.shell()
-    car.rest(half)
-    half.mirror()
-    car.middle(half)
-    for one in p.get("extras", ()):
-        one(car, half, True)
-    if "draft" in how:
-        wheel = st.wheel(p["r"], p["tyre"], p["rim"], p.get("style", "five"), bright=p.get("bright", "alloy"))
-        x = p["half"] + p.get("track_in", -0.020) - p["tyre"] / 2
-        driver = Bag()
-        st.person(driver, (-0.36, p["inside"]["seat"] + 0.02, p["inside"]["high"] + 0.02), "coat_a", "wool", car.wheel_at)
-        return {"body": half, "wheel": wheel, "driver": driver}, {"wheel_f": (x, p["axles"][0], p["r"]), "wheel_b": (x, p["axles"][1], p["r"])}
-    far = car.shell(fine=False)
-    car.rest(far, fine=False)
-    wheel = st.wheel(p["r"], p["tyre"], p["rim"], p.get("style", "five"), bright=p.get("bright", "alloy"))
-    plain = st.wheel(p["r"], p["tyre"], p["rim"], p.get("style", "five"), fine=False, bright=p.get("bright", "alloy"), steps=18)
+    styles = p["styles"]  # three to pick from
+    wheels = [(one, "alloy_dark" if one in p.get("dark", ()) else "alloy") for one in styles]
+    wheel_of = lambda i, **how: st.wheel(p["r"], p["tyre"], p["rim"], wheels[i][0], bright=wheels[i][1], **how)
     x = p["half"] + p.get("track_in", -0.020) - p["tyre"] / 2
     hubs = {"wheel_f": (x, p["axles"][0], p["r"]), "wheel_b": (x, p["axles"][1], p["r"])}
+
+    def whole(loaded=False):
+        half = car.shell()
+        car.rest(half)
+        if loaded:  # with its wheels and its snow: parked ones are one piece
+            tyre, rims = wheel_of(0, part="tyre"), [wheel_of(i, part="rim") for i in range(3)]
+            for at in hubs.values():
+                half.take(tyre, at)
+                for i, rim in enumerate(rims):
+                    with st.picked("rim", i):
+                        half.take(rim, at)
+        half.mirror()
+        car.middle(half)
+        for one in p.get("extras", ()):
+            one(car, half, True)
+        if loaded:
+            half.take(car.snow())
+        return half
+    half = whole()
+    if "draft" in how:
+        driver = Bag()
+        st.person(driver, (-0.36, p["inside"]["seat"] + 0.02, p["inside"]["high"] + 0.02), "coat_a", "wool", car.wheel_at)
+        return {"body": half, "wheel": wheel_of(int(os.environ.get("PICK", 0))), "driver": driver}, hubs
+    with st.eased():
+        stand = whole(True)
+    far = car.shell(fine=False)
+    car.rest(far, fine=False)
+    plain = wheel_of(0, fine=False, steps=18)
     for at in hubs.values():
         far.take(plain, at)
     y, z = p["nose"] - 0.1, float(curve(*p["belt"])(p["mirror"]))
@@ -577,7 +641,7 @@ def build(car, folder, *how):
     st.person(driver, (-0.36, i["seat"] + 0.02, i["high"] + 0.02), "coat_a", "wool", car.wheel_at)
     st.person(riders, (0.36, i["seat"] + 0.02, i["high"] + 0.02), "coat_b", "trim")
     st.person(riders, (0.33, i["bench"] + 0.04, i["high"] + 0.03), "coat_c", "coat_b", tall=0.86)
-    things = {"body": half, "snow": car.snow(), "far": far, "wheel": wheel, "driver": driver, "riders": riders}
+    things = {"body": half, "stand": stand, "far": far, "wheel": wheel_of(0), "wheel_b": wheel_of(1), "wheel_c": wheel_of(2), "driver": driver, "riders": riders}
     for name, (hx, hy, hz) in hubs.items():
         things[name + "r"], things[name + "l"] = (hx, hy, hz), (-hx, hy, hz)
     size = {"length": round(p["nose"] - p["tail"], 3), "width": round(p["half"] * 2, 3), "height": round(float(lift(car.skin, TOP, [(0.0, 0.0)])[0, 2]), 3), "wheelbase": round(p["axles"][0] - p["axles"][1], 3),
@@ -586,12 +650,14 @@ def build(car, folder, *how):
         at = lift(car.skin, car.wrap, [np.mean(np.asarray(line), 0)])[0]
         size[name] = [round(float(v), 3) for v in (at[0], at[2], -at[1])]
     size["eye"] = [-0.36, round(float(i["high"] + 0.72), 3), round(float(-(i["seat"] - 0.16)), 3)]
-    for name in ("body", "far"):
+    for name in ("body", "stand", "far"):
         kinds, faces = things[name].whole()[3], things[name].whole()[2]
-        many = np.bincount(kinds[faces[:, 0]], minlength=len(st.STUFF))
+        many = np.bincount(kinds[faces[:, 0]] % st.SLOTS, minlength=len(st.STUFF))
         print("MADE OF", name, {k: int(many[i]) for k, i in st.NUMBER.items() if many[i]})
     st.write(os.path.join(folder, "car.gltf"), things, {"size": size})
     print("SIZE", car.name, json.dumps(size))
+    with open(os.path.join(folder, "facts.json"), "w") as out:
+        json.dump(size, out)
     with open(os.path.join(folder, "..", "stuff.json"), "w") as out:
         json.dump(st.stuff_list(), out, indent=0)
     return things, hubs
@@ -616,7 +682,7 @@ def show(name, things, hubs, clay=False, colour=(0.05, 0.10, 0.20), samples=40, 
                 made.rotation_euler = (0, 0, math.pi)
     folder = os.path.abspath(os.path.join(HERE, "..", "..", "..", "captures", "street"))
     os.makedirs(folder, exist_ok=True)
-    sights = {"front": ((4.6, 6.2, 1.55), (0, 0.1, 0.66), 62), "back": ((4.4, -6.3, 1.7), (0, -0.1, 0.70), 62), "side": ((9.5, 0, 0.95), (0, 0, 0.74), 62),
+    sights = {"front": ((4.6, 6.2, 1.55), (0, 0.1, 0.66), 62), "parked": ((3.2, -3.2, 1.5), (0.5, 0.3, 0.6), 50), "back": ((4.4, -6.3, 1.7), (0, -0.1, 0.70), 62), "side": ((9.5, 0, 0.95), (0, 0, 0.74), 62),
         "wheel": ((2.5, 2.5, 0.75), (0.8, 1.35, 0.45), 60), "top": ((3.6, 3.9, 4.0), (0, 0, 0.6), 50), "nose": ((0, 8.5, 1.1), (0, 0, 0.72), 90), "tail": ((0, -8.5, 1.2), (0, 0, 0.75), 90), "lamp": ((1.7, 3.6, 0.95), (0.66, 2.1, 0.62), 70), "tail_lamp": ((1.7, -3.8, 1.15), (0.66, -2.1, 0.85), 70), "cowl": ((1.9, 2.3, 1.7), (0.7, 1.05, 0.98), 75), "door": ((2.6, 0.6, 1.3), (0.9, -0.3, 0.95), 60), "corner": ((2.2, -3.4, 2.2), (0.6, -1.9, 1.35), 70), "inside": ((2.2, 1.2, 1.35), (0, 0.1, 0.95), 50)}
     for one in views:
         eye, at, lens = sights[one]

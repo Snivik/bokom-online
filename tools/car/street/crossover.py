@@ -41,7 +41,7 @@ LINES = {
     "plate_front": (0, 0.560), "plate_back": (-0.014, 0.880), "plate_lean_back": 3, "cladding": 0.055,
     "mirror": 0.66, "mirror_out": 0.145, "handles": [(0.02, 1.005), (-0.90, 1.025)], "rails": (0.10, -1.55),
     "inside": {"seat": 0.08, "high": 0.66, "bench": -0.78, "dash": (0.68, 1.06)},
-    "style": "blades", "shown": (0.20, 0.035, 0.02),
+    "styles": ["blades", "five", "ten"], "dark": ["five"], "shown": (0.20, 0.035, 0.02),
 }
 
 if __name__ == "__main__":

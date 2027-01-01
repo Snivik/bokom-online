@@ -60,9 +60,9 @@ func _init(town: Town, parent: Node3D, what: String, paint: Color, plate: float,
 	kind = what
 	parent.add_child(node)
 	var about: Dictionary
-	if KitVehicles.SIZES.has(kind):
-		about = KitVehicles.SIZES[kind]
-		var made := town.vehicles.moving(kind, {"seed": int(plate * 9000.0), "snow": 0.3})
+	about = Town.about_car(kind)
+	if about:
+		var made := town.fleet(kind).moving(kind, {"seed": int(plate * 9000.0), "snow": 0.3})
 		node.add_child(made)
 		_glasses = [made.get_node("body"), made.get_node("far")]
 		for part in made.get_children():

@@ -44,7 +44,7 @@ LINES = {
     "plate_front": (0, 0.500), "plate_back": (-0.014, 0.742), "plate_lean_back": 4,
     "mirror": 0.70, "handles": [(0.02, 0.870), (-0.96, 0.898)],
     "inside": {"seat": 0.10, "high": 0.50, "bench": -0.72, "dash": (0.72, 0.93)},
-    "style": "five", "shown": (0.045, 0.085, 0.16),
+    "styles": ["five", "ten", "cover"], "shown": (0.045, 0.085, 0.16),
 }
 
 if __name__ == "__main__":

@@ -73,16 +73,16 @@
 		{"at": [312, -2686], "facing": [-0.21, -0.98], "board": ["↑ Ильинское", "↑ Волоколамск 100"]}
 	],
 	"traffic": [
-		"2105",
+		"saloon",
 		"taxi",
 		"crossover",
-		"2108",
-		"sedan",
+		"minivan",
+		"saloon",
 		"van",
-		"hatch",
-		"2101",
-		"suv",
-		"uaz452"
+		"crossover",
+		"minivan",
+		"crossover",
+		"saloon"
 	],
 	"tour": [
 		[

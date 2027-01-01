@@ -60,10 +60,40 @@ STUFF = {
     "plate": ((0.80, 0.80, 0.78), 0, 0.45, 0, "number"),
     "board": ((0.80, 0.80, 0.78), 0, 0.45, 0, None),  # the front plate, that no lamp lights
     "dash": ((0.10, 0.11, 0.12), 0, 0.5, 0, "dash"),
+    "swept": ((0.72, 0.75, 0.80), 0, 0.92, 0, None),  # snow on a windscreen: gone if somebody drove today
 }
 NUMBER = {name: i for i, name in enumerate(STUFF)}
 SHINES = [None, "head", "side", "tail", "brake", "turn", "reverse", "number", "sign", "dash"]
-SLOTS = 64  # a corner's u is (number + 0.5) / SLOTS
+SLOTS = 64  # a corner's u is (number + 0.5) / SLOTS, and a whole number more if it belongs to a pick
+# Of some things a car has three to choose from, which cost it nothing: all are in the mesh, and the shader drops two. In `with picked("grille", 1):`
+# everything that goes into a Bag is the second grille. What is the same with every pick stays outside.
+PICKS = ["rim", "grille", "lamp"]
+_pick = [0]
+EASE = [1.0]  # above 1 while the parked version is built: wider triangles, and plain boxes where nobody looks
+
+
+class picked:
+    def __init__(self, what, which):
+        self.now = 0 if which is None else 1 + PICKS.index(what) * 3 + which
+
+    def __enter__(self):
+        self.was, _pick[0] = _pick[0], self.now
+
+    def __exit__(self, *_):
+        _pick[0] = self.was
+
+
+class eased(picked):
+    """The version that stands at the roadside."""
+
+    def __init__(self, by=1.9):
+        self.now = by
+
+    def __enter__(self):
+        self.was, EASE[0] = EASE[0], self.now
+
+    def __exit__(self, *_):
+        EASE[0] = self.was
 
 
 def stuff_list():
@@ -230,6 +260,7 @@ class Bag:
         wrong = np.sum(across * light[faces].mean(1), 1) < 0
         faces = np.where(wrong[:, None], faces[:, ::-1], faces)
         kinds = np.full(len(places), NUMBER[stuff]) if isinstance(stuff, str) else np.array([NUMBER[one] for one in stuff])
+        kinds = kinds + SLOTS * _pick[0]
         self.lists["glass" if glass else "body"].append((places, light, faces, kinds, np.zeros((len(places), 2)) if extra is None else np.asarray(extra, float)))
 
     def take(self, other, at=(0, 0, 0), turn=None, glass=None):
@@ -238,7 +269,7 @@ class Bag:
         for name, those in other.lists.items():
             for places, light, faces, kinds, extra in those:
                 faces = faces if np.linalg.det(turn) > 0 else faces[:, ::-1]
-                self.lists[name].append((places @ turn.T + np.asarray(at, float), light @ np.linalg.inv(turn), faces, kinds, extra))
+                self.lists[name].append((places @ turn.T + np.asarray(at, float), light @ np.linalg.inv(turn), faces, kinds + SLOTS * _pick[0] * (kinds < SLOTS), extra))
 
     def mirror(self):
         """Everything once more on the left."""
@@ -276,7 +307,7 @@ def along_open(line, most):
 
 
 def thinned(places, light, flat, longest, turn, sag, keep):
-    """Which points of a closed line are needed."""
+    """Which points of a closed line are needed. One sees the line itself against what is behind it, so it has to be rounder than the sheet: see `sag` in sheet()."""
     many = len(places)
     wanted = np.zeros(many, bool)
     wanted[keep] = True
@@ -309,6 +340,8 @@ def sheet(bag, surface, chart, outline, stuff, holes=(), gap=0.005, hem=0.016, c
     that triangles should follow. `fine` False makes the far model: wide triangles, no gaps, no folds."""
     if not fine:
         cell, turn, sag, hem, gap = cell * 3.2, 34.0, 0.018, 0, 0
+    elif EASE[0] > 1:
+        cell, turn, sag = cell * EASE[0], turn * EASE[0], sag * EASE[0] ** 2
     loops = []
     hems = [hem] * (1 + len(holes)) if np.isscalar(hem) else list(hem)
     for k, loop in enumerate([outline, *holes]):
@@ -320,7 +353,7 @@ def sheet(bag, surface, chart, outline, stuff, holes=(), gap=0.005, hem=0.016, c
         ahead, behind = unit(np.roll(loop, -1, 0) - loop), unit(loop - np.roll(loop, 1, 0))
         sharp = np.sum(ahead * behind, 1) < (0.95 if fine else 0.6)
         keep = np.flatnonzero(sharp | (middle != np.roll(middle, 1)) | (middle != np.roll(middle, -1)))
-        wanted = thinned(places, light, loop, cell * 1.6, turn, sag, keep)
+        wanted = thinned(places, light, loop, cell * 1.6, turn, min(sag, 0.0006 * EASE[0] ** 2) if fine else sag, keep)
         loop, middle = loop[wanted], middle[wanted]
         # Half a gap inwards: along the mitre in corners, and only along itself on the middle line.
         ahead, behind = unit(np.roll(loop, -1, 0) - loop), unit(loop - np.roll(loop, 1, 0))
@@ -395,7 +428,7 @@ def sheet(bag, surface, chart, outline, stuff, holes=(), gap=0.005, hem=0.016, c
         faces = faces[keep]
         places, light = laid(flat)
         sides = np.unique(np.sort(np.concatenate([faces[:, [0, 1]], faces[:, [1, 2]], faces[:, [2, 0]]]), 1), axis=0)
-        sides = sides[np.linalg.norm(places[sides[:, 0]] - places[sides[:, 1]], axis=1) > (0.022 if fine else 0.12)]
+        sides = sides[np.linalg.norm(places[sides[:, 0]] - places[sides[:, 1]], axis=1) > (0.022 * EASE[0] ** 2 if fine else 0.12)]
         if not len(sides):
             break
         a, b = sides.T
@@ -468,6 +501,7 @@ def block(bag, size, at, stuff, r=0.02, turn=None, swell=None, glass=False, fine
     h = np.asarray(size, float) / 2
     r = min(r, h.min() * 0.98)
     turn = np.eye(3) if turn is None else np.asarray(turn, float)
+    fine = fine and (EASE[0] == 1 or stuff in ("paint", "black"))
     for axis in range(3):
         b, c = (axis + 1) % 3, (axis + 2) % 3
         for side in (-1, 1):
@@ -546,11 +580,12 @@ def arc(centre, r, start, end, many=40):
 
 # --- Wheels ----------------------------------------------------------------------------------------------------
 
-def wheel(r=0.33, wide=0.215, rim=0.222, style="five", fine=True, steps=None, bright="alloy"):
-    """A wheel round X, its outside along +X: a tyre with shoulder and side, a rim with depth, a brake behind it.
+def wheel(r=0.33, wide=0.215, rim=0.222, style="five", fine=True, steps=None, bright="alloy", part=""):
+    """A wheel round X, its outside along +X: a tyre with shoulder and side, a rim with depth, a brake behind it. `part` is "tyre" or "rim" for one of them alone.
     Styles: "five" double spokes, "ten" thin ones, "blades" turned like a fan, "cover" a plastic cover with slots, "steel" pressed with holes, "lorry" a deep steel rim with nuts."""
     bag = Bag()
-    steps = steps or (44 if fine else 20)
+    easy = EASE[0] > 1
+    steps = steps or ((30 if easy else 48) if fine else 20)
     w = wide / 2
     lip = rim + 0.010
     if not fine:
@@ -568,13 +603,14 @@ def wheel(r=0.33, wide=0.215, rim=0.222, style="five", fine=True, steps=None, br
     side = r - rim
     tyre = [(rim - 0.004, -w * 0.80), (rim + side * 0.16, -w * 0.93), (rim + side * 0.48, -w * 1.02), (rim + side * 0.78, -w * 0.98), (r * 0.975, -w * 0.86), (r - 0.0015, -w * 0.72)]
     groove = []
-    for x in (-0.44, 0.0, 0.44):  # grooves round the tread
+    for x in () if easy else (-0.44, 0.0, 0.44):  # grooves round the tread
         groove += [(r, w * x - 0.0055), (r - 0.007, w * x - 0.004), (r - 0.007, w * x + 0.004), (r, w * x + 0.0055)]
     outer = [(q, -x) for q, x in tyre[::-1]]
     outer[-1:] = [(rim + side * 0.155, w * 0.925), (rim + 0.011, w * 0.86), (rim + 0.011, w * 0.80)]
-    turned(bag, [*tyre, *groove, *outer], "rubber", steps, smooth=42)
+    if part != "rim":
+        turned(bag, [*tyre, *groove, *outer], "rubber", steps, smooth=42)
     # Ribs on the side and bars on the shoulder give the light something to catch. Two rings of small blocks.
-    bars = 52
+    bars = 0 if easy or part == "rim" else 52
     for i in range(bars):
         a = math.tau * (i + 0.5) / bars
         for sign in (1, -1):
@@ -586,9 +622,14 @@ def wheel(r=0.33, wide=0.215, rim=0.222, style="five", fine=True, steps=None, br
             bag.add(places, light, [(0, 1, 3), (0, 3, 2), (2, 3, 5), (2, 5, 4)], "rubber")
     metal = bright
     well = -w * 0.55
-    turned(bag, [(rim + 0.011, w * 0.84), (rim + 0.012, w * 0.90), (rim + 0.006, w * 0.94), (rim - 0.004, w * 0.90), (rim - 0.010, w * 0.74)], metal, steps, smooth=70)
-    turned(bag, [(rim - 0.010, w * 0.74), (rim - 0.016, w * 0.35), (rim - 0.020, well)], "alloy_dark", steps, smooth=50)
-    turned(bag, [(rim - 0.020, well), (0.0, well)], "dark", steps)
+    if easy and part != "rim":  # all rims of a parked car share what lies behind them
+        turned(bag, [(rim + 0.011, w * 0.86), (rim - 0.008, w * 0.86), (rim - 0.018, w * 0.1), (0.0, w * 0.1)], [metal, "alloy_dark", "dark"], steps)
+    if part == "tyre":
+        return bag
+    if not easy:
+        turned(bag, [(rim + 0.011, w * 0.84), (rim + 0.012, w * 0.90), (rim + 0.006, w * 0.94), (rim - 0.004, w * 0.90), (rim - 0.010, w * 0.74)], metal, steps, smooth=70)
+        turned(bag, [(rim - 0.010, w * 0.74), (rim - 0.016, w * 0.35), (rim - 0.020, well)], "alloy_dark", steps, smooth=50)
+        turned(bag, [(rim - 0.020, well), (0.0, well)], "dark", steps)
     hub = w * 0.60
     bulge = {"five": 0.014, "ten": 0.022, "blades": 0.010, "cover": 0.012, "steel": -0.055, "lorry": -0.10}[style]
     out = rim - 0.007
@@ -630,14 +671,16 @@ def wheel(r=0.33, wide=0.215, rim=0.222, style="five", fine=True, steps=None, br
             q = out * 0.78
             s = 0.016 if style == "steel" else 0.026
             holes.append([(q * math.sin(a) + s * math.sin(t), q * math.cos(a) + s * math.cos(t)) for t in np.linspace(0, math.tau, 12, endpoint=False)])
-    sheet(bag, face, chart, ring, metal if style not in ("steel",) else "alloy_dark", holes, gap=0, hem=[0.004] + [0.030 if style in ("five", "ten", "blades") else 0.014] * len(holes), cell=0.075, turn=14, sag=0.0015, back="alloy_dark" if style != "lorry" else metal)
+    sheet(bag, face, chart, ring, metal if style not in ("steel",) else "alloy_dark", holes, gap=0, hem=[0.0 if easy else 0.004] + [0.030 if style in ("five", "ten", "blades") else 0.014] * len(holes), cell=0.15 if easy else 0.075, turn=14, sag=0.0015, back="alloy_dark" if style != "lorry" else metal)
     turned(bag, [(0.031, hub + bulge - 0.004), (0.031, hub + bulge + 0.004), (0.026, hub + bulge + 0.008), (0.0, hub + bulge + 0.009)] if style not in ("steel", "lorry") else [(0.033, hub + flat + 0.012), (0.031, hub + flat + 0.040), (0.0, hub + flat + 0.044)] if style == "steel" else [(0.10, hub + flat + 0.01), (0.095, hub + flat + 0.07), (0.075, hub + flat + 0.085), (0.0, hub + flat + 0.088)], "alloy_dark" if style not in ("steel", "lorry") else "plastic", 16)
-    for i in range(5 if style != "lorry" else 10):  # the bolts
+    for i in range(0 if easy and style != "lorry" else 5 if style != "lorry" else 10):  # the bolts
         a, far = math.tau * (i + 0.5) / (5 if style != "lorry" else 10), 0.049 if style != "lorry" else 0.145
         x = float(front(far))
         if style != "cover":
             turned(bag, [(0.0078 if style != "lorry" else 0.014, x - 0.003), (0.0078 if style != "lorry" else 0.014, x + 0.005 * (1 if style != "lorry" else 4)), (0.0, x + 0.006 * (1 if style != "lorry" else 4))], "steel", 6, at=(0, far * math.sin(a), far * math.cos(a)))
     if style in ("five", "ten", "blades"):
+        if easy:
+            return bag
         turned(bag, [(rim * 0.72, hub - 0.055), (rim * 0.72, hub - 0.045), (0.06, hub - 0.045)], "steel", 28)
         block(bag, (0.05, 0.065, 0.15), (hub - 0.045, rim * 0.60, 0.02), "alloy_dark", 0.01, fine=False)
     return bag
@@ -647,7 +690,7 @@ def wheel(r=0.33, wide=0.215, rim=0.222, style="five", fine=True, steps=None, br
 
 def well(bag, at, r, wide, out, fine=True):
     """The inside of an arch: a dark half barrel behind the wheel, from `out` inwards. `at` is (y, z) of the middle."""
-    turned(bag, [(r, out), (r, out - wide), (0.0, out - wide)], "dark", 16 if fine else 8, at=(0, at[0], at[1]), arc=(-math.pi * 0.62, math.pi * 0.62))
+    turned(bag, [(r, out), (r, out - wide), (0.0, out - wide)], "dark", (36 if EASE[0] == 1 else 20) if fine else 8, at=(0, at[0], at[1]), arc=(-math.pi * 0.62, math.pi * 0.62))
     last = bag.lists["body"][-2:]
     for k in (-2, -1):  # one looks at it from inside
         places, light, faces, kinds, extra = bag.lists["body"][k]
@@ -666,9 +709,44 @@ def lamp(bag, surface, chart, outline, planks, glass="clear", deep=0.045, fine=T
     sheet(bag, deeper(surface, 0.001), chart, outline, glass, gap=0.006, hem=0, cell=0.09, turn=12, glass=True)
     sheet(bag, deeper(surface, deep), chart, outline, bowl, gap=0.002, hem=0, cell=0.12, turn=16)
     sheet(bag, deeper(surface, 0.004), chart, outline, "black", [inset(outline, 0.007)], gap=0.004, hem=[0.0, deep], cell=0.3, turn=14, back=bowl)
+    light_up(bag, surface, chart, planks, deep, bowl)
+
+
+def light_up(bag, surface, chart, planks, deep=0.045, bowl="bowl"):
+    """The planks of a lamp that is there already."""
     for line, what, *far in planks:
         far = far[0] if far else 0.018
         sheet(bag, deeper(surface, far), chart, line, what, gap=0, hem=deep - far, cell=0.09, turn=14, back=bowl)
+
+
+def between(line, low, high, axis=0):
+    """The part of a closed flat line that lies between two places along an axis."""
+    line = [np.asarray(one, float) for one in line]
+    for edge, sign in ((low, 1), (high, -1)):
+        out = []
+        for a, b in zip(line, line[1:] + line[:1]):
+            da, db = (a[axis] - edge) * sign, (b[axis] - edge) * sign
+            if da >= 0:
+                out.append(a)
+            if da * db < 0:
+                out.append(a + (b - a) * da / (da - db))
+        line = out
+    return np.array(line)
+
+
+def boards(mouth, many, share=0.45, standing=False, rim=0.016):
+    """Boards across an opening, lying or standing like a fence: closed lines. `mouth` begins in the middle of the car, at u = 0 or at its largest u."""
+    mouth = np.asarray(mouth, float)
+    axis = 0 if standing else 1
+    low, high = mouth[:, axis].min() + (0 if standing else rim), mouth[:, axis].max() - rim
+    step = (high - low) / many
+    out = []
+    for i in range(many):
+        at = low + step * (i + 0.5)
+        one = between(mouth, at - step * share / 2, at + step * share / 2, axis)
+        if len(one) > 2:
+            out.append(one)
+    return out
 
 
 def inset(loop, by):
@@ -754,13 +832,13 @@ def steering(bag, at, lean=24, r=0.185):
     tube(bag, [np.asarray(at, float), np.asarray(at, float) + turn @ np.array([0, 0.30, 0])], 0.035, "ink", 5)
 
 
-def loaf(bag, surface, low, outline, depth, cell=0.10, chart=None, below=0.006, edge=0.13):
+def loaf(bag, surface, low, outline, depth, cell=0.10, chart=None, below=0.006, edge=0.13, stuff="snow"):
     """Snow that lies on the roof, the bonnet or the deck. At rest it hides just under the metal; the game lifts each corner by its depth times
     how much snow there is. `outline` is a closed line seen from above, `depth` a number, or a function of (x, y)."""
     chart = chart or Flat(Z)
     made = Bag()
     grid_rows = [inset(outline, edge * t) for t in (0.10, 0.28, 0.55, 1.0)]
-    sheet(made, deeper(surface, below), chart, outline, "snow", gap=0, hem=0, cell=cell, turn=30, sag=0.01, rows=[along(one, 0.07) for one in grid_rows])
+    sheet(made, deeper(surface, below), chart, outline, stuff, gap=0, hem=0, cell=cell, turn=30, sag=0.01, rows=[along(one, 0.07) for one in grid_rows])
     places, light, faces, kinds, _ = made.whole()
     flat = chart.flat(places)
     loop = np.asarray(outline, float)
@@ -786,6 +864,9 @@ def loaf(bag, surface, low, outline, depth, cell=0.10, chart=None, below=0.006, 
 
 def to_mesh(name, data, paints):
     places, light, faces, kinds, _ = data
+    which = kinds // SLOTS  # of everything there is to pick from, the pictures show PICK (0 to 2)
+    faces = faces[((which == 0) | ((which - 1) % 3 == int(os.environ.get("PICK", 0))))[faces[:, 0]]]
+    kinds = kinds % SLOTS
     mesh = kit.bpy.data.meshes.new(name)
     mesh.from_pydata(places.tolist(), [], faces.tolist())
     used = sorted(set(kinds.tolist()))
@@ -840,7 +921,7 @@ def write(file, things, said=None):
             if all_ is None:
                 continue
             places, light, faces, kinds, extra = all_
-            snow = np.where(kinds == NUMBER["snow"], extra[:, 0], 0)
+            snow = np.where(np.isin(kinds, [NUMBER["snow"], NUMBER["swept"]]), extra[:, 0], 0)
             picture = np.where(np.isin(kinds, [NUMBER["plate"], NUMBER["board"]])[:, None], extra, 0)
             rows = np.concatenate([np.round(places, 5), np.round(light, 3), kinds[:, None], np.round(snow, 4)[:, None], np.round(picture, 4)], 1)
             rows, back = np.unique(rows, axis=0, return_inverse=True)

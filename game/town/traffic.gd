@@ -19,7 +19,7 @@ const LEFT := 230.0 # cars further away than this may be needed more elsewhere
 class Car:
 	var MASS := 1350.0
 	var INERTIA := 2050.0
-	var kind := "2105" # of CarKit, or of KitVehicles
+	var kind := "saloon" # as Town.fleet knows it, or of CarKit
 	var half := Vector2(Bump.HALF_LONG, Bump.HALF_WIDE)
 	var lane := [] # [edge, way, lane]
 	var track: Track # the lane, or the turn into the next one
@@ -168,7 +168,7 @@ var _others: Array = []
 
 
 ## The Bukhanka shares the streets with four generations of Zhiguli. A map can name others.
-const KINDS := ["2101", "2108", "uaz452", "2105", "2105", "uaz469", "2108", "2101", "2105"]
+const KINDS := ["saloon", "crossover", "van", "minivan", "saloon", "taxi", "crossover", "saloon", "crossover"]
 
 
 ## `count` cars and the motorcades of the map, and `more` for its big roads. A server wants a few `groups` of them.
@@ -823,10 +823,9 @@ func _takes_up(car: Car, askew: float) -> bool:
 
 ## Give every car a body and lamps.
 func build(town: Town, beam_pattern: Texture2D) -> void:
-	var paints := [Color.BLACK, Color.BLACK, Color.BLACK, CarKit.PAINTS[2], CarKit.PAINTS[3], Color.BLACK, Color.BLACK, CarKit.PAINTS[8], CarKit.PAINTS[4]] # black: as it came
 	for i in cars.size():
 		var car := cars[i]
-		car.look = town.look_of(self, car.kind, paints[i % paints.size()], i / 9.0 + 0.05, beam_pattern, car.flashing)
+		car.look = town.look_of(self, car.kind, CarKit.PAINTS[i % CarKit.PAINTS.size()], i / 9.0 + 0.05, beam_pattern, car.flashing)
 		car.node = car.look.node
 	draw()
 
