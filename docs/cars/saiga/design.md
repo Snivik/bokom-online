@@ -31,7 +31,19 @@ Beside it, each in a file of its own and made by `car.py`: `tsap.py` (pickup of 
 - Measured on 2027-01-02, the same places with and without them: 0.4% more draw calls (cats 3164 to 3176, Rublyovka 2256 to 2267, 4 and 6 places). Knocks among the traffic of cats, over the same 79 starts of five minutes: 199 with the old list of cars and 197 with this one, and 43 and 48 of the 79 pass the test, so the lists are level. That is with two older faults of the traffic mended (`Crossings._crosses`, `Traffic._room`); the second of them made no difference in any of 30 starts on cats. The first 49 starts made this list look worse and the next 30 better: one start says nothing here, and 30 can mislead. Crashes per hour on the road, over 60 of them: electrobus 3.0 (1.9 with the old list), tow truck 1.7, flatbed 1.8 (only 9 crashes), cars about 0.9. Where and why: see "Traffic that meets beyond the junction" in the roadmap.
 - In the chases of `racers_test.gd` the average driver seems to win a little more often among these cars; not proven, and not settled. Before the two traffic faults were mended: 19 of 75 with them, 15 of 75 with the old list. After: 27 of 90 against 18 of 90 (ore 5 and 2, ore9 2 and 4, ore9fir 4 and 5, tvaa 8 and 3, tvaa2 4 and 3, tvaafir 4 and 1). Together 46 of 165 against 33 of 165, which chance alone would do about one time in ten. tvaaled gives the same as tvaa to the last number, so it is left out; 15 chases on other dice would be worth more than that car. With this list `chases tvaa average` and `chases tvaaled average` fail at 8 of 15, every time, as the dice are fixed; with the old list they pass. To be measured again, on more dice, once the branches are joined.
 - `racers_test.gd -- meet` fails with this list (2 racers met in 12 minutes, 3 are wanted) and passes with the old one (4). It is known to fail by chance about one evening in nine, in part through a fault at junctions that is mended on the bus branch.
-- Frame rates were not measured: the computer was busy.
+- Frame rate against 3aa3c9e, the street cars without these vehicles (Linux, RTX 3060 Ti, 1920x1080, by turns on an idle computer, four rounds with the order swapped, 2027-01-02):
+
+| | before | with them |
+|---|---|---|
+| cats, 7 places | 73.7 | 74.2 |
+| estate, 6 places | 106.6 | 107.0 |
+| rublevka, 7 places | 85.5 | 85.1 |
+| slowly up to a loaded tow truck with a printed tent lorry beside it, 30 to 14 m (cats) | 71.1 with the old skip lorry and van | 71.2 |
+| the same street empty | 73.2 | 73.9 |
+| slowly up to the road patrol, 32 to 16 m, arrow, beacons and shadows on (cats) | | 112.0 |
+| the same roadside without it | 114.1 | 114.4 |
+
+  So two lorries right in front cost 0.5 ms, much as the old ones did (0.4), and the patrol 0.2 ms. Four of the 20 places were slower in every round: first street on cats 72.1 to 71.3, avenue on cats 67.4 to 65.7, avenue on the estate 85.2 to 84.8, forest on rublevka 110.7 to 107.0; six were faster in every round. What traffic is in view differs between the versions, so single places say little; why was not looked into.
 - Known and left: the bonnet of the broken-down car stays shut. Nobody stands beside it.
 
 ## Firms
