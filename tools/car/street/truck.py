@@ -986,14 +986,6 @@ def wall(bag, line, at, way, stuff):
 GATE_RIBS = (0.25, 0.70, 1.10)  # on the gate at the back of the tipper, 5 cm wide
 
 
-def on_gate(z):
-    """On the gate and over its ribs, as paint from a brush."""
-    def at(u, v):
-        rib = np.abs(np.abs(u)[:, None] - GATE_RIBS).min(1) < 0.025
-        return np.stack([u, np.where(rib, SHORT - 0.065, SHORT - 0.010) - PAINTED, z + v], 1), np.tile(-Y, (len(u), 1))
-    return at
-
-
 def tipper_body(bag, fine=True):
     """A box for snow and sand, and a roof of it over the cab. The right half."""
     f, y0, y1 = fine, 1.10, -3.72
@@ -1023,9 +1015,10 @@ def tipper_rest(bag, fine=True):
     st.plate(bag, (0.0, SHORT - 0.065, 0.700), -1, frame=fine)
     block(bag, (0.50, 0.02, 0.05), (0, SHORT - 0.02, 0.700), "ink", fine=False)
     st.plate(bag, (0.0, 3.395, 0.705), 1, 0, False, frame=fine)
+    block(bag, (1.56, 0.020, 0.66), (0, SHORT - 0.070, 1.935), "paint", 0.008, fine=False)  # a smooth plate over the ribs, for the words
     if fine:
         for line, words in enumerate(WORDS["tipper"]):
-            text(bag, words, 0.20, on_gate(1.97 - 0.27 * line), "letters", 1.0, [side * (x + d) for side in (-1, 1) for x in GATE_RIBS for d in (-0.025, 0.025)])
+            text(bag, words, 0.20, on_back(0, SHORT - 0.080 - PAINTED, 1.97 - 0.27 * line), "letters", 1.0)
     if fine:  # the ram that lifts it, and a shovel
         turned(bag, [(0.10, 0.75), (0.10, 2.6)], "ink", 14, at=(0.0, 1.20, 0), axis="z")
         tube(bag, [(-1.285, 0.55, 1.45), (-1.285, -0.55, 1.50)], 0.016, "sign_yellow", 6)

@@ -5,9 +5,10 @@ extends SceneTree
 ## second the car is so many metres behind that truck and to the right of it, and it drifts from each place to the next.
 ## Without a film and with --measure it says how long the pictures take, such a pack being the most one meets:
 ##   godot --path game --windowed --resolution 1920x1080 --disable-vsync -s res://tests/film_pack.gd -- pack/3300,0/4/24/-1,15/3/11/2 --map=cats --measure
-## With --costs it drives behind the pack (the first place, and no other) and leaves out one thing after the other, in turns of half a
-## second. So the busy minutes of a computer hit all of them alike, and it says what each thing costs the graphics card.
+## With --costs it drives behind the pack (the first place, and no other) and leaves out one thing after the other for a fifth of a
+## second, with everything there before and after. So the street and the busy minutes of a computer hit both alike, and it says what each thing costs.
 const F := 1.0 / 60.0
+const TURN := 12 # pictures
 const SETTLES := 5.0 # seconds until the snow before the blades has gathered
 
 
@@ -43,10 +44,11 @@ func _init() -> void:
 			print("SCRIPT ERROR: truck %d stays at home" % cue[1])
 			quit(1)
 			return
-	var costs := {} # what is left out -> milliseconds on the graphics card, and on the processor for drawing
-	var order := ["nothing", "all their lights", "two of three lights", "(lights on all)", "work lamps", "grit", "mist", "snow wave", "beacons", "trucks"] if "--costs" in OS.get_cmdline_user_args() else []
+	var costs := {} # what is left out -> milliseconds it cost the graphics card, and the processor for drawing, each time
+	var order := ["(nothing)", "all their lights", "work lamps", "grit", "mist", "snow wave", "beacons", "trucks", "body", "glass", "shade", "wheels", "moving parts", "headlamps"] if "--costs" in OS.get_cmdline_user_args() else []
 	for left_out: String in order:
-		costs[left_out] = [[], []]
+		costs[left_out] = []
+	var sums := {} # turn -> what its pictures took
 	var turn := 0
 	var clock := -SETTLES
 	var films := false
@@ -69,12 +71,12 @@ func _init() -> void:
 		eye.ride(now, forward, clampf((now - was).dot(forward) / F, 0.0, 20.0), F, pack.cars[0].level)
 		was = now
 		if costs and films:
-			_leave_out(game, pack, order[turn / 30 % order.size()])
+			_leave_out(game, pack, order[turn / TURN / 2 % order.size()] if turn / TURN % 2 else "")
 		await process_frame
 		if costs and films:
-			if turn % 30 > 9: # the picture measured is an older one, and lights take their time
-				costs[order[turn / 30 % order.size()]][0].append(RenderingServer.viewport_get_measured_render_time_gpu(screen))
-				costs[order[turn / 30 % order.size()]][1].append(RenderingServer.viewport_get_measured_render_time_cpu(screen) + RenderingServer.get_frame_setup_time_cpu())
+			if turn % TURN > 4: # the picture measured is an older one
+				var drew := Vector2(RenderingServer.viewport_get_measured_render_time_gpu(screen), RenderingServer.viewport_get_measured_render_time_cpu(screen) + RenderingServer.get_frame_setup_time_cpu())
+				(sums.get_or_add(turn / TURN, []) as Array).append(drew)
 			turn += 1
 		if measures and films:
 			took[0].append((Time.get_ticks_usec() - last) / 1000.0)
@@ -90,15 +92,25 @@ func _init() -> void:
 	for i in 3 if measures else 0:
 		took[i].sort()
 		print("%s: a tenth of the pictures within %.2f ms, half within %.2f ms, 95%% within %.2f ms" % [["in all", "graphics card", "drawing on the processor"][i], took[i][took[i].size() / 10], took[i][took[i].size() / 2], took[i][took[i].size() * 95 / 100]])
-	for left_out: String in order:
-		for times: Array in costs[left_out]:
-			times.sort()
-		print("without %-20s graphics card %.2f ms, processor %.2f ms" % [left_out, costs[left_out][0][costs[left_out][0].size() / 2], costs[left_out][1][costs[left_out][1].size() / 2]])
+	for k in range(1, turn / TURN - 1, 2): # against what came before and after
+		costs[order[k / 2 % order.size()]].append((_middle(sums[k - 1]) + _middle(sums[k + 1])) * 0.5 - _middle(sums[k]))
+	for left_out: String in costs:
+		var saved := _middle(costs[left_out])
+		print("%-20s costs the graphics card %5.2f ms, the processor %5.2f ms (%d turns)" % [left_out, saved.x, saved.y, costs[left_out].size()])
 	if measures:
 		print("drawn: %d objects, %d triangles" % [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
+	eye.lamp.free()
 	game.queue_free()
 	await process_frame
 	quit()
+
+
+static func _middle(of: Array) -> Vector2:
+	var x := of.map(func(one: Vector2) -> float: return one.x)
+	var y := of.map(func(one: Vector2) -> float: return one.y)
+	x.sort()
+	y.sort()
+	return Vector2(x[x.size() / 2], y[y.size() / 2])
 
 
 ## Called after the game has moved everything, so what it hides stays hidden for one picture.
@@ -115,6 +127,12 @@ func _leave_out(game: Node3D, pack: Ploughs, what: String) -> void:
 			beacon.visible = what != "beacons"
 		if what == "trucks":
 			car.node.visible = false
+		var made := car.look.node.get_child(0)
+		for part in made.get_children():
+			var sort: String = "wheels" if part.name.begins_with("wheel") else "moving parts" if part.name in ["blade", "brush", "disc"] else String(part.name)
+			if sort != "heap":
+				part.visible = what != sort
+		car.look._beam.visible = what != "headlamps"
 		var wave: GPUParticles3D = game.spray.plumes.get(car.look)
 		if wave:
 			wave.layers = 0 if what == "snow wave" else 1
