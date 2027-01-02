@@ -1,6 +1,6 @@
 # The website, bokom.online
 
-One page in Russian (`site/index.html`) and the same in English (`site/en/index.html`): change both. No framework, nothing loaded from other sites but the version number, which GitHub's API tells; without it the page works all the same.
+One page in Russian (`site/index.html`) and the same in English (`site/en/index.html`): change both. No framework, nothing loaded from other sites but the version number and the sizes of the files, which GitHub's API tells; without them the page works all the same.
 
 - **Look at it:** `python3 -m http.server -d site`, then http://localhost:8000
 - **The downloads** lead to `releases/latest/download/` and fixed names: `BokomOnline-windows.zip`, `-mac.zip`, `-linux.tar.gz`, `-server.tar.gz`. A release that is missing one of them, or is marked as a pre-release, breaks a button.

@@ -51,6 +51,8 @@ h1 img { display: block; width: 100%; height: auto; }
 
 .server { display: flex; align-items: center; justify-content: space-between; gap: 4px 24px; width: min(100%, 860px); min-height: 60px; margin-top: 12px; padding: 8px 18px; border: 2px solid rgb(143 188 240 / .6); border-radius: 6px; background: rgb(10 22 38 / .78); color: var(--led); text-decoration: none; transition: background-color .15s, color .15s; }
 .server b { font-size: 1.25rem; font-weight: 800; white-space: nowrap; }
+.size { white-space: nowrap; }
+.server .size { font-weight: 500; }
 .server:hover { background: var(--led); color: #0c1a2b; }
 
 .github { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; margin-top: 12px; padding: 0 8px; font-size: 1.25rem; font-weight: 600; text-shadow: 0 1px 10px #000; }

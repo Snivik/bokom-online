@@ -1,8 +1,8 @@
 // The page works without any of this: the links lead to the newest version by themselves.
 "use strict"
 const words = document.documentElement.lang === "ru"
-	? {version: (v) => `Последняя версия: ${v}`, stop: "Остановить видео", play: "Включить видео"}
-	: {version: (v) => `Newest version: ${v}`, stop: "Stop the video", play: "Play the video"}
+	? {size: (mb) => `${mb} МБ`, version: (v) => `Последняя версия: ${v}`, stop: "Остановить видео", play: "Включить видео"}
+	: {size: (mb) => `${mb} MB`, version: (v) => `Newest version: ${v}`, stop: "Stop the video", play: "Play the video"}
 
 // Which system is this? A phone or a tablet plays nothing, and an iPad says it is a Mac.
 const agent = navigator.userAgent
@@ -15,10 +15,19 @@ if (mine) {
 }
 document.querySelector(".pocket").hidden = !pocket
 
-// The number of the version, if GitHub answers
+// How large each file is and the number of the version, if GitHub answers
 fetch("https://api.github.com/repos/Snivik/bokom-online/releases/latest", {headers: {Accept: "application/vnd.github+json"}})
 	.then((answer) => answer.ok ? answer.json() : Promise.reject(answer.status))
 	.then((release) => {
+		for (const link of document.querySelectorAll(".systems a, .server")) {
+			const file = release.assets?.find((one) => one.name === link.href.split("/").pop())
+			if (!(file?.size > 0)) continue
+			const size = document.createElement("span")
+			size.className = "size"
+			size.textContent = words.size(Math.max(1, Math.round(file.size / 1e6)))
+			if (link.dataset.system) link.querySelector("small").append(", ", size)
+			else link.querySelector("b").append(", ", size) // its small print is a sentence
+		}
 		const version = String(release.tag_name).replace(/^v/, "")
 		if (!/^\d+(\.\d+)+$/.test(version)) return
 		const place = document.querySelector(".version")
