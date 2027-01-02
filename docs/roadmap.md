@@ -82,6 +82,8 @@ On 2026-12-27 a rare crash was mended: the game could vanish while a map loaded 
 
 **Traffic doesn't see standing things** (found on 2027-01-02, not fixed): ordinary traffic looks at other cars and players only, so it would drive into whatever stands in a lane. Race bots do get round such things. Until this is mended the road patrol and the car it covers stay beside the lane (`game/town/road_help.gd`); afterwards they may close the right-hand one.
 
+**Traffic that meets beyond the junction** (found on 2027-01-02, tried, not taken in): two turns are compared only up to 16 m past a junction (`Crossings._way`), and others count as in the way only within 1.95 m, the width of two small cars (`Traffic._room`). Where a road splits off slowly, cats (-272, -833) on Begovaya, two cars are let go together and touch 45 m further on. Comparing them for as long as either still turns, with their real widths, took the crashes there from 21 to 0 in 90 starts. Over all of cats the gain is likely, not proven: 139 to 110 knocks on 60 starts that it was not tuned on. At the fixed start of the traffic test it brings two buses together at (-570, -417), where the tail of one that turns cuts past the other's waiting line (`Crossings._look_at_lane` knows nothing of tails), and the test fails. Drawing that line further back helped there and nowhere else. Hits below 7 m/s on anything over 5 t are not counted as knocks at all.
+
 **For milestone 4:** the owner wants a police car. It has to be one of our own, perhaps an Öre in white and blue.
 
 ## Milestone 0 is done when
