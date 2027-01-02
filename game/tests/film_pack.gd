@@ -118,8 +118,9 @@ func _leave_out(game: Node3D, pack: Ploughs, what: String) -> void:
 	PloughWork.most = {"all their lights": 0, "two of three lights": 1, "(lights on all)": 9}.get(what, 3)
 	for car: Traffic.Car in pack.cars.slice(0, pack._many):
 		var work := car.look.work
-		work._among = work._is_among_nearest() # at once
-		work._lit = 1.0 if work._among else 0.0
+		work._nearer = work.count_nearer()
+		work._lit = 1.0 if work._nearer < PloughWork.most else 0.0 # at once
+		work._works = 1.0 if work._nearer < mini(PloughWork.most, PloughWork.LAMPS) else 0.0
 		if what == "work lamps":
 			work._lamp.visible = false
 		work._grit.visible = what != "grit"

@@ -80,7 +80,7 @@ func _wave() -> GPUParticles3D:
 	how.direction = Vector3(0.9, 0.32, -0.6)
 	how.gravity = Vector3(0.3, -5.0, 0.2)
 	# And what the brush whirls up: a thin low cloud that hangs behind the truck, in the light of its lamps.
-	var mist := _emitter(70, 1.5, Vector2(0.8, 2.4), 40.0, Vector2(0.5, 2.4), 0.20)
+	var mist := _emitter(40, 1.5, Vector2(0.8, 2.3), 40.0, Vector2(0.5, 2.4), 0.28)
 	mist.reparent(wave, false)
 	mist.transform = Transform3D(Basis(Vector3.UP, 0.27), Vector3(0, -0.1, 0)) * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 7.2))
 	(mist.process_material as ParticleProcessMaterial).emission_sphere_radius = 0.9
@@ -136,7 +136,7 @@ func thump(pose: Transform3D, carried: Vector3, side: float, hard: float) -> voi
 		splash(pose * Vector3(0.9 * side, 0.4, z), carried * 0.6, 0.5 + 1.2 * hard)
 
 
-const MIST := 45.0 # metres from which the thin cloud of a brush is not seen: it is large and see-through, so it is dear
+const MIST := 34.0 # metres from which the thin cloud of a brush is not seen: it is large and see-through, so it is dear
 
 
 ## The cloud of powder that follows every moving car. `others` holds pairs of

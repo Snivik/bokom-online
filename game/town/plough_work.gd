@@ -7,7 +7,7 @@ extends RefCounted
 const TURNS := 1.35 # times a second a beacon goes round. Each has its own beat, or a pack would flash as one
 const AMBER := Color(1.0, 0.74, 0.26) # looks yellow here, but the haze and orange paint both swallow green
 const SWEEP := 32.0 # brighter burns out on snow, and on the truck it drowns the letters
-const WORKS := 5.0
+const WORKS := 3.6
 const WAITS := 2.5 # seconds it stands before the blade comes up
 const LIFTED := 0.17 # radians: the blade is a quarter of a metre off the road then
 const NOSE := -3.3 # the light before sweeps from here: nothing casts a shadow in it, so from over the cab it would light the seats
@@ -18,7 +18,8 @@ const SWEEPING := &"beacons that light the street" # the group of those lights
 const REACHES := 110.0 # metres from which nobody sees it on the street
 const TURNED_ON := 2.5 # how much of a light comes or goes in a second
 
-static var most := 3 # trucks whose beacons and work lamps light anything: the nearest ones. A light that moves costs more than all else on a truck
+static var most := 3 # trucks whose beacons light the street: the nearest ones. Lights cost the graphics card far more than the trucks themselves
+const LAMPS := 2 # and whose work lamps do
 static var _grain: Mesh
 static var _throw: ParticleProcessMaterial
 
@@ -32,8 +33,9 @@ var _sweep: SpotLight3D # their light on the street
 var _ends := Vector2.ZERO # where that light is when it shines ahead, and when it shines back
 var _lamp: SpotLight3D # what it works by
 var _lit := 0.0
-var _among := false # the nearest ones
-var _asks := 0.0 # seconds until it looks again whether it is
+var _works := 0.0 # the same for its work lamp
+var _nearer := 99 # trucks with beacons that are nearer to whoever looks
+var _asks := 0.0 # seconds until it counts them again
 var _grit: GPUParticles3D
 var _beat := 0.0
 var _was := 0.0
@@ -73,7 +75,7 @@ func _init(town: Town, node: Node3D, about: Dictionary) -> void:
 	_sweep.position = Vector3(0, flash[0].y + 0.25, _ends.x)
 	_sweep.light_color = AMBER
 	_sweep.light_specular = 0.5
-	_sweep.light_volumetric_fog_energy = 0.35
+	_sweep.light_volumetric_fog_energy = 0.22
 	_sweep.spot_range = 24.0
 	_sweep.spot_angle = 48.0
 	_sweep.spot_angle_attenuation = 0.6
@@ -97,7 +99,7 @@ func _light_work(node: Node3D, about: Dictionary) -> void:
 	lamp.position = (about.work as Vector3) + Vector3(0, 0.45, 1.9)
 	lamp.rotation = Vector3(-0.90, 0, 0)
 	lamp.light_color = Color(1.0, 0.95, 0.86)
-	lamp.light_volumetric_fog_energy = 0.5
+	lamp.light_volumetric_fog_energy = 0.25
 	lamp.spot_range = 9.0
 	lamp.spot_angle = 56.0
 	lamp.spot_angle_attenuation = 0.7
@@ -176,12 +178,13 @@ func _light_street(delta: float) -> void:
 	_asks -= delta
 	if _asks <= 0.0:
 		_asks = 0.3
-		_among = _is_among_nearest()
-	_lit = move_toward(_lit, 1.0 if _among else 0.0, delta * TURNED_ON)
+		_nearer = count_nearer()
+	_lit = move_toward(_lit, 1.0 if _nearer < most else 0.0, delta * TURNED_ON)
+	_works = move_toward(_works, 1.0 if _nearer < mini(most, LAMPS) else 0.0, delta * TURNED_ON)
 	_sweep.visible = _lit > 0.0
 	if _lamp:
-		_lamp.visible = _lit > 0.0
-		_lamp.light_energy = WORKS * _lit
+		_lamp.visible = _works > 0.0
+		_lamp.light_energy = WORKS * _works
 	if _lit == 0.0:
 		return
 	var turned := _beacons[0].rotation.y
@@ -190,20 +193,21 @@ func _light_street(delta: float) -> void:
 	_sweep.rotation = Vector3(-0.30, turned, 0)
 
 
-func _is_among_nearest() -> bool:
+## How many trucks with beacons are nearer to the eye, or 99 if nobody sees this one light the street.
+func count_nearer() -> int:
 	var eye := _sweep.get_viewport().get_camera_3d() if _sweep.is_inside_tree() else null
 	if not eye:
-		return false
+		return 99
 	var at := eye.global_position
 	var own := (_sweep.get_parent() as Node3D).global_position.distance_squared_to(at)
 	if own > REACHES * REACHES:
-		return false
+		return 99
 	var nearer := 0
 	for other: Node3D in _sweep.get_tree().get_nodes_in_group(SWEEPING):
 		var truck := other.get_parent() as Node3D
 		if other != _sweep and truck.is_visible_in_tree() and truck.global_position.distance_squared_to(at) < own:
 			nearer += 1
-	return nearer < most
+	return nearer
 
 
 const BRUSH_TURNED := 0.36 # as in tools/car/street/truck.py
