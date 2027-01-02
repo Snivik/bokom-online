@@ -72,13 +72,13 @@ func _watch(id: String, highways := false) -> void:
 		var u := i * STEP * 15.0
 		var eye := way.at(u)
 		traffic.facing = way.heading(u)
-		var before := traffic.cars.map(func(car: Traffic.Car) -> Array: return [car.where, car.yaw, car.loose, car.out])
+		var before := traffic.cars.map(func(car: Traffic.Car) -> Array: return [car.where, car.yaw, car.loose, car.out, car.life])
 		traffic.tick(STEP, [] as Array[FreeCar], eye)
 		for k in traffic.cars.size():
 			var car := traffic.cars[k]
 			var was: Array = before[k]
 			near += float(car.out and car.where.distance_to(eye) < 250.0) / (120 * SECONDS)
-			if car.where.distance_to(was[0]) > 2.0:
+			if car.where.distance_to(was[0]) > 2.0 or car.life != was[4]: # it may start afresh right where it was
 				moved += 1
 				caught += int(was[3] and traffic.is_seen(was[0], eye)) + int(car.out and traffic.is_seen(car.where, eye))
 			elif car.out and not car.loose:

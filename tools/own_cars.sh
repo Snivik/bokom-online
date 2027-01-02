@@ -9,6 +9,7 @@ for folder in game/car/models/*/ game/car/street/*/; do
 		models/ore|models/ore9|models/fir) ;; # tools/car/models/2101
 		models/tvaa|models/tvaa2|models/fir_estate|models/diodes) ;; # tools/car/models/2102
 		models/people|models/things) ;; # tools/car/people, tools/car/things
+		street/saiga_van|street/saiga_bed|street/saiga_tent|street/saiga_box|street/saiga_tow) ;; # tools/car/street/saiga.py
 		street/saloon|street/crossover|street/minivan|street/taxi|street/van) ;; # tools/car/street
 		*) echo "$folder is not known as ours: see tools/own_cars.sh"; bad=1 ;;
 	esac
