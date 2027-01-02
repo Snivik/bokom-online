@@ -50,8 +50,9 @@ func _init() -> void:
 
 	if plan.map.data.get("rules", {}).get("cars", 1.0) == 0.0: # a highway: who stops there stands in a car park
 		var beside := []
+		var helped := town.find_children("*", "RoadHelp", true, false).map(func(one: Node3D) -> Vector2: return Vector2(one.global_position.x, one.global_position.z)) # broken down, which is another matter
 		for one in town.taken.things:
-			if one.what == "car" and _to_a_street(plan, one) < 3.0:
+			if one.what == "car" and _to_a_street(plan, one) < 3.0 and not helped.any(func(at: Vector2) -> bool: return at.distance_to(one.middle()) < RoadHelp.AHEAD + 1.0):
 				beside.append(str(one.middle().round()))
 		check(beside.is_empty(), "nobody has parked at the edge of a highway%s" % (": " + ", ".join(beside) if beside else ""))
 
