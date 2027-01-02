@@ -35,4 +35,19 @@ Measured on 2027-01-02 on a quiet computer (RTX 3060 Ti, 1920x1080, `--bench=3`)
 | tunnel | 59 (54) | 68 (66) | 68 (66) |
 | Nordstar | 65 (58) | 81 (77) | 82 (78) |
 
-Averages at one place differed by at most 6 between rounds. No motorcade comes into these pictures. What one costs right ahead is for `tests/bench_motorcade.gd`, which is not run yet.
+Averages at one place differed by at most 6 between rounds. No motorcade comes into these pictures.
+
+### A whole motorcade right ahead
+Measured the same day with `tests/bench_motorcade.gd`, halfway along the motorcades' road, no ordinary traffic driving, three versions by turns, the middle of three rounds. Milliseconds of the graphics card for one picture; rounds differ by 0.04 at most.
+
+| | main (ee0981d) | street cars | with motorcades |
+|---|---|---|---|
+| without a motorcade | 7.70 | 9.33 | 9.32 |
+| close behind it | 8.69 (+0.99) | 10.65 (+1.32) | 10.92 (+1.60) |
+| while it blocks | 8.96 (+1.26) | 11.01 (+1.68) | 11.39 (+2.07) |
+| pictures a second: without, close, blocked | 89, 81, 81 | 80, 62, 61 | 84, 62, 60 |
+
+- Five cars with lights and sirens cost about 2 ms, 0.8 more than main's old ones. The processor needs 0.5 ms more to draw them, in every version.
+- Most of the distance to main is there without any motorcade: on this stretch the street cars' branch costs 1.6 ms more (5.6 instead of 4.3 million triangles). Probably the parked cars; not looked into.
+- **Do not trust the pictures a second of this bench.** In the heavier scenes of the two newer versions most pictures took exactly 16.7 ms, as if held to 60 a second, although v-sync is off, the game sets no limit and card and processor were done after 13 ms. What holds them is not found. Compare the milliseconds.
+- The two older versions have no siren, horn or ram warning, and a second limousine where the newest has a guard.

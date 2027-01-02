@@ -3,6 +3,7 @@ extends SceneTree
 ##   godot --path game --windowed --resolution 1920x1080 --disable-vsync -s res://tests/bench_motorcade.gd -- --map=rublevka [--save=folder]
 ## The cars are put in the same places for every picture, so that two versions of the game draw the same scene. It asks for nothing that older
 ## versions lack (no motorcade.gd), so it can be pointed at a copy of one: --path /that/copy/game -s /full/path/to/this.gd
+## Compare the milliseconds: something outside the game can hold the pictures at 60 a second here, even without v-sync (decision 0011).
 ## The ordinary traffic stays at home. --save keeps a picture of each scene, outside what is measured.
 const F := 1.0 / 60.0
 const SETTLES := 150 # pictures before it counts
@@ -69,6 +70,7 @@ func _init() -> void:
 		for one in took[0]:
 			sum += one
 		var all := _sorted(took[0])
+		print("bench:   sync %d, cap %d, a tenth of the pictures within %.1f ms, half %.1f, nine tenths %.1f" % [DisplayServer.window_get_vsync_mode(), Engine.max_fps, all[COUNTS / 10], all[COUNTS / 2], all[COUNTS * 9 / 10]])
 		print("bench: %-8s average %5.1f fps, slowest 1%% %5.1f fps, card %5.2f ms, drawing %5.2f ms, %d draw calls, %d triangles" % [scene, 1000.0 * COUNTS / sum, 1000.0 / all[int(COUNTS * 0.99)], _sorted(took[1])[COUNTS / 2], _sorted(took[2])[COUNTS / 2], drew.x, drew.y])
 		for arg in OS.get_cmdline_user_args():
 			if arg.begins_with("--save="):
