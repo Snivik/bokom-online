@@ -3,12 +3,19 @@ extends Check
 ## one appear or vanish, none turns tighter than a car can, and there are always
 ## some about. Arguments: the map, or none for all, and
 ## `highways` for the usual traffic with what comes on top on big roads, or `knocked` for those that somebody ran into.
+## dice=7 gives other traffic than the usual dice=5.
 
 const STEP := 1.0 / 120.0
 
+var dice := 5
+
 
 func _init() -> void:
-	var wanted := OS.get_cmdline_user_args()
+	var wanted := Array(OS.get_cmdline_user_args())
+	for word: String in wanted.duplicate():
+		if word.begins_with("dice="):
+			dice = word.to_int()
+			wanted.erase(word)
 	for id: String in wanted if wanted else GameMap.ids():
 		if id == "knocked":
 			_knock()
@@ -59,7 +66,7 @@ func _watch(id: String, highways := false) -> void:
 	var plan := TownPlan.of(id)
 	var traffic := Traffic.new()
 	var way: Track = plan.route(plan.map.data.tour.map(GameMap.spot), true) if plan.map.data.has("tour") else plan.roads[0].track
-	traffic.setup(plan, plan.map.busy(), way.at(0.0), 5, 1, false, plan.map.busy_highways() if highways else 0)
+	traffic.setup(plan, plan.map.busy(), way.at(0.0), dice, 1, false, plan.map.busy_highways() if highways else 0)
 	var caught := 0
 	var moved := 0
 	var spun := 0
