@@ -163,13 +163,13 @@ func demo() -> Array:
 			all.buffer = folk.pack(who == "child")
 		if i == 2:
 			open_doors(node, 1.0)
-		shots.append(["%d-side" % i, Vector3(3.6, 1.3, z + 3.0), Vector3(-2.0, 1.5, z - 0.5)])
+		shots.append(["%d-side" % i, Vector3(5.4, 2.05, z + 2.0), Vector3(-2.0, 1.4, z - 0.3)])
 		shots.append(["%d-close" % i, Vector3(1.7, 1.25, z + 2.6), Vector3(-1.4, 1.45, z + 0.3)])
 		shots.append(["%d-back" % i, Vector3(-1.0, 1.25, z + 12.0), Vector3(-2.2, 1.6, z + 6.0)])
 		shots.append(["%d-front" % i, Vector3(1.9, 1.5, z - 13.0), Vector3(-2.1, 1.5, z - 4.0)])
 	for i in 2:
 		var z := -124.0 - i * 20.0
-		parked(KIND, Transform3D(Basis.IDENTITY, Vector3(5.6, 0.0, z)), {"seed": i * 7 + 2, "snow": float(i)})
+		parked(KIND, Transform3D(Basis.IDENTITY, Vector3(5.6, 0.0, z)), {"seed": i * 7 + 2, "snow": float(i), "lit": 1.0 - i})
 		shots.append(["parked-%d" % i, Vector3(-2.4, 1.6, z + 9.0), Vector3(5.0, 1.4, z)])
 		shots.append(["parked-%d-far" % i, Vector3(-4.0, 1.6, z + STANDS + 3.0), Vector3(4.0, 1.4, z)])
 	return shots

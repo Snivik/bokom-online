@@ -32,7 +32,7 @@ Looked through on 2027-01-01, kind by kind, before the old shapes went.
 | van, and the parcel van | a well-known tall delivery van | our minivan without rear windows; no firm's name on it |
 | sedan, hatch, crossover | nothing in particular, only crude | our three |
 | lorry and skip lorry | a well-known Russian lorry in the cab | the session of the ploughs |
-| electric bus | the blue livery of the city of Moscow | the session of the bus |
+| electric bus | the blue livery of the city of Moscow | gone on 2027-01-02; our own is in `docs/cars/bus/design.md` |
 | patrol cars of the motorcade | they use the lines of the old taxi and suv (`FORMS` in `vehicles.gd`) | the session of the motorcade, and then those lines can go |
 
 The Öre and the Tvåa are a case of their own: built by us, but from photos of one real car each, under a name of our own. The owner chose that on purpose (`memory/real-cars.md`).

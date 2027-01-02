@@ -29,6 +29,8 @@ func _stops() -> void:
 		var stops := BusStops.of(plan)
 		var written: int = (plan.map.data.get("stops", []) + plan.map.data.get("bus_stops", [])).size()
 		print("%s: %d stops of %d written down, %.1f km of bus lane from %d lines; left out %s" % [id, stops.all.size(), written, stops.metres() / 1000.0, plan.map.data.get("bus_lanes", []).size(), stops.left_out])
+		check(written > 0 and stops.all.size() >= written * 0.8, "%s: buses can serve %d of %d stops" % [id, stops.all.size(), written])
+		check((stops.metres() > 100.0) == (not plan.map.data.get("bus_lanes", []).is_empty()), "%s: bus lanes are found where the map has them" % id)
 		for one in stops.all:
 			var lane: Track = plan.edges[one.lane.x].lanes[one.lane.y][one.lane.z]
 			var spot := lane.locate(one.at)

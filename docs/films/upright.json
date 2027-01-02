@@ -1,7 +1,6 @@
 {
 	"about": "A minute of the game for stories: upright, without a word, a pack of Ladas on a snowy night.",
 	"map": "estate", "size": [1080, 1920], "fades": 1.4,
-	"routes": [["7", "Космонавтов"], ["12", "Заводская"], ["3", "Школьная"], ["25", "Ягодная"]],
 	"shots": [
 		{"name": "pack", "way": [[-840, 60], [860, -50]], "at": 420, "before": 5.0, "wipers": 2, "glass": "ready/1/20/3", "weather": true,
 			"cars": [

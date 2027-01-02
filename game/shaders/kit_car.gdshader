@@ -15,11 +15,8 @@ uniform sampler2D colour : source_color, filter_linear_mipmap_anisotropic, hint_
 uniform sampler2D finish : filter_linear_mipmap_anisotropic, hint_default_black;
 uniform sampler2D plates : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
-uniform float hollow = 0.0; // 1: windows are holes and the back of the skin is a lit saloon
-uniform vec3 inside : source_color = vec3(1.0, 0.86, 0.64);
 uniform float mud = 0.8; // height the road dirt reaches, metres
 uniform float wash = 0.012; // light of the whole town on the paint
-uniform vec2 sign_step = vec2(0.0); // from one route board to the next in the picture
 varying flat vec4 paint;
 varying flat vec4 state;
 varying flat vec3 power;
@@ -59,13 +56,10 @@ void fragment() {
 		c = texture(plates, vec2(UV.x, (UV.y + floor(fract(state.y) * 8.0)) / 10.0)).rgb * 0.8;
 		how = vec3(0.0, 0.45, 0.0);
 	} else {
-		if (UV2.y > 1.5 && UV2.y < 2.5) uv += sign_step * floor(fract(state.z) * 4.0);
 		c = texture(colour, uv).rgb;
 		how = texture(finish, uv).rgb;
 	}
 	float glass = smoothstep(0.90, 0.97, how.g);
-	bool behind = !FRONT_FACING;
-	if (hollow > 0.5 && glass > 0.5) discard;
 
 	vec3 base = mix(c, c * paint.rgb, how.r);
 	float rough = mix(0.92, 0.05, how.g);
@@ -111,16 +105,8 @@ void fragment() {
 	EMISSION += ALBEDO * wash;
 	if (UV2.x > 0.0) {
 		ALBEDO *= 0.15;
-		// Own light: signs, beacons, and the saloon with its lamps along the ceiling.
-		float from_top = hollow > 0.5 ? 0.55 + 0.45 * normalize(local_normal).y : 1.0;
-		EMISSION = base * UV2.x * mix(vec3(1.0), inside * from_top, step(how.b, 0.5) * hollow);
+		// Own light: signs and beacons.
+		EMISSION = base * UV2.x;
 		if (UV2.y > 2.5) EMISSION *= 0.04 + smoothstep(-0.2, 0.2, sin(now * 8.8 + local.x * 9.0));
-	}
-	if (hollow > 0.5 && behind && UV2.x <= 0.0) {
-		float strip = smoothstep(0.16, 0.10, abs(abs(local.x) - 0.62)) * step(2.4, local.y);
-		ALBEDO = vec3(0.07);
-		ROUGHNESS = 0.7;
-		CLEARCOAT = 0.0;
-		EMISSION = inside * (0.26 + 0.42 * smoothstep(0.4, 2.6, local.y) + strip * 3.5);
 	}
 }

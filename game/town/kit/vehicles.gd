@@ -1,8 +1,8 @@
 class_name KitVehicles
 extends RefCounted
-## Large vehicles of a Moscow street today, built from code: electric buses, snow ploughs
+## Large vehicles of a Moscow street today, built from code: snow ploughs
 ## and skip lorries. Each kind is one mesh and one drawn picture of all its panels, so a whole
-## row costs a few draw calls. Ordinary cars are StreetCars; "taxi" and "suv" in FORMS are
+## row costs a few draw calls. Ordinary cars are StreetCars, buses CityBus; "taxi" and "suv" in FORMS are
 ## only the lines that KitEscort draws its patrol cars from.
 ## -Z is forward, the origin is on the ground in the middle, as in CarKit.
 
@@ -10,12 +10,11 @@ enum {RIGHT, LEFT, FRONT, REAR, TOP, SIDES} # views in a vehicle's picture; SIDE
 
 const NEAR := 46.0 # beyond this the cheap mesh takes over
 const FAR := 230.0
-const LARGE := ["electrobus", "truck", "skip_lorry"] # seen from further away
+const LARGE := ["truck", "skip_lorry"] # seen from further away
 
 ## Metres. `front_axle` is its z; the rear one is `wheelbase` further back.
 ## `head` and `tail` are the middles of the right-hand lamps.
 const SIZES := {
-	"electrobus": {"length": 12.0, "width": 2.55, "height": 3.38, "wheelbase": 5.98, "wheel": 0.480, "tyre": 0.29, "front_axle": -3.28, "head": Vector3(0.93, 0.72, -5.94), "tail": Vector3(1.08, 1.10, 5.98)},
 	"truck": {"length": 8.70, "width": 2.50, "height": 3.18, "wheelbase": 5.00, "wheel": 0.500, "tyre": 0.30, "front_axle": -2.42, "head": Vector3(0.72, 1.60, -3.46), "tail": Vector3(1.00, 0.95, 4.22),
 		"flash": [Vector3(-0.48, 3.09, -2.62), Vector3(0.48, 3.09, -2.62), Vector3(-1.10, 2.80, 3.90)]},
 	"skip_lorry": {"length": 7.60, "width": 2.50, "height": 3.18, "wheelbase": 5.00, "wheel": 0.500, "tyre": 0.30, "front_axle": -2.42, "head": Vector3(0.88, 0.93, -3.32), "tail": Vector3(1.00, 0.95, 4.22)},
@@ -38,16 +37,6 @@ const FORMS := {
 		"top": [Vector2(-2.45, 1.03), Vector2(-2.30, 1.13), Vector2(-2.0, 1.185), Vector2(-1.6, 1.215), Vector2(-1.16, 1.235), Vector2(-1.16, 1.235), Vector2(-0.88, 1.48), Vector2(-0.56, 1.72), Vector2(-0.56, 1.72), Vector2(-0.2, 1.80), Vector2(0.4, 1.84), Vector2(1.4, 1.83), Vector2(2.06, 1.785), Vector2(2.06, 1.785), Vector2(2.18, 1.56), Vector2(2.30, 1.25), Vector2(2.30, 1.25), Vector2(2.38, 1.235), Vector2(2.45, 1.20)],
 		"screens": [-1.16, -0.56, 2.08, 2.30], "glass": [2.10, 1.94], "pillars": [0.06, 1.06], "sill": 0.30, "arch": 0.455,
 		"lean": 0.27, "crown": 0.05, "face": "tall", "cladding": 0.05},
-	"electrobus": {
-		"plan": [Vector2(-6.0, 0.0), Vector2(-5.985, 0.45), Vector2(-5.94, 0.82), Vector2(-5.84, 1.07), Vector2(-5.66, 1.21), Vector2(-5.36, 1.265), Vector2(-3.28, 1.275), Vector2(0.0, 1.275), Vector2(2.7, 1.275), Vector2(5.45, 1.27), Vector2(5.72, 1.25), Vector2(5.88, 1.19), Vector2(5.96, 1.07), Vector2(5.985, 0.82), Vector2(5.995, 0.45), Vector2(6.0, 0.0)],
-		"belt": [Vector2(-6.0, 2.84), Vector2(6.0, 2.84)],
-		"top": [Vector2(-6.0, 2.84), Vector2(-5.70, 2.90), Vector2(-5.35, 2.98), Vector2(-4.9, 3.02), Vector2(-1.4, 3.02), Vector2(-0.4, 3.02), Vector2(0.6, 3.02), Vector2(1.5, 3.02), Vector2(4.4, 3.02), Vector2(5.3, 3.02), Vector2(5.7, 2.97), Vector2(6.0, 2.84)],
-		"rise": [0.0, 0.03, 0.10, 0.24, 0.28, 0.60, 0.87, 0.93, 1.0], "rise_far": [0.0, 0.10, 0.28, 0.87, 1.0],
-		"flank": [Vector2(0.0, 0.05), Vector2(0.03, 0.018), Vector2(0.10, 0.0), Vector2(0.28, 0.0), Vector2(0.60, 0.012), Vector2(0.87, 0.045), Vector2(1.0, 0.085)],
-		"nose": [Vector2(0.0, 0.08), Vector2(0.05, 0.02), Vector2(0.18, 0.0), Vector2(0.28, 0.01), Vector2(0.60, 0.075), Vector2(0.87, 0.175), Vector2(1.0, 0.25)],
-		"stern": [Vector2(0.0, 0.10), Vector2(0.10, 0.0), Vector2(0.5, 0.015), Vector2(1.0, 0.09)],
-		"screens": [], "sill": 0.30, "arch": 0.60, "lean": 0.9, "crown": 0.06, "round": 0.15, "face": "bus", "two_sides": true, "snow": 0.8, "mud": 1.05,
-		"plate_front": 0.42, "plate_back": 0.62},
 	"truck": {
 		"plan": [Vector2(-3.36, 0.0), Vector2(-3.35, 0.45), Vector2(-3.32, 0.82), Vector2(-3.24, 1.06), Vector2(-3.10, 1.19), Vector2(-2.90, 1.235), Vector2(-2.42, 1.245), Vector2(-2.0, 1.245), Vector2(-1.62, 1.24), Vector2(-1.52, 1.22), Vector2(-1.47, 1.15), Vector2(-1.45, 0.95), Vector2(-1.445, 0.5), Vector2(-1.44, 0.0)],
 		"belt": [Vector2(-3.36, 1.72), Vector2(-1.44, 1.72)],
@@ -72,7 +61,6 @@ const SHADE := [Color(0.62, 0.62, 0.62), Color(1, 0.66, 0)]
 const GAP := [Color(0.07, 0.07, 0.07), Color(0.12, 0.2, 0)]
 const SHINE := [Color(1, 1, 1), Color(1, 0.86, 0)]
 const GLASS := [Color(0.075, 0.082, 0.09), Color(0, 1, 0)]
-const SEAT := [Color(0.13, 0.13, 0.135), Color(0, 1, 0)]
 const PIANO := [Color(0.05, 0.05, 0.055), Color(0, 0.86, 0)]
 const PLASTIC := [Color(0.15, 0.15, 0.155), Color(0, 0.42, 0)]
 const DARK := [Color(0.05, 0.05, 0.05), Color(0, 0.1, 0)]
@@ -99,11 +87,10 @@ const LAMP_WHITE := [Color(1.0, 0.97, 0.9), Color(0, 0.8, 1)]
 const SWATCHES := {"dark": DARK, "rubber": RUBBER, "plastic": PLASTIC, "paint": PAINT, "chrome": CHROME, "white": WHITE, "ink": INK, "steel": STEEL, "blue": BLUE, "cloth": CLOTH,
 	"pole": POLE, "floor": FLOOR, "skin": SKIN, "coat0": COATS[0], "coat1": COATS[1], "coat2": COATS[2], "felt": FELT, "beacon": BEACON, "white_lamp": LAMP_WHITE, "red": RED_BULB, "deep": [Color(0.80, 0.80, 0.80), Color(1, 0.55, 0)]}
 ## Route boards of the buses: number and where it goes.
-static var routes := [["т47", "Белорусская"], ["м1", "Беговая"], ["22", "Ул. 1905 года"], ["105", "Динамо"]] # four buses, and where they go. Films use invented ones
 
 ## Today's paints: white, black, graphite, silver, dark blue, white, black, brown, dark red, grey green.
 const PAINTS := [Color(0.60, 0.60, 0.58), Color(0.008, 0.008, 0.009), Color(0.060, 0.063, 0.068), Color(0.30, 0.31, 0.32), Color(0.010, 0.024, 0.080), Color(0.58, 0.58, 0.57), Color(0.012, 0.012, 0.013), Color(0.085, 0.055, 0.035), Color(0.150, 0.010, 0.012), Color(0.075, 0.090, 0.080)]
-const OWN_PAINT := {"electrobus": Color(0.008, 0.115, 0.56), "truck": Color(0.62, 0.150, 0.008), "skip_lorry": Color(0.62, 0.150, 0.008)}
+const OWN_PAINT := {"truck": Color(0.62, 0.150, 0.008), "skip_lorry": Color(0.62, 0.150, 0.008)}
 
 static var _shapes := {} # kind -> Shape
 
@@ -168,7 +155,7 @@ func moving(kind: String, options := {}) -> Node3D:
 	return node
 
 
-## What a vehicle throws around itself: the bus its window light, the plough its flashes.
+## What a vehicle throws around itself: the plough its flashes.
 func _lights(shape: Shape, places: Array, parent: Node3D = null) -> void:
 	for place: Transform3D in places:
 		var flashes := []
@@ -176,12 +163,6 @@ func _lights(shape: Shape, places: Array, parent: Node3D = null) -> void:
 			flashes.append(place * Transform3D(Basis.IDENTITY, at))
 		if flashes and not parent: # on one that drives CarLook makes them flash
 			town.halo(flashes, Color(1.0, 0.45, 0.06), 2.6, 1.6, town.home(place.origin), 1.4)
-		if shape.form.face == "bus":
-			var glow := town.omni(place * Vector3(0, 2.6, 1.0), Color(1.0, 0.84, 0.60), 5.0, 8.0, 60.0)
-			glow.light_specular = 0.0
-			if parent:
-				glow.reparent(parent, false)
-				glow.position = Vector3(0, 2.6, 1.0)
 
 
 ## Lamps of a vehicle made by moving(): 0 is off; headlamps about 18, tail lamps 5 driving and 12 braking, blinkers 8.
@@ -199,7 +180,7 @@ func finish() -> void:
 			for one: Array in list:
 				if one[2].r > 0.6 and shape.form.has("glass"):
 					heaps.get_or_add(kind, []).append(one[0])
-			if shape.form.face in ["bus", "truck"]:
+			if shape.form.face == "truck":
 				_lights(shape, list.map(func(one: Array) -> Transform3D: return one[0]))
 			for near: bool in [true, false]:
 				var many := MultiMesh.new()
@@ -255,13 +236,6 @@ func _material(which: String) -> ShaderMaterial:
 	if not _materials.has(kind):
 		var shape := _shape(kind)
 		var material := town.shader("kit_car", {"noise": town.noise, "plates": town.plates, "mud": shape.form.get("mud", 0.8)})
-		var pane: ShaderMaterial = null
-		if shape.form.face == "bus":
-			material.set_shader_parameter("hollow", 1.0)
-			material.set_shader_parameter("wash", 0.09)
-			material.set_shader_parameter("sign_step", Vector2(0, 76.0 / shape.pixels.y))
-			pane = town.shader("kit_car_glass", {"noise": town.noise})
-			material.next_pass = pane
 		for made: bool in [false, true]:
 			var picture := Picture.new()
 			picture.shape = _shape(kind)
@@ -269,8 +243,6 @@ func _material(which: String) -> ShaderMaterial:
 			var into := "finish" if made else "colour"
 			picture.done = func(image: Texture2D) -> void:
 				material.set_shader_parameter(into, image)
-				if made and pane:
-					pane.set_shader_parameter(into, image)
 			picture.texture(town, picture.shape.pixels)
 		_materials[kind] = material
 	return _materials[kind]
@@ -659,7 +631,7 @@ class Shape:
 			else:
 				strip.append(part)
 		skin.mirror(place_of(LEFT, Vector3.ZERO) - place_of(RIGHT, Vector3.ZERO))
-		if form.face != "bus" and form.face != "truck":
+		if form.face != "truck":
 			skin.block(Vector3(size.width - 0.62, form.belt[0].y - form.sill, size.length - 0.5), Transform3D(Basis.IDENTITY, Vector3(0, (form.belt[0].y + form.sill) * 0.5 - 0.02, 0)), dark)
 		return skin
 
@@ -716,7 +688,6 @@ class Shape:
 		var plate := Rect2(0, 0, 1, 1)
 		var z: float = size.length * 0.5
 		match form.face:
-			"bus": _bus_trim(skin, fine)
 			"truck":
 				_chassis(skin)
 				if kind == "truck":
@@ -767,74 +738,6 @@ class Shape:
 		var paint := swatch("paint")
 		var glass := swatch("chrome")
 		skin.grid(points, func(_p: Vector3, _way: Vector3, r: int) -> Vector3: return Vector3(glass.x, glass.y, 0) if r == 0 else Vector3(paint.x, paint.y, 0), deep)
-
-	func _bus_trim(skin: Hull, fine: bool) -> void:
-		var paint := swatch("paint")
-		# Batteries and heating on the roof.
-		for box: Array in [[-3.9, 2.0], [-1.1, 2.9], [2.05, 2.7], [4.35, 1.5]]:
-			skin.block(Vector3(1.94, 0.34, box[1]), Transform3D(Basis.IDENTITY, Vector3(0, 3.18, box[0])), paint, Vector2(0.86, 0.95), 0.0, 0.10)
-		for side: float in [-1.0, 1.0]:
-			skin.block(Vector3(0.20, 0.46, 0.10), Transform3D(Basis(Vector3.UP, side * -0.3), Vector3(side * 1.36, 2.05, -6.10)), swatch("ink"), Vector2(0.9, 0.9))
-			skin.block(Vector3(0.06, 0.06, 0.52), Transform3D(Basis(Vector3.UP, side * 0.30) * Basis(Vector3.RIGHT, -0.35), Vector3(side * 1.27, 2.38, -5.92)), swatch("ink"))
-		var tilt := Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, -0.26)
-		skin.board(Vector2(1.86, 0.27), Transform3D(tilt, Vector3(0, 2.655, -5.805)), route_part(0.0, 1.0), 2.0, 5.0)
-		skin.board(Vector2(1.10, 0.16), Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(1.244, 2.40, -3.42)), route_part(0.0, 1.0), 2.0, 5.0)
-		skin.board(Vector2(0.48, 0.27), Transform3D(Basis.IDENTITY, Vector3(0, 2.60, 5.945)), route_part(0.0, 0.26), 2.0, 5.0)
-		_saloon(skin, fine)
-
-	## Floor, seats, poles and people of the bus, lit by its own lamps.
-	func _saloon(skin: Hull, fine: bool) -> void:
-		var light := 0.95
-		skin.block(Vector3(2.42, 0.04, 11.3), Transform3D(Basis.IDENTITY, Vector3(0, 0.40, 0.05)), swatch("floor"), Vector2.ONE, light)
-		var seats := [] # x, z
-		for z: float in [-2.2, -1.42, 0.86, 1.64, 2.42, 3.20, 5.30]:
-			for x: float in [-1.0, -0.57, 0.57, 1.0]:
-				seats.append(Vector2(x, z))
-		for z: float in [-0.64, 0.10, 4.0, 4.7]:
-			for x: float in [-1.0, -0.57]:
-				seats.append(Vector2(x, z))
-		for seat: Vector2 in seats:
-			if fine:
-				skin.block(Vector3(0.40, 0.09, 0.42), Transform3D(Basis.IDENTITY, Vector3(seat.x, 0.86, seat.y)), swatch("cloth"), Vector2.ONE, light)
-				skin.block(Vector3(0.40, 0.66, 0.07), Transform3D(Basis(Vector3.RIGHT, 0.14), Vector3(seat.x, 1.17, seat.y + 0.24)), swatch("cloth"), Vector2(0.86, 1.0), light)
-			elif seat.x in [-1.0, 1.0]:
-				skin.block(Vector3(0.84, 0.70, 0.10), Transform3D(Basis.IDENTITY, Vector3(seat.x * 0.79, 1.15, seat.y + 0.24)), swatch("cloth"), Vector2.ONE, light)
-		if fine:
-			for side: float in [-1.0, 1.0]:
-				# The seats stand on a step over wheels and batteries.
-				var step := [7.6, 1.6] if side < 0.0 else [2.9, 2.1]
-				skin.block(Vector3(0.90, 0.40, step[0]), Transform3D(Basis.IDENTITY, Vector3(side * 0.79, 0.61, step[1])), swatch("floor"), Vector2.ONE, light * 0.5)
-				for z: float in [-3.7, -1.05, 0.52, 1.3, 2.85, 3.75, 5.0]:
-					skin.block(Vector3(0.035, 2.4, 0.035), Transform3D(Basis.IDENTITY, Vector3(side * 0.36, 1.62, z)), swatch("pole"), Vector2.ONE, light * 1.3)
-				skin.block(Vector3(0.035, 0.035, 8.8), Transform3D(Basis.IDENTITY, Vector3(side * 0.36, 2.28, 0.7)), swatch("pole"), Vector2.ONE, light * 1.3)
-		# The driver, behind a dark partition.
-		skin.block(Vector3(0.95, 1.5, 0.04), Transform3D(Basis.IDENTITY, Vector3(-0.76, 1.20, -4.35)), swatch("floor"), Vector2.ONE, 0.30)
-		_person(skin, Vector3(-0.68, 1.02, -5.0), 0.62, "coat0", "felt", light * 0.35, fine)
-		var dice := RandomNumberGenerator.new()
-		dice.seed = 11
-		for i in 9 if fine else 5:
-			var seat: Vector2 = seats[(i * 7 + 3) % seats.size()]
-			_person(skin, Vector3(seat.x, 0.92, seat.y + 0.06), 0.60, "coat%d" % (i % 3), "felt" if i % 4 else "coat1", light, fine)
-		for x: float in [-0.98, -0.52, 0.62]:
-			_person(skin, Vector3(x, 0.92, 5.32), 0.60, "coat%d" % (dice.randi() % 3), "felt", light, fine)
-		for at: Vector2 in [Vector2(0.18, -3.1), Vector2(-0.12, -0.15), Vector2(0.75, 0.05), Vector2(0.1, 4.35)]:
-			_person(skin, Vector3(at.x, 0.42, at.y), 1.30, "coat%d" % (dice.randi() % 3), "felt", light, fine)
-
-	## Shoulders and a head in a hat: nobody looks closer through a fogged window.
-	func _person(skin: Hull, at: Vector3, tall: float, coat: String, hat: String, light: float, fine: bool) -> void:
-		var steps := 7 if fine else 4
-		for part: Array in [[coat, [Vector2(0.17, 0.0), Vector2(0.21, tall * 0.35), Vector2(0.225, tall * 0.80), Vector2(0.17, tall * 0.95), Vector2(0.06, tall)]],
-				["skin", [Vector2(0.055, tall - 0.02), Vector2(0.085, tall + 0.07), Vector2(0.09, tall + 0.16)]],
-				[hat, [Vector2(0.10, tall + 0.14), Vector2(0.105, tall + 0.21), Vector2(0.07, tall + 0.28), Vector2(0.0, tall + 0.295)]]]:
-			var points := []
-			for i in steps + 1:
-				var a := -TAU * i / steps
-				var line := PackedVector3Array()
-				for p: Vector2 in part[1]:
-					line.append(at + Vector3(cos(a) * p.x, p.y, sin(a) * p.x * (0.62 if part[0] == coat else 1.1)))
-				points.append(line)
-			var place := swatch(part[0])
-			skin.grid(points, func(_p: Vector3, _way: Vector3, _r: int) -> Vector3: return Vector3(place.x, place.y, 0), [], light)
 
 	## Frame, fuel tank, battery box, mudguards, mirrors and tail lamps of a lorry.
 	func _chassis(skin: Hull) -> void:
@@ -978,9 +881,6 @@ class Shape:
 			return Vector3(at.x, at.y, 0))
 		skin.block(Vector3(2.4, 0.05, 0.85), turned * Transform3D(Basis.IDENTITY, Vector3(0, 0.46, 0)), swatch("blue"), Vector2(1, 0.8))
 
-	func route_part(from: float, to: float) -> Rect2:
-		return picture_part(Rect2(corner.routes + Vector2(from * 512.0, 0), Vector2((to - from) * 512.0, 72)))
-
 	func _wheel(steps: int) -> Hull:
 		var r: float = size.wheel
 		var half: float = size.tyre * 0.5
@@ -1005,9 +905,6 @@ class Shape:
 		var across: float = (long + 0.1) * d
 		var high: float = (size.height + 0.08) * d
 		var wide: float = size.width * 0.5 + 0.08
-		if form.face == "bus":
-			_lay_out_bus()
-			return
 		corner = {RIGHT: Vector2(4, 4), LEFT: Vector2(4, 4), FRONT: Vector2(12 + across, 4), REAR: Vector2(20 + across + wide * d, 4), TOP: Vector2(4, 12 + high)}
 		grain = {RIGHT: d, LEFT: d, FRONT: d, REAR: d, TOP: d}
 		wheel_grain = 200.0
@@ -1018,17 +915,6 @@ class Shape:
 			corner.stripes = Vector2(334, pixels.y + 4)
 			corner.brush = Vector2(440, pixels.y + 4)
 			pixels.y += 136
-
-	func _lay_out_bus() -> void:
-		var d := 166.0
-		var high: float = (size.height + 0.08) * d
-		var e := 300.0
-		corner = {RIGHT: Vector2(4, 4), LEFT: Vector2(4, 8 + high), FRONT: Vector2(4, 12 + high * 2.0 - 0.30 * e), REAR: Vector2(424, 12 + high * 2.0 - 0.30 * e), TOP: Vector2(850, 1900)}
-		grain = {RIGHT: d, LEFT: d, FRONT: e, REAR: e, TOP: 60.0}
-		corner.routes = Vector2(860, 16 + high * 2.0)
-		wheel_grain = 200.0
-		wheel_spot = Vector2(970, 440 + high * 2.0)
-		pixels = Vector2i(2048, 2048)
 
 	## Pixel of a point given flat in its view: (z, y) from the side, (x, y) from the ends, (z, x) from above.
 	func spot(view: int, p: Vector2) -> Vector2:
@@ -1053,8 +939,6 @@ class Shape:
 
 	func swatch_corner(i: int) -> Vector2:
 		var from := Vector2(pixels.x - 28, corner[TOP].y + 4)
-		if form.face == "bus":
-			from = Vector2(pixels.x - 28, 1800)
 		return from + Vector2(-28 * (i / 7), 28 * (i % 7))
 
 	func picture_part(part: Rect2) -> Rect2:
@@ -1099,7 +983,6 @@ class Picture:
 			draw_rect(Rect2(shape.swatch_corner(i), Vector2(24, 24)), _ink(SWATCHES[names[i]]))
 		_wheel()
 		match shape.form.face:
-			"bus": _bus()
 			"truck": _truck()
 			_: _car()
 
@@ -1139,7 +1022,7 @@ class Picture:
 		draw_circle(c, r + 6.0, _ink(RUBBER))
 		draw_circle(c, r * 0.90, _ink([Color(0.17, 0.17, 0.175), Color(0, 0.22, 0)]))
 		draw_circle(c, r * 0.69, _ink(ALLOY))
-		if shape.form.face in ["bus", "truck", "van"]:
+		if shape.form.face in ["truck", "van"]:
 			# Plain steel wheel: holes round the rim, a hub with nuts.
 			draw_circle(c, r * 0.62, _ink([Color(0.33, 0.33, 0.34), Color(0, 0.4, 0)]))
 			for i in 10:
@@ -1351,133 +1234,6 @@ class Picture:
 		if form.face == "wide":
 			line(REAR, [Vector2(-0.05, high - 0.040), Vector2(w * 0.54, high - 0.036)], RED_BULB, 0.020)
 
-	## White and black squares that swell towards the tail, and the word on the lamp.
-	## Words along both sides, so that they read the right way round on each. `z` is where they start towards the nose, `y` their foot.
-	func _words(text: String, z: float, y: float, tall: float, stuff: Array, sides := [RIGHT, LEFT]) -> void:
-		for view: int in sides:
-			var px: float = shape.grain[view]
-			var points := roundi(tall * px)
-			var wide := face.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, points).x
-			var at := shape.spot(view, Vector2(z - 0.9, y))
-			if view == RIGHT:
-				draw_set_transform(at + Vector2(wide, 0), 0.0, Vector2(-1, 1))
-			else:
-				draw_set_transform(at)
-			draw_string(face, Vector2.ZERO, text, HORIZONTAL_ALIGNMENT_LEFT, -1, points, _ink(stuff))
-			draw_set_transform(Vector2.ZERO)
-
-	# Electric bus
-
-	func _bus() -> void:
-		draw_rect(Rect2(shape.corner[TOP], Vector2(760, 90)), _ink(PAINT))
-		for view: int in [RIGHT, LEFT]:
-			fill(view, box(-9.0, 9.0, 0.0, 0.37), PLASTIC)
-			fill(view, box(-5.62, 5.42 if view == RIGHT else 4.70, 0.96, 2.62), PIANO)
-			var doors := [-4.84, -0.28, 4.10] if view == RIGHT else []
-			var panes := [[-4.12, -2.62], [-2.55, -1.05], [0.49, 1.90], [1.97, 3.33], [4.87, 5.36]] if view == RIGHT else [[-4.30, -2.75], [-2.68, -1.13], [-1.06, 0.49], [0.56, 2.11], [2.18, 3.73], [3.80, 4.64]]
-			for pane: Array in panes:
-				fill(view, box(pane[0] + 0.03, pane[1] - 0.03, 1.02, 2.56), GLASS)
-				if pane[1] - pane[0] > 1.2:
-					line(view, [Vector2(pane[0], 2.20), Vector2(pane[1], 2.20)], PIANO, 0.030)
-			for z: float in doors:
-				fill(view, box(z - 0.70, z + 0.70, 0.36, 2.62), PIANO)
-				for side: float in [-1.0, 1.0]:
-					fill(view, box(minf(z + side * 0.05, z + side * 0.62), maxf(z + side * 0.05, z + side * 0.62), 0.46, 2.50), GLASS)
-					line(view, [Vector2(z + side * 0.13, 0.75), Vector2(z + side * 0.13, 1.75)], POLE, 0.030)
-			# Driver's window comes lower.
-			fill(view, [Vector2(-5.56, 0.92), Vector2(-4.52, 0.92), Vector2(-4.52, 2.55), Vector2(-5.44, 2.55)] if view == LEFT else [Vector2(-5.60, 1.02), Vector2(-5.58, 1.02), Vector2(-5.58, 2.5)], GLASS)
-			for axle: float in [-3.28, 2.70]:
-				disc(view, Vector2(axle, 0.48), 0.645, PIANO)
-				disc(view, Vector2(axle, 0.48), 0.605, DARK)
-			for z: float in [-4.0, -2.3, -1.2, 0.8, 1.8, 3.4, 4.9]:
-				line(view, [Vector2(z, 0.37), Vector2(z, 0.93)], GAP, 0.012)
-			for z: float in [-2.45, -0.95 if view == LEFT else 0.95, 1.7, 3.6, 5.2]:
-				fill(view, box(z - 0.05, z + 0.05, 0.39, 0.43), AMBER)
-			_lace(view, -5.45, 5.75)
-		_words("электробус", -0.95, 0.56, 0.30, WHITE, [LEFT])
-		_words("электробус", 1.55, 0.56, 0.26, WHITE, [RIGHT])
-		var dice := RandomNumberGenerator.new()
-		dice.seed = 3
-		for view: int in [RIGHT, LEFT]:
-			for i in 16:
-				_flake(view, Vector2(dice.randf_range(4.95 if view == LEFT else 5.52, 5.75), 0.75 + i * 0.115), dice.randf_range(0.05, 0.13))
-			for i in 10:
-				_flake(view, Vector2(3.55 + i * 0.22, 0.48 + 0.40 * dice.randf()), dice.randf_range(0.04, 0.09))
-		_bus_ends()
-		_routes()
-
-	func _bus_ends() -> void:
-		fill(FRONT, [Vector2(-0.05, 0.98), Vector2(1.02, 1.02), Vector2(1.3, 1.10), Vector2(1.3, 2.62), Vector2(1.06, 2.84), Vector2(-0.05, 2.84)], PIANO)
-		fill(FRONT, [Vector2(-0.05, 1.03), Vector2(1.00, 1.07), Vector2(1.10, 1.20), Vector2(1.06, 2.40), Vector2(0.98, 2.49), Vector2(-0.05, 2.49)], GLASS)
-		line(FRONT, [Vector2(0.08, 1.05), Vector2(0.86, 1.13)], INK, 0.022)
-		line(FRONT, [Vector2(0.72, 1.05), Vector2(0.42, 1.60)], INK, 0.018)
-		fill(FRONT, box(-0.05, 1.3, 0.0, 0.40), PLASTIC)
-		line(FRONT, [Vector2(-0.05, 0.56), Vector2(0.62, 0.56), Vector2(0.70, 0.92)], GAP, 0.010)
-		fill(FRONT, [Vector2(0.70, 0.86), Vector2(1.3, 0.96), Vector2(1.3, 0.66), Vector2(1.05, 0.58), Vector2(0.74, 0.60)], PIANO)
-		for x: float in [0.82, 0.99]:
-			disc(FRONT, Vector2(x, 0.72), 0.062, HOUSING)
-			disc(FRONT, Vector2(x, 0.72), 0.050, BULB)
-		line(FRONT, [Vector2(0.74, 0.83), Vector2(1.12, 0.89)], BULB, 0.018)
-		fill(FRONT, box(1.08, 1.16, 0.66, 0.80), AMBER)
-		disc(FRONT, Vector2(0.86, 0.47), 0.045, HOUSING)
-		# Tail.
-		fill(REAR, [Vector2(-0.05, 1.42), Vector2(0.92, 1.42), Vector2(0.98, 1.50), Vector2(0.96, 2.42), Vector2(-0.05, 2.42)], PIANO)
-		fill(REAR, [Vector2(-0.05, 1.47), Vector2(0.88, 1.47), Vector2(0.92, 1.53), Vector2(0.90, 2.36), Vector2(-0.05, 2.36)], GLASS)
-		fill(REAR, box(-0.05, 0.32, 2.45, 2.76), PIANO)
-		fill(REAR, box(-0.05, 1.3, 0.0, 0.46), PLASTIC)
-		line(REAR, [Vector2(-0.05, 1.32), Vector2(0.90, 1.32), Vector2(0.90, 0.52), Vector2(-0.05, 0.52)], GAP, 0.012)
-		for i in 5:
-			line(REAR, [Vector2(-0.05, 0.98 + i * 0.05), Vector2(0.62, 0.98 + i * 0.05)], GAP, 0.018)
-		fill(REAR, [Vector2(0.99, 0.72), Vector2(1.17, 0.72), Vector2(1.17, 1.52), Vector2(0.99, 1.46)], PIANO)
-		for i in 4:
-			disc(REAR, Vector2(1.08, 0.82 + i * 0.18), 0.070, [HOUSING, AMBER, RED_BULB, RED_BULB][i])
-		fill(REAR, box(0.4, 0.62, 2.62, 2.66), RED_BULB)
-		for view: int in [REAR]:
-			_lace(view, 0.40, 1.25)
-			for at: Vector3 in [Vector3(0.98, 2.30, 0.09), Vector3(1.04, 1.95, 0.07), Vector3(0.97, 1.66, 0.06), Vector3(0.40, 0.72, 0.13), Vector3(0.72, 0.84, 0.08), Vector3(0.12, 0.84, 0.07)]:
-				_flake(view, Vector2(at.x, at.y), at.z)
-
-	## New Year lace: scallops along the roof edge with snowflakes hanging from them.
-	func _lace(view: int, from: float, to: float) -> void:
-		var step := 0.28
-		var i := 0
-		var x := from + step * 0.5
-		while x < to:
-			for ring: Array in [[0.135, 0.016], [0.085, 0.011]]:
-				var arc := PackedVector2Array()
-				for k in 11:
-					arc.append(Vector2(x, 2.86) + Vector2.from_angle(PI + PI * k / 10.0) * ring[0] * Vector2(1.0, 1.15))
-				line(view, arc, WHITE, ring[1])
-			disc(view, Vector2(x, 2.80), 0.020, WHITE)
-			disc(view, Vector2(x + step * 0.5, 2.81), 0.024, WHITE)
-			line(view, [Vector2(x - step * 0.5, 2.88), Vector2(x + step * 0.5, 2.88)], WHITE, 0.022)
-			var drop: float = [0.18, 0.31, 0.22, 0.40][i % 4]
-			line(view, [Vector2(x, 2.71), Vector2(x, 2.86 - drop + 0.05)], WHITE, 0.007)
-			_flake(view, Vector2(x, 2.86 - drop - 0.05), [0.055, 0.095, 0.060, 0.080][i % 4])
-			i += 1
-			x += step
-
-	func _flake(view: int, at: Vector2, radius: float) -> void:
-		var wide := maxf(radius * 0.13, 0.008)
-		for i in 6:
-			var way := Vector2.from_angle(TAU * i / 6.0 + PI / 6.0)
-			line(view, [at, at + way * radius], WHITE, wide)
-			for side: float in [-0.9, 0.9]:
-				line(view, [at + way * radius * 0.55, at + way * radius * 0.55 + way.rotated(side) * radius * 0.36], WHITE, wide * 0.8)
-
-	func _routes() -> void:
-		var from: Vector2 = shape.corner.routes
-		for i in KitVehicles.routes.size():
-			var at := from + Vector2(0, i * 76)
-			draw_rect(Rect2(at, Vector2(512, 72)), _ink(INK))
-			var ink := Color(0, 0.4, 0) if made else Color(1.0, 0.42, 0.03)
-			draw_string(face, at + Vector2(4, 60), KitVehicles.routes[i][0], HORIZONTAL_ALIGNMENT_CENTER, 128, 62, ink)
-			draw_string(face, at + Vector2(146, 53), KitVehicles.routes[i][1], HORIZONTAL_ALIGNMENT_CENTER, 360, 46, ink)
-			if not made: # rows of single diodes
-				for k in 128:
-					draw_line(at + Vector2(k * 4, 0), at + Vector2(k * 4, 72), Color(0.02, 0.01, 0.0, 0.75), 1.0)
-				for k in 18:
-					draw_line(at + Vector2(0, k * 4), at + Vector2(512, k * 4), Color(0.02, 0.01, 0.0, 0.75), 1.0)
 
 	# Snow plough
 
@@ -1545,23 +1301,14 @@ class Picture:
 # --- To look at ----------------------------------------------------------------
 
 func demo() -> Array:
-	parked("electrobus", Transform3D(Basis(Vector3.UP, PI), Vector3(-5.4, 0, -36)), {"seed": 4, "snow": 0.4, "lit": 1.0})
-	var bus := moving("electrobus", {"seed": 9, "snow": 0.4})
-	bus.position = Vector3(1.9, 0, -112)
-	town.home(bus.position).add_child(bus)
-	show_lamps(bus, 18.0, 5.0)
 	parked("skip_lorry", Transform3D(Basis.IDENTITY, Vector3(-6.0, 0, -62)), {"seed": 3, "snow": 0.7, "paint": Color(0.55, 0.55, 0.53)})
 	var plough := moving("truck", {"seed": 3})
 	plough.transform = Transform3D(Basis(Vector3.UP, PI), Vector3(-2.0, 0, -140))
 	town.home(plough.position).add_child(plough)
 	show_lamps(plough, 18.0, 5.0)
 	return [
-		["bus_front", Vector3(0.6, 1.15, -22.5), Vector3(-4.6, 1.6, -34)],
-		["bus_side", Vector3(3.6, 1.15, -98.0), Vector3(2.0, 1.6, -110)],
-		["bus_left", Vector3(-3.6, 1.15, -103.0), Vector3(1.6, 1.7, -111)],
 		["plough", Vector3(1.2, 1.15, -124), Vector3(-1.8, 1.4, -138)],
 		["plough_back", Vector3(1.2, 1.15, -151), Vector3(-1.8, 1.4, -141)],
-		["bus_right", Vector3(9.4, 1.5, -107.5), Vector3(3.0, 1.6, -112)],
 		["truck_side", Vector3(4.6, 1.5, -136), Vector3(-1.8, 1.5, -140)],
 		["skip", Vector3(0.6, 1.15, -51.5), Vector3(-5.0, 1.5, -60)],
 	]

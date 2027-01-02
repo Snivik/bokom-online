@@ -88,6 +88,8 @@ void fragment() {
 	}
 	if (inner) inside = 1.0;
 	vec3 flat_normal = normalize(local_normal);
+	float lights = own_paint.r >= 0.0 ? 1.0 : state.w; // a parked one is dark unless it was asked for light
+	float on = indoors * lights;
 	if (wheel < 0.5 && FRONT_FACING && (stuff == paint_stuff || stuff == black_stuff)) {
 		vec4 ink = printed(livery, livery_of(state.z), shut, flat_normal);
 		base = mix(base, ink.rgb * 0.80, ink.a);
@@ -99,11 +101,11 @@ void fragment() {
 		base = texture(pictures, UV2).rgb;
 	if (stuff >= route_stuff && stuff < route_stuff + 3) {
 		float row = floor(fract(state.z * 23.7) * 7.999);
-		float on;
-		if (stuff == route_stuff) on = board(vec2(0.9 - local.x, 2.710 - local.y) / 1.8 * 144.0, vec2(144.0, 16.0), 0.0, row);
-		else if (stuff == route_stuff + 1) on = board(vec2((-local.z - 2.84) / 1.18 * 144.0, (2.485 - local.y) / 0.16 * 16.0), vec2(144.0, 16.0), 0.0, row);
-		else on = board(vec2(local.x + 0.36, 2.82 - local.y) / 0.72 * 48.0, vec2(48.0, 16.0), 144.0, row);
-		lit = vec3(1.0, 0.50, 0.05) * on * 2.4;
+		float dot_;
+		if (stuff == route_stuff) dot_ = board(vec2(0.9 - local.x, 2.710 - local.y) / 1.8 * 144.0, vec2(144.0, 16.0), 0.0, row);
+		else if (stuff == route_stuff + 1) dot_ = board(vec2((-local.z - 2.84) / 1.18 * 144.0, (2.485 - local.y) / 0.16 * 16.0), vec2(144.0, 16.0), 0.0, row);
+		else dot_ = board(vec2(local.x + 0.36, 2.82 - local.y) / 0.72 * 48.0, vec2(48.0, 16.0), 144.0, row);
+		lit = vec3(1.0, 0.50, 0.05) * dot_ * lights * 2.4;
 	}
 
 	float big = texture(noise, local.zy * 0.30 + state.z * 7.0 + local.x * 0.2).r;
@@ -136,7 +138,6 @@ void fragment() {
 	else if (shines == 4) lit = vec3(1.0, 0.030, 0.015) * (min(power.y, 5.0) * 0.07 + max(power.y - 5.5, 0.0) * 1.3);
 	else if (shines == 5) lit = vec3(1.0, 0.36, 0.03) * turn;
 	else if (shines == 7) lit = base * vec3(1.0, 0.9, 0.75) * min(power.y, 5.0) * 0.05;
-	float on = state.x > 0.9 ? 0.0 : indoors; // nobody lights one that has stood all winter
 	if (inside > 0.5) { // from the strips at the ceiling: brighter above, and darker below the seats
 		vec3 n = FRONT_FACING ? flat_normal : -flat_normal;
 		float falls = mix(0.30, 1.0, smoothstep(0.3, 2.4, local.y)) * (0.62 + 0.38 * n.y);
