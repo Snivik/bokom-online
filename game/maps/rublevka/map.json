@@ -72,18 +72,7 @@
 		{"at": [-3737, -1021], "facing": [-0.99, 0.11], "board": ["↑ Звенигород 30"]},
 		{"at": [312, -2686], "facing": [-0.21, -0.98], "board": ["↑ Ильинское", "↑ Волоколамск 100"]}
 	],
-	"traffic": [
-		"saloon",
-		"taxi",
-		"crossover",
-		"minivan",
-		"saloon",
-		"van",
-		"crossover",
-		"minivan",
-		"crossover",
-		"saloon"
-	],
+	"traffic": ["saloon", "taxi", "crossover", "minivan", "saloon", "tipper", "crossover", "minivan", "mixer", "saloon"],
 	"tour": [
 		[
 			2533,

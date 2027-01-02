@@ -11,6 +11,7 @@
 			{"cars": 0.88, "side": "R", "from": 24, "to": 44}, {"cars": 0.88, "side": "R", "from": 70, "to": 98}, {"cars": 0.88, "side": "R", "from": 127, "to": 356},
 			{"cars": 0.92, "side": "R", "from": 382, "to": 520},
 			{"cars": 0.35, "side": "L", "from": 70, "to": 100, "kinds": ["van"]},
+			{"cars": 0.9, "side": "L", "from": 196, "to": 224, "kinds": ["tipper", "mixer", "flatbed"]},
 			{"cars": 0.8, "side": "L", "from": 478, "to": 528, "nose": true},
 			{"put": "bin_shelter", "side": "R", "at": 96, "off": 3.0, "face": "road"},
 			{"put": "skip", "side": "R", "at": 104, "off": 3.4, "face": "road"},

@@ -57,6 +57,7 @@ On 2026-12-27 a rare crash was mended: the game could vanish while a map loaded 
 - [x] The rented server and packages for friends, on the owner's yes, as 0.0.2 (2027-01-01): Frankfurt runs it with room for 16, and there are zips for Windows and for Macs with Apple silicon. The owner hands them out
 - [x] 0.1.0 (2027-01-01): free roam only, bots that fight, the fir branches and the livelier dials put together and pushed on the owner's yes, for them to drive alone on their Mac
 - [x] 0.2.0 (2027-01-01): the estate Амбар Tvåa in four versions, the new grille, and the second round for the bots put together and pushed on the owner's yes
+- [ ] **Snow ploughs of our own** (asked for on 2027-01-01, `memory/snow-ploughs.md`, [decision 0010](decisions/0010-trucks-of-gorsugrob.md)): an orange domestic truck of the city service Горсугроб with blade, brush and spreader that move, and on the same chassis a skip lorry, and the «камазы» asked for the same evening: tipper, flatbed with a tent, concrete mixer. In the game on a branch, full test run passed but for the two old map faults; right behind a full pack of five the graphics card needs 13.0 ms for a picture against 12.3 in `main`, and 60 a second hold; should a weaker card need it, first light the street from two trucks instead of three, then drop the cloud behind the brush (numbers in the decision); the owner has seen pictures only
 - [ ] The rented server and packages for friends with 0.2.0 (protocol 5), both at the same time. Waits for the owner's yes; until then Frankfurt stays on 0.0.2
 - [ ] Tried by people, over the internet, on a Mac and on a Steam Deck
 
@@ -78,6 +79,16 @@ On 2026-12-27 a rare crash was mended: the game could vanish while a map loaded 
 **Known weakness, found on 2027-01-01, not fixed:** online, hits between two of the light cars are felt unevenly. The one who is hit gets up to 1.6 times what the other loses, and now and then more on a slow line (140 ms). It was so in 0.2.0 already. The `hits` part of `net_test.gd` still measures with the weight of the first car (1420 kg), for which `Friend.hit_me` was tuned.
 
 **Turns that cut a corner, found on 2027-01-02, not fixed:** at three junctions eight turns of the traffic leave the road: cats (-743, 148) by 1.4 m and (-136, 700) by up to 4.9 m, Rublyovka (-1223, -1647) by up to 3.3 m. `TownPlan._joined` draws each turn as one single curve, and at a big junction with arms at a slant no single curve stays on the road. Looking more closely at the curves it has does not help; it needs a way through the junction in two pieces.
+
+**Known weaknesses of the traffic, found on 2027-01-02, not fixed:** the usual traffic test passes, other random numbers do not (`traffic_test.gd -- <map> dice=7`). `main` has them too, so the new cars did not bring them. The checks allow no more than two knocks in five minutes.
+
+| | `main` | with the street cars | with the lorries as well |
+|---|---|---|---|
+| Rublyovka, dice 7: steps of turning that are too tight | 163 | 193 | 130 |
+| Rublyovka, dice 8 | 277 | 222 | 113 |
+| cats, dice 6: knocks in 5 minutes | 6 | 8 | 8 |
+
+**To run again once the branches are joined:** the races to Ilyinskoe on Rublyovka. With the long lorries in the traffic a bot had 24 knocks an hour there, without them 6 (three races each, dice 2, 3 and 4; 3 knocks with ploughs against none; it stood for 5 s against 3 s). That is about 1.5 knocks for each car in a race, so it may be chance: on the other two routes there was no such difference, and the same race twice gave 27 s of standing and then 9 s. `tools/field.py --dice 2,3,4 --how average --only rublevka/ilyinskoe`
 
 **For milestone 4:** the owner wants a police car. It has to be one of our own, perhaps an Öre in white and blue.
 

@@ -76,5 +76,6 @@ func _hiss() -> void:
 	for sound: String in ["_road", "_scrub", "_swish", "_engine", "_fan", "_slap", "_gate", "_grind"]:
 		var bright := share_above(sounds.call(sound), 1500.0)
 		check(bright < 0.10, "%s does not hiss: %.1f%% above 1500 Hz" % [sound.trim_prefix("_"), bright * 100.0])
-	var plough := share_above(CabinSound._wav(PloughSound._tune(), PloughSound.RATE), 1500.0)
-	check(plough < 0.10, "nor does a snow plough: %.1f%%" % [plough * 100.0])
+	for part: String in PloughSound.PARTS:
+		var plough := share_above(CabinSound._wav(PloughSound.loop_of(part), PloughSound.RATE), 1500.0)
+		check(plough < 0.10, "nor does the %s of a snow plough: %.1f%%" % [part, plough * 100.0])

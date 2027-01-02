@@ -52,6 +52,12 @@ The owner's rule: nose first you are stuck, dragging along sucks the front in, a
 - On a road with one lane each way two packs would never get past each other, so there is one at a time within 1.5 km.
 - Looking for a place to appear takes a while, so a pack tries one player at a time. Twice a second for everybody was a hitch of 13 ms.
 - `--shots=pack/900/1/14/2` takes a picture from 14 m behind truck 1.
+- `MAP=cats tools/film.sh name pack/3300,0/4/24/-1,6/4/11/0` films a pack from a car behind it (`tests/film_pack.gd`). A pack is at full strength only where the road has as many lanes; the script says where.
+- **How they look:** `town/kit/trucks.gd` gives the plough (`truck`), the skip lorry, the tipper, a flatbed with a tent and a concrete mixer. The last three have two axles at the back, which is what makes people say "КамАЗ". The models come from `tools/car/street/truck.py`, where the words on them stand too ([decision 0010](decisions/0010-trucks-of-gorsugrob.md)). `tools/pictures.sh kits trucks` shows them.
+- **Beacons** for anybody: a list `flash` of places in `facts.json`, and `PloughWork` puts turning lamps there. Without a blade that is all it does.
+- **What moves** is in `town/plough_work.gd`, one for each truck: the blade shudders and comes up after 2.5 s of standing, brush and disc turn, salt flies, the heap before the blade grows with the snow it pushes. One amber light turns with the beacons and sweeps the street. Nothing casts a shadow in it, so it runs to the end of the truck where it shines away: over the cab it would light the seats. Only the nearest three trucks light the street and only the nearest two their own back (`most`, `LAMPS`), and the thin cloud behind the brush is there up to 34 m: lights and large see-through puffs cost the graphics card far more than the trucks. `film_pack.gd -- pack/… --costs` says what each thing costs.
+- **What one hears** is in `night_drive/plough_sound.gd`: engine, steel, brush and a clank now and then, each from its own place, for the three nearest trucks. The steel is silent when the truck stands.
+- `town/kit/vehicles.gd` still holds the truck of before, which nobody asks for any more. It can go together with the old bus.
 
 ## Controls and settings
 - `game/menu/actions.gd` is the one table of everything the player can do, with its usual keys and gamepad inputs. Nothing else in the game names a key. It puts them into Godot's own `InputMap`, so the rest asks `Input.is_action_pressed("washer")` or, for things that happen once, gets a line in `_do()` in `night_drive.gd`.
