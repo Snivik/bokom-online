@@ -37,6 +37,24 @@ Suggestions of the owner's assistant, not decisions:
 - **Against the cold, hot coffee or tea, and a stop to warm up.**
 - **Both belong to the one system** of mist, heater, open window and cabin air (see the open questions below). Fumes would be one more thing in that air, and the driver would feel the same warmth as the glass.
 
+### Lost delivery robots
+An idea from a friend of the owner's, which the owner wants in this mechanic (2027-01-02): «это запиши в механику замерзающего-устающего водителя». Nothing is built.
+
+Delivery robots have lost their way and stand on the roadway. Hit one and you get something, or you pay for it:
+
+| What may come of it | What it does |
+| --- | --- |
+| A slice of pizza or a hot coffee | Helps the driver |
+| Bad luck | Disrespect, or damage to the car |
+
+**On the roadway, not on the pavement:** that is the owner's choice. Robots on the pavement would raise the question of people there, and whether they can be hit.
+
+Suggestions of the owner's assistant, not decisions:
+- **A parody of our own design,** without a real logo.
+- **The robot is stuck in the snow and blinks,** so it is seen in time.
+- **Coffee warms and wakes, pizza gives strength.**
+- **You have to stop to pick it up.**
+
 ## Open questions
 Notes of the two agents, not decisions.
 

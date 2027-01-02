@@ -477,7 +477,7 @@ func _look_round() -> void:
 ## Everybody in the traffic within so many metres.
 func near(there: Vector2, far: float) -> Array[Car]:
 	var found: Array[Car] = []
-	if _cells.is_empty(): # nobody has looked round yet
+	if shared or _cells.is_empty(): # nobody looks round here: the server does, or has not yet
 		found.assign(cars.filter(func(car: Car) -> bool: return car.out and car.where.distance_squared_to(there) < far * far))
 		return found
 	var from := Vector2i(((there - Vector2(far, far)) / CELL).floor())
