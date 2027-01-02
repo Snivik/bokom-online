@@ -16,6 +16,7 @@ Numbers go up like this: the last one for repairs and small things, the middle o
 ### Mended
 - A car that was knocked about on a junction no longer jumps ten metres when it drives on.
 - Number plates of the traffic were cut a little wrong.
+- On the real streets some lanes cut a sharp bend and led cars through the snow beside it, and on one slip road a wall of snow lay right across.
 
 ## 0.2.0 (2027-01-01)
 

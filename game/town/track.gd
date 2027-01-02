@@ -64,6 +64,9 @@ static func turn_between(a: Vector2, going: Vector2, b: Vector2, leaving: Vector
 	return even(line, false, 1.0)
 
 
+const STRAYS := 0.10 # what a metre beside the lane counts against a tighter bend, one over metres
+const TIGHT := 0.27 # no bend tighter than this if there is another way: traffic cannot use it (TownPlan._find_turns)
+
 ## The same line with its kinks and little loops, as lines get where they are moved
 ## to the inside of a narrow bend, replaced by curves that a car can take.
 func eased(tightest := 7.0) -> Track:
@@ -89,12 +92,15 @@ func eased(tightest := 7.0) -> Track:
 				var b := mini(corner.y + behind, last)
 				var going := (line[maxi(a, 1)] - line[maxi(a, 1) - 1]).normalized()
 				var leaving := (line[mini(b, last - 1) + 1] - line[mini(b, last - 1)]).normalized()
-				var cost := maxf(_sharpness(line[a], going, line[b], leaving), 1.0 / tightest) + (before + behind) * 0.002
-				if cost < least:
-					least = cost
-					best = [a, b, going, leaving]
+				for swing: float in [0.40, 0.55, 0.70]:
+					var bend := _bend(line[a], going, line[b], leaving, swing, line[(corner.x + corner.y) / 2])
+					# A wide curve that leaves the lane is no better than a tight one: beside the lane lies the snow.
+					var cost := maxf(bend.x, 1.0 / tightest) + (before + behind) * 0.002 + maxf(bend.y - 1.0, 0.0) * STRAYS + maxf(bend.x - TIGHT, 0.0) * 4.0
+					if cost < least:
+						least = cost
+						best = [a, b, going, leaving, swing]
 		var whole := line.slice(0, best[0])
-		whole.append_array(turn_between(line[best[0]], best[2], line[best[1]], best[3]).points)
+		whole.append_array(turn_between(line[best[0]], best[2], line[best[1]], best[3], best[4]).points)
 		whole.append_array(line.slice(int(best[1]) + 1))
 		line = whole
 	return even(line)
@@ -108,19 +114,21 @@ func _kinks(tightest: float) -> PackedInt32Array:
 	return found
 
 
-## How tight the tightest bend of a turn_between would be, one over metres.
-static func _sharpness(a: Vector2, going: Vector2, b: Vector2, leaving: Vector2) -> float:
-	var reach := a.distance_to(b) * 0.40
+## How tight the tightest bend of a turn_between would be, one over metres, and by how many metres it would miss `corner`.
+static func _bend(a: Vector2, going: Vector2, b: Vector2, leaving: Vector2, swing: float, corner: Vector2) -> Vector2:
+	var reach := a.distance_to(b) * swing
 	var found := 0.0
+	var missed := INF
 	var last := a
 	var way := going
 	for k in range(1, 9):
 		var p := a.bezier_interpolate(a + going * reach, b - leaving * reach, b, k / 8.0)
 		var part := p - last
 		found = maxf(found, absf(way.angle_to(part)) / maxf(part.length(), 0.2))
+		missed = minf(missed, Geometry2D.get_closest_point_to_segment(corner, last, p).distance_to(corner))
 		way = part
 		last = p
-	return found
+	return Vector2(found, missed)
 
 
 func at(u: float) -> Vector2:
