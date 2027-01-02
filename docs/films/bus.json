@@ -9,7 +9,7 @@
 			"cars": [{"kind": "ore", "paint": 3, "starts": 9, "speed": 9.05, "side": 5.7}],
 			"cuts": [{"for": 8.0, "from": "seat", "yaw": 0, "pitch": [[0.5, 0], [3, 5.4]], "lens": [[0.8, 70], [3.6, 25]], "still": 5}]},
 		{"name": "stop", "way": [[-840, 60], [860, -50]], "at": 1029, "before": 1.0, "traffic": ["saloon", "saloon", "saloon", "bus"], "buses": [[900, 1.9, 9], [930, 1.9, 9], [960, 1.9, 9], [-75, 5.4]], "clean": true,
-			"cars": [{"kind": "ore", "paint": 3, "starts": 0, "held": 99, "from": -130, "side": 1.9}],
-			"cuts": [{"for": 31.0, "from": "road", "at": [11.1, 1.7, -19], "look": [8.3, 1.45, -4], "lens": 50, "still": 16}]}
+			"cars": [{"kind": "ore", "paint": 3, "starts": 0, "held": 99, "from": -36, "side": 1.9}],
+			"cuts": [{"for": 27.5, "from": "road", "at": [11.1, 1.7, -19], "look": [[[8.5, 8.3], [11, 8.7], [20, 8.7], [22.5, 8.3]], 1.5, -5], "lens": [[8.5, 50], [11.5, 21], [19.5, 21], [22.5, 50]], "still": 16}]}
 	]
 }
