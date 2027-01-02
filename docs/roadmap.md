@@ -82,7 +82,13 @@ On 2026-12-27 a rare crash was mended: the game could vanish while a map loaded 
 
 **Traffic doesn't see standing things** (found on 2027-01-02, not fixed): ordinary traffic looks at other cars and players only, so it would drive into whatever stands in a lane. Race bots do get round such things. Until this is mended the road patrol and the car it covers stay beside the lane (`game/town/road_help.gd`); afterwards they may close the right-hand one.
 
-**Traffic that meets beyond the junction** (found on 2027-01-02, tried, not taken in): two turns are compared only up to 16 m past a junction (`Crossings._way`), and others count as in the way only within 1.95 m, the width of two small cars (`Traffic._room`). Where a road splits off slowly, cats (-272, -833) on Begovaya, two cars are let go together and touch 45 m further on. Comparing them for as long as either still turns, with their real widths, took the crashes there from 21 to 0 in 90 starts. Over all of cats the gain is likely, not proven: 139 to 110 knocks on 60 starts that it was not tuned on. At the fixed start of the traffic test it brings two buses together at (-570, -417), where the tail of one that turns cuts past the other's waiting line (`Crossings._look_at_lane` knows nothing of tails), and the test fails. Drawing that line further back helped there and nowhere else. Hits below 7 m/s on anything over 5 t are not counted as knocks at all.
+**Traffic that meets beyond the junction** (found on 2027-01-02, tried, not taken in; **to be tried first once the branches of that night are joined**, and measured again there, as the new bus and its mended waiting order change the numbers):
+
+- The fault: two turns are compared only up to 16 m past a junction (`Crossings._way`), and others count as in the way only within 1.95 m, the width of two small cars (`Traffic._room`). Where a road splits off slowly, cats (-272, -833) on Begovaya, two cars are let go together and touch 45 m further on.
+- The fix that was tried: the real widths of both vehicles, and two turns compared for as long as either car still turns.
+- The numbers: crashes at that place went from 21 to 0 in 90 starts of five minutes. Over all of cats the gain is likely, not proven: 139 to 110 knocks on 60 starts that it was not tuned on. Traffic stayed as quick.
+- What is wrong with it: at the fixed start of the traffic test two buses come together at (-570, -417), where the tail of one that turns cuts past the waiting line of the other, both end up off the road and the test fails. `Crossings._look_at_lane` knows nothing of tails. Drawing that line further back made the test pass, but over 60 starts the gain in knocks was gone.
+- The test misses hits below 7 m/s on vehicles over 5 t (`Traffic.Car.struck` leaves them in their lane), so what buses touch is counted too low.
 
 **For milestone 4:** the owner wants a police car. It has to be one of our own, perhaps an Öre in white and blue.
 
