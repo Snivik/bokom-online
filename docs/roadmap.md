@@ -57,8 +57,9 @@ On 2026-12-27 a rare crash was mended: the game could vanish while a map loaded 
 - [x] The rented server and packages for friends, on the owner's yes, as 0.0.2 (2027-01-01): Frankfurt runs it with room for 16, and there are zips for Windows and for Macs with Apple silicon. The owner hands them out
 - [x] 0.1.0 (2027-01-01): free roam only, bots that fight, the fir branches and the livelier dials put together and pushed on the owner's yes, for them to drive alone on their Mac
 - [x] 0.2.0 (2027-01-01): the estate Амбар Tvåa in four versions, the new grille, and the second round for the bots put together and pushed on the owner's yes
-- [ ] **Snow ploughs of our own** (asked for on 2027-01-01, `memory/snow-ploughs.md`, [decision 0010](decisions/0010-trucks-of-gorsugrob.md)): an orange domestic truck of the city service Горсугроб with blade, brush and spreader that move, and on the same chassis a skip lorry, and the «камазы» asked for the same evening: tipper, flatbed with a tent, concrete mixer. In the game on a branch, full test run passed but for the two old map faults; right behind a full pack of five the graphics card needs 13.0 ms for a picture against 12.3 in `main`, and 60 a second hold; should a weaker card need it, first light the street from two trucks instead of three, then drop the cloud behind the brush (numbers in the decision); the owner has seen pictures only
-- [ ] The rented server and packages for friends with 0.2.0 (protocol 5), both at the same time. Waits for the owner's yes; until then Frankfurt stays on 0.0.2
+- [x] **Snow ploughs of our own** (asked for on 2027-01-01, `memory/snow-ploughs.md`, [decision 0010](decisions/0010-trucks-of-gorsugrob.md)): an orange domestic truck of the city service Горсугроб with blade, brush and spreader that move, and on the same chassis a skip lorry, and the «камазы» asked for the same evening: tipper, flatbed with a tent, concrete mixer. In the game since 0.3.0; right behind a full pack of five the graphics card needs 13.0 ms for a picture against 12.3 in `main`, and 60 a second hold; should a weaker card need it, first light the street from two trucks instead of three, then drop the cloud behind the brush (numbers in the decision); the owner has seen pictures only
+- [x] 0.3.0 put together (2027-01-02): street cars, bus, ploughs and heavy trucks, motorcades and light lorries of our own on one branch, protocol 6. Not pushed yet
+- [ ] The rented server and packages for friends with 0.3.0 (protocol 6), both at the same time. Waits for the owner's yes; until then Frankfurt stays on 0.0.2
 - [ ] Tried by people, over the internet, on a Mac and on a Steam Deck
 
 **Traffic on the 1905 map, known and left as it is (2027-01-02):** with some dice more cars touch or turn too sharply than the test allows. Without highways dice 7 and 10 have 4 and 3 knocks (2 are allowed). With highways 3 dice of 16 have more than 40 steps that are too tight, and it was 3 of 16 in 0.2.0 too; one of them is now dice 5, which the test uses, so `highways-cats` is red. Most of them are in the bend at (-408, 1304), and some are a plough that settles its heading as it stops.
@@ -86,7 +87,7 @@ On 2026-12-27 a rare crash was mended: the game could vanish while a map loaded 
 - [x] A saloon, a crossover and a minivan of our own, driving and parked, with taxi and delivery van made from them (`docs/cars/street/design.md`)
 - [x] The five downloaded models are gone, and players, bots and the racers of the town drive our own
 - [x] Light lorries with invented firms, a tow truck with our cars on it, a road patrol at the roadside, a каблучок and a Chinese-style taxi (`docs/cars/saiga/design.md`)
-- [ ] Bus, snow ploughs with the lorries, and the motorcade: each in a session of its own
+- [x] Bus, snow ploughs with the lorries, and the motorcade, joined in 0.3.0
 - [ ] Special cars for races, to mix with the generic ones. The owner wants them later
 - [ ] Judged by the owner
 

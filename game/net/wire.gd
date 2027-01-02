@@ -4,7 +4,7 @@ class_name Wire
 ## a second, are packed tightly. Whatever arrives may be broken or made up, so
 ## everything read here is checked, and nothing read can carry code.
 
-const PROTOCOL := 5 # raise it whenever old and new games would misunderstand each other
+const PROTOCOL := 6 # raise it whenever old and new games would misunderstand each other
 const PORT := 24640 # UDP, and TCP for those whose provider cuts UDP
 const LOBBY_PORT := 24650
 

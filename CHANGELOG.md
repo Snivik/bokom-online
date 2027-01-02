@@ -4,18 +4,31 @@ What changed for somebody who plays, newest first. The reasons are in `docs/deci
 
 Numbers go up like this: the last one for repairs and small things, the middle one for something new to play. Packages from before this list were called 0.3; counting starts again here.
 
-## Next
+## 0.3.0 (2027-01-02)
+
+**Everybody and the server need this version at the same time.** It does not mix with 0.2.0 or anything older: an older game is told to ask for the new one. Driving alone needs no server.
 
 ### New: everybody on the road
 - The cars around you are new: a saloon, a crossover and a minivan, with the taxi and the delivery van made from them. They have round wheels, real lamps, somebody at the wheel, and come in many colours with different rims, grilles and lamps. The same ones stand at the roadside, under snow.
 - The opponents in races and the five locals who race about drive cars of Амбар too. Михалыч has the Tvåa №2, Витёк a Tvåa, Толян the one with diodes, Серёга the Öre №9.
 - City buses with children in them. Race past one and they turn round, press to the glass and wave, also from the last row. The buses pull in at the stops, open their doors, wait, signal and drive on, on all three maps. Most of them say that they are a котобус.
+- Snow ploughs and heavy lorries of the city service Горсугроб: orange, with a blade, a brush and a spreader that move, and beacons. On the same chassis come a skip lorry, a tipper, a lorry with a tent and a concrete mixer.
+- Light lorries "Сайгак" of firms that do not exist, a tow truck with our cars on its back, a каблучок, a taxi of another make, and a road patrol that stands at the roadside.
+
+### New: motorcades that guard
+- The black cars guard one of their own. Come close and they warn you, then block, squeeze and ram. It is hard, and it can be done.
+- They have cars of our own make, and a siren, whoops and a horn that quacks.
+- The same cars without lamps and sirens also drive and park among the others.
+
+### Better
+- The list of servers and the server "Котаны" have names now, so a move to another computer no longer needs a new version of the game.
 
 ### Gone
 - The 2105, the first car of this game. Whoever drove it finds themselves in the Öre. With it went the last cars that were not made for this game.
 - The old blue buses of the 1905 map.
 
 ### Mended
+- The last snow plough of a pack could begin beside the road.
 - A car that was knocked about on a junction no longer jumps ten metres when it drives on.
 - Number plates of the traffic were cut a little wrong.
 - On the real streets some lanes cut a sharp bend and led cars through the snow beside it, and on one slip road a wall of snow lay right across.
