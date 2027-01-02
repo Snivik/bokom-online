@@ -1,7 +1,7 @@
 extends Check
 ## City buses. Arguments: `stops` for where they stop on every map, `folk` for what their passengers do,
 ## `clear-cats` for what stands in its way at a stop, `serves-cats` for a bus that comes to every stop there, `route-cats` for buses among the traffic,
-## `round-cats` for others that go round one at its stop,
+## `rally` for a racer who meets buses, `round-cats` for others that go round one at its stop,
 ## `shared` for what a guest sees of a bus that the server drives.
 
 
@@ -17,6 +17,8 @@ func _run() -> void:
 		_folk()
 	if wanted.is_empty() or "shared" in wanted:
 		_shared()
+	if wanted.is_empty() or "rally" in wanted:
+		_rally()
 	for id in wanted:
 		if id.begins_with("serves-"):
 			_serves(id.trim_prefix("serves-"))
@@ -314,6 +316,32 @@ func _round(id: String) -> void:
 				traffic.free()
 	check(knocks.is_empty(), "%s: nobody touches anybody beside a bus that stands at its stop (%d times): %s" % [id, rides, knocks])
 	check(stuck.is_empty(), "%s: and who comes up behind it goes round it: %s" % [id, stuck])
+
+
+## The rally stage with a computer at the wheel, among buses. They used to stand nose to nose with one for minutes.
+func _rally() -> void:
+	var plan := TownPlan.of("estate")
+	var data: Dictionary = plan.map.meet("rally")
+	var route := TownEvent.route_of(plan, data)
+	for dice: int in [2, 4]:
+		var traffic := Traffic.new()
+		traffic.setup(plan, plan.map.busy(), route.at(data.start), dice, 1, false, plan.map.busy_highways())
+		var sim := Sim.new(plan, traffic)
+		var car := FreeCar.new(plan)
+		car.place(route.at(data.start), route.heading(data.start))
+		var driver := Rival.new(car, Rival.plan_line(plan, route), 0.92)
+		driver.traffic = traffic
+		sim.cars.append(car)
+		sim.drivers.append(driver)
+		var held := 0.0
+		while sim.clock < 400.0 and driver.u < driver.line.line.length - data.end:
+			sim.eye = car.at()
+			traffic.facing = car.forward()
+			sim.step()
+			if car.model.speed < 3.0 and traffic.cars.any(func(other: Traffic.Car) -> bool: return other.out and other.driver and other.where.distance_to(car.at()) < 16.0):
+				held += 1.0 / 120.0
+		check(sim.clock < 340.0 and held < 25.0, "the rally stage among buses takes %.0f s (dice %d), %.0f s of it at a bus" % [sim.clock, dice, held])
+		traffic.free()
 
 
 ## A bus driven by the server comes to ten stops. The guest hears of it only what every car of the traffic tells, late and not always.

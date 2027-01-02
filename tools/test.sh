@@ -91,7 +91,7 @@ done
 for part in heart stuck ridge missed ploughs; do
 	run "race-bots-$part" "$GODOT" --headless --path game -s res://tests/race_bots_test.gd -- "$part" & pids="$pids $!"
 done
-for part in stops folk shared serves-cats serves-estate serves-rublevka route-cats route-estate route-rublevka round-cats round-estate round-rublevka clear-cats clear-estate clear-rublevka; do
+for part in stops folk shared rally serves-cats serves-estate serves-rublevka route-cats route-estate route-rublevka round-cats round-estate round-rublevka clear-cats clear-estate clear-rublevka; do
 	run "bus-$part" "$GODOT" --headless --path game -s res://tests/bus_test.gd -- "$part" & pids="$pids $!"
 done
 run traffic-knocked "$GODOT" --headless --path game -s res://tests/traffic_test.gd -- knocked & pids="$pids $!"
