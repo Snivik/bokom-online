@@ -1337,7 +1337,7 @@ def build(name, folder):
     for part, (bag, at, turn) in moving(name).items():
         things[part], things[part + "_at"] = bag, tuple(at)
     place = lambda p: [round(float(p[0]), 3), round(float(p[2]), 3), round(float(-p[1]), 3)]
-    size = {"ours": True, "length": 8.70 if name == "truck" else 7.60, "width": 2.50, "height": {"truck": 3.18, "flatbed": 3.33, "mixer": 3.55}.get(name, 3.05), "wheelbase": round(FRONT - sum(rears(name)) / len(rears(name)), 3), "wheel": R, "tyre": 0.30, "front_axle": -FRONT,
+    size = {"ours": True, "haze": 0.35, "length": 8.70 if name == "truck" else 7.60, "width": 2.50, "height": {"truck": 3.18, "flatbed": 3.33, "mixer": 3.55}.get(name, 3.05), "wheelbase": round(FRONT - sum(rears(name)) / len(rears(name)), 3), "wheel": R, "tyre": 0.30, "front_axle": -FRONT,
         "head": place((0.98, 3.47, 1.870) if name == "truck" else (0.93, 3.38, 0.78)), "tail": place((0.97, (END if name == "truck" else SHORT) - 0.08, 0.86)), "eye": [-0.68, 2.52, -2.02]}
     if name == "truck":
         things["beam"], things["heap"], things["heap_at"] = beam(), heap(), HEAP

@@ -1,1 +1,1 @@
-{"ours": true, "length": 7.6, "width": 2.5, "height": 3.05, "wheelbase": 4.3, "wheel": 0.5, "tyre": 0.3, "front_axle": -1.72, "head": [0.93, 0.78, -3.38], "tail": [0.97, 0.86, 3.8], "eye": [-0.68, 2.52, -2.02]}
+{"ours": true, "haze": 0.35, "length": 7.6, "width": 2.5, "height": 3.05, "wheelbase": 4.3, "wheel": 0.5, "tyre": 0.3, "front_axle": -1.72, "head": [0.93, 0.78, -3.38], "tail": [0.97, 0.86, 3.8], "eye": [-0.68, 2.52, -2.02]}
