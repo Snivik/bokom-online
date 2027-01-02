@@ -15,11 +15,22 @@
 - Sizes of the cars count too: wider guards close gaps that narrow ones leave open.
 
 ## Frame rate
-**The main column does not count.** All these runs forgot `--car=`. A bench then takes the first car of the list: the old 2105 with 26,000 triangles on main, the Öre with 660,000 in the other two versions (found by the session of the street cars on 2027-01-02). "Street cars" and "with motorcades" both drove the Öre, so those two columns can be compared, and say what the motorcades' work costs: nothing measurable, unless one is right ahead. A comparison with main in the same cabin is that session's. Always pass `--car=ore` to every version.
+**The main column does not count.** All these runs forgot `--car=`. A bench then takes the first car of the list: the old 2105 with 26,000 triangles on main, the Öre with 660,000 in the other two versions (found by the session of the street cars on 2027-01-02). "Street cars" and "with motorcades" both drove the Öre, so those two columns can be compared, and say what the motorcades' work costs: nothing measurable, unless one is right ahead. Always pass `--car=ore` to every version.
+
+**Against main in the same car**, measured by the session of the street cars on a quiet computer on 2027-01-02 (their branch at 3aa3c9e, without the motorcades' work):
+
+| Öre in both | main (ee0981d) | street cars |
+|---|---|---|
+| cats, pictures a second over all places | 74.2 | 74.1 |
+| Rublyovka | 82.4 | 83.4 |
+| estate | 102.6 | 105.6 |
+| halfway along the motorcades' road, no motorcade: graphics card | 9.27 ms | 9.26 ms |
+
+On that stretch main with the 2105 takes 7.65 ms, so the 1.6 ms in the table further down are the player's own car.
 
 Measured on 2027-01-02 on a quiet computer (RTX 3060 Ti, 1920x1080, `--bench=3`), three versions by turns, the middle of four rounds. Pictures a second on average, the slowest 1% in brackets. "Street cars" is bb610d5: everything but the motorcades' own work.
 
-| Rublyovka | main (ee0981d) | street cars | with motorcades |
+| Rublyovka | main, in the 2105 | street cars | with motorcades |
 |---|---|---|---|
 | junction | 65 (57) | 71 (68) | 71 (69) |
 | village | 72 (57) | 95 (90) | 95 (90) |
@@ -29,7 +40,7 @@ Measured on 2027-01-02 on a quiet computer (RTX 3060 Ti, 1920x1080, `--bench=3`)
 | station | 73 (64) | 70 (67) | 70 (68) |
 | Marani | 71 (62) | 75 (73) | 75 (73) |
 
-| Cats | main (ee0981d) | street cars | with motorcades |
+| Cats | main, in the 2105 | street cars | with motorcades |
 |---|---|---|---|
 | interchange | 61 (51) | 88 (80) | 87 (72) |
 | avenue | 55 (46) | 67 (66) | 67 (65) |
@@ -42,7 +53,7 @@ Averages at one place differed by at most 6 between rounds. No motorcade comes i
 ### A whole motorcade right ahead
 Measured the same day with `tests/bench_motorcade.gd`, halfway along the motorcades' road, no ordinary traffic driving, three versions by turns, the middle of three rounds. Milliseconds of the graphics card for one picture; rounds differ by 0.04 at most.
 
-| | main (ee0981d) | street cars | with motorcades |
+| | main, in the 2105 | street cars | with motorcades |
 |---|---|---|---|
 | without a motorcade | 7.70 | 9.33 | 9.32 |
 | close behind it | 8.69 (+0.99) | 10.65 (+1.32) | 10.92 (+1.60) |
@@ -50,6 +61,6 @@ Measured the same day with `tests/bench_motorcade.gd`, halfway along the motorca
 | pictures a second: without, close, blocked | 89, 81, 81 | 80, 62, 61 | 84, 62, 60 |
 
 - Five cars with lights and sirens cost about 2 ms, 0.4 more than the old motorcade in the same cabin (street cars' column). The processor needs 0.5 ms more to draw them, in every version.
-- The 1.6 ms between main and the others without any motorcade are most likely the other cabin (see above), not the parked cars: the nearest stands more than 800 m away.
+- The 1.6 ms between main and the others without any motorcade are the other car (see above).
 - **Do not trust the pictures a second of this bench.** In the heavier scenes of the two newer versions most pictures took exactly 16.7 ms, as if held to 60 a second, although v-sync is off, the game sets no limit and card and processor were done after 13 ms. What holds them is not found. Compare the milliseconds.
 - The two older versions have no siren, horn or ram warning, and a second limousine where the newest has a guard.

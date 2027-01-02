@@ -69,7 +69,7 @@ On 2026-12-27 a rare crash was mended: the game could vanish while a map loaded 
 - [x] The same cars without anything of the police, driving and parked among the ordinary ones
 - [x] Full test run, and the contest counted again with the new cars (`MERCY` in `motorcade.gd` is the difficulty)
 - [x] Frame rate against the street cars without motorcades, on a quiet machine: the same (tables in the decision)
-- [ ] Frame rate against main in the same cabin: the first runs compared two different cars, the session of the street cars measures it again
+- [x] Frame rate against main in the same car: level on cats and Rublyovka, 3% faster on the estate (measured by the session of the street cars, without the motorcades' work)
 - [x] The same with a whole motorcade right ahead, lights and sirens on: about 2 ms of the graphics card, 60 pictures a second while it blocks
 - [ ] Judged by the owner. Needs a new server and new packages at the same time
 
