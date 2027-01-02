@@ -86,13 +86,13 @@ name=${name:-Bokom Online}; map=${map:-cats}; players=${players:-16}
 case "$name" in *[\"\\\$\`]*) stop 'The name cannot have " \ $ or ` in it' ;; esac
 case "$map" in *[!a-z0-9_-]*) stop "A map is called something like cats or estate" ;; esac
 case "$players" in *[!0-9]*) stop "--players needs a number" ;; esac
-if [ -z "$address" ]; then
-	address=$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p')
-	case "$address" in
-		""|10.*|192.168.*|127.*|169.254.*|172.1[6-9].*|172.2[0-9].*|172.3[01].*|100.6[4-9].*|100.[7-9][0-9].*|100.1[01][0-9].*|100.12[0-7].*)
-			stop "This computer does not know its public address. Add --address=..." ;;
-	esac
-fi
+# The number goes to the players beside a name, for when the name cannot be looked up.
+number=$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p')
+case "$number" in
+	10.*|192.168.*|127.*|169.254.*|172.1[6-9].*|172.2[0-9].*|172.3[01].*|100.6[4-9].*|100.[7-9][0-9].*|100.1[01][0-9].*|100.12[0-7].*) number= ;;
+esac
+address=${address:-$number}
+[ "$address" ] || stop "This computer does not know its public address. Add --address=..."
 case "$address" in *[!A-Za-z0-9.:-]*) stop "$address is not an address" ;; esac
 [ "$(uname -m)" = x86_64 ] || stop "The server is built for x86-64, and this is $(uname -m)"
 
@@ -130,6 +130,7 @@ BOKOM_MAP="$map"
 BOKOM_PLAYERS="$players"
 BOKOM_EXTRA="$extra"
 PUBLIC_ADDRESS="$address"
+PUBLIC_IP="$number"
 END
 install -m 644 bokom-game.service bokom-lobby.service "$units/"
 if command -v ufw >/dev/null && ufw status | grep -q '^Status: active'; then

@@ -689,58 +689,93 @@ func _web() -> void:
 	await process_frame
 
 
-## The list of servers and the servers themselves have names, and a name that cannot be looked up cuts nobody off.
+## The list of servers and the servers themselves have names, and a name that leads nowhere cuts nobody off.
 func _names() -> void:
 	port += 1
-	check(Lobby.addresses() == ["http://discovery.bokom.online:24650", "http://45.151.74.128:24650"], "the name is asked first, then the number")
-	var rows := [{"name": "Котаны", "map": "cats", "map_name": "Cats", "address": "kotany.bokom.online", "port": 24640, "players": 1, "max": 16, "protocol": Wire.PROTOCOL}]
-	check(Lobby.read(rows).size() == 1 and Lobby.read(rows)[0].address == "kotany.bokom.online" and Lobby.typed("kotany.bokom.online") == ["kotany.bokom.online", Wire.PORT], "a server may be listed and typed by its name")
+	check(Lobby.addresses() == ["http://discovery.bokom.online:24650", "http://45.151.74.128:24650"], "the list is asked for by name first, then by number")
+	check(Lobby.typed("kotany.bokom.online") == ["kotany.bokom.online", Wire.PORT] and Lobby.spares.has("kotany.bokom.online"), "a server may be typed by its name, and the number of ours is known")
+	var host := await _open_host(["estate"])
 	# A lobby of our own, which writes down by what name it was asked.
 	var desk := TCPServer.new()
-	check(desk.listen(port, "127.0.0.1") == OK, "a lobby to ask")
+	check(desk.listen(port + 1, "127.0.0.1") == OK, "a lobby to ask")
 	var asked: Array[String] = []
 	var open: Array[StreamPeerTCP] = []
+	var rows := []
 	var answer := func() -> void:
 		if desk.is_connection_available():
 			open.append(desk.take_connection())
 		for one: StreamPeerTCP in open.duplicate():
 			one.poll()
 			if one.get_available_bytes() > 0:
-				var words := one.get_utf8_string(one.get_available_bytes())
-				asked.append(words.get_slice("Host: ", 1).get_slice("\r\n", 0).get_slice(":", 0))
+				asked.append(one.get_utf8_string(one.get_available_bytes()).get_slice("Host: ", 1).get_slice("\r\n", 0).get_slice(":", 0))
 				var body := JSON.stringify({"servers": rows}).to_utf8_buffer()
 				one.put_data(("HTTP/1.1 200 OK\r\nContent-Length: %d\r\nConnection: close\r\n\r\n" % body.size()).to_utf8_buffer() + body)
 				open.erase(one)
-	for first: String in ["localhost", "nobody.invalid"]:
-		var lobby := Lobby.new()
-		lobby.homes = ["http://%s:%d" % [first, port], "http://127.0.0.1:%d" % port] as Array[String]
+	var start := GameMap.spot(room.plan.map.data.start.at)
+	# "localhost" is a name that leads here, "….invalid" never leads anywhere.
+	for case: Array in [["localhost", "localhost", "both names are fine"], ["list.invalid", "localhost", "the name of the list is dead"],
+			["localhost", "server.invalid", "the name of the server is dead"], ["list.invalid", "server.invalid", "both are dead"]]:
+		Lobby._answers = ""
+		Lobby.spares.erase("server.invalid")
+		rows.assign([{"name": "Котаны", "map": "estate", "map_name": "Estate", "address": case[1], "ip": "127.0.0.1", "port": port, "players": 1, "max": 16, "protocol": Wire.PROTOCOL}])
 		asked.clear()
+		var lobby := Lobby.new()
+		lobby.homes = ["http://%s:%d" % [case[0], port + 1], "http://127.0.0.1:%d" % (port + 1)] as Array[String]
 		root.add_child(lobby)
 		lobby.asking = true
 		var began := Time.get_ticks_msec()
-		while asked.size() < 2 and Time.get_ticks_msec() - began < 25000:
+		while (asked.size() < 2 or lobby.servers.is_empty()) and Time.get_ticks_msec() - began < 25000:
 			answer.call()
 			await process_frame
-		for i in 20:
+		var by: String = "localhost" if case[0] == "localhost" else "127.0.0.1"
+		check(asked == [by, by] and lobby.servers.size() == 1 and Lobby._answers.contains(by), "%s: the list comes by %s, twice after %.1f s" % [case[2], by, (Time.get_ticks_msec() - began) / 1000.0])
+		lobby.asking = false
+		while lobby._call.get_http_client_status() != HTTPClient.STATUS_DISCONNECTED: # nothing of this may be left for the next one
+			answer.call()
 			await process_frame
-		if first == "localhost":
-			check(asked == ["localhost", "localhost"] and lobby.servers.size() == 1, "a name that is there is asked every time, and nobody else")
-		else:
-			check(asked == ["127.0.0.1", "127.0.0.1"] and lobby.servers.size() == 1 and lobby.said.is_empty(), "without the name the number gives the list, %.1f s" % ((Time.get_ticks_msec() - began) / 1000.0))
+		for way: String in ["UDP", "web"]:
+			var bot := Bot.new(room.plan, "Серёга", start, 2)
+			bot.link.call_up(lobby.servers[0].address, lobby.servers[0].port, way)
+			await _pass_time(host, [bot] as Array[Bot], Link.PATIENCE - 0.5)
+			check(bot.id > 0 and bot.link.way == way, "and somebody gets in by %s" % way)
+			bot.leave()
 		lobby.queue_free()
+	# The one that answered is kept until it is silent, and then all are asked again.
+	var lobby := Lobby.new()
+	lobby.homes = ["http://localhost:%d" % (port + 1), "http://127.0.0.1:%d" % (port + 1)] as Array[String]
+	Lobby._answers = lobby.homes[1]
+	root.add_child(lobby)
+	for turn: String in ["127.0.0.1", "localhost"]:
+		asked.clear()
+		lobby.asking = true
+		while asked.is_empty():
+			answer.call()
+			await process_frame
+		lobby.asking = false
+		while lobby._call.get_http_client_status() != HTTPClient.STATUS_DISCONNECTED:
+			answer.call()
+			await process_frame
+		check(asked == [turn], "asked %s %s" % [turn, "again, which answered last" if turn == "127.0.0.1" else "once that is silent"])
+		if turn == "127.0.0.1":
+			lobby.homes[1] = "http://silent.invalid:%d" % (port + 1)
+			Lobby._answers = lobby.homes[1]
+	lobby.queue_free()
 	desk.stop()
-	# And into a game by name, both ways.
-	port += 1
-	var host := await _open_host(["estate"])
-	var start := GameMap.spot(room.plan.map.data.start.at)
-	Lobby.spares["kotany.invalid"] = "127.0.0.1"
-	for call: Array in [["localhost", "UDP"], ["localhost", "web"], ["Kotany.invalid", "UDP"], ["Kotany.invalid", "web"]]:
-		var bot := Bot.new(room.plan, "Серёга", start, 2)
-		bot.link.call_up(call[0], port, call[1])
-		await _pass_time(host, [bot] as Array[Bot], Link.PATIENCE - 0.5)
-		check(bot.id > 0 and bot.link.way == call[1], "%s lets somebody in by %s%s" % [call[0], call[1], ", by its spare number" if call[0] != "localhost" else ""])
-		bot.leave()
-	Lobby.spares.erase("kotany.invalid")
+	Lobby._answers = ""
+	# A name that leads to a computer where nobody answers any more.
+	Lobby.spares["localhost"] = "127.0.0.2"
+	var link := Link.new()
+	link.call_up("localhost", port + 2)
+	link._look_up()
+	for i in 200:
+		link.poll(0.1)
+		if link._dials >= 3:
+			break
+		await process_frame
+	check(Array(link._numbers) == ["127.0.0.1", "127.0.0.2"] and link._dials == 3, "if nobody answers at the name, both ways, the spare number is next")
+	link.hang_up()
+	Lobby.spares.erase("localhost")
+	Lobby.spares.erase("server.invalid")
 	var nobody := Link.new()
 	nobody.call_up("nobody.invalid", port)
 	var longest := 0

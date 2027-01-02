@@ -2,7 +2,7 @@
 // The lobby: game servers say here that they are running, and players get the list.
 // It never touches the game itself. Needs Node 18 or newer and nothing else.
 //
-//   node lobby/lobby.mjs            settings: PORT, HOST, PUBLIC_ADDRESS, TRUST_PROXY
+//   node lobby/lobby.mjs            settings: PORT, HOST, PUBLIC_ADDRESS (a number or a name), PUBLIC_IP, TRUST_PROXY
 //
 // POST /servers   a server says it is there, every 10 seconds. The first answer holds a
 //                 token that later ones must carry. Silent for 35 seconds, and it is gone.
@@ -10,6 +10,7 @@
 // GET  /health    for monitoring
 import { createServer } from 'node:http';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { isIP } from 'node:net';
 import { pathToFileURL } from 'node:url';
 
 export const EVERY = 10; // seconds between two signs of life
@@ -34,8 +35,8 @@ export function clean(said) {
 	return about;
 }
 
-export function createLobby({ publicAddress = '', trustProxy = false, now = Date.now } = {}) {
-	const servers = new Map(); // "address port" -> { about, address, token, seen }
+export function createLobby({ publicAddress = '', publicIp = '', trustProxy = false, now = Date.now } = {}) {
+	const servers = new Map(); // "address port" -> { about, address, ip, token, seen }
 	const asked = new Map(); // address -> [minute, requests]
 
 	const sweep = () => {
@@ -56,6 +57,7 @@ export function createLobby({ publicAddress = '', trustProxy = false, now = Date
 		const about = clean(said);
 		if (!about) return [400, { error: 'That does not describe a server' }];
 		const address = isHere(from) && publicAddress ? publicAddress : from;
+		const ip = [address, isHere(from) ? publicIp : from].find(isIP) ?? ''; // for games that cannot look up the name
 		const key = `${address} ${about.port}`;
 		const known = servers.get(key);
 		if (known) {
@@ -73,11 +75,11 @@ export function createLobby({ publicAddress = '', trustProxy = false, now = Date
 		if (said.gone === true) return [200, {}];
 		if (servers.size >= MOST || [...servers.values()].filter((one) => one.address === address).length >= PER_ADDRESS) return [429, { error: 'Too many servers' }];
 		const token = randomBytes(18).toString('base64url');
-		servers.set(key, { about, address, token, seen: now() });
+		servers.set(key, { about, address, ip, token, seen: now() });
 		return [200, { token, every: EVERY }];
 	};
 
-	const list = () => [...servers.values()].map(({ about, address }) => ({ ...about, address }))
+	const list = () => [...servers.values()].map(({ about, address, ip }) => ({ ...about, address, ...(ip && ip !== address && { ip }) }))
 		.sort((a, b) => b.players - a.players || a.name.localeCompare(b.name));
 
 	const web = createServer({ requestTimeout: 8000, headersTimeout: 6000, keepAliveTimeout: 5000, maxHeaderSize: 8192 }, (request, response) => {
@@ -120,7 +122,7 @@ export function createLobby({ publicAddress = '', trustProxy = false, now = Date
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
 	const port = Number(process.env.PORT ?? 24650);
-	const web = createLobby({ publicAddress: process.env.PUBLIC_ADDRESS ?? '', trustProxy: process.env.TRUST_PROXY === '1' });
+	const web = createLobby({ publicAddress: process.env.PUBLIC_ADDRESS ?? '', publicIp: process.env.PUBLIC_IP ?? '', trustProxy: process.env.TRUST_PROXY === '1' });
 	web.listen(port, process.env.HOST ?? '0.0.0.0', () => console.log(`The lobby is open on port ${port}`));
 	for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => { web.close(() => process.exit(0)); web.closeAllConnections(); });
 }

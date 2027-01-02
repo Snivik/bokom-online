@@ -55,9 +55,16 @@ test('a server on the same machine is listed at the public address', async (t) =
 });
 
 test('the public address may be a name', async (t) => {
-	const lobby = await open(t, { publicAddress: 'kotany.bokom.online' });
-	await lobby.say(GOOD);
-	assert.equal((await lobby.list())[0].address, 'kotany.bokom.online');
+	const lobby = await open(t, { publicAddress: 'kotany.bokom.online', publicIp: '203.0.113.7' });
+	await lobby.say({ ...GOOD, ip: '6.6.6.6' });
+	const [one] = await lobby.list();
+	assert.equal(one.address, 'kotany.bokom.online');
+	assert.equal(one.ip, '203.0.113.7', 'with the number behind it, from the settings and not from the server');
+	for (const publicIp of ['', 'nonsense']) {
+		const other = await open(t, { publicAddress: 'kotany.bokom.online', publicIp });
+		await other.say(GOOD);
+		assert.equal('ip' in (await other.list())[0], false);
+	}
 });
 
 test('nonsense is refused', async (t) => {

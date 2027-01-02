@@ -20,10 +20,11 @@ var _lines := {} # who -> [peer, id there]
 var _names := {} # [peer, id there] -> who
 var _next := 1
 var _address := "" # as it was given: a number or a name
-var _number := "" # the number behind it, once it is known
+var _numbers: Array[String] = [] # behind it, once they are known: where the name leads, and then the spare one
 var _question := IP.RESOLVER_INVALID_ID # being looked up
 var _port := 0
 var _tries := 0
+var _dials := 0 # both ways to one number, then to the next
 var _waited := 0.0
 var _is_server := false
 var _other: Link # the other end, if that is in this very game
@@ -66,7 +67,8 @@ func serve(port: int, most: int) -> Error:
 func call_up(address: String, port: int, prefer := "UDP") -> void:
 	hang_up()
 	_address = address
-	_number = address if address.is_valid_ip_address() else ""
+	_numbers.assign([address] if address.is_valid_ip_address() else [])
+	_dials = 0
 	_port = port
 	_tries = 0 if prefer == "UDP" else 1
 	_dial()
@@ -74,22 +76,24 @@ func call_up(address: String, port: int, prefer := "UDP") -> void:
 
 func _dial() -> void:
 	_waited = 0.0
-	if _number.is_empty(): # first of all. The peers would look it up too, but everything would stand still meanwhile
+	if _numbers.is_empty(): # first of all. The peers would look it up too, but everything would stand still meanwhile
 		IP.clear_cache(_address) # the computer may have moved since the last call
 		_question = IP.resolve_hostname_queue_item(_address, IP.TYPE_IPV4)
 		return
 	var name := "UDP" if _tries % 2 == 0 else "web"
 	_tries += 1
+	var number := _numbers[_dials / 2 % _numbers.size()]
+	_dials += 1
 	var failed := OK
 	if name == "UDP":
 		var udp := ENetMultiplayerPeer.new()
-		failed = udp.create_client(_number, _port, 2)
+		failed = udp.create_client(number, _port, 2)
 		_ways = [[name, udp]]
 	else:
 		var web := WebSocketMultiplayerPeer.new()
 		web.handshake_timeout = PATIENCE
 		web.inbound_buffer_size = 131072
-		failed = web.create_client("ws://%s:%d" % ["[%s]" % _number if ":" in _number else _number, _port])
+		failed = web.create_client("ws://%s:%d" % ["[%s]" % number if ":" in number else number, _port])
 		_ways = [[name, web]]
 	if failed:
 		_ways = []
@@ -98,11 +102,12 @@ func _dial() -> void:
 ## The name is being looked up. Dials as soon as the number is there.
 func _look_up() -> void:
 	var state := IP.get_resolve_item_status(_question) if _question != IP.RESOLVER_INVALID_ID else IP.RESOLVER_STATUS_ERROR
-	if state == IP.RESOLVER_STATUS_DONE:
-		_number = IP.get_resolve_item_address(_question)
-	elif state != IP.RESOLVER_STATUS_WAITING or _waited > LOOKS_UP:
-		_number = Lobby.spares.get(_address.to_lower(), "")
-	if _number:
+	if state == IP.RESOLVER_STATUS_DONE and IP.get_resolve_item_address(_question):
+		_numbers.append(IP.get_resolve_item_address(_question))
+	var spare: String = Lobby.spares.get(_address.to_lower(), "")
+	if spare and not spare in _numbers and (state != IP.RESOLVER_STATUS_WAITING or _waited > LOOKS_UP):
+		_numbers.append(spare)
+	if _numbers:
 		_forget_question()
 		_dial()
 	elif state != IP.RESOLVER_STATUS_WAITING:
@@ -156,7 +161,7 @@ func poll(delta: float) -> void:
 			_read_here(who, _lines[who][0])
 	if not _is_server and way.is_empty() and _address:
 		_waited += delta
-		if _number.is_empty():
+		if _numbers.is_empty():
 			_look_up()
 		elif _waited > PATIENCE:
 			_dial()

@@ -60,17 +60,21 @@ Anyone who has the address can see the list and join.
 
 | Name | For |
 |---|---|
-| `discovery.bokom.online` | The list of servers, port 24650. `HOME` in `game/net/lobby.gd` |
+| `discovery.bokom.online` | The list of servers, port 24650. First of `HOMES` in `game/net/lobby.gd` |
 | `kotany.bokom.online` | The server "Котаны", port 24640. The list names it so, because it was installed with `--address=kotany.bokom.online` |
 
-The game asks for the name first, every time. If a name cannot be looked up, or the list does not answer there, it takes the number that stands in `spares` in `lobby.gd`, so a fault in the DNS cuts nobody off. `link.gd` looks a name up by itself (IPv4), without holding the game up, and both UDP and web sockets use the number it finds. `net_test.gd -- names` tries all of it.
+Something may be wrong with a name, so there is always a second way (the owner, 2027-01-02: «Сначала пробовать через ДНС, но если какая жопа попробовать напрямую по известному адресу»):
+- **The list:** `HOMES` holds the name and then the number. The address that answers is kept until it falls silent; then all are asked again, the name first.
+- **A server:** the list tells the number (`ip`) beside the name, from `PUBLIC_IP` in `/etc/bokom.env`, which `install.sh` finds out by itself. The game tries the name, by UDP and web socket, and then the number. The number of "Котаны" is also known from the start (`Lobby.spares`), for who types the name. Older games take no notice of `ip`.
+
+`link.gd` looks a name up by itself (IPv4), without holding the game up. `net_test.gd -- names` tries it all: both names fine, either one dead, both dead.
 
 **To move to another computer:**
 1. Install the server there: `tools/deploy_server.sh root@NEW_ADDRESS --archive=builds/BokomOnline-server.tar.gz --name="Котаны" --players=16 --address=kotany.bokom.online`.
 2. See that it answers: `http://NEW_ADDRESS:24650/servers`.
 3. Change the A records of both names to the new address, at GoDaddy.
 4. Leave the old computer on until nobody comes there any more: a name may be remembered for as long as its TTL says.
-5. Put the new number into `spares`, for the next version. Packages that are out already need nothing. Games older than 0.3.0 only know the old number.
+5. Put the new number into `HOMES` and `spares`, for the next version. Packages that are out already need nothing. Games older than 0.3.0 only know the old number.
 
 Where to rent: [research/hosting-2026-12.md](research/hosting-2026-12.md).
 

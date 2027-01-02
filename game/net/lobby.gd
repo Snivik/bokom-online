@@ -2,14 +2,16 @@ class_name Lobby
 extends Node
 ## Asks the lobby which servers are open. Runs only while the menu shows them.
 
-## Where the lobby is, unless --lobby= says otherwise.
-const HOME := "http://discovery.bokom.online:24650"
+## Where the lobby is, unless --lobby= says otherwise: by name, and by number should something be wrong with the name.
+## The one that answers is kept until it no longer does.
+const HOMES: Array[String] = ["http://discovery.bokom.online:24650", "http://45.151.74.128:24650"]
 const EVERY := 4.0
-const PATIENCE := 4.0 # seconds for the first address, when there is another one to ask
+const PATIENCE := 4.0 # seconds for an address, when there is another one to ask
 
-## Where these names led when this version was made. Only for when a name cannot be looked up, so that nobody is cut off by that:
-## the name always comes first, and the computer behind it can change without a new version of the game.
-static var spares := {"discovery.bokom.online": "45.151.74.128", "kotany.bokom.online": "45.151.74.128"}
+## The number of a server that has a name, for when the name leads nowhere. Lobbies tell it with every server, and this one is known
+## from the start. The name always comes first, so the computer behind it can change without a new version of the game.
+static var spares := {"kotany.bokom.online": "45.151.74.128"}
+static var _answers := "" # the address that answered last
 
 signal changed
 
@@ -19,9 +21,9 @@ var asking := false:
 	set(on):
 		asking = on
 		_due = 0.0
-var homes := addresses() # the first one that answers is believed
+var homes := addresses()
 var _due := 0.0
-var _asked := 0 # which of them
+var _left: Array[String] = [] # still to be asked this time, the first of them now
 var _call := HTTPRequest.new()
 
 
@@ -29,8 +31,7 @@ static func addresses() -> Array[String]:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--lobby="):
 			return [arg.trim_prefix("--lobby=").trim_suffix("/")]
-	var name := _host(HOME)
-	return [HOME, HOME.replace(name, spares[name])]
+	return HOMES.duplicate()
 
 
 static func _host(url: String) -> String:
@@ -49,14 +50,17 @@ func _process(delta: float) -> void:
 	_due -= delta
 	if _due <= 0.0 and _call.get_http_client_status() == HTTPClient.STATUS_DISCONNECTED:
 		_due = EVERY
-		_asked = 0
+		_left = homes.duplicate()
+		if _answers in _left:
+			_left.erase(_answers)
+			_left.push_front(_answers)
 		_ask()
 
 
 func _ask() -> void:
-	_call.timeout = PATIENCE if _asked < homes.size() - 1 else 6.0
-	IP.clear_cache(_host(homes[_asked])) # the computer may have moved since
-	if _call.request(homes[_asked] + "/servers") != OK:
+	_call.timeout = PATIENCE if _left.size() > 1 else 6.0
+	IP.clear_cache(_host(_left[0])) # the computer may have moved since
+	if _call.request(_left[0] + "/servers") != OK:
 		_answered(HTTPRequest.RESULT_CANT_CONNECT, 0, [], [])
 
 
@@ -64,13 +68,15 @@ func _answered(_result: int, code: int, _headers: PackedStringArray, body: Packe
 	var before := [servers.duplicate(), said]
 	var reader := JSON.new()
 	if code != 200 or reader.parse(body.get_string_from_utf8()) != OK or not reader.data is Dictionary or not reader.data.get("servers") is Array:
-		if _asked < homes.size() - 1:
-			_asked += 1
+		_answers = ""
+		_left.pop_front()
+		if _left:
 			_ask()
 			return
 		servers.clear()
 		said = "The lobby does not answer"
 	else:
+		_answers = _left[0]
 		servers = read(reader.data.servers)
 		said = "" if servers else "Nobody has a server open"
 	if before != [servers, said]:
@@ -86,6 +92,9 @@ static func read(rows: Array) -> Array[Dictionary]:
 		var one := {"name": Wire.line(row.get("name"), 40), "map": Wire.line(row.get("map"), 40), "map_name": Wire.line(row.get("map_name"), 60), "address": Wire.line(row.get("address"), 80),
 			"port": Wire.whole(row, "port"), "players": Wire.whole(row, "players"), "max": Wire.whole(row, "max"), "protocol": Wire.whole(row, "protocol")}
 		if one.name and is_address(one.address) and one.port > 0 and one.port < 65536:
+			var number := Wire.line(row.get("ip"), 45)
+			if number.is_valid_ip_address() and not one.address.is_valid_ip_address():
+				spares[one.address.to_lower()] = number
 			found.append(one)
 	return found
 
