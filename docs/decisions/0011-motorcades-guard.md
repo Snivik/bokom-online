@@ -13,3 +13,26 @@
 ## What it costs
 - `SWERVES`, `LATE`, `SWINGS_OUT` and `RESTS` in `motorcade.gd` decide whether it is a contest or a wall. Measure with `tools/motorcade.py` after touching them: the average of six runs still moves a lot. Counted on 2027-01-02 for a good driver, five cars, no traffic, 24 runs each: the first version let 9 of 24 past within 90 s, today's 5 of 24. An earlier "5 of 6" was luck. `MERCY` at the head of `motorcade.gd` changes that in one number: 0.5 lets 12 of 24 past, 1 lets 19. It stays 0 until the owner has played.
 - Sizes of the cars count too: wider guards close gaps that narrow ones leave open.
+
+## Frame rate
+Measured on 2027-01-02 on a quiet computer (RTX 3060 Ti, 1920x1080, `--bench=3`), three versions by turns, the middle of four rounds. Pictures a second on average, the slowest 1% in brackets. "Street cars" is bb610d5: everything but the motorcades' own work.
+
+| Rublyovka | main (ee0981d) | street cars | with motorcades |
+|---|---|---|---|
+| junction | 65 (57) | 71 (68) | 71 (69) |
+| village | 72 (57) | 95 (90) | 95 (90) |
+| gate | 76 (59) | 91 (85) | 91 (89) |
+| forest | 93 (78) | 110 (102) | 111 (105) |
+| bridge | 76 (64) | 89 (84) | 91 (89) |
+| station | 73 (64) | 70 (67) | 70 (68) |
+| Marani | 71 (62) | 75 (73) | 75 (73) |
+
+| Cats | main (ee0981d) | street cars | with motorcades |
+|---|---|---|---|
+| interchange | 61 (51) | 88 (80) | 87 (72) |
+| avenue | 55 (46) | 67 (66) | 67 (65) |
+| yard | 60 (54) | 66 (65) | 66 (63) |
+| tunnel | 59 (54) | 68 (66) | 68 (66) |
+| Nordstar | 65 (58) | 81 (77) | 82 (78) |
+
+Averages at one place differed by at most 6 between rounds. No motorcade comes into these pictures. What one costs right ahead is for `tests/bench_motorcade.gd`, which is not run yet.

@@ -68,7 +68,8 @@ On 2026-12-27 a rare crash was mended: the game could vanish while a map loaded 
 - [x] Siren, whoops and quacking horn made by code after measurements
 - [x] The same cars without anything of the police, driving and parked among the ordinary ones
 - [x] Full test run, and the contest counted again with the new cars (`MERCY` in `motorcade.gd` is the difficulty)
-- [ ] Frame rate against main, on a quiet machine
+- [x] Frame rate against main, on a quiet machine: faster at 11 of 12 places (tables in the decision)
+- [ ] The same with a whole motorcade right ahead, lights and sirens on: `tests/bench_motorcade.gd` is written, not run yet
 - [ ] Judged by the owner. Needs a new server and new packages at the same time
 
 **Films** (asked for on 2026-12-31): short upright films from a list of shots, made with one command (`docs/films/README.md`). The first, 50 seconds with a pack of Öres, was finished the same day. The owner found it a parade rather than a race, so a second take followed (`docs/films/street_race.md`: their notes, ticked off), and after that a story cut to music, one evening of the racer in number 9 (`docs/films/one_evening.md`). They found its cuts chopped and brought a song of their own, so its second version is cut to the beat of that song, with ways from one shot into the next; made on 2026-12-31 and approved the same evening («Супер»). Nobody has said yet who may use the song, so it is not published. The owner decides whether it is published, and wants new ones now and then.
