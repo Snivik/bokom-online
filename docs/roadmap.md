@@ -146,3 +146,8 @@ One street, one detailed cabin, a slow and a fast pass, no gameplay. The only mi
 - [ ] In the same runs a car turns more sharply than a car can: 3.9 degrees in one step with dice 7, 12.6 with dice 11, where 3 are allowed. Not looked into (2027-01-02)
 - [ ] `racers_test.gd -- chases ore9 average` fails on this branch: 6 of 15 won, 5 allowed. Over 45 chases it is 11 with buses and 10 without, so within chance. The limit stays; limits are decided for all cars after the branches are joined, with more starts each (2027-01-02)
 - [ ] Cars that merge between two junctions very close to each other sometimes touch, mostly ordinary cars, around (-615, -438), (733, -313) and (-290, -817) on the 1905 map. Eight evenings of five minutes with dice 5 to 12: 18 knocks with the mended junction rules, 16 before, so within chance (2027-01-02)
+
+**The website, bokom.online** (asked for on 2027-01-02, `docs/website.md`): one page with the three downloads, the server, GitHub and a word built of blocks of flats.
+- [x] Page in Russian and English, the word, the workflow for GitHub Pages
+- [ ] The film behind it ([shot list](films/site.md)); a still stands in for it
+- [ ] Seen by the owner, and published on their yes
