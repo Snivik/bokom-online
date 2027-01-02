@@ -43,7 +43,7 @@ Beside it, each in a file of its own and made by `car.py`: `tsap.py` (pickup of 
 | slowly up to the road patrol, 32 to 16 m, arrow, beacons and shadows on (cats) | | 112.0 |
 | the same roadside without it | 114.1 | 114.4 |
 
-  So two lorries right in front cost 0.5 ms, much as the old ones did (0.4), and the patrol 0.2 ms. Four of the 20 places were slower in every round: first street on cats 72.1 to 71.3, avenue on cats 67.4 to 65.7, avenue on the estate 85.2 to 84.8, forest on rublevka 110.7 to 107.0; six were faster in every round. What traffic is in view differs between the versions, so single places say little; why was not looked into.
+  So two lorries right in front cost 0.5 ms, much as the old ones did (0.4), and the patrol 0.2 ms. Four of the 20 places were slower in every round: first street on cats 72.1 to 71.3, avenue on cats 67.4 to 65.7, avenue on the estate 85.2 to 84.8, forest on rublevka 110.7 to 107.0; five were faster in every round. What traffic is in view differs between the versions, so single places say little; why was not looked into.
 - Known and left: the bonnet of the broken-down car stays shut. Nobody stands beside it.
 
 ## Firms
