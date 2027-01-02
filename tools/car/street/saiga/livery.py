@@ -222,11 +222,18 @@ def cherries(red="#c8102e", leaf="#1f8a3b", stalk="#3b2a1a"):
         f'<path d="M0.34 0.88 C-0.10 1.10 -0.50 0.96 -0.66 0.62 C-0.24 0.46 0.14 0.56 0.34 0.88Z" fill="{leaf}"/>{fruit}')
 
 
+def heel(ink=RED):
+    """A каблучок is also the small heel of a shoe."""
+    return f'<path d="M-0.98 0.62 C-0.80 0.86 -0.62 0.80 -0.52 0.62 C-0.20 0.06 0.40 -0.30 0.92 -0.44 C1.10 -0.52 1.06 -0.76 0.86 -0.76 L0.22 -0.76 C-0.10 -0.66 -0.40 -0.40 -0.62 -0.10 C-0.74 -0.30 -0.76 -0.56 -0.76 -0.80 L-0.94 -0.80 C-0.92 -0.30 -1.06 0.20 -0.98 0.62Z" fill="{ink}"/>'
+
+
 def small():
     w, h = PARCEL
     side = [at(0.26, 0.44, 0.23, net()), text(0.50, 0.40, 0.17, "ГДЕ-ТО", INK, wide=0.95), text(0.50, 0.61, 0.13, "МАРКЕТ", RED, wide=0.95), text(w / 2, 0.86, 0.078, "Найдётся. Когда-нибудь.", INK, weight=700, anchor="middle", wide=0.92)]
     w, h = HATCH
-    back = [at(w / 2, 0.27, 0.20, net()), text(w / 2, 0.66, 0.105, "ВАШ ЗАКАЗ ПОЧТИ ТУТ", INK, anchor="middle", wide=0.80), text(w / 2, 0.84, 0.080, "Каблучок, не наступи", RED, weight=700, anchor="middle")]
+    left, right = 0.25 * w, 0.75 * w + 0.02  # one half for each door
+    back = [at(left, 0.28, 0.21, net()), text(left, 0.66, 0.085, "ВАШ ЗАКАЗ", INK, anchor="middle", wide=0.88), text(left, 0.81, 0.085, "ПОЧТИ ТУТ", INK, anchor="middle", wide=0.88), at(right, 0.28, 0.22, heel()),
+        text(right, 0.66, 0.080, "Каблучок,", RED, weight=700, anchor="middle", wide=0.95), text(right, 0.81, 0.080, "не наступи", RED, weight=700, anchor="middle", wide=0.95)]
     w, h = FRUIT
     door = [at(0.17, 0.22, 0.15, cherries()), text(0.35, 0.22, 0.095, "ЧЕРЕШНЯ", INK, wide=0.95), text(0.355, 0.335, 0.048, "такси без косточек", INK, weight=700, wide=0.90)]
     return side, back, door

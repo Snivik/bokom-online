@@ -12,7 +12,11 @@ const KINDS := {
 	"saiga_tent": ["perforatych", "perforatych", "movers", "elki", "plain"],
 	"saiga_bed": ["plain"],
 	"saiga_tow": ["plain"],
+	"tsap": ["plain"], # these three are cars with a print: the pickup of the road patrol, the каблучок and a taxi
+	"kabluk": ["plain"],
+	"chereshnya": ["plain"],
 }
+const OWN := {"saiga_tow": Color(0.58, 0.58, 0.565), "tsap": Color(0.006, 0.270, 0.080), "kabluk": Color(0.80, 0.42, 0.003), "chereshnya": Color(0.80, 0.44, 0.006)} # those that come in one colour
 ## What "saiga" in a list of traffic may turn out to be. With a list this short a tow truck is as likely as any other.
 const ANY := ["saiga_tent", "saiga_van", "saiga_box", "saiga_bed", "saiga_tow"]
 const FACTORY := Color(0.58, 0.58, 0.565)
@@ -74,9 +78,7 @@ func _state(kind: String, options: Dictionary, fallback: int) -> Array:
 		told.dirt = 1.0
 	elif kind == "saiga_van" or kind != "saiga_bed" and firm != "plain" and dice.randf() < 0.3: # a van is painted as a whole, of the others some have a cab to match
 		cab = Color(ground[0], ground[1], ground[2])
-	elif kind == "saiga_tow":
-		cab = FACTORY
-	told.paint = cab
+	told.paint = OWN.get(kind, cab)
 	told.merge(options, true)
 	var state := super(kind, told, fallback)
 	state[1].g = minf(state[1].g, 0.98) + row

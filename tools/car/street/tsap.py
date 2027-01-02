@@ -99,4 +99,9 @@ def outfit(one, bag, fine):
 LINES["extras"] = [outfit]
 
 if __name__ == "__main__":
-    kabluk.picture("tsap", LINES, 0.80)
+    for one in sys.argv:  # a cone by itself, to stand on the road
+        if one.startswith("into="):
+            single = Bag()
+            cone(single, (0, 0, 0))
+            car.st.write(os.path.join(one[5:], "tsap", "cone.gltf"), {"cone": single})
+    kabluk.picture("tsap", LINES, 0.80, mass=2100, flash=[[-0.40, 1.83, -0.10], [0.40, 1.83, -0.10]])

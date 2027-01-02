@@ -76,4 +76,4 @@ def doors(one, bag, fine):
 LINES["extras"] = [taxi.sign, bar, doors]
 
 if __name__ == "__main__":
-    kabluk.picture("chereshnya", LINES, 0.72)
+    kabluk.picture("chereshnya", LINES, 0.72, mass=1650)

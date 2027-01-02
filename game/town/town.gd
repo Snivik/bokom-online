@@ -106,6 +106,7 @@ func build(progress := Callable()) -> void:
 			await progress.call(_done)
 			_rested = Time.get_ticks_msec()
 		await steps[i].call()
+	RoadHelp.dress(self)
 	street.finish()
 	lorries.finish()
 	_progress = Callable()

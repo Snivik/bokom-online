@@ -3,6 +3,7 @@
     blender -b --factory-startup -P tools/car/street/kabluk.py -- kabluk look=front,back [again]
 
 In front it is a car as car.py makes them, with a deck like a saloon; the box stands on that deck and hides it. The print is in saiga/livery.py."""
+import json
 import os
 import sys
 
@@ -41,7 +42,7 @@ LINES = {
     "tail_lamp": lambda w: [w.b(0.625, 0.560), w.s(-1.960, 0.562), w.s(-1.930, 0.600), w.s(-1.930, 0.820), w.s(-1.960, 0.855), w.b(0.625, 0.855)],
     "tail_planks": lambda w: [([w.b(0.640, 0.800), w.s(-1.965, 0.800), w.s(-1.965, 0.828), w.b(0.640, 0.828)], "led_tail", 0.012), ([w.b(0.640, 0.735), w.s(-1.965, 0.735), w.s(-1.965, 0.763), w.b(0.640, 0.763)], "led_brake", 0.014),
         ([w.b(0.640, 0.665), w.s(-1.965, 0.665), w.s(-1.965, 0.695), w.b(0.640, 0.695)], "led_turn", 0.018), ([w.b(0.640, 0.595), w.s(-1.965, 0.595), w.s(-1.965, 0.625), w.b(0.640, 0.625)], "led_reverse", 0.018)],
-    "plate_front": (0, 0.520), "plate_back": (-0.014, 0.690), "plate_lean_back": 1,
+    "plate_front": (0, 0.520), "plate_back": (0.014, 0.690), "plate_lean_back": 1,
     "mirror": 0.60, "handles": [(-0.195, 0.900)], "fin": False,
     "inside": {"seat": 0.06, "high": 0.56, "bench": -0.20, "rows": [], "dash": (0.66, 0.99)},
     "styles": ["steel", "cover", "ten"], "shown": (1.0, 0.552, 0.0),
@@ -83,10 +84,30 @@ def press(one, bag, print_, y0, y1, low):
         bag.add(places * [side, 1, 1], light * [side, 1, 1], faces, "panel", extra=spots / [livery.WIDE, livery.HIGH])
 
 
-def picture(name, lines, tall):
-    """Pictures of a small car with its print, as saiga.py makes them."""
+def export(name, lines, folder, more):
+    """For the game, as any street car. `more` goes into its facts. The table of materials stays as the street cars have it; ours is saiga.json."""
+    table = os.path.join(folder, "stuff.json")
+    with open(table) as file:
+        kept = file.read()
+    made = car.Car(name, lines)
+    car.build(made, os.path.join(folder, name))
+    with open(table, "w") as file:
+        file.write(kept)
+    facts = os.path.join(folder, name, "facts.json")
+    with open(facts) as file:
+        size = json.load(file)
+    with open(facts, "w") as file:
+        json.dump(size | more, file)
+    livery.atlas(os.path.join(folder, "saiga.png"), ground=False)
+    print("FACTS", size | more)
+
+
+def picture(name, lines, tall, **more):
+    """Pictures of a small car with its print, as saiga.py makes them. With `into=game/car/street` the model for the game."""
     given = sys.argv[sys.argv.index("--") + 1:]
     said = dict(one.split("=") for one in given[1:] if "=" in one)
+    if "into" in said:
+        return export(name, lines, said["into"], more)
     kept = os.path.join(saiga.HERE, "..", "..", "..", "captures", "street", f"{name}.pickle")
     if "again" in given:
         bag = saiga.pickle.load(open(kept, "rb"))
@@ -106,4 +127,4 @@ def picture(name, lines, tall):
 LINES["extras"] = [parcels]
 
 if __name__ == "__main__":
-    picture("kabluk", LINES, 0.80)
+    picture("kabluk", LINES, 0.80, mass=1500)

@@ -42,6 +42,8 @@ OWN = {
     "sack": ((0.34, 0.31, 0.24), 0, 0.90, 0, None),
     "fir": ((0.018, 0.060, 0.022), 0, 0.95, 0, None),
 }
+while len(st.STUFF) < FIRST:  # numbers that nobody has yet: a table has no holes
+    st.STUFF[f"free_{len(st.STUFF)}"] = ((0, 0, 0), 0, 1.0, 0, None)
 for i, (name, one) in enumerate(OWN.items()):
     st.STUFF[name], st.NUMBER[name] = one, FIRST + i
 PRINT = ("canvas", "panel")

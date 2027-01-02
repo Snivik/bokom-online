@@ -121,7 +121,7 @@ void fragment() {
 	else if (shines == 8) lit = vec3(1.0, 0.62, 0.12) * min(power.x, 9.0) * 0.16;
 	else if (shines == 9) lit = vec3(0.35, 0.55, 0.9) * min(power.x, 9.0) * 0.035;
 #ifdef PRINTED
-	lit += beacon(stuff, local.x, power.x);
+	lit += beacon(stuff, local, power.x);
 #endif
 	EMISSION = lit * (1.0 - film * 0.5) * (1.0 - snow) + ALBEDO * wash;
 }
