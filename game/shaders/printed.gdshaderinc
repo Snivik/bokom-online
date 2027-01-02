@@ -12,8 +12,14 @@ const int CANVAS = 36;
 const int PANEL = 37;
 const int DOME = 41;
 
-// The whole part of `which` is the row. Gives back how much of the dirt a finger has wiped off here.
-float print_on(int stuff, vec2 at, vec3 normal, float which, vec3 paint, inout vec3 base) {
+const vec3 BACK_AT_US = vec3(1.0, 0.9, 0.75) * 0.45; // the letters of the trucks are larger and do with less
+const float AS_GROUND = 0.75; // where the words are dark, what is around them lights up, less than letters would: it is so much more of it
+
+// The whole part of `which` is the row. Gives back how much of the dirt a finger has wiped off here. `foil` is the light that the print
+// behind throws back to whoever drives there, for each unit of light in the tail lamps, as in street_car.gdshader with number 7; its last
+// number is how well dirt slides off it.
+float print_on(int stuff, vec2 at, vec3 normal, float which, vec3 paint, inout vec3 base, out vec4 foil) {
+	foil = vec4(0.0);
 	if (stuff != CANVAS && stuff != PANEL) return 0.0;
 	int row = int(which);
 	bool strip = at.y > strips - 0.0005;
@@ -24,7 +30,11 @@ float print_on(int stuff, vec2 at, vec3 normal, float which, vec3 paint, inout v
 	bool finger = !strip && grounds[row].w > 0.5;
 	base = strip || finger ? paint : grounds[row].rgb;
 	if (finger) return ink.a;
+	float light = strip ? 1.0 : smoothstep(0.25, 0.45, dot(base, vec3(0.3, 0.6, 0.1))); // is the ground? Under all strips behind it is
 	base = mix(base, ink.rgb * 0.8, ink.a);
+	float printed = !strip && out_of_it ? 0.0 : max(ink.a, light);
+	printed *= smoothstep(0.35, 0.8, normal.z);
+	foil = vec4(base * BACK_AT_US * mix(1.0, AS_GROUND, light), mix(0.85, 0.5, light)) * printed;
 	return 0.0;
 }
 

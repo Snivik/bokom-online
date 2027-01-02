@@ -21,6 +21,7 @@ Beside it, each in a file of its own and made by `car.py`: `tsap.py` (pickup of 
 ## In the game
 
 - `game/town/kit/light_lorries.gd` (`LightLorries`, a `StreetCars`) draws them. Which firm a lorry belongs to follows from its seed. All prints are one picture, `saiga.png`.
+- **Prints behind throw light back**, like foil, while the lamps are on (`print_on` in `printed.gdshaderinc`), as the letters of the heavy trucks do, and road dirt mostly slides off them: that is where one reads them from, and before that they drowned in the dark. Where words are dark on light ground, the ground lights up instead. What a finger wrote is no foil and stays dim. Judge it from the seat at 10 to 12 m; the sides are as they were.
 - `"saiga"` in a map's `traffic` becomes one of the five bodies, by the number of the car. Shares agreed with the owner's assistant: about one in ten that drive, one in sixteen that are parked. New kinds take the place of others in these lists, they do not make them longer.
 - Three in four tow trucks carry one of our street cars. Parked ones are empty.
 - `game/town/road_help.gd` (`RoadHelp`): the pickup stands still behind a broken-down car, three times on each map (`help` in `map.json`). The places follow from the map, so everybody has the same. They lie beside the lane and not in it, because ordinary traffic looks at other cars only and would drive into them. Race bots and players meet both as solid things (`Standing`). The cones are only for the eye.
