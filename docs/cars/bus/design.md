@@ -51,6 +51,7 @@ What it costs: 0.06 ms of computing for a bus (measured alone on the Linux compu
 - **Where.** `BusStops` takes the stops from the street data, or from `bus_stops` in `map.json`, and looks for a lane beside each. A stop that no bus can reach is left out and named in `left_out`: 53 of 60 are used on cats, 32 of 32 on the estate, 27 of 32 on rublevka.
 - **Pulling in.** From 46 m before the stop the bus goes to the kerb and brakes gently, because people stand in it. It comes to rest within about 0.2 m of its place; in bends it may be a metre off.
 - **Standing.** 9 to 14 s, the same each time for the same bus at the same stop. Then it signals, lets faster cars past for up to 5 s, and pulls out.
+- **Going round it.** Nobody queues behind a bus at its stop (`RoundBuses`). Cars see it 34 m ahead and move over when nobody is in the way beside it, in the next lane, or coming the other way; otherwise they wait a little further back and go when it is clear. On a street 9.7 m wide, where most stops are, the bus stands 0.3 m from the kerb, its left side 2 m from the middle: two cars still meet beside it, so they seldom have to wait. Whoever is beside the bus when its patience ends is let past first.
 - **Doors and indicators** are not sent: `BusLife` sees from where the bus stands what they must be doing. So the protocol stays at 5.
 - **Bus lanes.** A bus keeps to the lane at the kerb, which is where the data has lanes for buses. At a junction it is five times as likely to take a street with stops or a lane of its own. Other cars are not kept out of bus lanes.
 - **Narrow streets.** It stays out of streets less than 8 m wide (`NARROW`) if there is another way. None of them has a stop, and it hit whoever waited at their corners.
@@ -61,4 +62,4 @@ Nobody gets on or off.
 ## Parked
 No map has a parked one yet. A real map puts one with `{"car": "bus", "at": [x, y], "front": [x, y], "snow": 0.9}` in `yard.json`, or with `"kinds": ["bus"]` in a row of `cars`.
 
-Tests: `bus_test.gd` with `stops`, `folk`, `shared` (what a guest sees of a bus that the server drives), `serves-<map>` (every stop once), `route-<map>` (five minutes of traffic) and `clear-<map>` (nothing stands where buses stop).
+Tests: `bus_test.gd` with `stops`, `folk`, `shared` (what a guest sees of a bus that the server drives), `serves-<map>` (every stop once), `route-<map>` (five minutes of traffic), `round-<map>` (three cars come up behind a bus at its stop, also with others beside them or coming the other way: all get past, nobody touches) and `clear-<map>` (nothing stands where buses stop).

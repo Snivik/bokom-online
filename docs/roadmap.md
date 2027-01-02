@@ -107,4 +107,3 @@ One street, one detailed cabin, a slow and a fast pass, no gameplay. The only mi
 - [x] Stops, bus lanes, doors and indicators, the same for everybody in a game with others; buses on all three maps; a parked version
 - [ ] What they cost in frame rate, against the version before, on a quiet computer
 - [ ] Cars that merge between two junctions very close to each other sometimes touch, mostly ordinary cars, around (-615, -438), (733, -313) and (-290, -817) on the 1905 map. Eight evenings of five minutes with dice 5 to 12: 18 knocks with the mended junction rules, 16 before, so within chance (2027-01-02)
-- [ ] On the 1905 map some lanes lead up to 2.7 m off the road, the worst at площадь Тверская Застава, around (1018, 42). That is older than the buses. `traffic_test.gd -- cats` fails ("looks at a car off the road") whenever its dice send a car there

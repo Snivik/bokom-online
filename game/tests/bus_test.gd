@@ -1,6 +1,7 @@
 extends Check
 ## City buses. Arguments: `stops` for where they stop on every map, `folk` for what their passengers do,
 ## `clear-cats` for what stands in its way at a stop, `serves-cats` for a bus that comes to every stop there, `route-cats` for buses among the traffic,
+## `round-cats` for others that go round one at its stop,
 ## `shared` for what a guest sees of a bus that the server drives.
 
 
@@ -23,6 +24,8 @@ func _run() -> void:
 			await _clear(id.trim_prefix("clear-"))
 		elif id.begins_with("route-"):
 			_route(id.trim_prefix("route-"), "plain" in wanted)
+		elif id.begins_with("round-"):
+			_round(id.trim_prefix("round-"))
 	done()
 
 
@@ -246,6 +249,71 @@ func _clear(id: String) -> void:
 			full.append("%d at %s: %s %s" % [one.number, one.spot.round(), thing.what, thing.name])
 	check(full.is_empty(), "%s: nothing stands where buses stop: %s" % [id, full])
 	town.free()
+
+
+## Three cars come up behind a bus that stands at its stop, and sometimes three more the other way. They go round it while it stands there.
+func _round(id: String) -> void:
+	var plan := TownPlan.of(id)
+	var stops := BusStops.of(plan)
+	var kinds := {} # one or two stops of every kind of street
+	for one in stops.all:
+		var edge := plan.edges[one.lane.x]
+		if one.u > 104.0 and edge.lanes[one.lane.y][one.lane.z].length > one.u + 20.0:
+			var key := [edge.road.half, edge.road.kind.one_way]
+			if kinds.get_or_add(key, []).size() < 3:
+				kinds[key].append(one)
+	var stuck := PackedStringArray()
+	var knocks := PackedStringArray()
+	var rides := 0
+	for key: Array in kinds:
+		for one: BusStops.Stop in kinds[key]:
+			for full: bool in [false, true]:
+				var traffic := Traffic.new()
+				var eye := one.spot + one.ahead * 40.0 # or they would be sent home
+				var two_way: bool = plan.edges[one.lane.x].lanes[1 - one.lane.y].size() > 0
+				var others := full and (two_way or one.lane.z > 0)
+				traffic.setup(plan, 7 if others else 4, eye, 5)
+				traffic.escorted = false
+				var edge := plan.edges[one.lane.x]
+				for car in traffic.cars:
+					traffic._send_away(car)
+				traffic.dress_car(traffic.cars[0], CityBus.KIND)
+				for k in range(1, traffic.cars.size()):
+					traffic.cars[k].driver = null
+					traffic.cars[k].half = Vector2(2.1, 0.85)
+					traffic.cars[k].cruise = 12.0
+				var bus := traffic.cars[0]
+				traffic.put(bus, one.lane.x, one.lane.y, one.lane.z, one.u - bus.axle() - 46.0)
+				for k in range(1, 4):
+					traffic.put(traffic.cars[k], one.lane.x, one.lane.y, one.lane.z, one.u - 62.0 - 12.0 * k)
+				if others and two_way:
+					var lane: Track = edge.lanes[1 - one.lane.y][0]
+					var there := lane.locate(one.spot).x
+					for k in range(4, 7):
+						if there - 10.0 - 14.0 * (k - 3) > 4.0:
+							traffic.put(traffic.cars[k], one.lane.x, 1 - one.lane.y, 0, there - 10.0 - 14.0 * (k - 3))
+				elif others: # or beside them, in the next lane
+					for k in range(4, 7):
+						traffic.put(traffic.cars[k], one.lane.x, one.lane.y, one.lane.z - 1, one.u - 18.0 - 14.0 * (k - 3))
+				var where := "%s, %.1f m wide%s" % [one.spot.round(), edge.road.half * 2.0, ", not alone" if full else ""]
+				var past := {}
+				for i in 120 * 20: # it stands there for 9 seconds at least
+					traffic.tick(1.0 / 120.0, [], eye)
+					if bus.driver._served == one.number:
+						break
+					for k in traffic.cars.size():
+						var car := traffic.cars[k]
+						if car.out and car.loose:
+							knocks.append("%s: car %d after %.1f s" % [where, k, i / 120.0])
+							car.out = false
+						if k > 0 and k < 4 and ((car.where - bus.where).dot(bus.forward()) > 6.0 or car.lane[0] != one.lane.x):
+							past[k] = true
+				rides += 1
+				if past.size() < (2 if full else 3):
+					stuck.append("%s: %d of 3" % [where, past.size()])
+				traffic.free()
+	check(knocks.is_empty(), "%s: nobody touches anybody beside a bus that stands at its stop (%d times): %s" % [id, rides, knocks])
+	check(stuck.is_empty(), "%s: and who comes up behind it goes round it: %s" % [id, stuck])
 
 
 ## A bus driven by the server comes to ten stops. The guest hears of it only what every car of the traffic tells, late and not always.

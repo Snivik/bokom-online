@@ -8,6 +8,7 @@ extends Node3D
 const NEAREST := 110.0 # new cars appear no closer than this, even out of sight
 const BEHIND := 170.0 # further back than this nobody notices either
 const HEARS := 38.0 # metres from which somebody notices who honks or flashes behind them
+const LONG := 4.0 # metres: half of a bus or a lorry, which stands still for somebody nose to nose with it
 const YIELDS := 3.5 # seconds that they keep to the right then
 const GATHERS := 3.5 # seconds after a knock until they drive on
 const ASTRAY := 11.0 # metres from its way that it may be thrown and still go on along it
@@ -44,6 +45,7 @@ class Car:
 	var rolled := 0.0
 	var node: Node3D
 	var driver: BusDriver # of a city bus, which has stops to go to
+	var rounds: Car # the bus at its stop that it is going round, see RoundBuses
 	var eases := 9.0 # metres in which most of a step to the side is done
 	var look: CarLook
 	var bus: BusLife # its passengers and doors, if it is one and is to be seen
@@ -661,19 +663,25 @@ func _think(car: Car) -> void:
 					target = minf(target, sqrt(7.0 * maxf(left, 0.0)))
 	if car.next:
 		target = minf(target, crossings.behind_others(car))
+	var bus := RoundBuses.look(self, car)
+	if bus:
+		target = minf(target, RoundBuses.pace(car, bus))
 	for other in near(car.where, 70.0):
-		if other != car and absf(other.high - car.high) < 4.0:
+		if other != car and other != car.rounds and absf(other.high - car.high) < 4.0:
 			if car.pushy > 0.0 and other.speed < 1.0 and other.forward().dot(car.forward()) < 0.7:
 				continue
 			target = minf(target, _room(car, other.where, other.velocity, other.half.x, other.forward()))
 	if car.pushy > 0.0:
 		target = minf(target, 2.5)
+	if car.half.x > LONG and car.speed < 9.0 and _is_faced(car): # too wide to make room. It stays where it is, or it would follow whoever backs off to get round it
+		target = 0.0
 	for other: FreeCar in _others:
 		if absf(other.high - car.high) < 4.0:
 			target = minf(target, _room(car, other.at(), other.model.velocity(), Bump.HALF_LONG, other.forward()))
-	car.aside = 0.0
+	if not car.rounds:
+		car.aside = 0.0
 	var pressed := false
-	if escorted and not car.joining: # one that is just crossing had better hurry
+	if escorted and not car.joining and not car.rounds: # one that is just crossing had better hurry
 		pressed = convoys.any(func(one: Convoy) -> bool: return one.presses(car))
 	if pressed: # to the edge of the road, and wait there; not into a junction now
 		var lane: Array = road.kind.ways[car.lane[1]]
@@ -681,7 +689,7 @@ func _think(car: Car) -> void:
 		var straight := absf(car.forward().cross(car.track.heading(car.u)))
 		target = minf(target, 2.0 if car.d > car.aside * 0.85 and straight < 0.05 else 6.0)
 		target = minf(target, sqrt(8.0 * maxf(car.ends() - car.u - 3.0, 0.0)))
-	if not pressed and not car.joining and car.lane[2] == road.kind.ways[car.lane[1]].size() - 1:
+	if not pressed and not car.rounds and not car.joining and car.lane[2] == road.kind.ways[car.lane[1]].size() - 1:
 		if _is_hurried(car) or car.speed < 1.0 and _is_faced(car):
 			car.yields = YIELDS
 		if car.yields > 0.0 and car.ends() - car.u > 15.0:
@@ -704,7 +712,9 @@ func _is_hurried(car: Car) -> bool:
 func _is_faced(car: Car) -> bool:
 	for other: FreeCar in _others:
 		var to := other.at() - car.where
-		if to.length_squared() < 16.0 * 16.0 and absf(other.high - car.high) < 4.0 and other.model.speed < 3.0 and other.forward().dot(car.forward()) < -0.3 and to.dot(car.forward()) > 0.0 and absf(to.dot(car.right())) < 3.5:
+		var far := car.half.x + 14.0
+		var slow := other.model.speed < (7.0 if car.half.x > LONG else 3.0) or other.model.velocity().dot(car.forward()) > 0.0 # or backs off
+		if to.length_squared() < far * far and absf(other.high - car.high) < 4.0 and slow and other.forward().dot(car.forward()) < -0.3 and to.dot(car.forward()) > 0.0 and absf(to.dot(car.right())) < 3.5:
 			return true
 	return false
 
@@ -717,7 +727,7 @@ func _room(car: Car, there: Vector2, moving: Vector2, long: float, along: Vector
 		return INF
 	var found := INF
 	for part: float in ([0.0] if far > 30.0 else [-0.8, 0.0, 0.8] if long < 4.0 else [-0.8, -0.4, 0.0, 0.4, 0.8]): # up close its corners count too, and the long side of a bus
-		var p := there + along * long * part - car.right() * clampf(car.d, 0.0, car.aside) # it may be keeping to the edge of the road
+		var p := there + along * long * part - car.right() * clampf(car.d, minf(car.aside, 0.0), maxf(car.aside, 0.0)) # it may be keeping to the edge of the road, or going round a bus
 		var to := p.distance_to(car.where)
 		var on_way := car.ahead_at(to)
 		if on_way.distance_to(p) > 1.95:
@@ -739,7 +749,7 @@ func move(car: Car, dt: float) -> void:
 	var gone := car.speed * dt
 	car.u += gone
 	car.rolled += gone
-	car.d = car.aside + (car.d - car.aside) * exp(-(gone if car.aside == 0.0 else maxf(gone, dt * 3.0)) / car.eases)
+	car.d = car.aside + (car.d - car.aside) * exp(-(gone if car.aside <= 0.0 else maxf(gone, dt * 3.0)) / (RoundBuses.eases(car) if car.rounds else car.eases))
 	var last := car.ends()
 	if car.u >= last and not car.next.is_empty():
 		car.u -= last
