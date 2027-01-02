@@ -271,7 +271,16 @@ func _start(u: float) -> void:
 	_many = mini(way.most(u - gap * cars.size(), 1200.0), cars.size())
 	for k in _many:
 		var there := u - k * gap
-		_put(cars[k], there, way.lane(k, there))
+		_put(cars[k], there, _on_road(there, way.lane(k, there), [0.0, 6.0, 14.0, 22.0, 32.0]))
+
+
+## The same place across the road, or as far in as the road needs it: where two roads part there is less room than their kinds say.
+func _on_road(u: float, aside: float, ahead: Array) -> float:
+	for far: float in ahead:
+		var over := traffic.plan.edge(way.track.beside(u + far, aside), way.track.level(u + far)) + BLADE + 0.1
+		if over > 0.0:
+			aside -= signf(aside) * minf(over, absf(aside))
+	return aside
 
 
 # --- Driving ------------------------------------------------------------------------
@@ -293,10 +302,7 @@ func _think(k: int, others: Array) -> void:
 	# A motorcade gets past on the left; for everybody else the pack stays as it is.
 	var pressed := traffic.convoys.any(func(one: Convoy) -> bool: return one.presses(car))
 	car.aside = way.lane(99 if pressed else k, car.u + car.speed * 0.8)
-	for far: float in [6.0, 14.0, 22.0, 32.0]: # where two roads part there is less room than their kinds say
-		var over := traffic.plan.edge(way.track.beside(car.u + far, car.aside), way.track.level(car.u + far)) + BLADE + 0.1
-		if over > 0.0:
-			car.aside -= signf(car.aside) * minf(over, absf(car.aside))
+	car.aside = _on_road(car.u, car.aside, [6.0, 14.0, 22.0, 32.0])
 	var blocks := []
 	var patient := [] # how fast its patience with each of them runs out
 	for other in traffic.cars:
