@@ -1,8 +1,9 @@
 extends SceneTree
 ## What a whole motorcade right ahead costs, lights and sirens on: pictures a second without it, close behind it, and while it blocks the road.
-##   godot --path game --windowed --resolution 1920x1080 --disable-vsync -s res://tests/bench_motorcade.gd -- --map=rublevka [--save=folder]
+##   godot --path game --windowed --resolution 1920x1080 --disable-vsync -s res://tests/bench_motorcade.gd -- --map=rublevka --car=ore [--save=folder]
 ## The cars are put in the same places for every picture, so that two versions of the game draw the same scene. It asks for nothing that older
 ## versions lack (no motorcade.gd), so it can be pointed at a copy of one: --path /that/copy/game -s /full/path/to/this.gd
+## Name the car: without --car= an older version takes another one, and the cabin weighs more than the motorcade.
 ## Compare the milliseconds: something outside the game can hold the pictures at 60 a second here, even without v-sync (decision 0011).
 ## The ordinary traffic stays at home. --save keeps a picture of each scene, outside what is measured.
 const F := 1.0 / 60.0

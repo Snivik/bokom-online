@@ -15,6 +15,8 @@
 - Sizes of the cars count too: wider guards close gaps that narrow ones leave open.
 
 ## Frame rate
+**The main column does not count.** All these runs forgot `--car=`. A bench then takes the first car of the list: the old 2105 with 26,000 triangles on main, the Öre with 660,000 in the other two versions (found by the session of the street cars on 2027-01-02). "Street cars" and "with motorcades" both drove the Öre, so those two columns can be compared, and say what the motorcades' work costs: nothing measurable, unless one is right ahead. A comparison with main in the same cabin is that session's. Always pass `--car=ore` to every version.
+
 Measured on 2027-01-02 on a quiet computer (RTX 3060 Ti, 1920x1080, `--bench=3`), three versions by turns, the middle of four rounds. Pictures a second on average, the slowest 1% in brackets. "Street cars" is bb610d5: everything but the motorcades' own work.
 
 | Rublyovka | main (ee0981d) | street cars | with motorcades |
@@ -47,7 +49,7 @@ Measured the same day with `tests/bench_motorcade.gd`, halfway along the motorca
 | while it blocks | 8.96 (+1.26) | 11.01 (+1.68) | 11.39 (+2.07) |
 | pictures a second: without, close, blocked | 89, 81, 81 | 80, 62, 61 | 84, 62, 60 |
 
-- Five cars with lights and sirens cost about 2 ms, 0.8 more than main's old ones. The processor needs 0.5 ms more to draw them, in every version.
-- Most of the distance to main is there without any motorcade: on this stretch the street cars' branch costs 1.6 ms more (5.6 instead of 4.3 million triangles). Probably the parked cars; not looked into.
+- Five cars with lights and sirens cost about 2 ms, 0.4 more than the old motorcade in the same cabin (street cars' column). The processor needs 0.5 ms more to draw them, in every version.
+- The 1.6 ms between main and the others without any motorcade are most likely the other cabin (see above), not the parked cars: the nearest stands more than 800 m away.
 - **Do not trust the pictures a second of this bench.** In the heavier scenes of the two newer versions most pictures took exactly 16.7 ms, as if held to 60 a second, although v-sync is off, the game sets no limit and card and processor were done after 13 ms. What holds them is not found. Compare the milliseconds.
 - The two older versions have no siren, horn or ram warning, and a second limousine where the newest has a guard.
