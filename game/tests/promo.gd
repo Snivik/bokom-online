@@ -119,7 +119,6 @@ func _init() -> void:
 		plan.map.data.traffic = shot.traffic
 	if shot.has("packs"):
 		plan.map.data.snow.packs = shot.packs
-	KitVehicles.routes = list.get("routes", KitVehicles.routes)
 	root.disable_3d = true
 	view.size = Vector2i(list.size[0], list.size[1])
 	view.msaa_3d = Viewport.MSAA_4X

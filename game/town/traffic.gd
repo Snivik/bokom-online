@@ -8,6 +8,7 @@ extends Node3D
 const NEAREST := 110.0 # new cars appear no closer than this, even out of sight
 const BEHIND := 170.0 # further back than this nobody notices either
 const HEARS := 38.0 # metres from which somebody notices who honks or flashes behind them
+const LONG := 4.0 # metres: half of a bus or a lorry, which stands still for somebody nose to nose with it
 const YIELDS := 3.5 # seconds that they keep to the right then
 const GATHERS := 3.5 # seconds after a knock until they drive on
 const ASTRAY := 11.0 # metres from its way that it may be thrown and still go on along it
@@ -43,7 +44,11 @@ class Car:
 	var yaw_rate := 0.0
 	var rolled := 0.0
 	var node: Node3D
+	var driver: BusDriver # of a city bus, which has stops to go to
+	var rounds: Car # the bus at its stop that it is going round, see RoundBuses
+	var eases := 9.0 # metres in which most of a step to the side is done
 	var look: CarLook
+	var bus: BusLife # its passengers and doors, if it is one and is to be seen
 	var blink := 0.0
 	var in_puddle := false
 	var lost := 0 # half seconds that it has been far away and out of sight
@@ -223,6 +228,9 @@ func setup(on: TownPlan, count := 9, eye := Vector2.ZERO, dice := 5, groups := 1
 ## What the body of this kind means for the way it drives.
 func dress_car(car: Car, kind: String) -> void:
 	car.kind = kind
+	if kind == CityBus.KIND:
+		car.driver = BusDriver.new(plan)
+		car.eases = BusDriver.EASES
 	var size := Town.about_car(kind)
 	if size:
 		car.half = Vector2(size.length, size.width) * 0.5
@@ -243,6 +251,8 @@ func _of_convoys() -> int:
 
 
 func put(car: Car, e: int, way: int, lane: int, u: float) -> void:
+	if car.driver:
+		lane = BusDriver.kerb_lane(plan, e, way, lane)
 	var track: Track = plan.edges[e].lanes[way][lane]
 	var f := track.heading(u)
 	car.where = track.at(u)
@@ -405,6 +415,8 @@ func _start_afresh(car: Car, eye: Vector2, nearest := NEAREST, unseen := true) -
 		var but := Vector2.INF if unseen else eye
 		if minf(away, _nearest(spot[4], eye)) < nearest or away > far or _is_seen_by_any(spot[4], eye, but):
 			continue
+		if car.driver and not BusDriver.starts_in(plan, spot[0], spot[1], spot[2]):
+			continue
 		var lane: Track = plan.edges[spot[0]].lanes[spot[1]][spot[2]]
 		if _is_seen_by_any(lane.at(spot[3] + 4.0), eye, but): # nor a moment later
 			continue
@@ -425,7 +437,10 @@ func _start_afresh(car: Car, eye: Vector2, nearest := NEAREST, unseen := true) -
 
 func _choose(car: Car) -> void:
 	var choices := plan.onward(car.lane[0], car.lane[1], car.lane[2])
-	car.next = choices[rng.randi() % choices.size()] if choices else []
+	if car.driver and choices:
+		car.next = car.driver.prefer(plan, choices, rng.randf())
+	else:
+		car.next = choices[rng.randi() % choices.size()] if choices else []
 	car.track_after = plan.edges[car.next[0]].lanes[car.next[1]][car.next[2]] if choices else null
 
 
@@ -648,19 +663,25 @@ func _think(car: Car) -> void:
 					target = minf(target, sqrt(7.0 * maxf(left, 0.0)))
 	if car.next:
 		target = minf(target, crossings.behind_others(car))
+	var bus := RoundBuses.look(self, car)
+	if bus:
+		target = minf(target, RoundBuses.pace(car, bus))
 	for other in near(car.where, 70.0):
-		if other != car and absf(other.high - car.high) < 4.0:
+		if other != car and other != car.rounds and absf(other.high - car.high) < 4.0:
 			if car.pushy > 0.0 and other.speed < 1.0 and other.forward().dot(car.forward()) < 0.7:
 				continue
 			target = minf(target, _room(car, other.where, other.velocity, other.half.x, other.forward()))
 	if car.pushy > 0.0:
 		target = minf(target, 2.5)
+	if car.half.x > LONG and car.speed < 9.0 and _is_faced(car): # too wide to make room. It stays where it is, or it would follow whoever backs off to get round it
+		target = 0.0
 	for other: FreeCar in _others:
 		if absf(other.high - car.high) < 4.0:
 			target = minf(target, _room(car, other.at(), other.model.velocity(), Bump.HALF_LONG, other.forward()))
-	car.aside = 0.0
+	if not car.rounds:
+		car.aside = 0.0
 	var pressed := false
-	if escorted and not car.joining: # one that is just crossing had better hurry
+	if escorted and not car.joining and not car.rounds: # one that is just crossing had better hurry
 		pressed = convoys.any(func(one: Convoy) -> bool: return one.presses(car))
 	if pressed: # to the edge of the road, and wait there; not into a junction now
 		var lane: Array = road.kind.ways[car.lane[1]]
@@ -668,13 +689,13 @@ func _think(car: Car) -> void:
 		var straight := absf(car.forward().cross(car.track.heading(car.u)))
 		target = minf(target, 2.0 if car.d > car.aside * 0.85 and straight < 0.05 else 6.0)
 		target = minf(target, sqrt(8.0 * maxf(car.ends() - car.u - 3.0, 0.0)))
-	if not pressed and not car.joining and car.lane[2] == road.kind.ways[car.lane[1]].size() - 1:
+	if not pressed and not car.rounds and not car.joining and car.lane[2] == road.kind.ways[car.lane[1]].size() - 1:
 		if _is_hurried(car) or car.speed < 1.0 and _is_faced(car):
 			car.yields = YIELDS
 		if car.yields > 0.0 and car.ends() - car.u > 15.0:
 			car.aside = clampf(road.kind.half - absf(road.kind.ways[car.lane[1]][-1]) - car.half.y - 0.5, 0.0, 1.3)
 			target = minf(target, car.cruise * road.kind.pace * 0.8)
-	car.target = target
+	car.target = car.driver.think(self, car, target) if car.driver and not pressed else target
 
 
 ## Does somebody right behind it honk or flash?
@@ -691,7 +712,9 @@ func _is_hurried(car: Car) -> bool:
 func _is_faced(car: Car) -> bool:
 	for other: FreeCar in _others:
 		var to := other.at() - car.where
-		if to.length_squared() < 16.0 * 16.0 and absf(other.high - car.high) < 4.0 and other.model.speed < 3.0 and other.forward().dot(car.forward()) < -0.3 and to.dot(car.forward()) > 0.0 and absf(to.dot(car.right())) < 3.5:
+		var far := car.half.x + 14.0
+		var slow := other.model.speed < (7.0 if car.half.x > LONG else 3.0) or other.model.velocity().dot(car.forward()) > 0.0 # or backs off
+		if to.length_squared() < far * far and absf(other.high - car.high) < 4.0 and slow and other.forward().dot(car.forward()) < -0.3 and to.dot(car.forward()) > 0.0 and absf(to.dot(car.right())) < 3.5:
 			return true
 	return false
 
@@ -703,8 +726,8 @@ func _room(car: Car, there: Vector2, moving: Vector2, long: float, along: Vector
 	if far > 70.0 or away.dot(car.forward()) <= 0.0:
 		return INF
 	var found := INF
-	for part: float in ([0.0] if far > 30.0 else [-0.8, 0.0, 0.8]): # up close its corners count too
-		var p := there + along * long * part - car.right() * clampf(car.d, 0.0, car.aside) # it may be keeping to the edge of the road
+	for part: float in ([0.0] if far > 30.0 else [-0.8, 0.0, 0.8] if long < 4.0 else [-0.8, -0.4, 0.0, 0.4, 0.8]): # up close its corners count too, and the long side of a bus
+		var p := there + along * long * part - car.right() * clampf(car.d, minf(car.aside, 0.0), maxf(car.aside, 0.0)) # it may be keeping to the edge of the road, or going round a bus
 		var to := p.distance_to(car.where)
 		var on_way := car.ahead_at(to)
 		if on_way.distance_to(p) > 1.95:
@@ -726,7 +749,7 @@ func move(car: Car, dt: float) -> void:
 	var gone := car.speed * dt
 	car.u += gone
 	car.rolled += gone
-	car.d = car.aside + (car.d - car.aside) * exp(-(gone if car.aside == 0.0 else maxf(gone, dt * 3.0)) / 9.0)
+	car.d = car.aside + (car.d - car.aside) * exp(-(gone if car.aside <= 0.0 else maxf(gone, dt * 3.0)) / (RoundBuses.eases(car) if car.rounds else car.eases))
 	var last := car.ends()
 	if car.u >= last and not car.next.is_empty():
 		car.u -= last
@@ -846,6 +869,8 @@ func build(town: Town, beam_pattern: Texture2D) -> void:
 		var car := cars[i]
 		car.look = town.look_of(self, car.kind, CarKit.PAINTS[i % CarKit.PAINTS.size()], i / 9.0 + 0.05, beam_pattern, car.flashing)
 		car.node = car.look.node
+		if car.kind == CityBus.KIND:
+			car.bus = BusLife.new(car, plan)
 	draw()
 
 
@@ -855,8 +880,12 @@ func draw() -> void:
 		car.node.visible = car.out and (i < awake or car.convoy != null)
 		if not car.node.visible:
 			continue
+		if car.bus:
+			car.bus.show(_others, _eye, KitEscort.clock)
 		var bright := 2.4 if car.braking else 1.0
 		var blinkers := 0.0
 		if car.loose: # the amber ones only: were the red ones to flash too, so would your whole cabin when you are right behind
 			blinkers = CarLook.BOTH if fmod(car.blink, 0.8) < 0.4 else 0.0
+		elif car.bus:
+			blinkers = car.bus.blinkers(KitEscort.clock)
 		car.look.show_at(plan.settle(Transform3D(Basis(Vector3.UP, -car.yaw), Vector3(car.where.x, 0.0, car.where.y)), car.level), bright, car.rolled, blinkers, NAN, car.where.distance_squared_to(_eye) < CLOSE * CLOSE)

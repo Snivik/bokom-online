@@ -744,6 +744,8 @@ func _kiosks() -> void:
 		town.omni(place * Vector3(0, 2.5, 2.2), what[1], 9.0, 15.0))
 
 
+var shelters := PackedVector2Array() # where it put them. Buses read the same places from `bus_stops` of the map, which bus_test.gd compares
+
 func _bus_stops() -> void:
 	var glass := Town.paint(Color(0.10, 0.12, 0.13), 0.1, 0.3)
 	for road in streets:
@@ -758,6 +760,7 @@ func _bus_stops() -> void:
 			side = -side
 			if road.is_low(place_u) or not _built(Vector2(place.origin.x, place.origin.z)) or not _claim(place, Vector2(2.4, 0.9), 3.4, 1.0):
 				continue
+			shelters.append(Vector2(place.origin.x, place.origin.z))
 			var parent := town.home(place.origin)
 			MeshKit.add(parent, MeshKit.rounded_box(Vector3(4.6, 2.2, 0.06), 0.02, 1), glass, place * Transform3D(Basis.IDENTITY, Vector3(0, 1.3, -0.8)))
 			MeshKit.add(parent, MeshKit.rounded_box(Vector3(4.9, 0.26, 2.0), 0.10, 2), snow, place * Transform3D(Basis.IDENTITY, Vector3(0, 2.52, 0)))

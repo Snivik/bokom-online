@@ -9,6 +9,9 @@ const TOP := 42.0 # metres per second that it tries for on a straight
 const HOLDS := 0.92 # share of the grip that it counts on in bends
 const STOPS := 6.0 # metres per second squared that it counts on when it brakes
 const SEES := 1.3 # seconds before it would hit somebody it starts to steer round them
+const SEES_LONG := 2.2 # the same for a bus or a lorry, which does not get pushed aside like a car
+const SWERVES := 2.5 # metres per second that it really gets to the side
+const RUN_UP := 9.0 # metres more for those, or it never gets round one that it stands behind
 const FLICKS := 0.75 # skill from which it throws the car into tight bends with the handbrake
 const FLICK := 0.45 # seconds it holds it, which is three quarters of the way up, see CarModel.PULLING
 
@@ -48,6 +51,7 @@ var done := false # has finished: rolls on and stops
 var nimble := 2.6 # metres per second that it moves sideways between ploughs
 
 var _wait := 0.0
+var _until_over := INF # how fast it may go until it is far enough to the side of something long
 var _furthest := -INF
 var _tries := 0 # to get free by backing up
 var _swing := 0.0 # seconds since it changed direction, rocking itself out of a snowbank
@@ -155,8 +159,15 @@ func think(dt: float, others: Array[FreeCar]) -> void:
 	stuck = stuck + since if speed < 1.2 else maxf(stuck - since * 2.0, 0.0)
 	if stuck > 1.6:
 		stuck = 0.0
-		backing = 1.5 + _tries
+		backing = 1.5 + _tries + (4.0 if _is_at_a_long_one() else 0.0)
 		_tries = mini(_tries + 1, 3)
+
+
+## Does it stand with its nose at a bus or a lorry? To get round that it needs a longer run-up.
+func _is_at_a_long_one() -> bool:
+	return traffic != null and traffic.near(car.at(), 16.0).any(func(other: Traffic.Car) -> bool:
+		var to := other.where - car.at()
+		return other.half.x > Traffic.LONG and to.dot(car.forward()) > 2.0 and to.length() < other.half.x + Bump.HALF_LONG + 3.0)
 
 
 ## How fast it moves over to where it wants to be, in metres per second.
@@ -175,6 +186,7 @@ func _look_out(others: Array[FreeCar]) -> Vector2:
 		return _slip(others)
 	# Go round on the side with more room.
 	var want := 0.0
+	_until_over = INF
 	for other in others:
 		if other != car and absf(other.high - car.high) < 3.0:
 			want = _round(other.at(), other.model.velocity(), Vector2(Bump.HALF_LONG, Bump.HALF_WIDE), want)
@@ -182,7 +194,7 @@ func _look_out(others: Array[FreeCar]) -> Vector2:
 		for other in traffic.near(car.at(), 110.0):
 			if absf(other.high - car.high) < 3.0:
 				want = _round(other.where, other.velocity, other.half, want)
-	return Vector2(want, INF)
+	return Vector2(want, _until_over)
 
 
 ## The furthest point of the line that it can head for without cutting through the snow on the inside.
@@ -229,12 +241,23 @@ func _round(there: Vector2, moving: Vector2, half: Vector2, otherwise: float) ->
 	var speed := car.model.speed
 	var away := there - car.at()
 	var ahead := away.dot(car.forward())
-	var gap := 1.76 + half.y
+	var gap := 1.76 + half.y + (0.5 if half.x > Traffic.LONG else 0.0)
 	var closing := maxf(speed - moving.dot(car.forward()), speed * 0.5) # what comes towards it has to be seen from further away
-	if ahead < 1.0 or ahead > 4.9 + half.x + closing * SEES or absf(away.dot(car.right())) > gap - 0.2 or moving.dot(car.forward()) > speed + 1.0:
+	if half.x > Traffic.LONG:
+		if ahead < -half.x or ahead > 4.9 + half.x + RUN_UP + closing * SEES_LONG or moving.dot(car.forward()) > speed + 1.0:
+			return otherwise
+	elif ahead < 1.0 or ahead > 4.9 + half.x + closing * SEES or absf(away.dot(car.right())) > gap - 0.2 or moving.dot(car.forward()) > speed + 1.0:
 		return otherwise
 	var spot := line.line.locate(there, u + ahead, 30.0)
-	return spot.y + (-gap if plan_room(spot.x, spot.y - gap) > plan_room(spot.x, spot.y + gap) else gap)
+	if half.x > Traffic.LONG and absf(spot.y) > gap: # its line goes past. Where its nose points says nothing while it steers round something that long
+		return otherwise
+	var to := spot.y + (-gap if plan_room(spot.x, spot.y - gap) > plan_room(spot.x, spot.y + gap) else gap)
+	if half.x > Traffic.LONG:
+		var left := absf(to - line.line.locate(car.at(), u, 30.0).y)
+		var free := ahead - half.x - Bump.HALF_LONG
+		if left > 0.5 and free > 0.0: # no faster than it gets over there
+			_until_over = minf(_until_over, maxf(free / left * SWERVES + moving.dot(car.forward()), 4.0))
+	return to
 
 
 ## Is somebody on a road that this one could get to, and not on a bridge over it or under it?

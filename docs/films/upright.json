@@ -1,7 +1,6 @@
 {
 	"about": "A minute of the game for stories: upright, without a word, a pack of Ladas on a snowy night.",
 	"map": "estate", "size": [1080, 1920], "fades": 1.4,
-	"routes": [["7", "Космонавтов"], ["12", "Заводская"], ["3", "Школьная"], ["25", "Ягодная"]],
 	"shots": [
 		{"name": "pack", "way": [[-840, 60], [860, -50]], "at": 420, "before": 5.0, "wipers": 2, "glass": "ready/1/20/3", "weather": true,
 			"cars": [
@@ -44,7 +43,7 @@
 			"cars": [{"paint": 7, "side": [[0, 1.9], [4.4, 1.9], [5.2, 5.6]], "speed": 20}, {"paint": 0, "side": 1.9, "gap": [[0, 9], [5.4, 8.5], [8, -4]]}],
 			"does": [[1.4, "blades", 1], [1.9, "blades", 2], [2.6, "warmer"]],
 			"cuts": [{"for": 7.6, "still": 2.9, "from": "seat", "lens": 74, "pitch": [[0, -4], [2.2, -4], [2.7, -14], [3.7, -12], [4.4, -3]], "yaw": [[0, 0], [2.2, 0], [2.7, -14], [3.7, -10], [4.4, 0]]}]},
-		{"name": "bus", "way": [[-840, 60], [860, -50]], "at": 980, "before": 4.0, "wipers": 1, "clean": true, "traffic": ["electrobus", "electrobus"], "buses": [[62, 5.6]],
+		{"name": "bus", "way": [[-840, 60], [860, -50]], "at": 980, "before": 4.0, "wipers": 1, "clean": true, "traffic": ["bus", "bus"], "buses": [[62, 5.6]],
 			"cars": [{"paint": 7, "side": [[0, 5.0], [0.6, 5.0], [1.6, 1.9]], "speed": 21}],
 			"cuts": [
 				{"for": 3.9, "from": "seat", "lens": 74, "pitch": -3, "yaw": [[0, 0], [2.0, 0], [3.4, -18]]},

@@ -116,12 +116,12 @@ func may_go(car: Traffic.Car, junction: int) -> bool:
 	if car.waited < 6.0 and car.number % 4 > 0 and _somebody_races(car, junction): # one in four does not look
 		return false
 	for other in here:
-		if _crosses(car, other) and not (car.waited > STUCK and other.speed < 0.3):
+		if _crosses(car, other, junction) and not (car.waited > STUCK and other.speed < 0.3):
 			return false
 	for other: Traffic.Car in asks.keys():
-		if not other.out or _is_gone(other, junction):
-			asks.erase(other)
-		elif other != car and asks[other] < since - 1.0 and asks[other] < now - LATELY and _crosses(car, other):
+		if not other.out or _is_gone(other, junction) or asks[other] > -INF and (other.joining or next_of(other) != junction or not _is_first(other, here)):
+			asks.erase(other) # also one that has somebody in front of it by now: those wait for the others, and the others would wait for it
+		elif other != car and asks[other] < since - 1.0 and asks[other] < now - LATELY and _crosses(car, other, junction):
 			return false
 	take(car, junction)
 	return true
@@ -223,13 +223,13 @@ static func _same(a: Array, b: Array) -> bool:
 	return a[0] == b[0] and a[1] == b[1] and a[2] == b[2]
 
 
-func _crosses(car: Traffic.Car, other: Traffic.Car) -> bool:
+func _crosses(car: Traffic.Car, other: Traffic.Car, junction: int) -> bool:
 	if car.convoy or other.convoy:
 		return true
 	if not car.next or not other.next:
 		return false
-	# One that is over the turn already has its next one in `next`.
-	var theirs: Array = other.came if other.over.values().any(func(far: float) -> bool: return far < INF) and other.came else [other.lane, other.next]
+	# One that is over this turn already has its next one in `next`. Another junction that it has left says nothing about this one.
+	var theirs: Array = other.came if other.over.get(junction, INF) < INF and other.came else [other.lane, other.next]
 	if _same(car.lane, theirs[0]) or _is_zip(car.lane, car.next, theirs[0], theirs[1]):
 		return false
 	var mine: Track = car.next[3]
