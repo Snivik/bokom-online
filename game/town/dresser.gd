@@ -8,7 +8,7 @@ extends RefCounted
 
 const GROUND := 0.1 # the trodden snow of a pavement
 const ORDINARY := ["saloon", "saloon", "saloon", "crossover", "crossover", "crossover", "minivan", "taxi", "van"]
-const USUAL := ORDINARY + ORDINARY + ORDINARY + ORDINARY + ORDINARY + ["saiga_van", "saiga_tent", "saiga_box"] # one in sixteen is a light lorry
+const USUAL := ORDINARY + ORDINARY + ORDINARY + ORDINARY + ["saloon", "saloon", "saloon", "crossover", "crossover", "crossover", "minivan", "chereshnya", "kabluk"] + ["saiga_van", "saiga_tent", "saiga_box"] # one in sixteen is a light lorry
 const REACH := 2.2 # wider than the road by more than this is a side street, not an edge
 const GROVE := 8.0 # metres between the points of a line that a forest follows
 ## Single things that other kits than KitProps build. Those of KitFences are listed by FenceThings.

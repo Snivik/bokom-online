@@ -168,7 +168,7 @@ var _others: Array = []
 
 
 ## The Bukhanka shares the streets with four generations of Zhiguli. A map can name others.
-const KINDS := ["saloon", "crossover", "van", "minivan", "saloon", "taxi", "crossover", "saiga", "crossover", "saloon"]
+const KINDS := ["saloon", "crossover", "kabluk", "minivan", "saloon", "taxi", "crossover", "saiga", "crossover", "saloon"]
 
 
 ## `count` cars and the motorcades of the map, and `more` for its big roads. A server wants a few `groups` of them.

@@ -40,6 +40,6 @@ vec3 beacon(int stuff, vec3 at, float engine) {
 	if (stuff != DOME || engine < 0.5) return vec3(0.0);
 	float x = at.x;
 	if (at.z > 1.5) // the arrow over a bed: three angles, one after the other, to the left
-		return vec3(1.0, 0.50, 0.08) * 9.0 * step(floor((0.565 - x) / 0.36), floor(fract(TIME * 0.9) * 4.0) - 1.0);
+		return vec3(1.0, 0.36, 0.02) * 3.2 * step(floor((0.565 - x) / 0.36), floor(fract(TIME * 0.9) * 4.0) - 1.0);
 	return vec3(1.0, 0.45, 0.06) * 7.0 * step(fract(TIME * 1.3 + step(0.0, x) * 0.5), 0.42);
 }

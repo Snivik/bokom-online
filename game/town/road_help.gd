@@ -123,7 +123,7 @@ func _build(town: Town, place: Transform3D, number: int) -> void:
 	add_child(_light)
 	town.halo(beacons.map(func(at: Array) -> Transform3D: return Transform3D(Basis.IDENTITY, Vector3(at[0], at[1], at[2]))), Color(1.0, 0.45, 0.06), 2.2, 1.3, _light).set_shader_parameter("faces", Vector3.FORWARD)
 	for halo in _light.get_children(): # the light carries them only so that both go on and off together
-		(halo as Node3D).position = -_light.position
+		(halo as Node3D).position -= _light.position
 
 
 static func cone_mesh() -> Mesh:
