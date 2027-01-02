@@ -1,6 +1,6 @@
 extends Check
 ## Playing together: messages, guessing where others are, the server and the real game.
-##   godot --headless --path game -s res://tests/net_test.gd -- wire guess hits host travel snow game web
+##   godot --headless --path game -s res://tests/net_test.gd -- wire guess hits host travel snow game web names
 
 const FRAME := 1.0 / 60.0
 
@@ -12,7 +12,7 @@ var _at := Time.get_ticks_usec()
 func _init() -> void:
 	var wanted := OS.get_cmdline_user_args()
 	port = 25000 + OS.get_process_id() * 3 % 20000 # each part adds 0 to 2, so tests side by side never meet
-	for part: String in ["wire", "guess", "hits", "host", "travel", "snow", "game", "web"]:
+	for part: String in ["wire", "guess", "hits", "host", "travel", "snow", "game", "web", "names"]:
 		if wanted.is_empty() or part in wanted:
 			await call("_" + part)
 	done()
@@ -684,6 +684,73 @@ func _web() -> void:
 	check(apart < 0.8, "and see each other just as well (%.2f m off)" % apart)
 	for bot in bots:
 		bot.leave()
+	host.link.hang_up()
+	host.queue_free()
+	await process_frame
+
+
+## The list of servers and the servers themselves have names, and a name that cannot be looked up cuts nobody off.
+func _names() -> void:
+	port += 1
+	check(Lobby.addresses() == ["http://discovery.bokom.online:24650", "http://45.151.74.128:24650"], "the name is asked first, then the number")
+	var rows := [{"name": "Котаны", "map": "cats", "map_name": "Cats", "address": "kotany.bokom.online", "port": 24640, "players": 1, "max": 16, "protocol": Wire.PROTOCOL}]
+	check(Lobby.read(rows).size() == 1 and Lobby.read(rows)[0].address == "kotany.bokom.online" and Lobby.typed("kotany.bokom.online") == ["kotany.bokom.online", Wire.PORT], "a server may be listed and typed by its name")
+	# A lobby of our own, which writes down by what name it was asked.
+	var desk := TCPServer.new()
+	check(desk.listen(port, "127.0.0.1") == OK, "a lobby to ask")
+	var asked: Array[String] = []
+	var open: Array[StreamPeerTCP] = []
+	var answer := func() -> void:
+		if desk.is_connection_available():
+			open.append(desk.take_connection())
+		for one: StreamPeerTCP in open.duplicate():
+			one.poll()
+			if one.get_available_bytes() > 0:
+				var words := one.get_utf8_string(one.get_available_bytes())
+				asked.append(words.get_slice("Host: ", 1).get_slice("\r\n", 0).get_slice(":", 0))
+				var body := JSON.stringify({"servers": rows}).to_utf8_buffer()
+				one.put_data(("HTTP/1.1 200 OK\r\nContent-Length: %d\r\nConnection: close\r\n\r\n" % body.size()).to_utf8_buffer() + body)
+				open.erase(one)
+	for first: String in ["localhost", "nobody.invalid"]:
+		var lobby := Lobby.new()
+		lobby.homes = ["http://%s:%d" % [first, port], "http://127.0.0.1:%d" % port] as Array[String]
+		asked.clear()
+		root.add_child(lobby)
+		lobby.asking = true
+		var began := Time.get_ticks_msec()
+		while asked.size() < 2 and Time.get_ticks_msec() - began < 25000:
+			answer.call()
+			await process_frame
+		for i in 20:
+			await process_frame
+		if first == "localhost":
+			check(asked == ["localhost", "localhost"] and lobby.servers.size() == 1, "a name that is there is asked every time, and nobody else")
+		else:
+			check(asked == ["127.0.0.1", "127.0.0.1"] and lobby.servers.size() == 1 and lobby.said.is_empty(), "without the name the number gives the list, %.1f s" % ((Time.get_ticks_msec() - began) / 1000.0))
+		lobby.queue_free()
+	desk.stop()
+	# And into a game by name, both ways.
+	port += 1
+	var host := await _open_host(["estate"])
+	var start := GameMap.spot(room.plan.map.data.start.at)
+	Lobby.spares["kotany.invalid"] = "127.0.0.1"
+	for call: Array in [["localhost", "UDP"], ["localhost", "web"], ["Kotany.invalid", "UDP"], ["Kotany.invalid", "web"]]:
+		var bot := Bot.new(room.plan, "Серёга", start, 2)
+		bot.link.call_up(call[0], port, call[1])
+		await _pass_time(host, [bot] as Array[Bot], Link.PATIENCE - 0.5)
+		check(bot.id > 0 and bot.link.way == call[1], "%s lets somebody in by %s%s" % [call[0], call[1], ", by its spare number" if call[0] != "localhost" else ""])
+		bot.leave()
+	Lobby.spares.erase("kotany.invalid")
+	var nobody := Link.new()
+	nobody.call_up("nobody.invalid", port)
+	var longest := 0
+	for i in 60:
+		var at := Time.get_ticks_usec()
+		nobody.poll(0.1)
+		longest = maxi(longest, Time.get_ticks_usec() - at)
+		await process_frame
+	check(nobody.way.is_empty() and longest < 50000, "a name that is nowhere holds nothing up (%.1f ms at most)" % (longest / 1000.0))
+	nobody.hang_up()
 	host.link.hang_up()
 	host.queue_free()
 	await process_frame

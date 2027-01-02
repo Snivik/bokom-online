@@ -6,7 +6,7 @@
 #   sh install.sh back      the version from before the last update, with its settings
 #   sh install.sh remove
 #
-# --address=203.0.113.7   what players reach this computer by, if it cannot tell by itself
+# --address=203.0.113.7   what players reach this computer by, a number or a name, if it cannot tell by itself
 # --players=16            at once, on all maps together
 # --maps=cats,estate      only these maps, if the computer has little memory; --maps=all for all of them again
 # --map=cats              where those begin who do not say where they want to go

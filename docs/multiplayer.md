@@ -54,17 +54,35 @@ Check that data arrives in Russia and the UAE:
 ```bash
 python3 tools/reach.py ADDRESS 24650 /servers
 ```
-If the address changes, set `HOME` in `game/net/lobby.gd` to `http://ADDRESS:24650` and build new packages. Anyone who has the address can see the list and join.
+Anyone who has the address can see the list and join.
+
+**Names instead of numbers (since 0.3.0).** The owner's domain is bokom.online, and two names lead to the computer in Frankfurt:
+
+| Name | For |
+|---|---|
+| `discovery.bokom.online` | The list of servers, port 24650. `HOME` in `game/net/lobby.gd` |
+| `kotany.bokom.online` | The server "Котаны", port 24640. The list names it so, because it was installed with `--address=kotany.bokom.online` |
+
+The game asks for the name first, every time. If a name cannot be looked up, or the list does not answer there, it takes the number that stands in `spares` in `lobby.gd`, so a fault in the DNS cuts nobody off. `link.gd` looks a name up by itself (IPv4), without holding the game up, and both UDP and web sockets use the number it finds. `net_test.gd -- names` tries all of it.
+
+**To move to another computer:**
+1. Install the server there: `tools/deploy_server.sh root@NEW_ADDRESS --archive=builds/BokomOnline-server.tar.gz --name="Котаны" --players=16 --address=kotany.bokom.online`.
+2. See that it answers: `http://NEW_ADDRESS:24650/servers`.
+3. Change the A records of both names to the new address, at GoDaddy.
+4. Leave the old computer on until nobody comes there any more: a name may be remembered for as long as its TTL says.
+5. Put the new number into `spares`, for the next version. Packages that are out already need nothing. Games older than 0.3.0 only know the old number.
 
 Where to rent: [research/hosting-2026-12.md](research/hosting-2026-12.md).
 
-An update keeps the settings that are there. To install exactly what was tested, without building again, name the archive: `tools/deploy_server.sh root@ADDRESS --archive=builds/BokomOnline-0.3.0-server.tar.gz`.
+An update keeps the settings that are there. To install exactly what was tested, without building again, name the archive: `tools/deploy_server.sh root@ADDRESS --archive=builds/BokomOnline-server.tar.gz`.
 
 **What an update does.** The new version is built and copied first, and only then does the old one stop. Until the new one has loaded its maps nobody can play. Games that are on the server keep calling for 30 seconds (`Online.KEEP_TRYING`) and come back by themselves, others press Join again. **Protocol 5 (2027-01-01) does not get along with anything before it:** a new server and new packages for everybody have to come at the same time, and older games are told to update.
 
 **0.2.0 stays at protocol 5 (2027-01-01).** It adds four cars and no message, and the number goes up when old and new would misunderstand each other, not when one of them has a car the other has never seen. 0.1.0 and 0.2.0 drive together: tried on one computer with pretend players, old and new games on an old and on a new server. What goes wrong is a picture: a game or a server with 0.1.0 takes every Tvåa for a 2105, and such a server says so to everybody else. Raising the number would have shut people out for that. So servers and packages are renewed together all the same, and the changelog says so to players.
 
-**Without the 2105 (after 0.2.0) it is still protocol 5.** Whoever sends a 2105 from an older game is shown in an Öre. An older game shows every car it does not know as a 2105, as before.
+**0.3.0 is protocol 6 (2027-01-02).** All three maps changed, so the chart already keeps 0.2.0 and 0.3.0 apart. But the list of servers would have shown a server of the other version as one to join, and then said that the map is different. With the new number the list says "another version", and the server says "older than this server". Also, each computer dresses the traffic by itself from the map's list of cars, and a motorcade sends its mood in `signals`, which 0.2.0 takes for lamps. Server and packages have to come at the same time.
+
+**Without the 2105:** whoever sends a 2105 from an older game is shown in an Öre. An older game shows every car it does not know as a 2105, as before.
 
 **Back to the version before** (since 2026-12-31; the installer keeps the last one that ran, with its settings, in `/opt/bokom.before`):
 ```bash

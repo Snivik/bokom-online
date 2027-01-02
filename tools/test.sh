@@ -125,7 +125,7 @@ for part in traffic long; do
 	run "$part" "$GODOT" --headless --path game -s res://tests/drive_test.gd -- "$part" & pids="$pids $!"
 done
 run snow-state "$GODOT" --headless --path game -s res://tests/snow_test.gd -- state & pids="$pids $!"
-for part in host travel snow game web; do
+for part in host travel snow game web names; do
 	run "net-$part" "$GODOT" --headless --path game -s res://tests/net_test.gd -- "$part" & pids="$pids $!"
 done
 run meets-game "$GODOT" --headless --path game -s res://tests/meets_test.gd -- game & pids="$pids $!"

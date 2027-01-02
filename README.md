@@ -110,7 +110,7 @@ tools/build.sh windows
 tools/build.sh mac
 ```
 
-`tools/build.sh linux` makes one for Linux. Each makes an archive in `builds/`, with the version in its name, with the game, a readme for players, the credits and all licences. The game in it opens on the world map, where one picks where to drive; Esc leads to the menu. They need Godot's export templates of the same version (in Godot: Editor > Manage Export Templates). Share them for free only, and always with the credits inside. The phone number on the dashboard card is part of the builds.
+`tools/build.sh linux` makes one for Linux. Each makes an archive in `builds/` with the game, a readme for players, the credits and all licences. The game in it opens on the world map, where one picks where to drive; Esc leads to the menu. They need Godot's export templates of the same version (in Godot: Editor > Manage Export Templates). Share them for free only, and always with the credits inside. The phone number on the dashboard card is part of the builds.
 
 The Mac build is for Apple silicon only.
 

@@ -54,6 +54,12 @@ test('a server on the same machine is listed at the public address', async (t) =
 	assert.equal((await lobby.list())[0].address, '203.0.113.7');
 });
 
+test('the public address may be a name', async (t) => {
+	const lobby = await open(t, { publicAddress: 'kotany.bokom.online' });
+	await lobby.say(GOOD);
+	assert.equal((await lobby.list())[0].address, 'kotany.bokom.online');
+});
+
 test('nonsense is refused', async (t) => {
 	const lobby = await open(t);
 	for (const bad of ['', 'null', '[]', '{', { ...GOOD, port: 0 }, { ...GOOD, players: '2' }, { ...GOOD, map: '../../x' }, { ...GOOD, name: ' \n ' }]) assert.equal((await lobby.say(bad))[0], 400, JSON.stringify(bad));

@@ -3,8 +3,13 @@ extends Node
 ## Asks the lobby which servers are open. Runs only while the menu shows them.
 
 ## Where the lobby is, unless --lobby= says otherwise.
-const HOME := "http://45.151.74.128:24650"
+const HOME := "http://discovery.bokom.online:24650"
 const EVERY := 4.0
+const PATIENCE := 4.0 # seconds for the first address, when there is another one to ask
+
+## Where these names led when this version was made. Only for when a name cannot be looked up, so that nobody is cut off by that:
+## the name always comes first, and the computer behind it can change without a new version of the game.
+static var spares := {"discovery.bokom.online": "45.151.74.128", "kotany.bokom.online": "45.151.74.128"}
 
 signal changed
 
@@ -14,19 +19,25 @@ var asking := false:
 	set(on):
 		asking = on
 		_due = 0.0
+var homes := addresses() # the first one that answers is believed
 var _due := 0.0
+var _asked := 0 # which of them
 var _call := HTTPRequest.new()
 
 
-static func address() -> String:
+static func addresses() -> Array[String]:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--lobby="):
-			return arg.trim_prefix("--lobby=").trim_suffix("/")
-	return HOME
+			return [arg.trim_prefix("--lobby=").trim_suffix("/")]
+	var name := _host(HOME)
+	return [HOME, HOME.replace(name, spares[name])]
+
+
+static func _host(url: String) -> String:
+	return url.get_slice("://", 1).get_slice(":", 0)
 
 
 func _ready() -> void:
-	_call.timeout = 6.0
 	_call.body_size_limit = 262144
 	_call.request_completed.connect(_answered)
 	add_child(_call)
@@ -38,13 +49,25 @@ func _process(delta: float) -> void:
 	_due -= delta
 	if _due <= 0.0 and _call.get_http_client_status() == HTTPClient.STATUS_DISCONNECTED:
 		_due = EVERY
-		_call.request(address() + "/servers")
+		_asked = 0
+		_ask()
+
+
+func _ask() -> void:
+	_call.timeout = PATIENCE if _asked < homes.size() - 1 else 6.0
+	IP.clear_cache(_host(homes[_asked])) # the computer may have moved since
+	if _call.request(homes[_asked] + "/servers") != OK:
+		_answered(HTTPRequest.RESULT_CANT_CONNECT, 0, [], [])
 
 
 func _answered(_result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
 	var before := [servers.duplicate(), said]
 	var reader := JSON.new()
 	if code != 200 or reader.parse(body.get_string_from_utf8()) != OK or not reader.data is Dictionary or not reader.data.get("servers") is Array:
+		if _asked < homes.size() - 1:
+			_asked += 1
+			_ask()
+			return
 		servers.clear()
 		said = "The lobby does not answer"
 	else:
