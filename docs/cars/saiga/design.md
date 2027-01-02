@@ -28,7 +28,8 @@ Beside it, each in a file of its own and made by `car.py`: `tsap.py` (pickup of 
 - Its amber lamp casts shadows within 45 m. Without them it lit the snow under the car, which looked like hanging in the air.
 - Build: `blender -b --factory-startup -P tools/car/street/saiga.py -- all into=game/car/street`, or `tsap.py`, `kabluk.py`, `chereshnya.py` with `-- <name> into=game/car/street`. Then import.
 - Look: `tools/pictures.sh kits light_lorries` by night, `tools/car/street/day.gd` by day.
-- Measured on 2027-01-02, the same places with and without them: 0.4% more draw calls (cats 3164 to 3176, Rublyovka 2256 to 2267, 4 and 6 places). Knocks among the traffic of cats over six rolls of the dice: 15 before, 10 after. Frame rates were not measured: the computer was busy.
+- Measured on 2027-01-02, the same places with and without them: 0.4% more draw calls (cats 3164 to 3176, Rublyovka 2256 to 2267, 4 and 6 places). Knocks among the traffic of cats, over the same 19 starts of five minutes: 38 with the old list of cars, 46 with this one, and 12 and 13 of the 19 pass the test, so no difference that one could prove. That is with two older faults of the traffic mended (`Crossings._crosses`, `Traffic._room`); before that it was about 46 to 67, and long vehicles did worse. What is left happens where a long vehicle cuts a corner past somebody waiting, cats (-670, 1025), the bus as well as the tow truck, and where two streets run into one lane, cats (-620, 190). One start says little here: compare many.
+- In the chases of `racers_test.gd` the average driver won 22 of 90 among these cars and 18 of 90 without them, over the same six cars: scatter. Frame rates were not measured: the computer was busy.
 - Known and left: the bonnet of the broken-down car stays shut. Nobody stands beside it.
 
 ## Firms
