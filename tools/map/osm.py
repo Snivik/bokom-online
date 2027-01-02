@@ -263,7 +263,7 @@ def start(source, name, title, stops):
     folder = "game/maps/%s/" % name
     write(folder + "map.json", {"format": 1, "name": title, "about": "", "size": size, "credit": "© OpenStreetMap contributors", "kinds": LOW_BANKS, "start": {"at": begin, "facing": [b - a for a, b in zip(begin, round_(spots_ahead(streets, path)))]},
           "streets": "streets.json", "scenery": "buildings.json", "dressing": "dress.json", "paint": "paint.json", "zone": "city", "view": 420, "mist": 0.8,
-          "traffic": ["2105", "taxi", "crossover", "2108", "sedan", "van", "hatch", "2101", "suv", "uaz452"], "tour": meet["stops"] + ([meet["stops"][0]] if closed else []), "bench": {"start": 40},
+          "traffic": ["saloon", "taxi", "crossover", "minivan", "saloon", "van", "crossover"], "tour": meet["stops"] + ([meet["stops"][0]] if closed else []), "bench": {"start": 40},
           "landmarks": [], "labels": [{"text": n, "at": p} for n, p in {n: along(places, 0.5) for n, _, places in there if n != "-"}.items()]})
     write(folder + "meets.json", {"meets": [meet]})
     write(folder + "dress.json", {"about": "What stands along the real streets, written down by somebody who looked. Metres count from the start of each way, L and R as you drive it, off is from the edge of the road.",

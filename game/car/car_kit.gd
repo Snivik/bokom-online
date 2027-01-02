@@ -1,22 +1,16 @@
 class_name CarKit
-## A car model made ready for the street by tools/prepare_car.py, or one of our own by tools/car/into_game.py: its
-## merged parts, dressed in our own paint, glass and lamp materials. Each kind is
+## A car that one can sit in, made ready for the street by tools/car/into_game.py: its
+## merged parts, dressed in our own paint, glass and lamp materials. Every car in this game was built for it: no model of anybody
+## else goes in here, and tools/build.sh makes no build with one. Each kind is
 ## loaded once and shared by every car of that kind. -Z is forward, the origin is
 ## on the ground in the middle of the car.
 
-## `head` and `tail` are the middles of the right-hand lamps, `factory` the paint
-## colour in the model's own picture, `plates` where our number plates go: the middle of the front one and of the rear one,
-## or the middles of the upper and lower edge of each if they lean. `ours` was built by us: its materials have
-## names that say what they are (tools/car/models), so paint, chrome and each lamp are dressed by them. `age` is what the
-## years have done to the paint, 0 to 1, `drive` are the numbers of CarModel in which it differs
-## from the 2105, `low` how much lower it stands, `lamps` old bulbs, and `slower` how much longer it needs for a rally stage than that one.
+## `head` and `tail` are the middles of the right-hand lamps, `plates` where our number plates go: the middle of the front one and of the rear one,
+## or the middles of the upper and lower edge of each if they lean. The materials have
+## names that say what they are (tools/car/models), so paint, chrome and each lamp are dressed by them. `ours` tells CarLook how its lamps are made. `age` is what the
+## years have done to the paint, 0 to 1, `drive` are the numbers that it has instead of CarModel's own, `low` how much lower it stands, `lamps` old bulbs, and `slower` how much longer it needs for a rally stage than `par` says.
 const KINDS := {
-	"2105": {"charm": Vector3(0.0, 1.228, -0.572), "head": Vector3(0.500, 0.690, -1.98), "tail": Vector3(0.520, 0.655, 2.02), "paint": {"carcass": Color(1, 1, 1), "carcass2": Color(1, 1, 1)},
-		"plates": [Vector3(0.0, 0.445, -2.075), Vector3(0.0, 0.640, 2.010)]},
-	"2108": {"head": Vector3(0.520, 0.655, -1.93), "tail": Vector3(0.560, 0.650, 1.93), "paint": {}, "plates": []},
-	"2101": {"head": Vector3(0.600, 0.590, -1.98), "tail": Vector3(0.560, 0.575, 2.00), "paint": {"Paint_body": Color(0.93, 0.74, 0.27)}, "plates": []},
-	"uaz452": {"head": Vector3(0.590, 0.910, -2.10), "tail": Vector3(0.860, 0.880, 2.16), "paint": {}, "plates": []},
-	"ore": {"head": Vector3(0.589, 0.665, -1.93), "tail": Vector3(0.520, 0.743, 1.98), "paint": {}, "ours": true, "age": 0.6,
+	"ore": {"head": Vector3(0.589, 0.665, -1.93), "tail": Vector3(0.520, 0.743, 1.98), "ours": true, "age": 0.6,
 		"charm": Vector3(0.004, 1.236, -0.634), # where a toy hangs from the mirror
 		"whip": Vector4(-0.7332, 0.914, -1.043, 0.952), # the aerial: its foot, and how long it is. See Whip
 		"low": 0.030, # two fingers on worn springs: its wheels sit that much higher in the model (LOW in tools/car/models/2101/wheels.py), so all of it goes down by it
@@ -51,7 +45,6 @@ const KINDS := {
 		"drive": {"MASS": 1156, "YAW_INERTIA": 1725, "WEIGHT_TRANSFER": 0.25, "AIR": 0.75, "PRESS": 0.45}},
 	# The ordinary one with diodes stuck where the glass of its tail lamps was. Its `load` is those lamps. `loose`: they hang on one bad wire.
 	"tvaaled": {"like": "tvaa", "load": "diodes", "loose": true},
-	"uaz469": {"head": Vector3(0.610, 0.900, -1.74), "tail": Vector3(0.720, 0.830, 1.80), "paint": {}, "plates": []},
 }
 ## Those one can sit in, the usual one first: name and a line about it in the menu. Each has a Cabin.
 const DRIVEN := {
@@ -62,7 +55,6 @@ const DRIVEN := {
 	"tvaa2": ["Амбар Tvåa №2", "The estate for long winter races: a cage, two spare wheels and one headlamp. The other one met a gatepost."],
 	"tvaafir": ["Амбар Tvåa с ёлкой", "The estate with fir branches on its rack. The sledge is still under there, and so are the potatoes."],
 	"tvaaled": ["Амбар Tvåa на диодах", "The glass of its tail lamps is gone. A reel of diodes and half a roll of blue tape took its place."],
-	"2105": ["2105", "The first car of this game, with a rev counter."],
 }
 ## Colours these cars really came in: white, beige, cherry, dark blue, green, aubergine, wet asphalt, red, light blue, yellow.
 const PAINTS := [Color(0.62, 0.62, 0.59), Color(0.44, 0.37, 0.25), Color(0.115, 0.010, 0.014), Color(0.018, 0.032, 0.095), Color(0.022, 0.060, 0.034), Color(0.050, 0.013, 0.042), Color(0.070, 0.074, 0.082), Color(0.34, 0.022, 0.012), Color(0.13, 0.24, 0.33), Color(0.62, 0.36, 0.045)]
@@ -80,7 +72,8 @@ const LENSES := {
 	"lens_diode_tail": [Vector4(0, 0.85, 0, 0), Color(1.0, 0.004, 0.002)], "lens_diode_brake": [Vector4(0, 0.85, 0, 1), Color(1.0, 0.004, 0.002)], "lens_diode_turn": [Vector4(0, 0, 1.4, 0), Color(1.0, 0.26, 0.005)], # small, so brighter
 	"lens_reverse": [Vector4.ZERO, Color.WHITE], "lens_dead": [Vector4.ZERO, Color.WHITE], # nobody lights these
 }
-const INSIDE := ["inside", "steering", "cluster", "mirror", "mirror_faces", "knobs"]
+const INSIDE := "inside"
+const SEEN_INSIDE := 26.0 # metres: from further away nobody can tell whether there are seats behind the glass
 const GLASS := ["glass", "glass_front", "glass_side", "glass_back"]
 
 ## Pictures with this in their name stay on the computer of whoever has them: git ignores them and builds leave them out. Others see the ones that come with the game,
@@ -91,7 +84,7 @@ const GARLAND := ["load_garland", "load_garland_pools"] # and the lights on the 
 const LOAD_FAR := 26.0 # metres: from here on the simple one
 
 
-static var ready := {} # kind, and "kind parked" -> CarKit
+static var ready := {} # kind -> CarKit
 static var _whole := {} # kind -> see facts()
 
 var kind: String
@@ -101,12 +94,11 @@ var places := {} # part or wheel -> Transform3D
 var dressed := {} # part -> Array of materials, one per surface
 var radius := 0.3 # of a wheel
 var low := 0.0 # how far below the road the origin of the model belongs
-var resting := false # parked, with no lamp on
 
 
-## `which` if one can drive it, or else what everybody drove before there was a choice.
+## `which` if one can drive it, or else the usual one. Somebody with an older game may still come in a car that is gone.
 static func driven(which: Variant) -> String:
-	return which if which is String and DRIVEN.has(which) else "2105"
+	return which if which is String and DRIVEN.has(which) else "ore"
 
 
 ## What others are told about a car, and what they make of it. One with a load goes by the name of the car under it, and the load is
@@ -155,19 +147,17 @@ static func model(which: String) -> String:
 	return KINDS[which].like if KINDS[which].has("load") else which
 
 
-static func of(which: String, noise: Texture2D, plates: Texture2D, parked := false) -> CarKit:
-	var key := which + (" parked" if parked else "")
-	if not ready.has(key):
+static func of(which: String, noise: Texture2D, plates: Texture2D) -> CarKit:
+	if not ready.has(which):
 		var kit := CarKit.new()
-		kit._load(which, noise, plates, parked)
-		ready[key] = kit
-	return ready[key]
+		kit._load(which, noise, plates)
+		ready[which] = kit
+	return ready[which]
 
 
-func _load(which: String, noise: Texture2D, plates: Texture2D, parked: bool) -> void:
+func _load(which: String, noise: Texture2D, plates: Texture2D) -> void:
 	kind = which
 	about = facts(which)
-	resting = parked
 	var scene: Node = (load("res://car/models/%s/car.gltf" % model(which)) as PackedScene).instantiate()
 	for node: Node3D in scene.find_children("*", "Node3D", true, false):
 		places[String(node.name)] = node.transform
@@ -175,15 +165,12 @@ func _load(which: String, noise: Texture2D, plates: Texture2D, parked: bool) -> 
 			parts[String(node.name)] = (node as MeshInstance3D).mesh
 	scene.free()
 	if not parts.has("wheel"):
-		parts["wheel"] = of(about.like, noise, plates, parked).parts.wheel
+		parts["wheel"] = of(about.like, noise, plates).parts.wheel
 		places["wheel"] = Transform3D.IDENTITY
 	if about.has("load"):
 		_take_load(noise)
 	low = about.get("low", 0.0)
 	radius = places.wheel_fr.origin.y - low
-	var cap: ShaderMaterial = null
-	if parked:
-		cap = _shader("snow_cap", {"noise": noise})
 	if parts.has("shade"): # a rough copy of the car, and plain rollers for its wheels, cast the shadows
 		var tyre: AABB = (parts.wheel as Mesh).get_aabb()
 		var roller := CylinderMesh.new()
@@ -206,27 +193,21 @@ func _load(which: String, noise: Texture2D, plates: Texture2D, parked: bool) -> 
 		var list: Array[Material] = []
 		for i in mesh.get_surface_count():
 			var from: BaseMaterial3D = mesh.surface_get_material(i)
-			if about.has("ours") and part.begins_with("lamps") and LENSES.has(from.resource_name):
+			if part.begins_with("lamps") and LENSES.has(from.resource_name):
 				var lens: Array = LENSES[from.resource_name]
 				list.append(_shader("car_lens", {"noise": noise, "tone": from.albedo_color, "kind": lens[0], "glow": lens[1]}))
-			elif about.has("ours") and part.begins_with("lamps"):
+			elif part.begins_with("lamps") or part == INSIDE:
 				list.append(from)
 			elif part in GLASS:
-				var glass := _shader("car_glass", {"noise": noise, "snowed": 1.0 if parked else 0.12})
-				glass.next_pass = cap
-				list.append(glass)
+				list.append(_shader("car_glass", {"noise": noise, "snowed": 0.12}))
 			elif part == "stickers":
 				var own := _own(which, from.resource_name)
 				list.append(_shader("car_sticker", {"noise": noise, "print": own if own else from.albedo_texture, "age": about.get("age", 0.5)}))
-			elif part.begins_with("lamps"):
-				list.append(_shader("car_lamps", {"noise": noise, "colour": from.albedo_texture, "tone": from.albedo_color, "front": float(part == "lamps_front")}))
-			elif part in INSIDE:
-				list.append(from)
 			else:
-				var factory: Color = (from.albedo_color if about.has("ours") and from.resource_name == "paint_red" else about.paint.get(from.resource_name, Color.BLACK) as Color).srgb_to_linear()
+				var factory: Color = from.albedo_color.srgb_to_linear() if from.resource_name == "paint_red" else Color.BLACK
 				var skin := _shader("car_skin", {"noise": noise, "colour": from.albedo_texture, "tone": from.albedo_color, "rough": from.roughness, "metal": from.metallic,
-					"factory": Vector3(factory.r, factory.g, factory.b), "cover": 0.0 if part == "wheel" or (about.has("ours") and from.resource_name != "paint_red") else (0.72 if parked else 0.26)})
-				if about.has("ours") and part == "wheel": # its middle is its origin, so all of it would count as low down
+					"factory": Vector3(factory.r, factory.g, factory.b), "cover": 0.26 if part != "wheel" and from.resource_name == "paint_red" else 0.0})
+				if part == "wheel": # its middle is its origin, so all of it would count as low down
 					skin.set_shader_parameter("soiled", 0.3)
 				if about.has("whip") and part == "body" and from.resource_name == "chrome":
 					skin.set_shader_parameter("whip", about.whip)
@@ -246,8 +227,6 @@ func _load(which: String, noise: Texture2D, plates: Texture2D, parked: bool) -> 
 					skin.set_shader_parameter("finish", from.roughness_texture)
 				if from.normal_texture:
 					skin.set_shader_parameter("bumps", from.normal_texture)
-				if part != "wheel":
-					skin.next_pass = cap
 				list.append(skin)
 		dressed[part] = list
 	for side: float in about.get("wheels", {}):
@@ -353,7 +332,7 @@ func put(part: String, parent: Node3D, at := Transform3D.IDENTITY, dress := part
 func assemble(parent: Node3D, paint: Color, plate: float, with_inside := true, seen_from := 0.0) -> Dictionary:
 	var made := {"lamps": [], "wheels": [] as Array[Node3D], "load": put_load(parent, seen_from)}
 	for part: String in parts:
-		if part.begins_with("load_") or part in ["wheel", "wheel_shade", "plate"] or (part in INSIDE and not with_inside):
+		if part.begins_with("load_") or part in ["wheel", "wheel_shade", "plate"] or (part == INSIDE and not with_inside):
 			continue
 		var node := put(part, parent, places[part])
 		node.visibility_range_end = seen_from if part != "stickers" else 70.0
@@ -363,14 +342,14 @@ func assemble(parent: Node3D, paint: Color, plate: float, with_inside := true, s
 			node.set_instance_shader_parameter("own_paint", Vector3(paint.r, paint.g, paint.b))
 		if part.begins_with("lamps"):
 			made.lamps.append(node)
-		if part in INSIDE:
+		if part == INSIDE:
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			node.visibility_range_end = 45.0
+			node.visibility_range_end = SEEN_INSIDE
 	if with_inside and parts.has("load_garland"):
 		for part: String in GARLAND:
 			var lights := put(part, parent)
 			lights.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			lights.visibility_range_end = 45.0
+			lights.visibility_range_end = SEEN_INSIDE
 	for name: String in ["wheel_fl", "wheel_fr", "wheel_bl", "wheel_br"]:
 		var hub := Node3D.new()
 		hub.position = places[name].origin
@@ -396,6 +375,6 @@ func assemble(parent: Node3D, paint: Color, plate: float, with_inside := true, s
 			at.origin = (about.plates[i][0] + about.plates[i][1]) * 0.5 + at.basis.z * 0.0026 # just clear of the board of the model
 		var board := put("plate", parent, at)
 		board.set_instance_shader_parameter("own_pick", about.get("plate", plate))
-		board.set_instance_shader_parameter("own_lamp", 0.0 if i == 0 or resting else 0.45)
+		board.set_instance_shader_parameter("own_lamp", 0.0 if i == 0 else 0.45)
 		board.visibility_range_end = 60.0
 	return made

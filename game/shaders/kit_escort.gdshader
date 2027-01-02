@@ -48,7 +48,7 @@ void fragment() {
 	vec3 c;
 	vec3 how;
 	if (UV2.y > 0.5 && UV2.y < 1.5) {
-		c = texture(plates, vec2(UV.x, (UV.y + floor(fract(state.y) * 8.0)) / 9.0)).rgb * 0.8;
+		c = texture(plates, vec2(UV.x, (UV.y + floor(fract(state.y) * 8.0)) / 10.0)).rgb * 0.8;
 		how = vec3(0.0, 0.45, 0.0);
 	} else {
 		c = texture(colour, UV).rgb;

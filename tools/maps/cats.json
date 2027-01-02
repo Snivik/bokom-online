@@ -65,6 +65,13 @@
 		{"about": "and the one that leaves it to the north-west", "ways": ["17106", "78680"], "wide": 6.5, "heights": [[0, 7.0], [180, 7.0], [350, 1.1], [402, 0.05]], "lanes": 1}
 	],
 	"buildings": [
+		{"about": "these seven and no others: brick or panel hangs on the last digit of their size, which a Mac and Linux work out differently", "way": "320705", "style": "brick", "paint": [0.42, 0.15, 0.1]},
+		{"about": "", "way": "527103", "style": "brick", "paint": [0.33, 0.21, 0.14]},
+		{"about": "", "way": "873826", "style": "panel", "paint": [0.6, 0.52, 0.38]},
+		{"about": "", "way": "352017", "style": "brick", "paint": [0.42, 0.15, 0.1]},
+		{"about": "", "way": "554300", "style": "panel", "paint": [0.66, 0.65, 0.62]},
+		{"about": "", "way": "656068", "style": "panel", "paint": [0.66, 0.65, 0.62]},
+		{"about": "", "way": "091543", "style": "brick", "paint": [0.33, 0.21, 0.14]},
 		{"about": "Nordstar", "way": "058507", "style": "glass", "paint": [0.45, 0.5, 0.56], "tall": 168, "flood": 0.9, "crown": "NORDSTAR"},
 		{"about": "the stepped tower with a spire", "way": "932692", "style": "plaster", "paint": [0.62, 0.55, 0.43], "tall": 128, "flood": 1.6, "steps": 3},
 		{"about": "the station", "way": "440812", "style": "plaster", "paint": [0.42, 0.56, 0.48], "tall": 14, "flood": 1.4},

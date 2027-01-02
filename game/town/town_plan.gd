@@ -134,6 +134,7 @@ func _init(from: GameMap, part := {}) -> void:
 	_lay_roads()
 	_find_junctions()
 	_make_edges()
+	_open_ridges()
 	_bake()
 	_lay_relief(map.data.get("ground", []), map.data.get("hills", {}))
 	for road in roads:
@@ -370,6 +371,46 @@ static func _reached(from: int, next: Array) -> Dictionary:
 
 
 # --- The map of road edges -------------------------------------------------
+
+## No ridge of snow where a lane runs. The map lists them as they lie between two halves of a road; but where that road dives,
+## another one may cross above it, and in a sharp bend a lane swings wide.
+func _open_ridges() -> void:
+	var near: Dictionary[Vector2i, Array] = {} # 16 m cell -> [which line, which piece of it]
+	for r in ridges.size():
+		var line: PackedVector2Array = ridges[r]
+		for i: int in line.size() - 1:
+			var box := Rect2(line[i], Vector2.ZERO).expand(line[i + 1]).grow(RIDGE)
+			for y in range(floori(box.position.y / 16.0), floori(box.end.y / 16.0) + 1):
+				for x in range(floori(box.position.x / 16.0), floori(box.end.x / 16.0) + 1):
+					near.get_or_add(Vector2i(x, y), []).append(Vector2i(r, i))
+	var gone: Dictionary[Vector2i, bool] = {}
+	for edge in edges:
+		if near.is_empty() or not edge.road.kind.traffic:
+			continue
+		for way: Array in edge.lanes:
+			for lane: Track in way:
+				for p in lane.points:
+					for piece: Vector2i in near.get(Vector2i((p / 16.0).floor()), []):
+						if gone.has(piece):
+							continue
+						var line: PackedVector2Array = ridges[piece.x]
+						if Geometry2D.get_closest_point_to_segment(p, line[piece.y], line[piece.y + 1]).distance_to(p) < RIDGE and not edge.road.is_low(edge.road.track.locate(p).x):
+							gone[piece] = true
+	if gone.is_empty():
+		return
+	var left := []
+	for r in ridges.size():
+		var line: PackedVector2Array = ridges[r]
+		var part := PackedVector2Array()
+		var last: int = line.size() - 1
+		for i: int in line.size():
+			part.append(line[i])
+			if i == last or gone.has(Vector2i(r, i)):
+				if part.size() > 1:
+					left.append(part)
+				part = PackedVector2Array()
+	ridges = left
+
 
 func _bake() -> void:
 	var pieces := [] # road, from, to

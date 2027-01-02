@@ -7,6 +7,8 @@ description: Brings a real car into Bokom Online from its name alone. Covers loo
 
 Somebody sat in this car as a child, or learned to drive in it. They notice a wrong curve of the wing before they can name it. The measure is two sentences of the owner: "resemble real-life cars" the way GTA does, and "at least the Assetto Corsa level of detail". **The photos give the car. Memory gives a car of that kind**, which is how blobs are made. So never model a part from memory that a photo can show.
 
+**A car nobody sits in** (traffic, parked, a type and not a make) doesn't need all this: take the lighter way, [references/street.md](references/street.md).
+
 Read before you start:
 - `docs/decisions/0004-cars-from-photos.md`: what may be taken from a real car and what may not.
 - [references/retro.md](references/retro.md): what went wrong so far. Read it again before you hand over.

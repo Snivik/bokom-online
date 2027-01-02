@@ -10,7 +10,7 @@ const AT_LEAST := 60.0 # but that many seconds after the first one
 const LATEST := 2.5 # and so many times as long as the first bot took, if nobody has come in by then
 const GIVES_UP := 75.0 # seconds off the way, or without getting further, and one is out
 const CAST := ["Димон", "Саня", "Колян", "Юрец", "Стас", "Жека", "Гоша", "Паша", "Вован", "Макс", "Рустам", "Тимур"]
-const CARS := ["2105", "ore", "2108", "2101", "2105", "ore", "uaz469"]
+const CARS := ["ore", "tvaa", "ore9", "tvaaled", "ore", "tvaa2", "tvaa"] # what one sees. Their engines are those of the people, see _line_up
 
 
 class Entry:

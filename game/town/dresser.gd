@@ -7,7 +7,7 @@ extends RefCounted
 ## metres from the edge of the road. docs/map-format.md lists the rows.
 
 const GROUND := 0.1 # the trodden snow of a pavement
-const USUAL := ["sedan", "sedan", "crossover", "crossover", "hatch", "hatch", "suv", "taxi", "van"]
+const USUAL := ["saloon", "saloon", "saloon", "crossover", "crossover", "crossover", "minivan", "taxi", "van"]
 const REACH := 2.2 # wider than the road by more than this is a side street, not an edge
 const GROVE := 8.0 # metres between the points of a line that a forest follows
 ## Single things that other kits than KitProps build. Those of KitFences are listed by FenceThings.
@@ -20,7 +20,6 @@ var plan: TownPlan
 var scenery: Scenery
 var edges: KitEdges
 var props: KitProps
-var vehicles: KitVehicles
 var marks: KitLandmarks
 var trees := [] # [place, size, row it comes from]
 var groves := [] # rows for KitForest.fill, which plants them when everything else stands
@@ -43,7 +42,6 @@ func _init(on: Scenery) -> void:
 	plan = on.plan
 	edges = KitEdges.new(town)
 	props = KitProps.new(town)
-	vehicles = town.vehicles
 	marks = KitLandmarks.new(town)
 
 
@@ -121,7 +119,7 @@ static func _turn_of(row: Dictionary) -> int:
 
 
 func finish() -> void:
-	for made: RefCounted in [edges, props, vehicles, marks] + ([town.escort] if town.has_escort else []) + _kits.values():
+	for made: RefCounted in [edges, props, town.vehicles, marks] + ([town.escort] if town.has_escort else []) + _kits.values():
 		made.finish()
 
 

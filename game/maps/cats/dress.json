@@ -130,7 +130,7 @@
 			{"mark": "red_gate", "side": "R", "at": 380, "off": 6.5, "face": "road"},
 			{"edge": "bars_black", "side": "R", "from": 472, "to": 510, "off": 4.0},
 			{"put": "snow_heap", "side": "R", "at": [34, 120, 245, 350, 500, 620, 780], "off": 1.2, "face": "road"},
-			{"cars": 0.45, "side": "R", "from": 196, "to": 250, "kinds": ["taxi", "sedan"]},
+			{"cars": 0.45, "side": "R", "from": 196, "to": 250, "kinds": ["taxi", "saloon"]},
 			{"trees": 1.2, "side": "R", "from": 274, "to": 372, "every": 9, "off": 6.5},
 			{"trees": 1.2, "side": "R", "from": 790, "to": 830, "every": 8, "off": 5},
 			{"house": {"kind": "modern_glass", "paint": [0.1, 0.16, 0.24]}, "side": "R", "at": 50, "off": 11},

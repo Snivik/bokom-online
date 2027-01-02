@@ -1,14 +1,23 @@
 #!/bin/sh
-# Runs every test, side by side. Set GODOT if it is not in the usual place.
+# Runs every test, side by side but no more than AT_ONCE (14) of them: each is a whole game, and all at once they fill the memory and
+# fail for lack of time. Set GODOT if it is not in the usual place.
 cd "$(dirname "$0")/.." || exit 1
 GODOT="${GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}"
 command -v "$GODOT" >/dev/null || GODOT=godot
 errors=$("$GODOT" --headless --path game --import 2>&1 | grep -E 'SCRIPT ERROR|Parse Error|SHADER ERROR')
 if [ -n "$errors" ]; then echo "$errors"; exit 1; fi
 
+# A pipe with one line in it for each place: a test takes one before it starts and puts it back when it is done.
+places=$(mktemp -d)/places
+mkfifo "$places" && exec 3<>"$places" && rm -r "${places%/*}" || exit 1
+free=${AT_ONCE:-14}
+while [ "$free" -gt 0 ]; do echo >&3; free=$((free - 1)); done
+
 run() { # name, then the command
 	name=$1; shift
-	out=$("$@" 2>&1); code=$?
+	read -r _ <&3
+	out=$("$@" 2>&1 3>&-); code=$?
+	echo >&3
 	echo "$out" | grep -E 'PASS|FAIL|ERROR|(pass|fail) [0-9]' | sed "s/^/[$name] /"
 	# Godot also ends with code 0 when a test script cannot be loaded.
 	echo "$out" | grep -qE 'SCRIPT ERROR|Failed to load script' && code=1
@@ -16,8 +25,15 @@ run() { # name, then the command
 	[ "$code" -eq 0 ] || { echo "[$name] FAILED"; return 1; }
 }
 pids=""
+if tools/own_cars.sh; then echo "[own-cars] PASS  every car is ours"; bad_cars=0; else echo "[own-cars] FAILED"; bad_cars=1; fi
+# The longest first, or a few of them are left over at the end.
+for car in ore ore9 ore9fir tvaa tvaa2 tvaafir tvaaled; do
+	for how in good average; do
+		run "chases-$car-$how" "$GODOT" --headless --path game -s res://tests/racers_test.gd -- chases "$car" "$how" & pids="$pids $!"
+	done
+done
 run bokom node --test reference/bokom/car-model.test.mjs & pids="$pids $!"
-for car in 2105 ore ore9 ore9fir tvaa tvaa2 tvaafir tvaaled; do
+for car in ore ore9 ore9fir tvaa tvaa2 tvaafir tvaaled; do
 	run "model-$car" "$GODOT" --headless --path game -s res://tests/car_model_test.gd -- "$car" & pids="$pids $!"
 	run "apart-$car" "$GODOT" --headless --path game -s res://tests/apart_test.gd -- "$car" & pids="$pids $!"
 done
@@ -80,11 +96,6 @@ run field "$GODOT" --headless --path game -s res://tests/field_test.gd -- estate
 for part in rally drift errand car menu; do
 	run "$part" "$GODOT" --headless --path game -s res://tests/events_test.gd -- "$part" & pids="$pids $!"
 done
-for car in 2105 ore ore9 ore9fir tvaa tvaa2 tvaafir tvaaled; do
-	for how in good average; do
-		run "chases-$car-$how" "$GODOT" --headless --path game -s res://tests/racers_test.gd -- chases "$car" "$how" & pids="$pids $!"
-	done
-done
 for part in rules meet game; do
 	run "racers-$part" "$GODOT" --headless --path game -s res://tests/racers_test.gd -- "$part" & pids="$pids $!"
 done
@@ -99,7 +110,7 @@ run maps tools/map/same.sh & pids="$pids $!"
 for part in wire guess hits; do
 	run "net-$part" "$GODOT" --headless --path game -s res://tests/net_test.gd -- "$part" & pids="$pids $!"
 done
-bad=0
+bad=$bad_cars
 for pid in $pids; do wait "$pid" || bad=1; done
 # These go by the real clock, so they wait until the computer has time for them.
 pids=""

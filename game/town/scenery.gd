@@ -674,19 +674,16 @@ func _steam(at: Vector3) -> void:
 # --- Along the streets ---------------------------------------------------------------
 
 func _parked_cars() -> void:
-	var kinds := ["2105", "2108", "2101", "2105", "uaz452", "2101", "2105", "uaz469"]
+	var kinds := Dresser.USUAL
 	_along(true, Vector2(9, 66), func(road: TownPlan.Road, u: float, side: float) -> void:
 		var at := road.track.beside(u, side * (road.half + rng.randf_range(4.2, 4.5)))
 		if plan.edge(at) < 4.0 or not zone(at) in ["blocks", "works", "city"] or not _is_free(at):
 			return
 		if plan.network and (road.kind.name != "street" or absf(plan.climb(at).length()) > 0.03): # nobody parks on a big road
 			return
-		var buried := rng.randf() < 0.8 # the others were cleared today
-		var kit := CarKit.of(kinds[rng.randi() % kinds.size()], town.noise, town.plates, buried)
-		var node := Node3D.new()
-		node.transform = _beside(road.track, u, side * (road.half + 4.35), 0.05, rng.randf_range(-0.05, 0.05) + (PI if side < 0 else 0.0))
-		town.home(node.position).add_child(node)
-		kit.assemble(node, CarKit.PAINTS[rng.randi() % CarKit.PAINTS.size()], rng.randf(), not buried, 120.0))
+		var snow := rng.randf_range(0.55, 1.0) if rng.randf() < 0.8 else 0.0 # the others were cleared today
+		var place := _beside(road.track, u, side * (road.half + 4.35), 0.05, rng.randf_range(-0.05, 0.05) + (PI if side < 0 else 0.0))
+		town.street.parked(kinds[rng.randi() % kinds.size()], place, {"seed": rng.randi(), "snow": snow}))
 
 
 func _garlands() -> void:
