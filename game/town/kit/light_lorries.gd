@@ -122,7 +122,7 @@ func demo() -> Array:
 	var shots := []
 	var z := -12.0
 	var rows := [["saiga_van", "utkovoz"], ["saiga_van", "wash_me"], ["saiga_van", "was_white"], ["saiga_tent", "perforatych"], ["saiga_tent", "plain"], ["saiga_box", "pelmen"], ["saiga_box", "wash_me"], ["saiga_bed", "plain"], ["saiga_bed", "plain"], ["saiga_bed", "plain"],
-		["saiga_tow", "plain", "saloon"], ["saiga_tow", "plain", "crossover"], ["saiga_tow", "plain", "minivan"]]
+		["saiga_tow", "plain", "saloon"], ["saiga_tow", "plain", "crossover"], ["saiga_tow", "plain", "minivan"], ["tsap", "plain"], ["kabluk", "plain"], ["chereshnya", "plain"]]
 	var loads := {} # which loads have been seen
 	for i in rows.size():
 		var kind: String = rows[i][0]

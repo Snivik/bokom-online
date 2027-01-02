@@ -71,6 +71,7 @@ On 2026-12-27 a rare crash was mended: the game could vanish while a map loaded 
 **No borrowed cars** (asked for on 2027-01-01, `memory/street-cars.md`, [decision 0009](decisions/0009-no-borrowed-cars.md)):
 - [x] A saloon, a crossover and a minivan of our own, driving and parked, with taxi and delivery van made from them (`docs/cars/street/design.md`)
 - [x] The five downloaded models are gone, and players, bots and the racers of the town drive our own
+- [x] Light lorries with invented firms, a tow truck with our cars on it, a road patrol at the roadside, a каблучок and a Chinese-style taxi (`docs/cars/saiga/design.md`)
 - [ ] Bus, snow ploughs with the lorries, and the motorcade: each in a session of its own
 - [ ] Special cars for races, to mix with the generic ones. The owner wants them later
 - [ ] Judged by the owner

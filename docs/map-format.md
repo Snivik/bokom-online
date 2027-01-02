@@ -30,7 +30,8 @@ Two kinds of map:
 | `snow` | `clean`: names of the roads that start clean and that ploughs keep clean. `packs`: how many trucks each pack has at most, `[5, 4]` for two packs. `every` `[least, most]`: seconds between two packs on clean roads, usually `[30, 90]`; `elsewhere` the same for all other roads, usually `[240, 480]`. Without `snow` there is one pack of 2 and no road starts clean |
 | `roads`, `lots`, `islands`, `zones`, `buildings`, `infill`, `landmarks` | an invented map has these here; see `estate` |
 | `kinds` | changes road kinds for this map: `{"street": {"bank": 0.75}}`. The standard ones are in `game/town/road_kind.gd` |
-| `traffic` | models of the traffic cars, in turn |
+| `traffic` | models of the traffic cars, in turn. `saiga` is any of the light lorries |
+| `help` | how many broken-down cars with a pickup of the road patrol behind them stand at the roadside. Left out: 3 |
 | `busy` | how many cars each player has around, 20 to 32. Left out: as many as `traffic` has names |
 | `busy_highways` | how many more on highways. Left out: 40% of `busy` (`GameMap.MORE`) |
 | `highways` | names of roads that count as highways although they have fewer than two lanes each way. All wider ones do by themselves |

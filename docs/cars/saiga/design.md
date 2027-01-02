@@ -1,6 +1,6 @@
 # The Сайгак: light lorries and the tow truck
 
-Status 2027-01-01: the owner has seen shapes and liveries ("Норм"). Being put into the game.
+Status 2027-01-02: all eight are in the game. The owner has seen shapes and liveries of the five lorries ("Норм"), not yet the pickup, the каблучок, the taxi, or any of it on the road.
 
 Asked for by the owner on 2027-01-01: panel vans, flatbeds, grocery vans after Утконос, tow trucks after ЦОДД with a car on the bed, tents with a parody of Петрович or the like.
 
@@ -16,7 +16,18 @@ One cab and one chassis, drawn once in `tools/car/street/saiga.py`. Liveries: `t
 
 **What makes one think of a газелька:** the short steep bonnet that runs on into the screen, the small wheels, the cab lower than the load, double rear tyres, a grey bumper. **What is ours:** two planks of light in each lamp, boards in the grille, the horns of a saiga as a badge. Газель is a gazelle; a сайгак is the antelope with the nose.
 
-Beside it, each in a file of its own and made by `car.py`: `tsap.py` (pickup of the road patrol ЦАП), `kabluk.py` (каблучок, a small car with a tall box), `chereshnya.py` (a modern crossover as a taxi). Asked for by the owner's friend Toha on 2027-01-01; the owner agreed to the last two. Written, not built yet.
+Beside it, each in a file of its own and made by `car.py`: `tsap.py` (pickup of the road patrol ЦАП), `kabluk.py` (каблучок, a small car with a tall box), `chereshnya.py` (a modern crossover as a taxi). Asked for by the owner's friend Toha on 2027-01-01; the owner agreed to the last two.
+
+## In the game
+
+- `game/town/kit/light_lorries.gd` (`LightLorries`, a `StreetCars`) draws them. Which firm a lorry belongs to follows from its seed. All prints are one picture, `saiga.png`.
+- `"saiga"` in a map's `traffic` becomes one of the five bodies, by the number of the car. Shares agreed with the owner's assistant: about one in ten that drive, one in sixteen that are parked. New kinds take the place of others in these lists, they do not make them longer.
+- Three in four tow trucks carry one of our street cars. Parked ones are empty.
+- `game/town/road_help.gd` (`RoadHelp`): the pickup stands still behind a broken-down car, three times on each map (`help` in `map.json`). The places follow from the map, so everybody has the same. They lie beside the lane and not in it, because ordinary traffic looks at other cars only and would drive into them. Race bots and players meet both as solid things (`Standing`). The cones are only for the eye.
+- Build: `blender -b --factory-startup -P tools/car/street/saiga.py -- all into=game/car/street`, or `tsap.py`, `kabluk.py`, `chereshnya.py` with `-- <name> into=game/car/street`. Then import.
+- Look: `tools/pictures.sh kits light_lorries` by night, `tools/car/street/day.gd` by day.
+- Measured on 2027-01-02, the same places with and without them: 0.4% more draw calls (cats 3164 to 3176, Rublyovka 2256 to 2267, 4 and 6 places). Knocks among the traffic of cats over six rolls of the dice: 15 before, 10 after. Frame rates were not measured: the computer was busy.
+- Known and left: the bonnet of the broken-down car stays shut. Nobody stands beside it.
 
 ## Firms
 

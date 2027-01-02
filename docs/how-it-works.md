@@ -20,6 +20,7 @@
 - `town/free_car.gd` is a car with real handling: yours, a rival's or a friend's. It adds key smoothing, snowbanks and slush. `town/traffic.gd` holds simpler cars that follow lanes and give way at junctions. Their front axle keeps to the lane and the rear one trails behind, so they turn like cars. They appear and leave only where nobody sees it: behind houses (`town/cover.gd`), far behind you, or beyond the haze. Turns between lanes come from `TownPlan.onward()`, which leaves out hairpins and dead ends. `town/bump.gd` handles contact between any two of them.
 - `town/rival.gd` drives a FreeCar with the same controls as you. It pulls a line tight through the route, works out how fast each bend can be taken, flicks the car into tight ones with the handbrake, goes round slower cars, keeps two metres off the snowbanks, and rocks itself out of them. It waits behind a jam for some twenty seconds, then it is set down again where there is room. It never cheats with extra grip.
 - Any car that hits a puddle throws slush. Slush that reaches your car covers the glass, and some of it freezes on.
+- Vans, light lorries, tow trucks and the road patrol at the roadside: see `docs/cars/saiga/design.md`.
 - Snowbanks stop cars before lamp posts and parked cars, so those have no collision of their own yet.
 
 ## Snowbanks
