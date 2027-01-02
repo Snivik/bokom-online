@@ -284,8 +284,8 @@ static func _quack_on(out: PackedFloat32Array, one: Array, knocks: float, table:
 
 
 static func _turn_of(overtones: Array[int]) -> PackedFloat32Array:
-	if _tables.has(overtones[1]):
-		return _tables[overtones[1]]
+	if _tables.has(overtones):
+		return _tables[overtones]
 	var out := PackedFloat32Array()
 	out.resize(TABLE)
 	var all := 0.0
@@ -296,7 +296,7 @@ static func _turn_of(overtones: Array[int]) -> PackedFloat32Array:
 			out[i] += sin(TAU * (n * i % TABLE) / TABLE + n * n * 0.9) * loud
 	for i in TABLE:
 		out[i] = tanh(out[i] / sqrt(all) * 1.5) * 0.62 # an amplifier driven too far. OVERTONES are those before it, chosen so that what comes out is as measured
-	_tables[overtones[1]] = out
+	_tables[overtones] = out
 	return out
 
 
