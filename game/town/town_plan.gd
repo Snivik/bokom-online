@@ -134,6 +134,7 @@ func _init(from: GameMap, part := {}) -> void:
 	_lay_roads()
 	_find_junctions()
 	_make_edges()
+	_open_ridges()
 	_bake()
 	_lay_relief(map.data.get("ground", []), map.data.get("hills", {}))
 	for road in roads:
@@ -370,6 +371,39 @@ static func _reached(from: int, next: Array) -> Dictionary:
 
 
 # --- The map of road edges -------------------------------------------------
+
+## No ridge of snow where a lane runs. The map lists them as they lie between two halves of a road; but where that road dives,
+## another one may cross above it, and in a sharp bend a lane swings wide.
+func _open_ridges() -> void:
+	var near := {} # 16 m cell -> [which line, which piece of it]
+	for r in ridges.size():
+		for i in ridges[r].size() - 1:
+			var box := Rect2(ridges[r][i], Vector2.ZERO).expand(ridges[r][i + 1]).grow(RIDGE)
+			for y in range(floori(box.position.y / 16.0), floori(box.end.y / 16.0) + 1):
+				for x in range(floori(box.position.x / 16.0), floori(box.end.x / 16.0) + 1):
+					near.get_or_add(Vector2i(x, y), []).append(Vector2i(r, i))
+	var gone := {}
+	for edge in edges:
+		if near.is_empty() or not edge.road.kind.traffic:
+			continue
+		for lane: Track in edge.lanes[0] + edge.lanes[1]:
+			for p in lane.points:
+				for piece: Vector2i in near.get(Vector2i((p / 16.0).floor()), []):
+					if not gone.has(piece) and Geometry2D.get_closest_point_to_segment(p, ridges[piece.x][piece.y], ridges[piece.x][piece.y + 1]).distance_to(p) < RIDGE and not edge.road.is_low(edge.road.track.locate(p).x):
+						gone[piece] = true
+	if gone.is_empty():
+		return
+	var left := []
+	for r in ridges.size():
+		var line := PackedVector2Array()
+		for i in ridges[r].size():
+			line.append(ridges[r][i])
+			if gone.has(Vector2i(r, i)) or i == ridges[r].size() - 1:
+				if line.size() > 1:
+					left.append(line)
+				line = PackedVector2Array()
+	ridges = left
+
 
 func _bake() -> void:
 	var pieces := [] # road, from, to

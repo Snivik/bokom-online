@@ -54,9 +54,34 @@ func _knock() -> void:
 	check(hit >= 8 and gone == hit and longest < 16.0, "%d cars were hit in the middle of a turn and nudged on, %d of them drove on, the last after %.1f s" % [hit, gone, longest])
 
 
+## In a sharp bend of a road its lanes are made rounder, and that must not take them into the snow.
+func _lanes(id: String, plan: TownPlan) -> void:
+	var many := 0
+	var worst := -INF
+	var there := Vector2.ZERO
+	for e in plan.edges.size():
+		for way in 2:
+			for i in plan.edges[e].lanes[way].size():
+				if not plan.is_through(e, way, i):
+					continue
+				many += 1
+				var lane: Track = plan.edges[e].lanes[way][i]
+				var high := plan.height(lane.at(0.0))
+				for k in int(lane.length * 2.0) + 1:
+					var p := lane.at(k * 0.5)
+					var level := plan.level_at(p, high)
+					high = plan.height(p, level)
+					if plan.edge(p, level) > worst:
+						worst = plan.edge(p, level)
+						there = p
+	check(many > 50 and worst < 0.5, "%s: the middle of each of %d lanes stays on the road (nearest to leaving it at %s, %.1f m)" % [id, many, there.round(), worst])
+
+
 ## With the cars for the highways there are more junctions at which two turn into each other, so the limits are wider.
 func _watch(id: String, highways := false) -> void:
 	var plan := TownPlan.of(id)
+	if not highways:
+		_lanes(id, plan)
 	var traffic := Traffic.new()
 	var way: Track = plan.route(plan.map.data.tour.map(GameMap.spot), true) if plan.map.data.has("tour") else plan.roads[0].track
 	traffic.setup(plan, plan.map.busy(), way.at(0.0), 5, 1, false, plan.map.busy_highways() if highways else 0)

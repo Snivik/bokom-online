@@ -77,6 +77,8 @@ On 2026-12-27 a rare crash was mended: the game could vanish while a map loaded 
 
 **Known weakness, found on 2027-01-01, not fixed:** online, hits between two of the light cars are felt unevenly. The one who is hit gets up to 1.6 times what the other loses, and now and then more on a slow line (140 ms). It was so in 0.2.0 already. The `hits` part of `net_test.gd` still measures with the weight of the first car (1420 kg), for which `Friend.hit_me` was tuned.
 
+**Turns that cut a corner, found on 2027-01-02, not fixed:** at three junctions eight turns of the traffic leave the road: cats (-743, 148) by 1.4 m and (-136, 700) by up to 4.9 m, Rublyovka (-1223, -1647) by up to 3.3 m. `TownPlan._joined` draws each turn as one single curve, and at a big junction with arms at a slant no single curve stays on the road. Looking more closely at the curves it has does not help; it needs a way through the junction in two pieces.
+
 **For milestone 4:** the owner wants a police car. It has to be one of our own, perhaps an Öre in white and blue.
 
 ## Milestone 0 is done when
