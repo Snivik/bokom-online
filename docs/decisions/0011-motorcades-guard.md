@@ -11,5 +11,5 @@
 6. **Sounds made by code** from measurements (`docs/research/sirens.md`), no recordings in the game.
 
 ## What it costs
-- `SWERVES`, `LATE`, `SWINGS_OUT` and `RESTS` in `motorcade.gd` decide whether it is a contest or a wall. Measure with `tools/motorcade.py` after touching them: the average of six runs still moves a lot.
+- `SWERVES`, `LATE`, `SWINGS_OUT` and `RESTS` in `motorcade.gd` decide whether it is a contest or a wall. Measure with `tools/motorcade.py` after touching them: the average of six runs still moves a lot. Counted on 2027-01-02 for a good driver, five cars, no traffic, 24 runs each: the first version let 9 of 24 past within 90 s, today's 5 of 24. An earlier "5 of 6" was luck. Not tuned yet: the owner has to play it first.
 - Sizes of the cars count too: wider guards close gaps that narrow ones leave open.

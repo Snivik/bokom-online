@@ -50,6 +50,8 @@ The owner's rule: nose first you are stuck, dragging along sucks the front in, a
 - What makes it winnable: guards see `LATE`, move sideways at `SWERVES`, show a ram `SWINGS_OUT` seconds before, and need to get over a miss. The constants are at the head of the file.
 - `night_drive/sirens.gd` makes siren and horn from tables of pitches and overtones, measured in `docs/research/sirens.md`. `HORN` and `SIREN` say what is played in which mood; nothing loops.
 - The cars are street cars (`kit/escort.gd` on top of `kit/street_cars.gd`) with materials of their own from number 48 on. Made by `tools/car/street/{limousine,guard,patrol,patrol_suv,chief,manor}.py`.
+- **Somebody who stands in the middle of the road** (`Convoy._steer`): it reckons with the sideways speed it really has (`_sideways`), does not cross right before them when there is no time (`TOO_LATE`), brakes hard if it must (`SLAMS`), keeps to one side while it squeezes past, and steers back in only when its tail is clear. Twelve runs of four minutes: 19 knocks before, 10 now, none of them faster than 21 km/h. `convoy_test.gd -- rublevka halfway 2 20` runs one case with another dice, `SAY=1` tells who hit what.
+- The same cars without anything of the police drive and park as ordinary ones: `KitEscort.instead_of`, `civil_test.gd`.
 - Tests: `motorcade_test.gd`; `tools/motorcade.py` lets drivers of four levels try and counts; `tools/film.sh` with `motorcade/...` films one.
 
 ## Snow ploughs
