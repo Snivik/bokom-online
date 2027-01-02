@@ -359,6 +359,8 @@ func demo() -> Array:
 		(look.node.get_child(0).get_node("flash") as Flashes).offset = k % 2 * 0.5
 		if k != 4:
 			shots.append([kind + "_front", Vector3(3.0, 1.3, at + long * 0.5 + 3.4), Vector3(0, 0.8, at + 0.6)])
+			if kind in FLASHING: # the letters on the bonnet
+				shots.append([kind + "_bonnet", Vector3(0.9, 1.98, at + long * 0.5 + 1.5), Vector3(0, 0.85, at + long * 0.5 - 0.9)])
 			shots.append([kind + "_back", Vector3(3.0, 1.3, at - long * 0.5 - 3.4), Vector3(0, 0.8, at - 0.6)])
 			shots.append([kind + "_side", Vector3(5.4, 1.15, at - 0.3), Vector3(0, 0.8, at)])
 		at -= long * 0.5 + 7.0
