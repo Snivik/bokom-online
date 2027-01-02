@@ -5,7 +5,10 @@ extends RefCounted
 const NEAR := 62.0 # metres from the eye up to which anybody stirs
 const KNOCK := 1.3 # metres per second by which a bus must be pushed before they are startled
 
-var car: Traffic.Car
+var car: Traffic.Car: # held loosely: it holds us, and two that hold each other would keep the whole town in memory
+	get:
+		return _car.get_ref()
+var _car: WeakRef
 var folk: BusFolk
 var doors := 0.0 # 0 shut, 1 open
 var signals := 0.0 # its indicators: 0, CarLook.LEFT or RIGHT
@@ -17,7 +20,7 @@ var _meshes := {}
 
 
 func _init(of: Traffic.Car, plan: TownPlan) -> void:
-	car = of
+	_car = weakref(of)
 	_stops = BusStops.of(plan)
 	folk = BusFolk.new(car.number, CityBus.places())
 	if not car.node:
