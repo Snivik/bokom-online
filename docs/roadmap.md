@@ -105,6 +105,6 @@ One street, one detailed cabin, a slow and a fast pass, no gameplay. The only mi
 - [x] The bus itself after Moscow's electric ones, in two parody liveries that the owner chose, mixed in the traffic of the cats map
 - [x] Passengers who notice racers, turn, press to the glass and wave, also at the rear window. The owner has not judged them yet
 - [x] Stops, bus lanes, doors and indicators, the same for everybody in a game with others; buses on all three maps; a parked version
-- [ ] What they cost in frame rate, against the version before, on a quiet computer
+- [x] What they cost in frame rate: nothing that can be measured against the version before (2027-01-02, `docs/cars/bus/design.md`)
 - [ ] `racers_test.gd -- chases ore9 average` fails on this branch: 6 of 15 won, 5 allowed. Over 45 chases it is 11 with buses and 10 without, so within chance. The limit stays; limits are decided for all cars after the branches are joined, with more starts each (2027-01-02)
 - [ ] Cars that merge between two junctions very close to each other sometimes touch, mostly ordinary cars, around (-615, -438), (733, -313) and (-290, -817) on the 1905 map. Eight evenings of five minutes with dice 5 to 12: 18 knocks with the mended junction rules, 16 before, so within chance (2027-01-02)

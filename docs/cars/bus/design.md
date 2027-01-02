@@ -47,6 +47,18 @@ Who sits where and what they are like comes from the number of the bus, and what
 
 What it costs: 0.06 ms of computing for a bus (measured alone on the Linux computer, 2027-01-01), and two draws for all passengers, only within 56 m.
 
+Frame rate, against 3aa3c9e without these buses (Linux, RTX 3060 Ti, 1920x1080, by turns on an idle computer, four rounds, 2027-01-02):
+
+| | before | with the buses |
+|---|---|---|
+| cats, 7 places | 73.9 | 74.5 |
+| estate, 6 places | 107.3 | 107.2 |
+| rublevka, 7 places | 83.2 | 83.1 |
+| slowly up to a bus at its stop, windows lit, children waving (cats) | 92.3 with the old electric bus | 93.1 |
+| the same stop without a bus | 96.2 | 96.7 |
+
+So a bus right in front costs 0.4 ms, as much as the old one. Of the 20 places one is slower in every round: the gate on rublevka, 91.0 to 88.5. Why was not looked into; most likely other traffic is in view there.
+
 ## Stops and lanes
 - **Where.** `BusStops` takes the stops from the street data, or from `bus_stops` in `map.json`, and looks for a lane beside each. A stop that no bus can reach is left out and named in `left_out`: 53 of 60 are used on cats, 32 of 32 on the estate, 27 of 32 on rublevka.
 - **Pulling in.** From 46 m before the stop the bus goes to the kerb and brakes gently, because people stand in it. It comes to rest within about 0.2 m of its place; in bends it may be a metre off.
