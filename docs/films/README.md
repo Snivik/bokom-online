@@ -42,6 +42,7 @@ For a shot:
 | `does` | things at a moment: `[1.9, "blades", 2]`, `[2.6, "warmer"]`, `[3, "slush", size, side]`, `[1, "drop", 0.8]` (a wheel falls into a hole), or any key of the game |
 | `traffic`, `buses` | kinds of car in the traffic, and those that must be there: `[[metres ahead, to the right, metres per second], ...]`. With a speed they keep it and go straight on, whoever cuts in |
 | `packs`, `ploughs`, `apart` | how many ploughs drive together, where each pack starts, in metres ahead, and metres from one truck to the next |
+| `motorcade` | the guarded convoy ahead of us, only on a map that has one (`rublevka`): `{"which": 0, "ahead": 40, "apart": 14, "nerves": 0.6}`, in metres to its last car and from one to the next. `nerves` is how much we have annoyed it: from 0.5 on they block, from 1 on they ram. What they then do is up to the game |
 | `snowed` | fresh snow on the road: `[[from, to, how much, from there, to there across], ...]`, much from 0 to 1. Put it before the ploughs, or they have nothing to do |
 | `loud` | how loud this shot is, 1 as it comes |
 | `gate` | a banner across the road, `[metres, text]` |

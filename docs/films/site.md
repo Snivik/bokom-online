@@ -18,4 +18,6 @@ It lies under the word, the buttons and the small print. So in every shot what m
 | 10 | `glass` | 2.0 | the seat | frozen windscreen, one sweep of the wiper, and there is the gap |
 | 11 | `away` | 2.0 | road, from behind | tail lamps go off into the snow: dark, so that the cut back to 1 is not seen |
 
+The motorcade is the first shot in `site.json`, tried without a picture on 2027-01-02. Staged: where everybody starts, that we have annoyed them already, our two swerves and the brake. That the last guard falls back, follows both swerves four to nine metres ahead of us and lets us run into it once is the game's own doing.
+
 Rules for this film: own models only, no number 9 (its photos are private and every film with it needs the owner's word), no real plates, every shot looked at in full size. The camera stops by itself if a private picture was loaded.

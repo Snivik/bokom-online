@@ -1,0 +1,9 @@
+{
+	"about": "The film behind bokom.online, see site.md. So far only the motorcade; the other shots follow.",
+	"map": "rublevka", "size": [1920, 1080],
+	"shots": [
+		{"name": "motorcade", "way": [[-3143, -1090], [2533, -2725]], "at": 1500, "before": 6.0, "wipers": 1, "clean": true, "motorcade": {"which": 0, "ahead": 26, "apart": 10, "nerves": 0.9},
+			"cars": [{"paint": 7, "starts": 26, "speed": 36, "side": [[-2, 1.6], [-1.9, -1.6], [0.8, -1.6], [0.9, 1.8]], "brisk": 2.5, "feet": [[2.3, 4, -0.9]]}],
+			"cuts": [{"for": 2.0, "from": "car", "on": 0, "at": [0.8, 3.4, -10.5], "to": [-0.4, 0.6, 14], "lens": 52}, {"for": 1.5, "from": "seat", "lens": 72, "pitch": -2}]}
+	]
+}

@@ -142,6 +142,7 @@ func _init() -> void:
 	DirAccess.remove_absolute("user://film.cfg") # a film looks the same whatever somebody chose or a test left behind
 	game.records = Records.new("user://film.cfg")
 	game.glass_state = "clear"
+	game.map_id = shot.get("map", list.get("map", "estate"))
 	view.add_child(game)
 	while not game.ready_to_play:
 		await process_frame
@@ -303,6 +304,7 @@ func _set_out(plan: TownPlan) -> void:
 				pack.way = round
 				pack._start(spot.x)
 				break
+	_send_motorcade(way)
 	if shot.has("has"): # toy/drink in my car
 		game.cabin.things.hang(str(shot.has).get_slice("/", 0))
 		game.cabin.things.pour(str(shot.has).get_slice("/", 1))
@@ -332,6 +334,40 @@ func _set_out(plan: TownPlan) -> void:
 	ears.player = FreeCar.new(plan)
 	ears.sound = game.sound
 	_voices = game.find_children("*", "", true, false).filter(func(one: Node) -> bool: return one is EngineSound)[0]
+
+
+## A motorcade on its own road, ahead of us: {"which": 0, "ahead": metres to its last car, "apart": metres from one to the next, "nerves": how much we
+## have annoyed it already, from 0 to 1.4}. From there on it does what it does in the game. No other one comes into the film.
+func _send_motorcade(way: Track) -> void:
+	var all: Array = game.traffic.convoys.filter(func(one: Convoy) -> bool: return not one is Ploughs)
+	for one: Convoy in all:
+		one._wait = INF
+	if not shot.has("motorcade"):
+		return
+	var told: Dictionary = shot.motorcade
+	var which := int(told.get("which", 0))
+	if which >= all.size():
+		push_error("SCRIPT ERROR: this map has %d motorcades" % all.size())
+		quit(1)
+		return
+	var guards: Motorcade = all[which]
+	guards.spacing = told.get("apart", guards.spacing)
+	var u := float(shot.at) + float(told.get("ahead", 30.0))
+	for one: Convoy.Way in guards.ways:
+		var spot := one.track.locate(way.at(u))
+		if absf(spot.y) > 12.0 or one.track.heading(spot.x).dot(way.heading(u)) < 0.8:
+			continue
+		guards.way = one
+		guards._start(spot.x + guards.spacing * (guards.cars.size() - 1))
+		if told.has("nerves"):
+			var pest := Motorcade.Pest.new()
+			pest.car = me.car
+			pest.followed = true
+			pest.nerves = told.nerves
+			guards.pests[me.car] = pest
+		return
+	push_error("SCRIPT ERROR: no motorcade drives there in that direction")
+	quit(1)
 
 
 ## Fresh snow on the road, from so many metres along to so many, `lies[2]` of it from 0 to 1. Two more numbers say from where to where across it.
