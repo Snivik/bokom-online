@@ -1,6 +1,7 @@
 extends Check
 ## City buses. Arguments: `stops` for where they stop on every map, `folk` for what their passengers do,
-## `clear-cats` for what stands in its way at a stop, `serves-cats` for a bus that comes to every stop there, `route-cats` for buses among the traffic.
+## `clear-cats` for what stands in its way at a stop, `serves-cats` for a bus that comes to every stop there, `route-cats` for buses among the traffic,
+## `shared` for what a guest sees of a bus that the server drives.
 
 
 func _init() -> void:
@@ -13,6 +14,8 @@ func _run() -> void:
 		_stops()
 	if wanted.is_empty() or "folk" in wanted:
 		_folk()
+	if wanted.is_empty() or "shared" in wanted:
+		_shared()
 	for id in wanted:
 		if id.begins_with("serves-"):
 			_serves(id.trim_prefix("serves-"))
@@ -243,3 +246,70 @@ func _clear(id: String) -> void:
 			full.append("%d at %s: %s %s" % [one.number, one.spot.round(), thing.what, thing.name])
 	check(full.is_empty(), "%s: nothing stands where buses stop: %s" % [id, full])
 	town.free()
+
+
+## A bus driven by the server comes to ten stops. The guest hears of it only what every car of the traffic tells, late and not always.
+func _shared() -> void:
+	const LATE := 14 # steps that a message takes: 0.12 s
+	var plan := TownPlan.of("estate")
+	plan.map.data.traffic = ["bus"]
+	var host := Traffic.new()
+	root.add_child(host)
+	host.setup(plan, 1, Vector2(1e6, 1e6), 5, 1, true)
+	host.awake = 1
+	host.escorted = false
+	var traffic := Traffic.new()
+	root.add_child(traffic)
+	traffic.setup(plan, 1, Vector2(1e6, 1e6), 5)
+	var sim := Sim.new(plan, traffic)
+	var guest := SharedTraffic.new(traffic, sim)
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 4
+	var theirs := host.cars[0]
+	var ours := traffic.cars[0]
+	var opened := 0
+	var wrong := 0.0 # seconds
+	var seconds := 0.0
+	var driving := 0
+	var time := 0.0
+	var yaw := 0.0
+	for one: BusStops.Stop in BusStops.of(plan).all.slice(0, 10):
+		host.put(theirs, one.lane.x, one.lane.y, one.lane.z, maxf(one.u - 60.0, 4.0))
+		theirs.driver = BusDriver.new(plan)
+		var there := BusLife.new(theirs, plan)
+		var here := BusLife.new(ours, plan)
+		var mail := [] # [step at which it comes, packet]
+		var open := 0.0
+		for k in 120 * 32:
+			time += DT * 0.5
+			sim.shared = time
+			host.tick(DT * 0.5, [], theirs.where + Vector2(30, 0))
+			if k % 12 == 0:
+				var s := Wire.State.new()
+				s.time = time
+				s.at = theirs.where
+				s.velocity = theirs.velocity
+				s.yaw = theirs.yaw
+				s.turning = clampf(wrapf(theirs.yaw - yaw, -PI, PI) * 10.0, -2.5, 2.5)
+				s.braking = theirs.braking
+				s.life = theirs.life
+				yaw = theirs.yaw
+				if dice.randf() > 0.05: # one of twenty gets lost
+					mail.append([k + LATE, Wire.world(time, [], [s], true)])
+			while mail and mail[0][0] <= k:
+				guest.news(Wire.read_world(mail.pop_front()[1])[2], time)
+			guest.step(DT * 0.5, [])
+			if k % 2 == 0 or k < 60:
+				continue
+			there._attend(DT)
+			here._attend(DT)
+			open = maxf(open, here.doors)
+			seconds += DT
+			wrong += DT * float(absf(there.doors - here.doors) > 0.5 or there.signals != here.signals)
+			driving += int(here.doors > 0.05 and ours.speed > 1.0)
+		opened += int(open > 0.99)
+	check(opened == 10 and driving == 0, "a guest sees the server's bus open its doors at %d of 10 stops, and never while it drives (%d looks)" % [opened, driving])
+	check(wrong < seconds * 0.05, "its doors and indicators are as on the server but for %.1f of %.0f s" % [wrong, seconds])
+	guest.leave()
+	host.free()
+	traffic.free()

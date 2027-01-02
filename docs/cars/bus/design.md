@@ -61,4 +61,4 @@ Nobody gets on or off.
 ## Parked
 No map has a parked one yet. A real map puts one with `{"car": "bus", "at": [x, y], "front": [x, y], "snow": 0.9}` in `yard.json`, or with `"kinds": ["bus"]` in a row of `cars`.
 
-Tests: `bus_test.gd` with `stops`, `folk`, `serves-<map>` (every stop once), `route-<map>` (five minutes of traffic) and `clear-<map>` (nothing stands where buses stop).
+Tests: `bus_test.gd` with `stops`, `folk`, `shared` (what a guest sees of a bus that the server drives), `serves-<map>` (every stop once), `route-<map>` (five minutes of traffic) and `clear-<map>` (nothing stands where buses stop).
