@@ -332,6 +332,15 @@ func demo() -> Array:
 	put("patrol_suv", Transform3D(Basis.IDENTITY, Vector3(-5.6, 0, -20.0)), {"seed": 5, "flash": true})
 	shots.append(["park_patrol", Vector3(-1.2, 1.15, -5.4), Vector3(-5.6, 0.9, -12)])
 	shots.append(["park_patrol_suv", Vector3(-0.8, 1.15, -26.2), Vector3(-5.6, 1.0, -20)])
+	z = -34.0
+	for kind: String in ["square", "box", "long_car"]: # without anything of the police
+		for k in 2 if kind != "long_car" else 1:
+			var long: float = about(kind).length
+			parked(kind, Transform3D(Basis(Vector3.UP, PI + 0.02 * k), Vector3(-5.6, 0, z - long * 0.5)), {"seed": 21 + i})
+			if k == 0:
+				shots.append(["civil_" + kind, Vector3(-0.6, 1.4, z + 2.8), Vector3(-5.4, 0.8, z - long * 0.5)])
+			z -= long + 1.2
+			i += 1
 	var at := -110.0
 	var pattern: Texture2D = null
 	if DisplayServer.get_name() != "headless":

@@ -79,6 +79,7 @@ var _dice := RandomNumberGenerator.new()
 class Row:
 	var convoy: Motorcade
 	var siren: AudioStreamPlayer3D
+	var sings: Traffic.Car
 	var horn: AudioStreamPlayer3D
 	var whose: Traffic.Car # the one that is quacking
 	var wait := 3.0 # seconds until the next quack
@@ -135,11 +136,13 @@ func _carry(player: AudioStreamPlayer3D, car: Traffic.Car) -> void:
 
 
 func _sing(row: Row, delta: float) -> void:
-	var first: Traffic.Car = null # of those that still drive
-	for car in row.convoy.cars:
-		if _is_heard(car) and not car.loose:
-			first = car
-			break
+	var first := row.sings # whoever has begun a phrase ends it
+	if not row.siren.playing or not first or not _is_heard(first) or first.loose:
+		first = null
+		for car in row.convoy.cars: # the nearest of those that still drive: the one at the head is soon far away from whoever is being held up
+			if _is_heard(car) and not car.loose and (not first or car.where.distance_squared_to(me.at()) < first.where.distance_squared_to(me.at())):
+				first = car
+	row.sings = first
 	if not first:
 		row.siren.stop()
 		return
