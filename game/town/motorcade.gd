@@ -9,6 +9,10 @@ extends Convoy
 ##
 ## Everything happens on the server. Others only hear of `mood`, see Room.
 
+## THE DIFFICULTY, in one number from 0 to 1: how slowly the guarded car gets away while its guards hold somebody up. Of 24 tries each on an
+## empty road a good driver got past in 5 with 0, in 12 with 0.5 and in 19 with 1. Only the server needs it.
+const MERCY := 0.0
+
 enum { CALM, WARNS, BLOCKS, RAMS, SALUTES } # Traffic.Car.mood
 
 const GUARDED := ["long_saloon", "big_saloon"] # the first of these in a motorcade is the one they guard
@@ -22,9 +26,9 @@ const NOTICED := 0.15 # nerves, from 0 on: the noise begins
 const ENOUGH := 0.5 # they close the gap
 const FURIOUS := 1.0 # and ram
 const PEACE := 40.0 # seconds that they leave somebody alone who has won
-const FLEES := 0.97 # of its usual pace, while the others fight: it is heavy, and gets away only because they hold people up
+const FLEES := 0.97 * (1.0 - 0.15 * MERCY) # of its usual pace, while the others fight: it is heavy, and gets away only because they hold people up
 const DRAGS := 0.84 # of the usual pace: how slow a guard goes in front of somebody
-const TEASES := 62.0 # metres that it keeps ahead of them then: further away it would be no contest
+const TEASES := 62.0 * (1.0 - 0.5 * MERCY) # metres that it keeps ahead of them then: further away it would be no contest
 const WAKE := 130.0 # metres behind it that the road stays free
 const EASES := 0.88 # of its pace, while somebody is catching up: a fight is better than an empty road
 const SWERVES := 2.5 # metres per second that a guard moves sideways: less than a nimble car does, so one can wrong-foot it
