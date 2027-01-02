@@ -80,6 +80,8 @@ On 2026-12-27 a rare crash was mended: the game could vanish while a map loaded 
 
 **Turns that cut a corner, found on 2027-01-02, not fixed:** at three junctions eight turns of the traffic leave the road: cats (-743, 148) by 1.4 m and (-136, 700) by up to 4.9 m, Rublyovka (-1223, -1647) by up to 3.3 m. `TownPlan._joined` draws each turn as one single curve, and at a big junction with arms at a slant no single curve stays on the road. Looking more closely at the curves it has does not help; it needs a way through the junction in two pieces.
 
+**Traffic doesn't see standing things** (found on 2027-01-02, not fixed): ordinary traffic looks at other cars and players only, so it would drive into whatever stands in a lane. Race bots do get round such things. Until this is mended the road patrol and the car it covers stay beside the lane (`game/town/road_help.gd`); afterwards they may close the right-hand one.
+
 **For milestone 4:** the owner wants a police car. It has to be one of our own, perhaps an Öre in white and blue.
 
 ## Milestone 0 is done when
