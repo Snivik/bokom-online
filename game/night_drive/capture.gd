@@ -391,9 +391,13 @@ static func sheet(pictures: Array[Image], path: String, across := 2) -> void:
 func _bench() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	var places: Dictionary = game.plan.map.data.get("bench", {}) if game.plan.map.data.has("tour") else {"avenue": 40.0, "estate": 760.0, "forest": 1500.0, "garages": tour.locate(Vector2(290, 364)).x - 60.0, "dachas": tour.locate(Vector2(-560, 480)).x - 60.0, "supermarket": tour.locate(Vector2(-150, 268)).x - 80.0}
+	var view: RID = game.get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(view, true)
 	for place: String in places:
 		var u: float = places[place]
 		var frames: PackedFloat32Array = []
+		var slow := [] # [seconds, what went on in it]
+		var built := _pipelines()
 		var from := Time.get_ticks_usec()
 		var total := 0.0
 		while total < 0.8 + bench / places.size():
@@ -405,13 +409,28 @@ func _bench() -> void:
 			ride(tour.beside(u, 2.05), tour.heading(u), 16.0, delta, tour.level(u))
 			if total > 0.8:
 				frames.append(delta)
+				slow.append([delta, "%.1f ms at %.2f s: preparing the drawing %.1f, card %.1f, %d pipelines built" % [delta * 1000.0, total - 0.8,
+					RenderingServer.viewport_get_measured_render_time_cpu(view) + RenderingServer.get_frame_setup_time_cpu(), RenderingServer.viewport_get_measured_render_time_gpu(view), _pipelines() - built]])
+			built = _pipelines()
 			await game.get_tree().process_frame
 		frames.sort()
 		var sum := 0.0
 		for f in frames:
 			sum += f
 		print("bench: %-12s average %5.1f fps, slowest 1%% %5.1f fps, %d draw calls" % [place, frames.size() / sum, 1.0 / frames[int(frames.size() * 0.99)], RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
+		slow.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+		for one: Array in slow.slice(0, 2):
+			if one[0] > 1.2 * sum / frames.size():
+				print("bench:   slow: ", one[1])
 	print("bench: window %s, drawn at %.0f%%, %s" % [DisplayServer.window_get_size(), game.get_viewport().scaling_3d_scale * 100.0, RenderingServer.get_video_adapter_name()])
+
+
+## How many pipelines the engine has built so far: one that is built while driving can cost a picture.
+static func _pipelines() -> int:
+	var all := 0
+	for kind: int in [RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_MESH, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SURFACE, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SPECIALIZATION]:
+		all += RenderingServer.get_rendering_info(kind)
+	return all
 
 
 ## Switch one effect off at a time and report what it cost.

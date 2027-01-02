@@ -85,15 +85,6 @@ func clear(which: String, one: PackedVector3Array, other: PackedVector3Array) ->
 	pairs += 1
 
 
-## The triangles outside of a box.
-static func _without(those: PackedVector3Array, box: AABB) -> PackedVector3Array:
-	var made := PackedVector3Array()
-	for i in range(0, those.size(), 3):
-		if not box.intersects(AABB(those[i], Vector3.ZERO).expand(those[i + 1]).expand(those[i + 2]).grow(0.1)):
-			made.append_array(those.slice(i, i + 3))
-	return made
-
-
 func _look(which: String, town: Town) -> void:
 	cabin = Cabin.of(which)
 	cabin.name = which
@@ -105,17 +96,11 @@ func _look(which: String, town: Town) -> void:
 	var things := cabin.things
 	var car: Array = []
 	var glass := PackedVector3Array()
-	if cabin is OreCabin:
-		var own := cabin as OreCabin
-		car = own.parts.values().filter(func(one: Node) -> bool: return cabin.is_ancestor_of(one))
-		glass = Transform3D(Basis.from_scale(Vector3.ONE * MM)) * (own.meshes.glass_front as Mesh).get_faces()
-	else:
-		car = [cabin.get_node("inside"), cabin.wheel, cabin.find_child("mirror", true, false)]
-		car.append_array(cabin.sliders)
-		glass = Transform3D(Basis.from_scale(Vector3.ONE * MM)) * (cabin.kit.parts.glass_front as Mesh).get_faces()
+	var own := cabin as OreCabin
+	car = own.parts.values().filter(func(one: Node) -> bool: return cabin.is_ancestor_of(one))
+	glass = Transform3D(Basis.from_scale(Vector3.ONE * MM)) * (own.meshes.glass_front as Mesh).get_faces()
 	var body := faces(car)
-	if cabin is OreCabin:
-		body.append_array(Transform3D(Basis.from_scale(Vector3.ONE * MM)) * ((cabin as OreCabin).meshes.fixed as Mesh).get_faces())
+	body.append_array(Transform3D(Basis.from_scale(Vector3.ONE * MM)) * (own.meshes.fixed as Mesh).get_faces())
 	check(body.size() > 30000, "%s: there is a car to bump into (%d triangles)" % [which, body.size() / 3])
 
 	# What stands on the dashboard. The second number says that it hangs from something instead.
@@ -141,9 +126,6 @@ func _look(which: String, town: Town) -> void:
 		var up: Vector3 = cabin.phone_foot.basis.y if name == "foot of the phone" else Basis(Vector3.RIGHT, cabin.standing[name][1]).y if cabin.standing.has(name) else tilt
 		clear(name + " and the car", moved(on[name], up * LIFT), body)
 		check(cuts(moved(on[name], -up * LIFT), body).size() > 0, "%s: %s touches what it stands on" % [which, name])
-	if which == "2105": # its back goes into the console, as it would after an evening with a saw
-		check(cuts(free.stereo, body).size() > 0, "2105: the stereo is held by the console")
-		body = _without(body, box_of(free.stereo))
 	for name: String in free:
 		clear(name + " and the car", free[name], body)
 

@@ -4,6 +4,19 @@ What changed for somebody who plays, newest first. The reasons are in `docs/deci
 
 Numbers go up like this: the last one for repairs and small things, the middle one for something new to play. Packages from before this list were called 0.3; counting starts again here.
 
+## Next
+
+### New: everybody on the road
+- The cars around you are new: a saloon, a crossover and a minivan, with the taxi and the delivery van made from them. They have round wheels, real lamps, somebody at the wheel, and come in many colours with different rims, grilles and lamps. The same ones stand at the roadside, under snow.
+- The opponents in races and the five locals who race about drive cars of Амбар too. Михалыч has the Tvåa №2, Витёк a Tvåa, Толян the one with diodes, Серёга the Öre №9.
+
+### Gone
+- The 2105, the first car of this game. Whoever drove it finds themselves in the Öre. With it went the last cars that were not made for this game.
+
+### Mended
+- A car that was knocked about on a junction no longer jumps ten metres when it drives on.
+- Number plates of the traffic were cut a little wrong.
+
 ## 0.2.0 (2027-01-01)
 
 **Everybody and the server should have this version.** It can still play with 0.1.0, but there the new cars are shown as a 2105, and a server with 0.1.0 shows them so to everybody. It does not mix with 0.0.2 or anything older, and the server "Котаны" still runs 0.0.2. Driving alone needs no server.

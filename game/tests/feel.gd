@@ -1,7 +1,7 @@
 extends SceneTree
 ## How the car drives, in numbers, for whoever tunes it. Checks nothing.
 ##   godot --headless --path game -s res://tests/feel.gd -- numbers
-##   godot --headless --path game -s res://tests/feel.gd -- car=ore numbers     another car than the 2105, for everything here
+##   godot --headless --path game -s res://tests/feel.gd -- car=ore numbers     one of CarKit.DRIVEN instead of CarModel's own numbers, for everything here
 ##   godot --headless --path game -s res://tests/feel.gd -- slides
 ##   godot --headless --path game -s res://tests/feel.gd -- handbrake
 ##   godot --headless --path game -s res://tests/feel.gd -- pull

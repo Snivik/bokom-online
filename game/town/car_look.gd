@@ -2,7 +2,7 @@ class_name CarLook
 extends RefCounted
 ## Body, lamps and turning wheels of a car seen from outside.
 
-## Which indicators flash, and how bright. See car_lamps.gdshader.
+## Which indicators flash, and how bright. See car_lens.gdshader.
 const BOTH := 9.0
 const LEFT := -9.0
 const RIGHT := 59.0

@@ -4,7 +4,7 @@
 #   tools/pictures.sh shots 200:0:-4:14,20/-30/66:0:0:0  place:yaw:pitch:speed
 #   tools/pictures.sh along ring 150 [0 9000] [yaw]     every 150 m of the way of a gathering, looking ahead (or yaw degrees right)
 #   tools/pictures.sh kits [props] [bench,skip]         everything a map can be built from, `kits each` for single things only
-# MAP=cats picks the map, CAR=2105 the car. OWN=1 also shows the private pictures on a car (OWN in game/car/car_kit.gd). A place is metres along a tour of it, or x/z/heading in degrees.
+# MAP=cats picks the map, CAR=tvaa the car. OWN=1 also shows the private pictures on a car (OWN in game/car/car_kit.gd). A place is metres along a tour of it, or x/z/heading in degrees.
 # The windows are clean. Pictures go to captures/, which git ignores.
 cd "$(dirname "$0")/.." || exit 1
 GODOT="${GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}"

@@ -11,11 +11,11 @@ extends Rival
 ##   slips: how often a bend goes a bit wrong for them, 0 to 1    roams: how fast they go when nobody chases them, of all that
 ##   plate: from 1 on one of their own, see plate.gdshader
 const CAST := [
-	{"name": "Михалыч", "car": "uaz469", "paint": Color.BLACK, "bends": 0.88, "top": 35.0, "slips": 0.10, "roams": 0.80, "horn": 0.84},
+	{"name": "Михалыч", "car": "tvaa2", "paint": Color.BLACK, "bends": 0.88, "top": 35.0, "slips": 0.10, "roams": 0.80, "horn": 0.84},
 	{"name": "Лёха", "car": "ore", "paint": Color.BLACK, "bends": 0.965, "top": 42.0, "slips": 0.70, "roams": 0.90, "horn": 1.12, "plate": 1.0},
-	{"name": "Витёк", "car": "2105", "paint": Color(0.018, 0.032, 0.095), "bends": 0.90, "top": 38.0, "slips": 0.25, "roams": 0.80, "horn": 1.0},
-	{"name": "Толян", "car": "2105", "paint": Color(0.34, 0.022, 0.012), "bends": 0.92, "top": 42.0, "slips": 0.30, "roams": 0.82, "horn": 0.94},
-	{"name": "Серёга", "car": "2108", "paint": Color.BLACK, "bends": 0.94, "top": 41.0, "slips": 0.12, "roams": 0.84, "horn": 1.05},
+	{"name": "Витёк", "car": "tvaa", "paint": Color(0.018, 0.032, 0.095), "bends": 0.90, "top": 38.0, "slips": 0.25, "roams": 0.80, "horn": 1.0},
+	{"name": "Толян", "car": "tvaaled", "paint": Color(0.34, 0.022, 0.012), "bends": 0.92, "top": 42.0, "slips": 0.30, "roams": 0.82, "horn": 0.94},
+	{"name": "Серёга", "car": "ore9", "paint": Color.BLACK, "bends": 0.94, "top": 41.0, "slips": 0.12, "roams": 0.84, "horn": 1.05},
 ]
 const SQUEEZE := -0.7 # metres from the edge of the road that the middle of the car may come
 const AHEAD := 480.0 # metres of line below which it plans on

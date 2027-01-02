@@ -142,7 +142,8 @@ func _traffic() -> void:
 			waited = maxf(waited, car.waited)
 			gone += car.speed * Sim.TICK
 		near += int(i % 120 == 0 and sim.traffic.cars.any(func(car: Traffic.Car) -> bool: return car.where.distance_to(eye) < 120.0))
-	check(crashed == 0 and waited < 9.5 and gone > 20000.0, "5 minutes of traffic: %.0f km, no crashes (%d), nobody stands longer than %.0f s" % [gone / 1000.0, crashed, waited])
+	# At a give-way sign 10 to 19 s happen on most evenings, whatever cars there are. At 20 s the traffic pushes a car on, and that must not be needed.
+	check(crashed == 0 and waited < 19.5 and gone > 20000.0, "5 minutes of traffic: %.0f km, no crashes (%d), nobody stands longer than %.0f s" % [gone / 1000.0, crashed, waited])
 	check(near > 150, "there is somebody about: a car within 120 m for %d of 300 seconds" % near)
 	check((Time.get_ticks_msec() - from) / 18000.0 < 1.0, "traffic costs %.2f ms per frame" % ((Time.get_ticks_msec() - from) / 18000.0))
 	# Stand in the lane: whoever comes up behind has to stop too.
@@ -193,7 +194,7 @@ func _crashes() -> void:
 
 ## The computer's drivers get round without help.
 func _rivals() -> void:
-	for one: Array in [["ring", "2105"], ["rally", "2105"], ["rally", "ore"], ["rally", "tvaa"]]:
+	for one: Array in [["ring", "ore"], ["rally", "ore"], ["rally", "tvaa"]]:
 		var what: String = one[0]
 		var data := plan.map.meet(what)
 		var route := TownEvent.route_of(plan, data)

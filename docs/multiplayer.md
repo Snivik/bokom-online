@@ -64,6 +64,8 @@ An update keeps the settings that are there. To install exactly what was tested,
 
 **0.2.0 stays at protocol 5 (2027-01-01).** It adds four cars and no message, and the number goes up when old and new would misunderstand each other, not when one of them has a car the other has never seen. 0.1.0 and 0.2.0 drive together: tried on one computer with pretend players, old and new games on an old and on a new server. What goes wrong is a picture: a game or a server with 0.1.0 takes every Tvåa for a 2105, and such a server says so to everybody else. Raising the number would have shut people out for that. So servers and packages are renewed together all the same, and the changelog says so to players.
 
+**Without the 2105 (after 0.2.0) it is still protocol 5.** Whoever sends a 2105 from an older game is shown in an Öre. An older game shows every car it does not know as a 2105, as before.
+
 **Back to the version before** (since 2026-12-31; the installer keeps the last one that ran, with its settings, in `/opt/bokom.before`):
 ```bash
 ssh root@ADDRESS sh /opt/bokom/install.sh back

@@ -49,7 +49,7 @@ const OWN := {"MASS": MASS, "YAW_INERTIA": YAW_INERTIA, "FRONT_AXLE": FRONT_AXLE
 
 const PEAK := 0.2 # slip at which a tyre holds best
 
-# The numbers of this one car. The constants above are those of the 2105; a car that has others brings them along by the same
+# The numbers of this one car. The constants above are those of the first car of this game, which is gone; a car that has others brings them along by the same
 # names, see `drive` in CarKit.KINDS.
 var numbers := {}
 var mass := MASS
@@ -71,7 +71,7 @@ var shift_up := SHIFT_UP
 var shifting := SHIFTING
 var holds := HOLDS
 var wheelbase := WHEELBASE
-var weighs := 1.0 # against the 2105, for which the forces of the snow were set: a lighter car sinks in less, and is held less.
+var weighs := 1.0 # against MASS as it stands above, for which the forces of the snow were set: a lighter car sinks in less, and is held less.
 # With the plain share of its weight the Öre could not be steered out of a bank any more at 90 km/h.
 var turns := RPM # of a wheel, for each metre per second
 var axles: Array[float] = [FRONT_AXLE, FRONT_AXLE, -REAR_AXLE, -REAR_AXLE] # of each wheel, ahead of the middle
