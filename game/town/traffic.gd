@@ -716,7 +716,7 @@ func _room(car: Car, there: Vector2, moving: Vector2, long: float, along: Vector
 	if far > 70.0 or away.dot(car.forward()) <= 0.0:
 		return INF
 	var found := INF
-	for part: float in ([0.0] if far > 30.0 else [-0.8, 0.0, 0.8]): # up close its corners count too
+	for part: float in ([0.0] if far > 30.0 else [-0.8, 0.0, 0.8] if long < 4.0 else [-0.8, -0.4, 0.0, 0.4, 0.8]): # up close its corners count too, and the long side of a bus
 		var p := there + along * long * part - car.right() * clampf(car.d, 0.0, car.aside) # it may be keeping to the edge of the road
 		var to := p.distance_to(car.where)
 		var on_way := car.ahead_at(to)
