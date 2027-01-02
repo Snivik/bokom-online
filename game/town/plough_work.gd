@@ -193,6 +193,13 @@ func _light_street(delta: float) -> void:
 	_sweep.rotation = Vector3(-0.30, turned, 0)
 
 
+## All its lights at once, for a picture of it standing still.
+func light_up() -> void:
+	_lit = 1.0
+	_works = 1.0
+	_light_street(0.0)
+
+
 ## How many trucks with beacons are nearer to the eye, or 99 if nobody sees this one light the street.
 func count_nearer() -> int:
 	var eye := _sweep.get_viewport().get_camera_3d() if _sweep.is_inside_tree() else null

@@ -88,6 +88,8 @@ func demo() -> Array:
 		parked(kind, Transform3D(Basis.IDENTITY, Vector3(5.6, 0, z - 2.0)), {"seed": 3, "snow": 0.9})
 		var look := CarLook.new(town, town, kind, Color.BLACK, 0.3, null)
 		look.show_at(Transform3D(Basis.IDENTITY, Vector3(-1.8, 0, z)), 1.0, 0.0)
+		if look.work:
+			look.work.light_up()
 		shots.append([kind + "-back", Vector3(2.2, 1.5, z + 12.0), Vector3(-1.5, 1.4, z)])
 		shots.append([kind + "-tail", Vector3(-1.2, 1.3, z + 9.0), Vector3(-1.8, 1.6, z + 3.0)])
 		shots.append([kind + "-front", Vector3(1.6, 1.4, z - 11.5), Vector3(-1.5, 1.5, z)])
