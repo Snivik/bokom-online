@@ -86,6 +86,8 @@ On 2026-12-27 a rare crash was mended: the game could vanish while a map loaded 
 | Rublyovka, dice 8 | 277 | 222 | 113 |
 | cats, dice 6: knocks in 5 minutes | 6 | 8 | 8 |
 
+**To run again once the branches are joined:** the races to Ilyinskoe on Rublyovka. With the long lorries in the traffic a bot had 24 knocks an hour there, without them 6 (three races each, dice 2, 3 and 4; 3 knocks with ploughs against none; it stood for 5 s against 3 s). That is about 1.5 knocks for each car in a race, so it may be chance: on the other two routes there was no such difference, and the same race twice gave 27 s of standing and then 9 s. `tools/field.py --dice 2,3,4 --how average --only rublevka/ilyinskoe`
+
 **For milestone 4:** the owner wants a police car. It has to be one of our own, perhaps an Öre in white and blue.
 
 ## Milestone 0 is done when
