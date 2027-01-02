@@ -78,6 +78,14 @@ On 2026-12-27 a rare crash was mended: the game could vanish while a map loaded 
 
 **Known weakness, found on 2027-01-01, not fixed:** online, hits between two of the light cars are felt unevenly. The one who is hit gets up to 1.6 times what the other loses, and now and then more on a slow line (140 ms). It was so in 0.2.0 already. The `hits` part of `net_test.gd` still measures with the weight of the first car (1420 kg), for which `Friend.hit_me` was tuned.
 
+**Known weaknesses of the traffic, found on 2027-01-02, not fixed:** the usual traffic test passes, other random numbers do not (`traffic_test.gd -- <map> dice=7`). `main` has them too, so the new cars did not bring them. The checks allow no more than two knocks in five minutes.
+
+| | `main` | with the street cars | with the lorries as well |
+|---|---|---|---|
+| Rublyovka, dice 7: steps of turning that are too tight | 163 | 193 | 130 |
+| Rublyovka, dice 8 | 277 | 222 | 113 |
+| cats, dice 6: knocks in 5 minutes | 6 | 8 | 8 |
+
 **For milestone 4:** the owner wants a police car. It has to be one of our own, perhaps an Öre in white and blue.
 
 ## Milestone 0 is done when
