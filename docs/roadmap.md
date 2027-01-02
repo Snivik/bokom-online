@@ -149,5 +149,5 @@ One street, one detailed cabin, a slow and a fast pass, no gameplay. The only mi
 
 **The website, bokom.online** (asked for on 2027-01-02, `docs/website.md`): one page with the three downloads, the server, GitHub and a word built of blocks of flats.
 - [x] Page in Russian and English, the word, the workflow for GitHub Pages
-- [ ] The film behind it ([shot list](films/site.md)); a still stands in for it
+- [x] The film behind it ([shot list](films/site.md)), not judged by the owner yet
 - [ ] Seen by the owner, and published on their yes

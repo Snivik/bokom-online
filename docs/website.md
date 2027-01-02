@@ -6,7 +6,7 @@ One page in Russian (`site/index.html`) and the same in English (`site/en/index.
 - **The downloads** lead to `releases/latest/download/` and fixed names: `BokomOnline-windows.zip`, `-mac.zip`, `-linux.tar.gz`, `-server.tar.gz`. A release that is missing one of them, or is marked as a pre-release, breaks a button.
 - **The word** is `tools/film/site_word.py` (Blender): `blender -b --factory-startup -P tools/film/site_word.py -- /tmp/word.png 2600 1080 160`
 - **The picture for shared links** is `tools/film/site_share.sh <word.png> site/files/share.jpg`: the word and the night, nothing of the film
-- **The film** behind it: [films/site.md](films/site.md). `page.js` takes the small one on phones and small screens, and none for people who want little motion or little data.
+- **The film** behind it: [films/site.md](films/site.md), put together by `tools/film/site_film.sh`. `page.js` takes the small one on phones and small screens, and none for people who want little motion or little data.
 - **The font** is Sofia Sans Semi Condensed, under the OFL (`site/files/sofia-licence.txt`).
 
 ## Going live
