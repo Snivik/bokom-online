@@ -469,6 +469,8 @@ streets = {"about": "Made by tools/import_osm.py from tools/maps/%s. Data (c) Op
     "roads": [dict({"name": p["name"], "kind": p["kind"], "points": flat(p["line"]), "meets": p["meets"], "gaps": p["gaps"]}) for p in outer]
         + [{"name": "", "kind": p["kind"], "points": flat(p["line"]), "paving": True} for p in pieces if p.get("inner")]
         + [{"name": "", "kind": p["kind"], "points": flat(p["points"]), "paving": True} for p in recipe.get("paving", [])]} # ground to drive on that is no way of its own, such as the forecourt of a petrol station
+for row in recipe.get("gaps", []): # where a distance falls right on the limit, the last digit of a cosine decides, and that is not the same on every computer
+    streets["roads"][row["road"]]["gaps"][row["end"]] = row["metres"]
 streets["islands"] = [{k: v for k, v in row.items() if k != "about"} for row in recipe.get("islands", [])]
 for row in recipe.get("called", []): # stretches that the open data leaves without a name
     for tail in row["ways"]:
@@ -767,7 +769,7 @@ def style_of(t, floors, size):
     if 5 < floors < 10 and size > 700:
         return "plaster" # the big yellow houses along the avenues
     if floors == 5:
-        return "brick" if hash(size) % 3 else "panel"
+        return "brick" if hash(size) % 3 else "panel" # the last digit of `size` is not the same on every computer: same.sh tells which houses need their "style" in the recipe
     return "panel"
 
 
