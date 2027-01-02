@@ -7,7 +7,7 @@ extends Check
 
 # Metres into the road; other things keep off it. Walls that hold up the land stand right beside
 # the lane, the columns of a tunnel between its two halves.
-const MAY_REACH := {"car": 0.45, "snow": 0.55, "crown": 0.6, "house": 0.05, "trench_wall": 0.75, "tunnel wall": 0.55, "wing": 0.55, "portal": 0.55, "columns": 1.2, "deck": 0.5}
+const MAY_REACH := {"car": 0.45, "snow": 0.55, "crown": 0.6, "house": 0.05, "trench_wall": 0.75, "tunnel wall": 0.55, "wing": 0.55, "portal": 0.55, "columns": 1.2, "deck": 0.5, RoadHelp.NAME: 2.2} # the last has a lay-by of its own, which counts as road; _on_wheels() sees that it keeps off the lanes
 
 func _init() -> void:
 	var words := OS.get_cmdline_user_args()
@@ -48,11 +48,12 @@ func _init() -> void:
 	_tell(out, all)
 	check(count == 0, "nothing stands on a road: %d do" % count)
 
+	_on_wheels(town)
+
 	if plan.map.data.get("rules", {}).get("cars", 1.0) == 0.0: # a highway: who stops there stands in a car park
 		var beside := []
-		var helped := town.find_children("*", "RoadHelp", true, false).map(func(one: Node3D) -> Vector2: return Vector2(one.global_position.x, one.global_position.z)) # broken down, which is another matter
 		for one in town.taken.things:
-			if one.what == "car" and _to_a_street(plan, one) < 3.0 and not helped.any(func(at: Vector2) -> bool: return at.distance_to(one.middle()) < RoadHelp.AHEAD + 1.0):
+			if one.what == "car" and _to_a_street(plan, one) < 3.0 and one.name != RoadHelp.NAME:
 				beside.append(str(one.middle().round()))
 		check(beside.is_empty(), "nobody has parked at the edge of a highway%s" % (": " + ", ".join(beside) if beside else ""))
 
@@ -151,3 +152,33 @@ func _bare_edges(plan: TownPlan, taken: Taken) -> Dictionary:
 					found.get_or_add("bare edge of %s" % (road.name_at(u) if road.name_at(u) else road.kind.name), []).append(at[0])
 				u += 3.0
 	return found
+
+
+## The road patrol, the cars it covers and its cones stand on the ground that one sees, and beside the lanes.
+func _on_wheels(town: Town) -> void:
+	var plan := town.plan
+	var helps := town.find_children("*", "RoadHelp", true, false)
+	var off := [0.0, 0.0] # the most that a wheel or a cone is above and below it
+	var wheels := 0
+	var nearest := INF
+	for help: RoadHelp in helps:
+		var feet: Array[Vector3] = []
+		for car in help.cars:
+			for hub in RoadHelp.HUBS:
+				var wheel: Node3D = car.get_node(hub)
+				feet.append(wheel.global_position - car.global_basis.y.normalized() * wheel.position.y)
+			wheels += 4
+			for edge in plan.edges:
+				for lane: Track in edge.lanes[0] + edge.lanes[1]:
+					for p in lane.points:
+						if absf(p.x - car.global_position.x) < 12.0 and absf(p.y - car.global_position.z) < 12.0:
+							var away := car.global_transform.affine_inverse() * Vector3(p.x, car.global_position.y, p.y)
+							nearest = minf(nearest, absf(away.x))
+		for cone in help.cones:
+			feet.append(cone.global_position)
+		for foot in feet:
+			var p := Vector2(foot.x, foot.z)
+			off[0] = maxf(off[0], foot.y - plan.height(p))
+			off[1] = maxf(off[1], plan.height(p) + plan.heaped(p) - foot.y)
+	check(helps.size() == int(plan.map.data.get("help", RoadHelp.USUAL)) and off[0] < 0.04 and off[1] < 0.04, "%d times help stands at the roadside, with %d wheels and the cones at most %.0f mm above the ground and %.0f mm in the snow" % [helps.size(), wheels, off[0] * 1000, off[1] * 1000])
+	check(nearest > 2.0, "they stand %.1f m from the middle of the nearest lane" % nearest)

@@ -204,7 +204,7 @@ def tow():
 
 
 # --- Small cars ------------------------------------------------------------------------------------------
-PARCEL, HATCH, FRUIT = (1.40, 0.96), (1.60, 0.96), (1.00, 0.46)  # side and back of the каблучок's box, and the front doors of the taxi
+PARCEL, HATCH, FRUIT, STONES = (1.40, 0.96), (1.60, 0.96), (1.00, 0.46), (1.30, 0.13)  # side and back of the каблучок's box, and the front doors and the tailgate of the taxi
 INK, RED = "#1b1b1d", "#d8322a"
 
 
@@ -235,8 +235,9 @@ def small():
     back = [at(left, 0.28, 0.21, net()), text(left, 0.66, 0.085, "ВАШ ЗАКАЗ", INK, anchor="middle", wide=0.88), text(left, 0.81, 0.085, "ПОЧТИ ТУТ", INK, anchor="middle", wide=0.88), at(right, 0.28, 0.22, heel()),
         text(right, 0.66, 0.080, "Каблучок,", RED, weight=700, anchor="middle", wide=0.95), text(right, 0.81, 0.080, "не наступи", RED, weight=700, anchor="middle", wide=0.95)]
     w, h = FRUIT
-    door = [at(0.17, 0.22, 0.15, cherries()), text(0.35, 0.22, 0.095, "ЧЕРЕШНЯ", INK, wide=0.95), text(0.355, 0.335, 0.048, "такси без косточек", INK, weight=700, wide=0.90)]
-    return side, back, door
+    door = [at(0.17, 0.25, 0.17, cherries()), text(0.36, 0.17, 0.098, "ЧЕРЕШНЯ", INK, wide=0.95), text(0.36, 0.30, 0.094, "такси без", INK, weight=700, wide=0.88), text(0.36, 0.41, 0.094, "косточек", INK, weight=700, wide=0.88)]
+    gate = [text(STONES[0] / 2, 0.095, 0.092, "такси без косточек", INK, weight=700, anchor="middle", wide=0.90)]
+    return side, back, door, gate
 
 
 # --- The road patrol -------------------------------------------------------------------------------------
@@ -266,7 +267,7 @@ WIDE, HIGH = SIDE + BACK, TALL * len(FIRMS) + 2.0  # of the atlas, metres
 def places():
     """Where each picture of the atlas lies: name -> x, y, width, height in metres. For the firms the back is beside the side."""
     row = TALL * len(FIRMS)
-    return {"skirt": (0, row, *SKIRT), "door": (0, row + 0.26, *DOOR), "head": (1.05, row + 0.26, *HEAD), "board": (1.05, row + 0.53, *BOARD), "parcel": (0, row + 1.02, *PARCEL), "hatch": (1.45, row + 1.02, *HATCH), "fruit": (3.10, row + 1.02, *FRUIT), "flank": (3.15, row + 0.30, *FLANK), "gate": (3.10, row + 1.52, *GATE)}
+    return {"skirt": (0, row, *SKIRT), "door": (0, row + 0.26, *DOOR), "head": (1.05, row + 0.26, *HEAD), "board": (1.05, row + 0.53, *BOARD), "parcel": (0, row + 1.02, *PARCEL), "hatch": (1.45, row + 1.02, *HATCH), "fruit": (3.10, row + 1.02, *FRUIT), "stones": (3.10, row + 1.85, *STONES), "flank": (3.15, row + 0.30, *FLANK), "gate": (3.10, row + 1.52, *GATE)}
 
 
 def linear(colour):

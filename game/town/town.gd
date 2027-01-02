@@ -202,6 +202,13 @@ func _ground_of(on: TownPlan, puddles: Array, by: String) -> ShaderMaterial:
 	return made
 
 
+## After TownPlan.clear_away().
+func show_ground() -> void:
+	for material: ShaderMaterial in [_ground, _ground_open]:
+		if material:
+			(material.get_shader_parameter("map") as ImageTexture).update(plan.picture)
+
+
 static func _open(material: ShaderMaterial, mouths: Array) -> void:
 	material.set_shader_parameter("mouths", mouths.size())
 	material.set_shader_parameter("mouth_at", mouths.map(func(mouth: Array) -> Vector4: return Vector4(mouth[0].x, mouth[0].y, mouth[1].x, mouth[1].y)))

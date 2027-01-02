@@ -5,9 +5,12 @@
 import os
 import sys
 
+import numpy as np
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import crossover  # noqa: E402
 import kabluk  # noqa: E402
+from kabluk import livery  # noqa: E402
 import saiga  # noqa: E402
 import taxi  # noqa: E402
 from saiga import Bag, deeper, sheet  # noqa: E402
@@ -73,7 +76,20 @@ def doors(one, bag, fine):
     kabluk.press(one, bag, "fruit", -0.085, 0.865, 0.623)
 
 
-LINES["extras"] = [taxi.sign, bar, doors]
+def gate(one, bag, fine):
+    """What they promise, across the tailgate between the plate and the light: that is what one reads from behind."""
+    a, b, wide, high = livery.places()["stones"]
+    low, w, made = 0.868, one.wrap, Bag()
+    half = Bag()
+    sheet(half, deeper(one.skin, -0.003), w, [w.b(wide / 2, low), (w.ends[4], low), (w.ends[4], low + high), w.b(wide / 2, low + high)], "panel", gap=0, hem=0, cell=0.2, fine=fine)
+    for part in (half, half.mirror()):
+        places, light, faces, _, _ = part.whole()
+        spots = np.stack([a + places[:, 0] + wide / 2, b + high - (places[:, 2] - low)], 1)
+        made.add(places, light, faces, "panel", extra=spots / [livery.WIDE, livery.HIGH])
+    bag.take(made)
+
+
+LINES["extras"] = [taxi.sign, bar, doors, gate]
 
 if __name__ == "__main__":
     kabluk.picture("chereshnya", LINES, 0.72, mass=1650)
