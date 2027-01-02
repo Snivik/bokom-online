@@ -243,7 +243,7 @@ def shoot(file, eye, at, size=(960, 960), lens=85.0, flat=None, samples=96):
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
     card = bpy.context.preferences.addons["cycles"].preferences
-    for kind in ("OPTIX", "CUDA", "HIP", "METAL"):
+    for kind in () if "CPU" in os.environ else ("OPTIX", "CUDA", "HIP", "METAL"):
         try:
             card.compute_device_type = kind
             card.refresh_devices()
@@ -268,7 +268,7 @@ def shoot(file, eye, at, size=(960, 960), lens=85.0, flat=None, samples=96):
 def graphics_card():
     """Let the graphics card do the work, if there is one."""
     card = bpy.context.preferences.addons["cycles"].preferences
-    for kind in ("OPTIX", "CUDA", "HIP", "METAL"):
+    for kind in () if "CPU" in os.environ else ("OPTIX", "CUDA", "HIP", "METAL"):
         try:
             card.compute_device_type = kind
             card.refresh_devices()

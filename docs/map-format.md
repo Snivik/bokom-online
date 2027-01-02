@@ -26,7 +26,7 @@ Two kinds of map:
 | `streets`, `scenery`, `dressing`, `paint`, `places` | names of the files `streets.json`, `buildings.json`, `dress.json`, `paint.json`, `yard.json` |
 | `heights` | name of `heights.json`: the real lie of the land, made by `tools/import_heights.py`. Made for one `size` of the map, so **change the size and import the heights again**, or every hill slides |
 | `rules` | what the rules may add, see below |
-| `convoys` | motorcades: `way` (stops, with `closed`), `from` and `to` in metres of it, `every` `[least, most]` seconds, `pace` in m/s, `groups` of car models. They come out of sight and stop for nobody |
+| `convoys` | motorcades: `way` (stops, with `closed`), `from` and `to` in metres of it, `every` `[least, most]` seconds, `pace` in m/s, `groups` of car models. They come out of sight and stop for nobody. The first `long_saloon` or else `big_saloon` of a group is the one they guard, and each `box_offroader` is a guard |
 | `snow` | `clean`: names of the roads that start clean and that ploughs keep clean. `packs`: how many trucks each pack has at most, `[5, 4]` for two packs. `every` `[least, most]`: seconds between two packs on clean roads, usually `[30, 90]`; `elsewhere` the same for all other roads, usually `[240, 480]`. Without `snow` there is one pack of 2 and no road starts clean |
 | `roads`, `lots`, `islands`, `zones`, `buildings`, `infill`, `landmarks` | an invented map has these here; see `estate` |
 | `kinds` | changes road kinds for this map: `{"street": {"bank": 0.75}}`. The standard ones are in `game/town/road_kind.gd` |

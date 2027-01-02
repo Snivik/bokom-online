@@ -76,6 +76,7 @@ for map in game/maps/*/; do
 	done
 	run "meets-$map" "$GODOT" --headless --path game -s res://tests/meets_test.gd -- places "$map" & pids="$pids $!"
 	run "traffic-$map" "$GODOT" --headless --path game -s res://tests/traffic_test.gd -- "$map" & pids="$pids $!"
+	run "civil-$map" "$GODOT" --headless --path game -s res://tests/civil_test.gd -- "$map" & pids="$pids $!"
 	run "highways-$map" "$GODOT" --headless --path game -s res://tests/traffic_test.gd -- "$map" highways & pids="$pids $!"
 	run "racers-$map" "$GODOT" --headless --path game -s res://tests/racers_test.gd -- roam "$map" & pids="$pids $!"
 	run "ride-$map" "$GODOT" --headless --path game -s res://tests/ride_test.gd -- "$map" & pids="$pids $!"
@@ -87,6 +88,9 @@ for map in game/maps/*/; do
 			run "convoy-$map-$part" "$GODOT" --headless --path game -s res://tests/convoy_test.gd -- "$map" "$part" & pids="$pids $!"
 		done
 	fi
+done
+for part in nerves two wins traffic; do
+	run "motorcade-$part" "$GODOT" --headless --path game -s res://tests/motorcade_test.gd -- "$part" & pids="$pids $!"
 done
 for part in heart stuck ridge missed ploughs; do
 	run "race-bots-$part" "$GODOT" --headless --path game -s res://tests/race_bots_test.gd -- "$part" & pids="$pids $!"

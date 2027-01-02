@@ -519,7 +519,7 @@ func park(way: Track, side: float, row: Dictionary, shy := false) -> int:
 	while u < row.to:
 		var step := dice.randf_range(2.6, 3.0) if across else dice.randf_range(5.3, 6.4)
 		if dice.randf() < row.cars:
-			var kind: String = kinds[dice.randi() % kinds.size()]
+			var kind := KitEscort.instead_of(kinds[dice.randi() % kinds.size()], hash(Vector2(row.seed, u)))
 			var against := dice.randf() < 0.12 # somebody parked against the traffic
 			var askew := dice.randf_range(-0.04, 0.04)
 			var look := {"seed": dice.randi(), "snow": clampf(dice.randf_range(-0.3, 1.2), 0.0, 1.0)}

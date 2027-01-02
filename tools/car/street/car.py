@@ -175,7 +175,8 @@ class Car:
         S = lambda *pts: [w.s(*q) for q in pts]
         F = lambda *pts: [w.f(*q) for q in pts]
         B = lambda *pts: [w.b(*q) for q in pts]
-        cut = lambda outline, stuff, holes=(), chart=w, **how: sheet(bag, f, chart, outline, stuff, holes, fine=fine, **how)
+        turn = p.get("turn", 13.0)  # a square car has tighter folds, and would be made of twice as many triangles
+        cut = lambda outline, stuff, holes=(), chart=w, **how: sheet(bag, f, chart, outline, stuff, holes, fine=fine, turn=turn, **how)
         (fa, ra), r, R = p["axles"], p["r"], p["arch"]
         sill, skirt = p["sill"], p["under"] + 0.012
         low = lambda z: math.degrees(math.asin(np.clip((r - z) / R, -1, 1)))  # where the arch meets a height, below its middle
@@ -204,8 +205,9 @@ class Car:
         # Doors
         bottom = p["door_low"]
         cut([*S(top_f, *between(top_f[0], top_m[0]), top_m, *d2[1:], (d2[-1][0], bottom), (d1[-1][0], bottom), *d1[:0:-1])], "paint", rows=self.rows)
-        rear_door = [*S(top_m, *between(top_m[0], top_r[0]), top_r, *d3[1:], (d3[-1][0], bottom), (d2[-1][0], bottom), *d2[:0:-1])]
-        cut(rear_door, "paint", rows=self.rows)
+        for a, b in zip([d2, *p.get("more_doors", ())], [*p.get("more_doors", ()), d3]):  # a long car has more than two sheets on its side
+            top_a, top_b = ((line[0][0], float(belt(line[0][0]))) for line in (a, b))
+            cut([*S(top_a, *between(top_a[0], top_b[0]), top_b, *b[1:], (b[-1][0], bottom), (a[-1][0], bottom), *a[:0:-1])], "paint", rows=self.rows)
         # The band and its glass
         bandline = [*open_, *S(*[q for q in belt_back[1:-1]])]
         panes = [self.soft(S(*one), p.get("pane_r", 0.022)) for one in p["panes"]]
@@ -213,7 +215,7 @@ class Car:
         cut(bandline, p.get("band_stuff", "black"), [one for i, one in enumerate(panes) if i not in blind], hem=[0.012] + [0.010] * (len(panes) - len(blind)), cell=0.2, back="black")
         for i, one in enumerate(panes):
             if i not in blind:
-                sheet(bag, deeper(f, 0.0035), w, one, "glass", gap=0, hem=0, cell=0.16, glass=fine, fine=fine)
+                sheet(bag, deeper(f, 0.0035), w, one, p.get("pane_stuff", "glass"), gap=0, hem=0, cell=0.16, glass=fine, fine=fine)
             elif fine:  # metal where others have a window
                 sheet(bag, deeper(f, -0.005), w, one, "paint", gap=0, hem=0.008, cell=0.16)
         # Front: bumper with lamp and openings
@@ -225,12 +227,13 @@ class Car:
         cut(bumper, p.get("bumper", "paint"), [lamp, *mouths], hem=[0.016, 0.02] + [0.06] * len(mouths), back="black")
         planks = [(plank(lambda *q: q, one, 0.004 if fine else 0), what, *far) for one, what, *far in self.planks]
         if fine:
-            st.lamp(bag, f, w, lamp, [one for one in planks if one[1] not in ("led_side", "led_head")])
-            for i in range(3):
+            always = p.get("one_face")  # a make of its own, with the same lamps and grille on every car
+            st.lamp(bag, f, w, lamp, planks if always else [one for one in planks if one[1] not in ("led_side", "led_head")])
+            for i in range(0 if always else 3):
                 with st.picked("lamp", i):
                     st.light_up(bag, f, w, self.lamp_pick(i))
         else:
-            st.lamp(bag, f, w, lamp, planks, fine=False)
+            st.lamp(bag, f, w, lamp, [one for one in planks if one[1].startswith("led_")][:4], fine=False)
         for one in mouths:
             sheet(bag, deeper(f, 0.055 if fine else 0.0), w, one, "dark", gap=0, hem=0, cell=0.2, fine=fine)
         if fine:
@@ -238,8 +241,8 @@ class Car:
             tall = max(range(len(raw)), key=lambda k: np.ptp(np.asarray(raw[k], float)[:, 1]))
             fence = [(one, "alloy_dark", 0.012) for k, mouth in enumerate(raw) for one in (st.boards(mouth, 9, 0.5, True) if k == tall else st.boards(mouth, 1, 0.35))]
             wide = [(one, "alloy", 0.008) for mouth in raw for one in st.boards(mouth, 1, 0.30)]
-            for i, those in enumerate((p["slats"](w), fence, wide)):
-                with st.picked("grille", i):
+            for i, those in enumerate((p["slats"](w),) if always else (p["slats"](w), fence, wide)):
+                with st.picked("grille", None if always else i):
                     for one, what, far in those:
                         sheet(bag, deeper(f, far), w, one, what, gap=0, hem=0.03, cell=0.12, turn=14)
         # Bonnet, what lies under the windscreen, and the roof
@@ -251,7 +254,7 @@ class Car:
         base = self.pillar[0]
         foot_line = self._foot_of_screen(base[0])
         cut([*behind[::-1], *TOP.flat(edge[k + 1:]), *TOP.flat(foot_line)], "plastic", chart=TOP, cell=0.2)
-        slant = Flat(unit(np.array([0, *p.get("screen_way", (0.55, 0.84))])))
+        slant = Flat(unit(np.array([0, *p.get("screen_way", (0.55, 0.84))])), start=p.get("slant_start", 2.5))
         head = self._head_of_screen(self.pillar[-1], self.roof_edge[0])
         glass = [*slant.flat(foot_line[::-1]), *slant.flat(self.pillar[1:]), *slant.flat(head[1:])]
         self._screen(bag, slant, glass, fine, p.get("frit", 0.035), low=0.05)
@@ -340,15 +343,15 @@ class Car:
         line[0], line[-1, 0] = corner, 0
         return line
 
-    def _screen(self, bag, chart, outline, fine, frit, low=0.0):
+    def _screen(self, bag, chart, outline, fine, frit, low=0.0, stuff="glass"):
         """A screen: glass with a black printed rim."""
         outline = np.asarray(outline)
         if not fine:
-            sheet(bag, self.skin, chart, outline, "glass", fine=False, cell=0.14)
+            sheet(bag, self.skin, chart, outline, stuff, fine=False, cell=0.14)
             return
         clean = clear_rim(outline, frit, low)
         sheet(bag, deeper(self.skin, 0.003), chart, outline, "black", [clean], gap=0.006, hem=[0.012, 0.0], cell=0.2, turn=12)
-        sheet(bag, deeper(self.skin, 0.0035), chart, clean, "glass", gap=0, hem=0, cell=0.14, turn=10, glass=True)
+        sheet(bag, deeper(self.skin, 0.0035), chart, clean, stuff, gap=0, hem=0, cell=0.14, turn=10, glass=True)
 
     def _rear_end(self, B, S):
         p = self.p
@@ -369,11 +372,11 @@ class Car:
         if p["deck"]:
             k = np.argmin(np.abs(self.deck_edge[:, 0] - gate[-1][0]) + 9 * (self.deck_edge[:, 1] > p["tail"] + 0.25))
             # The lid, above and behind
-            slant = Flat(unit(np.array([0, *p.get("rear_way", (-0.5, 0.87))])))
+            slant = Flat(unit(np.array([0, *p.get("rear_way", (-0.5, 0.87))])), start=p.get("slant_start", 2.5))
             rp = self.rear_pillar  # from above downwards
             foot = self._foot_of_rear(rp[-1])
             glass = [*slant.flat(roof_back[::-1]), *slant.flat(rp), *slant.flat(foot[1:])]
-            self._screen(bag, slant, glass, fine, p.get("frit", 0.035))
+            self._screen(bag, slant, glass, fine, p.get("frit", 0.035), stuff=p.get("rear_stuff", "glass"))
             lid = [*TOP.flat(foot[::-1]), *TOP.flat(self.deck_edge)]
             cut(lid, "paint", chart=TOP)
             cut([*B(*gate[:-1]), *self.up(self.deck_edge[k:]), (middle, gate[0][1])], "paint", dips)
@@ -382,7 +385,7 @@ class Car:
             outline = [*B(*gate), *self.up(roof_back), (middle, gate[0][1])]
             cut(outline, "paint", [*([] if p.get("gate_blind") else [glass]), *dips], rows=self.gate_rows)
             if not p.get("gate_blind"):
-                self._screen(bag, w, glass, fine, p.get("frit", 0.03))
+                self._screen(bag, w, glass, fine, p.get("frit", 0.03), stuff=p.get("rear_stuff", "glass"))
             elif fine:
                 sheet(bag, deeper(f, -0.006), w, glass, "paint", gap=0, hem=0.01, cell=0.16)
         for one in dips:
@@ -428,14 +431,14 @@ class Car:
         S = lambda *pts: [w.s(*q) for q in pts]
         belt = float(curve(*p["belt"])(0)) - 0.02
         sheet(bag, deeper(self.skin, 0.022), w, [*S(*arc((p["axles"][0], r), R + 0.01, 90, 180, 8)), (w.s(p["axles"][0] - R - 0.01, 0)[0], p["under"] + 0.03), (w.s(p["axles"][1] + R + 0.01, 0)[0], p["under"] + 0.03),
-            *S(*arc((p["axles"][1], r), R + 0.01, 0, 90, 8)), w.s(p["axles"][1], belt - 0.03), w.s(p["door_front"][0][0], belt - 0.03), w.s(p["axles"][0], self.front_edge[:, 2].max() - 0.16)], "dark", gap=0, hem=0, cell=0.25, turn=25, sag=0.006)
+            *S(*arc((p["axles"][1], r), R + 0.01, 0, 90, 8)), w.s(p["axles"][1], belt - 0.03), w.s(p["door_front"][0][0], belt - 0.03), w.s(p["axles"][0], self.front_edge[:, 2].max() - 0.16)], "dark", gap=0, hem=0, cell=0.25, turn=p.get("turn", 13.0) * 1.9, sag=0.006)
         # The lining of the roof, or one would look at the sky through the rim of each window
         roof = trimmed([*TOP.flat(self._head_of_screen(self.pillar[-1], self.roof_edge[0])[::-1]), *TOP.flat(self.roof_edge[1:]), *TOP.flat(self._back_of_roof()[1:])], 0.02)
         sheet(bag, deeper(self.skin, 0.035), TOP, roof, "cloth", gap=0, hem=0.05, cell=0.3, turn=25, sag=0.006)
         for a, b in (((0, 0), w.s(p["axles"][0] + R + 0.02, 0)), (w.s(p["axles"][1] - R - 0.02, 0), (w.ends[4], 0))):
             lowz, high = p["under"] + 0.115, self.front_edge[0, 2] - 0.14 if a[0] == 0 else p["gate"][0][1] + 0.06
             line = [(a[0], lowz), (b[0], lowz), (b[0], high), (a[0], high)]
-            sheet(bag, deeper(self.skin, 0.085), w, line, "dark", gap=0, hem=0, cell=0.3, turn=30, sag=0.01)
+            sheet(bag, deeper(self.skin, 0.085), w, line, "dark", gap=0, hem=0, cell=0.3, turn=p.get("turn", 13.0) * 2.3, sag=0.01)
         root = p["mirror"]
         z = float(curve(*p["belt"])(root)) + 0.012
         x = lift(self.skin, w, [w.s(root, z + 0.03)])[0][0]
@@ -650,9 +653,11 @@ def build(car, folder, *how):
         at = lift(car.skin, car.wrap, [np.mean(np.asarray(line), 0)])[0]
         size[name] = [round(float(v), 3) for v in (at[0], at[2], -at[1])]
     size["eye"] = [-0.36, round(float(i["high"] + 0.72), 3), round(float(-(i["seat"] - 0.16)), 3)]
+    if "facts" in p:  # what the game has to know about this one alone
+        size |= p["facts"](car)
     for name in ("body", "stand", "far"):
         kinds, faces = things[name].whole()[3], things[name].whole()[2]
-        many = np.bincount(kinds[faces[:, 0]] % st.SLOTS, minlength=len(st.STUFF))
+        many = np.bincount(kinds[faces[:, 0]] % st.SLOTS, minlength=st.SLOTS)
         print("MADE OF", name, {k: int(many[i]) for k, i in st.NUMBER.items() if many[i]})
     st.write(os.path.join(folder, "car.gltf"), things, {"size": size})
     print("SIZE", car.name, json.dumps(size))
@@ -663,7 +668,7 @@ def build(car, folder, *how):
     return things, hubs
 
 
-def show(name, things, hubs, clay=False, colour=(0.05, 0.10, 0.20), samples=40, views=("front", "side", "back", "wheel", "top")):
+def show(name, things, hubs, clay=False, colour=(0.05, 0.10, 0.20), samples=40, views=("front", "side", "back", "wheel", "top"), far=1.0):
     """Renders into captures/street/."""
     kit = st.kit
     kit.fresh()
@@ -686,6 +691,7 @@ def show(name, things, hubs, clay=False, colour=(0.05, 0.10, 0.20), samples=40, 
         "wheel": ((2.5, 2.5, 0.75), (0.8, 1.35, 0.45), 60), "top": ((3.6, 3.9, 4.0), (0, 0, 0.6), 50), "nose": ((0, 8.5, 1.1), (0, 0, 0.72), 90), "tail": ((0, -8.5, 1.2), (0, 0, 0.75), 90), "lamp": ((1.7, 3.6, 0.95), (0.66, 2.1, 0.62), 70), "tail_lamp": ((1.7, -3.8, 1.15), (0.66, -2.1, 0.85), 70), "cowl": ((1.9, 2.3, 1.7), (0.7, 1.05, 0.98), 75), "door": ((2.6, 0.6, 1.3), (0.9, -0.3, 0.95), 60), "corner": ((2.2, -3.4, 2.2), (0.6, -1.9, 1.35), 70), "inside": ((2.2, 1.2, 1.35), (0, 0.1, 0.95), 50)}
     for one in views:
         eye, at, lens = sights[one]
+        eye = tuple(v * far for v in eye[:2]) + eye[2:]
         kit.shoot(os.path.join(folder, f"{name}_{one}.png"), eye, at, (1280, 800), lens, samples=samples)
 
 
@@ -695,7 +701,7 @@ def main(name, p):
     things, hubs = build(car, folder, *how)
     views = [one[5:].split(",") for one in how if one.startswith("look=")]
     if "look" in how or views:
-        show(name, things, hubs, "rough" in how, p.get("shown", (0.05, 0.10, 0.20)), 16 if "draft" in how else 40, *views)
+        show(name, things, hubs, "rough" in how, p.get("shown", (0.05, 0.10, 0.20)), 16 if "draft" in how else 40, *views, far=p.get("sight", 1.0))
 
 
 def kit_arguments(folder):

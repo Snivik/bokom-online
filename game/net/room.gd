@@ -308,6 +308,6 @@ func _streets() -> Array[Wire.State]:
 		s.braking = car.braking
 		s.loose = car.loose
 		s.life = car.life
-		s.signals = FreeCar.HORN if car.is_honking() else 0
+		s.signals = int(car.is_honking()) * FreeCar.HORN | car.mood << 1 # only the horn means the same as with everybody else
 		found.append(s)
 	return found

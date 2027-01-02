@@ -68,7 +68,7 @@ var _rested := 0
 
 ## Size, lamps and wheels of a car that one of the kits builds; empty for those one can drive.
 static func about_car(kind: String) -> Dictionary:
-	return StreetCars.facts(kind) if StreetCars.has(kind) or Trucks.KINDS.has(kind) else KitVehicles.SIZES.get(kind, KitEscort.CARS.get(kind, {}))
+	return StreetCars.facts(kind) if StreetCars.has(kind) or Trucks.KINDS.has(kind) else KitVehicles.SIZES.get(kind, KitEscort.about(kind))
 
 
 ## The kit that builds a car.
@@ -77,7 +77,7 @@ func fleet(kind: String) -> KitVehicles:
 
 
 func look_of(parent: Node3D, kind: String, paint: Color, plate: float, beam_pattern: Texture2D, flash := false) -> CarLook:
-	if KitEscort.CARS.has(kind):
+	if KitEscort.CARS.has(kind) and not KitEscort.is_civil(kind):
 		return KitEscort.EscortLook.new(escort, parent, kind, plate, beam_pattern, {"flash": flash})
 	return CarLook.new(self, parent, kind, paint, plate, beam_pattern)
 
@@ -114,6 +114,8 @@ func build(progress := Callable()) -> void:
 	street.finish()
 	trucks.finish()
 	city_bus.finish()
+	if has_escort: # the civil ones stand about on every map
+		escort.finish()
 	_progress = Callable()
 	scenery.city = null
 	_marks = null

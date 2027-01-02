@@ -12,6 +12,8 @@ for folder in game/car/models/*/ game/car/street/*/; do
 		street/saloon|street/crossover|street/minivan|street/taxi|street/van) ;; # tools/car/street
 		street/truck|street/skip_lorry|street/tipper|street/flatbed|street/mixer) ;; # tools/car/street/truck.py
 		street/bus) ;; # tools/car/street/bus.py
+		street/limousine|street/guard|street/patrol|street/patrol_suv|street/chief|street/manor) ;; # the motorcade, tools/car/street with escort.py
+		street/square|street/box|street/long_car) ;; # the same without anything of the police
 		*) echo "$folder is not known as ours: see tools/own_cars.sh"; bad=1 ;;
 	esac
 	# Somebody else's model comes with their licence.

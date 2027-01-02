@@ -34,6 +34,7 @@ class Car:
 	var speed := 0.0
 	var braking := false # its brake lamps are lit
 	var foot := 0.0 # how firmly it is on the brake pedal: they go on at 1 and off at 0
+	var slams := false # brakes as hard as it can
 	var waited := 0.0
 	var loose := false # knocked out of its lane
 	var rest := 0.0 # seconds since it came to a stop after a knock
@@ -60,6 +61,8 @@ class Car:
 	var blade := 0.0 # of a plough: metres from its middle to either end of the blade
 	var pushes := 0.0 # and how much snow it has before it, 0 to 1
 	var flashing := false # has blue lights on
+	var mood := 0 # of a motorcade: what it says with its horn and lamps, see Motorcade
+	var tough := 2.5 # and metres per second of a knock that it drives on after
 	var sway := 0.0 # of a motorcade: metres per second to the right
 	var honks := 0.0 # seconds until it is done with its horn
 	var over := {} # junctions that it is on -> how far it has to have rolled to be over them
@@ -103,7 +106,7 @@ class Car:
 	func struck(speed_of_it: float) -> void:
 		if MASS > 5000.0 and speed_of_it < 7.0 and not loose:
 			return # a bus hardly notices, and drives on
-		if convoy and speed_of_it < 2.5 and not loose:
+		if convoy and speed_of_it < tough and not loose:
 			return
 		loose = true
 		if speed_of_it > 1.0:
@@ -204,11 +207,11 @@ func setup(on: TownPlan, count := 9, eye := Vector2.ZERO, dice := 5, groups := 1
 			car.highway = i >= count
 			car.cruise = 11.0 + (i * 5 % 9) * 0.75
 			var kinds: Array = plan.map.data.get("traffic", KINDS)
-			dress_car(car, kinds[i % kinds.size()])
+			dress_car(car, KitEscort.instead_of(kinds[i % kinds.size()], i))
 			cars.append(car)
 		var here: Array[Convoy] = []
 		for i in told.get("groups", []).size():
-			here.append(Convoy.new(self, both, told.groups[i], told, dice * 31 + group * 7 + i))
+			here.append(Motorcade.new(self, both, told.groups[i], told, dice * 31 + group * 7 + i))
 		for many: int in plan.map.data.get("snow", {}).get("packs", [2]):
 			here.append(Ploughs.new(self, rounds, many, dice * 31 + group * 7 + here.size()))
 		for one in here:
@@ -888,4 +891,6 @@ func draw() -> void:
 			blinkers = CarLook.BOTH if fmod(car.blink, 0.8) < 0.4 else 0.0
 		elif car.bus:
 			blinkers = car.bus.blinkers(KitEscort.clock)
+		elif car.mood == Motorcade.RAMS: # about to ram somebody: it can be seen coming
+			blinkers = CarLook.BOTH if fposmod(KitEscort.time(), 0.22) < 0.12 else 0.0
 		car.look.show_at(plan.settle(Transform3D(Basis(Vector3.UP, -car.yaw), Vector3(car.where.x, 0.0, car.where.y)), car.level), bright, car.rolled, blinkers, NAN, car.where.distance_squared_to(_eye) < CLOSE * CLOSE)

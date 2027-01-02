@@ -41,6 +41,7 @@ func news(cars: Array[Wire.State], now: float) -> void:
 		car.loose = s.loose
 		car.braking = s.braking
 		car.honks = 0.2 if s.signals & FreeCar.HORN else 0.0
+		car.mood = s.signals >> 1
 		if guess.jumped:
 			car.out = true
 			car.level = clampi(s.level, 0, traffic.plan.lower.size())

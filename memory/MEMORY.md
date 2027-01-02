@@ -24,3 +24,4 @@ One line per memory. Details are in the linked file.
 - [Race bots](race-bots.md): the player in an eternal fight, bots that are better the further behind they are, and recover like people; the owner's words of 2027-01-01
 - [Who commits](who-commits.md): only GitHub's hidden address may be in pushed commits; the Linux computer is set up with a private one
 - [Snow ploughs](snow-ploughs.md): city vehicles must look like Moscow's at first sight, with the parody in paint and words, not in the shape
+- [Motorcades](motorcades.md): what the owner wants of them, in their words: guard, quack, squeeze, ram, domestic feel, nothing copied

@@ -329,7 +329,7 @@ func _build() -> void:
 		age_glass(glass_state.split("/"))
 	if not capture:
 		_hear()
-		add_child(Sirens.new(traffic))
+		add_child(Sirens.new(traffic, player))
 		add_child(PloughSound.new(traffic))
 		add_child(EngineSound.new(self))
 		add_child(Horns.new(self))
