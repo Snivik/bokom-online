@@ -58,7 +58,7 @@ If the address changes, set `HOME` in `game/net/lobby.gd` to `http://ADDRESS:246
 
 Where to rent: [research/hosting-2026-12.md](research/hosting-2026-12.md).
 
-An update keeps the settings that are there. To install exactly what was tested, without building again, send `builds/BokomOnline-server.tar.gz` with the `ssh` line at the end of that script.
+An update keeps the settings that are there. To install exactly what was tested, without building again, name the archive: `tools/deploy_server.sh root@ADDRESS --archive=builds/BokomOnline-0.3.0-server.tar.gz`.
 
 **What an update does.** The new version is built and copied first, and only then does the old one stop. Until the new one has loaded its maps nobody can play. Games that are on the server keep calling for 30 seconds (`Online.KEEP_TRYING`) and come back by themselves, others press Join again. **Protocol 5 (2027-01-01) does not get along with anything before it:** a new server and new packages for everybody have to come at the same time, and older games are told to update.
 

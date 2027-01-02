@@ -1,5 +1,5 @@
 #!/bin/sh
-# Makes a zip to share:   tools/build.sh windows   or   tools/build.sh mac
+# Makes an archive to share:   tools/build.sh windows   or   mac   or   linux
 # or the server for a Linux computer:   tools/build.sh server   (tools/deploy_server.sh installs it)
 # Needs Godot's export templates of the same version: in Godot, Editor > Manage
 # Export Templates, or the .tpz file from github.com/godotengine/godot-builds.
@@ -9,11 +9,14 @@ command -v "$GODOT" >/dev/null || GODOT=godot
 case "$1" in
 	windows) preset=Windows; made="BokomOnline.exe" ;;
 	mac) preset=Mac; made="Bokom Online.app" ;;
+	linux) preset=Linux; made="BokomOnline.x86_64" ;;
 	server) preset=Server; made="bokom-server.x86_64" ;;
-	*) echo "Usage: tools/build.sh windows|mac|server"; exit 1 ;;
+	*) echo "Usage: tools/build.sh windows|mac|linux|server"; exit 1 ;;
 esac
 tools/own_cars.sh || { echo "No build: every car in it has to be ours"; exit 1; }
-name="BokomOnline-$1"
+version=$(sed -n 's/^config\/version="\(.*\)"$/\1/p' game/project.godot)
+[ "$version" ] || { echo "No version in game/project.godot"; exit 1; }
+name="BokomOnline-$version-$1"
 out="$PWD/builds/$name"
 # Start clean, so that nothing from an older build is shared by accident.
 rm -rf "$out" "builds/$name.zip" "builds/$name.tar.gz"
@@ -37,12 +40,17 @@ cp CREDITS.md "$out/CREDITS.txt"
 [ -s "$out/licences/godot.txt" ] || { echo "The engine's licence is missing"; exit 1; }
 if [ "$1" = server ]; then
 	cp tools/server/* lobby/lobby.mjs "$out/" || exit 1
-	# Without the Mac's own extra files, which Linux would complain about.
-	COPYFILE_DISABLE=1 tar czf "builds/$name.tar.gz" -C builds --no-xattrs "$name" || exit 1
+else
+	cp "tools/$1_readme.txt" "$out/README.txt"
+fi
+if [ "$1" = server ] || [ "$1" = linux ]; then
+	chmod 755 "$out/$made"
+	# A tar keeps what may be run. Without the name of whoever built it, and without the Mac's own extra files, which Linux would complain about.
+	if tar --version | grep -q GNU; then nobody="--owner=0 --group=0 --numeric-owner"; else nobody="--uid 0 --gid 0 --numeric-owner"; fi
+	COPYFILE_DISABLE=1 tar czf "builds/$name.tar.gz" $nobody --no-xattrs -C builds "$name" || exit 1
 	ls -lh "builds/$name.tar.gz" | awk '{print $5, $9}'
 	exit 0
 fi
-cp "tools/$1_readme.txt" "$out/README.txt"
 # bsdtar makes the same zip where there is no zip: both keep what may be run.
 if command -v zip >/dev/null; then
 	(cd builds && zip -qry "$name.zip" "$name" -x '*.DS_Store') || exit 1

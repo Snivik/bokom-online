@@ -203,7 +203,7 @@ See [multiplayer.md](multiplayer.md).
 ## Builds
 - **The version** stands in three places that have to agree: `config/version` in `game/project.godot`, and `short_version` and `version` of the Mac in `game/export_presets.cfg`. What a player notices gets a line in [CHANGELOG.md](../CHANGELOG.md) together with the change, and git gets a tag such as `v0.0.1`.
 - Packages open on the world map, because both presets have the custom feature `free_roam`. Take it out of `custom_features` to start in the menu.
-- `tools/build.sh windows|mac` makes the zips; `game/export_presets.cfg` describes both builds. Tests are left out. `night_drive/card.txt` is included on purpose, but it is not in the repository (see `memory/dashboard-note.md`). Without it the card on the dashboard says only "Скоро вернусь".
+- `tools/build.sh windows|mac|linux|server` makes the archives; `game/export_presets.cfg` describes the builds. Tests are left out. `night_drive/card.txt` is included on purpose, but it is not in the repository (see `memory/dashboard-note.md`). Without it the card on the dashboard says only "Скоро вернусь".
 - The Mac build is for Apple silicon only and carries every texture in two formats. Godot refuses to export it unless `import_etc2_astc` is on in the project settings, even though the game does not need it.
 - All three builds can be made on Linux too. Godot signs the Mac app itself there, but only a Mac can say whether it starts.
 - **Run what you hand out before you hand it out.** The program that players get has faults that tests and the editor do not show. To run a package's contents on Linux, put Godot's `linux_release.x86_64` and the `.pck` into one folder under the same name (`game`, `game.pck`) and start it with a `HOME` of its own.

@@ -61,6 +61,8 @@ On 2026-12-27 a rare crash was mended: the game could vanish while a map loaded 
 - [ ] The rented server and packages for friends with 0.2.0 (protocol 5), both at the same time. Waits for the owner's yes; until then Frankfurt stays on 0.0.2
 - [ ] Tried by people, over the internet, on a Mac and on a Steam Deck
 
+**Traffic on the 1905 map, known and left as it is (2027-01-02):** with some dice more cars touch or turn too sharply than the test allows. Without highways dice 7 and 10 have 4 and 3 knocks (2 are allowed). With highways 3 dice of 16 have more than 40 steps that are too tight, and it was 3 of 16 in 0.2.0 too; one of them is now dice 5, which the test uses, so `highways-cats` is red. Most of them are in the bend at (-408, 1304), and some are a plough that settles its heading as it stops.
+
 **Next:** people on the new server, and somebody who starts the package on a real Mac and a real Windows computer: neither was possible here. They have said nothing about the chases or the traffic in particular. After that the family races (wished for on 2026-12-25).
 
 **Motorcades that guard** (asked for on 2027-01-01, `memory/motorcades.md`, [decision 0011](decisions/0011-motorcades-guard.md)):
