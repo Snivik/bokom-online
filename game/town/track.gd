@@ -93,7 +93,7 @@ func eased(tightest := 7.0) -> Track:
 				var going := (line[maxi(a, 1)] - line[maxi(a, 1) - 1]).normalized()
 				var leaving := (line[mini(b, last - 1) + 1] - line[mini(b, last - 1)]).normalized()
 				for swing: float in [0.40, 0.55, 0.70]:
-					var bend := _bend(line[a], going, line[b], leaving, swing, line[(corner.x + corner.y) / 2])
+					var bend := _bend(line[a], going, line[b], leaving, swing, line[(corner.x + corner.y) >> 1])
 					# A wide curve that leaves the lane is no better than a tight one: beside the lane lies the snow.
 					var cost := maxf(bend.x, 1.0 / tightest) + (before + behind) * 0.002 + maxf(bend.y - 1.0, 0.0) * STRAYS + maxf(bend.x - TIGHT, 0.0) * 4.0
 					if cost < least:
