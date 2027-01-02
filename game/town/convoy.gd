@@ -10,6 +10,10 @@ const SIDEWAYS := 6.4 # metres per second squared it takes bends with
 const HASTE := 1.16 # times the pace that a map gives it
 const MASSES := {"long_saloon": 5200.0, "big_saloon": 2300.0, "box_offroader": 2600.0, "big_suv": 2700.0, "escort_van": 3000.0, "patrol_saloon": 1600.0, "patrol_suv": 2000.0, "low_coupe": 1500.0, "estate_dark": 1900.0, "box": 1950.0, "black_box": 2100.0, "long_car": 3200.0} # kilograms
 const NEAR := 240.0 # it only comes when somebody is this near its road
+const TOO_LATE := 60.0 # what it costs to go for the side of somebody that it cannot reach any more: it had better brake
+const SLAMS := 10.5 # metres per second squared that they brake with when it gets tight
+const SLANT := 0.3 # metres sideways for each metre ahead, when it is slow
+const NIMBLE := 2.0 # and how many metres per second of that at most
 const CREEP := 12.0 # seconds one of them stands nose to nose with somebody before it works its way round
 
 
@@ -283,12 +287,12 @@ func _back_in_line(k: int, askew := 1.2) -> void:
 
 func _drive(car: Traffic.Car, dt: float) -> void:
 	car.press(car.target < car.speed - 0.6, dt)
-	car.speed = move_toward(car.speed, car.target, (brakes if car.target < car.speed else gathers) * dt)
+	car.speed = move_toward(car.speed, car.target, ((SLAMS if car.slams else brakes) if car.target < car.speed else gathers) * dt)
 	car.u = fposmod(car.u + car.speed * dt, way.track.length)
 	car.rolled += car.speed * dt
 	var hands := _hands(car)
 	car.sway += ((car.aside - car.d) * hands.x - car.sway * hands.y) * dt
-	var most := minf(car.speed * (0.6 if car.waited > CREEP else 0.13 * hands.z / 3.2), hands.z)
+	var most := _sideways(car)
 	car.sway = clampf(car.sway, -most, most)
 	car.d += car.sway * dt
 	var front := way.track.beside(car.u, car.d)
@@ -304,6 +308,12 @@ func _drive(car: Traffic.Car, dt: float) -> void:
 ## How it is steered: how hard towards where it wants to be, how calmly, and how many metres per second sideways at most.
 func _hands(_car: Traffic.Car) -> Vector3:
 	return Vector3(3.2, 3.4, 3.2)
+
+
+## Metres per second that it can move sideways just now: at a walk it turns in sharply, fast it only leans over.
+func _sideways(car: Traffic.Car) -> float:
+	var most := _hands(car).z
+	return minf(car.speed * 0.45 if car.waited > CREEP else maxf(car.speed * 0.13 * most / 3.2, minf(car.speed * SLANT, NIMBLE)), most)
 
 
 func k_of(car: Traffic.Car) -> int:
@@ -363,13 +373,14 @@ func _minds(_car: Traffic.Car, other: Traffic.Car) -> bool:
 
 ## As near to where it would like to drive, and to how fast, as those before it allow. `others` have a driver.
 func _steer(car: Traffic.Car, liked: float, target: float, others: Array) -> void:
-	var blocks := [] # [metres to it, right of the middle, its speed this way, half its width, half the road there]
+	var blocks := [] # [metres to it, right of the middle, its speed this way, half its width, half the road there, is it past their middle?]
 	for other in traffic.cars:
 		if other.out and other != car and _minds(car, other) and absf(other.high - car.high) < 4.0:
-			_notice(blocks, car, other.where, other.velocity, other.half, other.forward())
+			_notice(blocks, car, other.where, other.velocity, other.half, other.forward(), true)
 	for other: FreeCar in others:
 		if absf(other.high - car.high) < 4.0:
-			_notice(blocks, car, other.at(), other.model.velocity(), Vector2(Bump.HALF_LONG, Bump.HALF_WIDE), other.forward())
+			_notice(blocks, car, other.at(), other.model.velocity(), Vector2(Bump.HALF_LONG, Bump.HALF_WIDE), other.forward(), true)
+	var shifts := maxf(minf(_sideways(car) * 0.7, 1.9), 0.05) # metres per second that it gets out of the way, from now until it is there
 	var room := way.half[way.spot(car.u + car.speed)] - car.half.y - 0.25
 	liked = clampf(liked, -room, room)
 	var best := liked
@@ -378,53 +389,70 @@ func _steer(car: Traffic.Car, liked: float, target: float, others: Array) -> voi
 		var least := INF
 		var x := -room
 		while x <= room + 0.2:
-			var cost := absf(x - liked) + absf(x - car.d) * 0.4 + absf(x - car.aside) * 0.4
+			var cost := absf(x - liked) + absf(x - car.d) * 0.4 + absf(x - car.aside) * (2.0 if car.waited > 2.0 else 0.4) # who squeezes past somebody does not change their mind
 			for block: Array in blocks:
 				var over: float = maxf(car.half.y + block[3] + 0.55 - absf(x - block[1]), absf(x) + car.half.y - block[4])
 				if over > 0.0:
 					cost += 4.0 + over * 7.0
+				if (x - block[1]) * (car.d - block[1]) < 0.0 and absf(car.d - block[1]) > 0.3: # it would have to cross right before them
+					if (car.half.y + block[3] + 0.3 + absf(car.d - block[1])) / shifts > block[0] / maxf(car.speed - block[2], 0.1):
+						cost += TOO_LATE
 			if cost < least:
 				least = cost
 				best = x
 			x += 0.4
 		for block: Array in blocks:
+			if block[0] == 0.0: # level with them: no nearer than it is
+				var off: float = car.d - block[1]
+				var least_off: float = minf(car.half.y + block[3] + 0.3, absf(off))
+				best = maxf(best, block[1] + least_off) if off > 0.0 else minf(best, block[1] - least_off)
+		car.slams = false
+		for block: Array in blocks:
+			if block[5]:
+				continue
 			var need: float = car.half.y + block[3] + 0.3
 			var closing: float = maxf(car.speed - block[2], 0.1)
 			var stuck: bool = absf(best - block[1]) < need or absf(best) + car.half.y > block[4]
 			if not stuck and absf(car.d - block[1]) < need: # is there time to get past it?
-				stuck = (need - absf(car.d - block[1])) / 1.9 > block[0] / closing
+				stuck = (need - absf(car.d - block[1])) / shifts > block[0] / closing
 			if stuck:
 				var mine: float = block[0] * (minf(car.speed / closing, 1.0) if block[2] < -0.5 else 1.0) # who comes towards it uses up the rest
 				target = minf(target, sqrt(pow(maxf(block[2], 0.0), 2.0) + 9.0 * maxf(mine - 5.0, 0.0)))
 				nose = nose or block[0] < 6.0
-			elif absf(best - block[1]) < need + 0.5:
+				car.slams = car.slams or car.speed * car.speed - pow(maxf(block[2], 0.0), 2.0) > 2.0 * 6.0 * maxf(mine - 3.0, 0.5)
+			elif absf(best - block[1]) < need + 0.5 or (absf(block[1]) < 2.5 and absf(block[2]) < 3.0 and block[0] > 0.0): # who stands in the middle leaves little choice, should somebody come
 				target = minf(target, maxf(top * (brushes if absf(block[1]) > 2.5 else 0.66), block[2] + 6.0)) # past somebody, but not brushing by
+	else:
+		car.slams = false
 	car.aside = best
 	if car.waited > CREEP:
 		car.waited += 0.1
 		target = maxf(target, 1.0)
-		if car.waited > CREEP + 5.0:
-			car.waited = 0.0
+		if car.waited > CREEP + 8.0:
+			car.waited = CREEP * 0.5
 	else:
 		car.waited = car.waited + 0.1 if nose and car.speed < 0.3 else 0.0
 	car.target = maxf(target, 0.0)
 
 
-func _notice(blocks: Array, car: Traffic.Car, at: Vector2, moving: Vector2, half: Vector2, facing: Vector2) -> void:
+## With `tail` it also minds whoever it is just leaving behind, until its tail is clear of them: before that it must not steer back in.
+func _notice(blocks: Array, car: Traffic.Car, at: Vector2, moving: Vector2, half: Vector2, facing: Vector2, tail := false) -> void:
 	var to := at - car.where
 	var far := to.length()
-	if far > 150.0 or to.dot(car.forward()) < 0.0:
+	var ahead := to.dot(car.forward())
+	if far > 150.0 or ahead < (-car.half.x - half.x - 1.0 if tail else 0.0):
 		return
-	var spot := way.track.locate(at, fposmod(car.u - car.axle() + far * 0.95, way.track.length), 24.0 + far * 0.2)
+	var spot := way.track.locate(at, fposmod(car.u - car.axle() + (far * 0.95 if ahead > 0.0 else ahead), way.track.length), 24.0 + far * 0.2)
 	if absf(spot.y) > way.half[way.spot(spot.x)] + half.y:
 		return
 	var pace := moving.dot(way.track.heading(spot.x))
 	var askew := absf(facing.cross(way.track.heading(spot.x))) # who stands across the road takes more of it
 	half = Vector2(half.x, half.y * sqrt(1.0 - minf(askew * askew, 1.0)) + half.x * askew)
 	var gap := way.apart(spot.x, car.u) + car.axle() - car.half.x - half.x
-	if gap < -half.x * 2.0 or gap > 12.0 + maxf(car.speed - pace, 0.0) * 3.6 or (gap > 14.0 and pace > car.speed):
+	var past := gap < -half.x * 2.0 or ahead < 0.0
+	if past and (not tail or pace > car.speed or gap < -2.0 * (half.x + car.half.x) - 0.5) or gap > 12.0 + maxf(car.speed - pace, 0.0) * 3.6 or (gap > 14.0 and pace > car.speed):
 		return
-	blocks.append([maxf(gap, 0.0), spot.y, pace, half.y, way.half[way.spot(spot.x)]])
+	blocks.append([maxf(gap, 0.0), spot.y, pace, half.y, way.half[way.spot(spot.x)], past])
 
 
 ## For the others: does it want this car out of the way? True from well before it comes until its last car has passed.

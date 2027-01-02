@@ -33,6 +33,7 @@ class Car:
 	var speed := 0.0
 	var braking := false # its brake lamps are lit
 	var foot := 0.0 # how firmly it is on the brake pedal: they go on at 1 and off at 0
+	var slams := false # brakes as hard as it can
 	var waited := 0.0
 	var loose := false # knocked out of its lane
 	var rest := 0.0 # seconds since it came to a stop after a knock

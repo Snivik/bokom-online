@@ -380,6 +380,14 @@ func _hands(car: Traffic.Car) -> Vector3:
 	return Vector3(20.0, 6.5, 5.2) if duty.phase == 2 and duty.how == 0 else Vector3(4.5, 4.2, SWERVES)
 
 
+## Whoever fights somebody swerves no better than before: one has to be able to wrong-foot them.
+func _sideways(car: Traffic.Car) -> float:
+	if not duties.has(cars.find(car)):
+		return super(car)
+	var most := _hands(car).z
+	return minf(car.speed * (0.45 if car.waited > CREEP else 0.13 * most / 3.2), most)
+
+
 func _think(k: int, others: Array) -> void:
 	var duty: Duty = duties.get(k)
 	if not duty:

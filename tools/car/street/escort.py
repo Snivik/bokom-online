@@ -24,8 +24,8 @@ OWN = {
     "blue_glass": ((0.014, 0.040, 0.300), 0, 0.06, 0, None),
     "red_glass": ((0.300, 0.010, 0.014), 0, 0.06, 0, None),
     "beam": ((0.060, 0.062, 0.066), 0, 0.42, 0.45, None),  # the steel they ram with
-    "police": ((0.008, 0.050, 0.330), 0, 0.30, 0, "number"),
-    "curtain": ((0.110, 0.082, 0.048), 0, 0.85, 0, None),
+    "police": ((0.008, 0.050, 0.330), 0, 0.60, 0, "number"),
+    "curtain": ((0.230, 0.170, 0.095), 0, 0.85, 0, None),
     "smoked": ((0.0022, 0.0024, 0.0028), 0, 0.04, 0, None),  # windows that nobody is to look through: number 57 in street_glass.gdshader
     "mirror": ((0.58, 0.60, 0.63), 0, 0.10, 0.95, "head"),  # of a headlamp
 }
@@ -263,7 +263,7 @@ def gable(half, low, eaves, ridge, slats=7, out=0.045):
 
 # --- The livery --------------------------------------------------------------------------------------
 
-def words(bag, text, high, chart, skin, at, along, up, stuff="ring", narrow=0.86, far=0.002, on=None, close=0.055):
+def words(bag, text, high, chart, skin, at, along, up, stuff="ring", narrow=0.86, far=0.001, on=None, close=0.055):
     """Words that lie on the metal: `at` is their middle on the chart, `along` the way one reads, `up` the way up. The letters are those of Noto Sans Black (OFL)."""
     import bpy
     made = bpy.data.curves.new("words", "FONT")
@@ -433,7 +433,7 @@ def curtains(panes):
         for i in panes:
             line = np.asarray(st.inset(soft([w.s(*q) for q in one.p["panes"][i]], 0.02), 0.004))
             low, high = line[:, 0].min(), line[:, 0].max()
-            sheet(half, deeper(one.skin, 0.055), w, line, "dark", gap=0, hem=0, cell=0.5, turn=40, sag=0.02)
+            sheet(half, deeper(one.skin, 0.080), w, line, "dark", gap=0, hem=0, cell=0.5, turn=40, sag=0.02)
             many = 1 if st.EASE[0] > 1 else max(int((high - low) * 0.5 / 0.045), 2)
             for a, b in ((low, low + (high - low) * 0.27), (high - (high - low) * 0.27, high)):
                 edges = np.linspace(a, b, many + 1)
