@@ -60,6 +60,11 @@ var city_bus: CityBus:
 		if not city_bus:
 			city_bus = CityBus.new(self)
 		return city_bus
+var lorries: LightLorries: # vans, light lorries, tow trucks
+	get:
+		if not lorries:
+			lorries = LightLorries.new(self)
+		return lorries
 const REST := 25 # milliseconds of work between two pictures
 var _progress := Callable() # while it is being built
 var _done := 0.0
@@ -68,12 +73,12 @@ var _rested := 0
 
 ## Size, lamps and wheels of a car that one of the kits builds; empty for those one can drive.
 static func about_car(kind: String) -> Dictionary:
-	return StreetCars.facts(kind) if StreetCars.has(kind) or Trucks.KINDS.has(kind) else KitVehicles.SIZES.get(kind, KitEscort.about(kind))
+	return StreetCars.facts(kind) if StreetCars.has(kind) or Trucks.KINDS.has(kind) or LightLorries.KINDS.has(kind) else KitVehicles.SIZES.get(kind, KitEscort.about(kind))
 
 
 ## The kit that builds a car.
 func fleet(kind: String) -> KitVehicles:
-	return city_bus if kind == CityBus.KIND else trucks if Trucks.KINDS.has(kind) else street if StreetCars.has(kind) else escort if KitEscort.CARS.has(kind) else vehicles
+	return city_bus if kind == CityBus.KIND else lorries if LightLorries.KINDS.has(kind) else trucks if Trucks.KINDS.has(kind) else street if StreetCars.has(kind) else escort if KitEscort.CARS.has(kind) else vehicles
 
 
 func look_of(parent: Node3D, kind: String, paint: Color, plate: float, beam_pattern: Texture2D, flash := false) -> CarLook:
@@ -111,11 +116,13 @@ func build(progress := Callable()) -> void:
 			await progress.call(_done)
 			_rested = Time.get_ticks_msec()
 		await steps[i].call()
+	RoadHelp.dress(self)
 	street.finish()
 	trucks.finish()
 	city_bus.finish()
 	if has_escort: # the civil ones stand about on every map
 		escort.finish()
+	lorries.finish()
 	_progress = Callable()
 	scenery.city = null
 	_marks = null
@@ -207,6 +214,13 @@ func _ground_of(on: TownPlan, puddles: Array, by: String) -> ShaderMaterial:
 		made.set_shader_parameter(pair[0], pair[1])
 	grounds.append(made)
 	return made
+
+
+## After TownPlan.clear_away().
+func show_ground() -> void:
+	for material: ShaderMaterial in [_ground, _ground_open]:
+		if material:
+			(material.get_shader_parameter("map") as ImageTexture).update(plan.picture)
 
 
 static func _open(material: ShaderMaterial, mouths: Array) -> void:

@@ -48,7 +48,7 @@ static func model(kind: String) -> Dictionary:
 		var folder: String = FOLDER + kind
 		var about: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(folder + "/facts.json"))
 		for key: String in about:
-			if about[key] is Array and about[key].size() == 3 and not about[key][0] is Array: # three beacons are no place
+			if about[key] is Array and about[key].size() == 3 and about[key][0] is float: # three beacons are no place, nor are three names
 				about[key] = Vector3(about[key][0], about[key][1], about[key][2])
 		about.merge(STREET.get(kind, {}), true)
 		about.ours = true # its tail lamps are deep and bright by themselves: see CarLook._light_tail

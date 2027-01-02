@@ -16,6 +16,9 @@ uniform float mud = 0.75; // height the road dirt reaches, metres
 uniform float swell = 0.0; // how high snow lies on a mesh that has no snow of its own
 uniform float wheel = 0.0; // 1: this is a wheel, whose middle is its origin
 uniform float wash = 0.012; // light of the whole town on the paint
+#ifdef PRINTED // the light lorries: LightLorries puts this word before the code
+#include "res://shaders/printed.gdshaderinc"
+#endif
 const int SNOW = 29;
 const int SWEPT = 33; // snow on a windscreen
 const int PLATE = 30; // and 31, the front one
@@ -71,6 +74,10 @@ void fragment() {
 	if (stuff >= COAT && stuff < COAT + 3)
 		base = COATS[int(fract(state.z * (31.7 + float(stuff) * 5.3)) * 5.999)];
 
+#ifdef PRINTED
+	vec4 foil;
+	float written = print_on(stuff, UV2, local_normal, state.y, paint.rgb, base, foil);
+#endif
 	float big = texture(noise, local.zy * 0.42 + state.z * 7.0 + local.x * 0.2).r;
 	float fine = texture(noise, local.zy * 2.6 + local.x * 1.3 + state.z * 3.0).r;
 	// Winter film: thick behind the wheels and on the tail, thin everywhere.
@@ -78,6 +85,9 @@ void fragment() {
 	float rear = smoothstep(0.35, 0.95, flat_normal.z);
 	float low = mix(smoothstep(mud, mud * 0.22, local.y + (big - 0.5) * mud * 0.75), 0.45, wheel);
 	float film = paint.a * clamp(low * (0.62 + 0.6 * fine) + rear * (0.30 + 0.50 * big) * (1.0 - wheel) + 0.16 * big, 0.0, 1.0) * outside;
+#ifdef PRINTED
+	film = mix(grime(film, state.y, flat_normal, big, fine, outside * (1.0 - wheel)), 0.06, written) * (1.0 - foil.a);
+#endif
 	base = mix(base, vec3(0.098, 0.090, 0.081), film * 0.85);
 	rough = mix(rough, 0.88, film);
 
@@ -111,5 +121,8 @@ void fragment() {
 	else if (shines == 7) lit = base * vec3(1.0, 0.9, 0.75) * min(power.y, 5.0) * 0.05;
 	else if (shines == 8) lit = vec3(1.0, 0.62, 0.12) * min(power.x, 9.0) * 0.16;
 	else if (shines == 9) lit = vec3(0.35, 0.55, 0.9) * min(power.x, 9.0) * 0.035;
+#ifdef PRINTED
+	lit += beacon(stuff, local, power.x) + foil.rgb * clamp(power.y, 0.0, 5.0);
+#endif
 	EMISSION = lit * (1.0 - film * 0.5) * (1.0 - snow) + ALBEDO * wash;
 }

@@ -83,6 +83,7 @@ On 2026-12-27 a rare crash was mended: the game could vanish while a map loaded 
 **No borrowed cars** (asked for on 2027-01-01, `memory/street-cars.md`, [decision 0009](decisions/0009-no-borrowed-cars.md)):
 - [x] A saloon, a crossover and a minivan of our own, driving and parked, with taxi and delivery van made from them (`docs/cars/street/design.md`)
 - [x] The five downloaded models are gone, and players, bots and the racers of the town drive our own
+- [x] Light lorries with invented firms, a tow truck with our cars on it, a road patrol at the roadside, a каблучок and a Chinese-style taxi (`docs/cars/saiga/design.md`)
 - [ ] Bus, snow ploughs with the lorries, and the motorcade: each in a session of its own
 - [ ] Special cars for races, to mix with the generic ones. The owner wants them later
 - [ ] Judged by the owner
@@ -100,6 +101,16 @@ On 2026-12-27 a rare crash was mended: the game could vanish while a map loaded 
 | cats, dice 6: knocks in 5 minutes | 6 | 8 | 8 |
 
 **To run again once the branches are joined:** the races to Ilyinskoe on Rublyovka. With the long lorries in the traffic a bot had 24 knocks an hour there, without them 6 (three races each, dice 2, 3 and 4; 3 knocks with ploughs against none; it stood for 5 s against 3 s). That is about 1.5 knocks for each car in a race, so it may be chance: on the other two routes there was no such difference, and the same race twice gave 27 s of standing and then 9 s. `tools/field.py --dice 2,3,4 --how average --only rublevka/ilyinskoe`
+
+**Traffic doesn't see standing things** (found on 2027-01-02, not fixed): ordinary traffic looks at other cars and players only, so it would drive into whatever stands in a lane. Race bots do get round such things. Until this is mended the road patrol and the car it covers stay beside the lane (`game/town/road_help.gd`); afterwards they may close the right-hand one.
+
+**Traffic that meets beyond the junction** (found on 2027-01-02, tried, not taken in; **to be tried first once the branches of that night are joined**, and measured again there, as the new bus and its mended waiting order change the numbers):
+
+- The fault: two turns are compared only up to 16 m past a junction (`Crossings._way`), and others count as in the way only within 1.95 m, the width of two small cars (`Traffic._room`). Where a road splits off slowly, cats (-272, -833) on Begovaya, two cars are let go together and touch 45 m further on.
+- The fix that was tried: the real widths of both vehicles, and two turns compared for as long as either car still turns.
+- The numbers: crashes at that place went from 21 to 0 in 90 starts of five minutes. Over all of cats the gain is likely, not proven: 139 to 110 knocks on 60 starts that it was not tuned on. Traffic stayed as quick.
+- What is wrong with it: at the fixed start of the traffic test two buses come together at (-570, -417), where the tail of one that turns cuts past the waiting line of the other, both end up off the road and the test fails. `Crossings._look_at_lane` knows nothing of tails. Drawing that line further back made the test pass, but over 60 starts the gain in knocks was gone.
+- The test misses hits below 7 m/s on vehicles over 5 t (`Traffic.Car.struck` leaves them in their lane), so what buses touch is counted too low.
 
 **For milestone 4:** the owner wants a police car. It has to be one of our own, perhaps an Öre in white and blue.
 

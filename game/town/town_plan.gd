@@ -66,6 +66,7 @@ var kinds: Array[RoadKind] = []
 var size := Vector2i(2048, 2048) # metres, and pixels: one per metre. The middle is (0, 0).
 var lots := [] # open ground: middle, half size, corner radius
 var islands := [] # snowy islands left standing in open ground: middle, radius and, for long ones, the other end
+var helped: Array[Transform3D] = [] # where RoadHelp stands, once it has found its places
 var standing := {} # 8 m cell -> what stands where a car can hit it; RealCity puts it there
 var ridges := [] # lines of snow with a crash barrier in them, between the halves of wide roads
 var network := false # the map brings its own junctions, with roads cut at each of them
@@ -691,6 +692,47 @@ func edge(p: Vector2, level := 0) -> float:
 	var top := _field[i] + (_field[i + 1] - _field[i]) * fx
 	i += row
 	return top + (_field[i] + (_field[i + 1] - _field[i]) * fx - top) * (y - iy)
+
+
+## Takes the snow away along a line, `half` metres to either side: from then on that counts as road for the eye and for all who drive.
+## Towns that have been built already need Town.show_ground().
+func clear_away(from: Vector2, to: Vector2, half: float) -> void:
+	const SOFT := 4.0 # metres around it in which its own snowbank rises
+	var corner := centre - Vector2(size) * 0.5
+	var box := Rect2(from, Vector2.ZERO).expand(to).grow(half + SOFT)
+	for y in range(maxi(floori(box.position.y - corner.y), 1), mini(ceili(box.end.y - corner.y), size.y - 1)):
+		for x in range(maxi(floori(box.position.x - corner.x), 1), mini(ceili(box.end.x - corner.x), size.x - 1)):
+			var p := corner + Vector2(x, y) + Vector2.ONE * 0.5
+			var away := p.distance_to(Geometry2D.get_closest_point_to_segment(p, from, to)) - half
+			if away > SOFT:
+				continue
+			if not _pages_wide:
+				_lower_edge(y * size.x + x, Vector2i(x, y), away)
+				continue
+			for py in range((y - 1) >> PAGE_BITS, ((y + 1) >> PAGE_BITS) + 1): # a metre at the rim of a square is in its neighbours too
+				for px in range((x - 1) >> PAGE_BITS, ((x + 1) >> PAGE_BITS) + 1):
+					var page := _page_of[py * _pages_wide + px] if px < _pages_wide and py * _pages_wide + px < _page_of.size() else -1
+					if page < 0:
+						continue
+					var at := Vector2i(x - px * PAGE + 1, y - py * PAGE + 1)
+					var across := floori(picture.get_width() / float(PAGE + 2))
+					_lower_edge((page * (PAGE + 2) + at.y) * (PAGE + 2) + at.x, Vector2i(posmod(page, across), floori(page / float(across))) * (PAGE + 2) + at, away)
+
+
+func _lower_edge(i: int, pixel: Vector2i, metres: float) -> void:
+	if metres < _field[i]:
+		_field[i] = metres
+		var seen := picture.get_pixelv(pixel)
+		seen.r = metres
+		picture.set_pixelv(pixel, seen)
+
+
+## The most that the ground shader may lift the snow at this place, in metres above height(): see rise() there.
+func heaped(p: Vector2) -> float:
+	var e := edge(p)
+	var kind := kind_at(p)
+	var d := e / maxf(kind.spread, 0.1)
+	return smoothstep(0.05, 1.25, d) * (1.0 - smoothstep(1.65, 3.05, d)) * 1.39 * kind.bank + smoothstep(2.55, 3.05, d) * 0.10 + smoothstep(5.45, 7.65, e) * 0.67
 
 
 ## Which way is out of the road from here.

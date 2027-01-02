@@ -9,6 +9,8 @@ for folder in game/car/models/*/ game/car/street/*/; do
 		models/ore|models/ore9|models/fir) ;; # tools/car/models/2101
 		models/tvaa|models/tvaa2|models/fir_estate|models/diodes) ;; # tools/car/models/2102
 		models/people|models/things) ;; # tools/car/people, tools/car/things
+		street/saiga_van|street/saiga_bed|street/saiga_tent|street/saiga_box|street/saiga_tow) ;; # tools/car/street/saiga.py
+		street/tsap|street/kabluk|street/chereshnya) ;; # tools/car/street
 		street/saloon|street/crossover|street/minivan|street/taxi|street/van) ;; # tools/car/street
 		street/truck|street/skip_lorry|street/tipper|street/flatbed|street/mixer) ;; # tools/car/street/truck.py
 		street/bus) ;; # tools/car/street/bus.py

@@ -59,7 +59,7 @@ static func is_civil(kind: String) -> bool:
 ## gives the same car, so all who play together see the same. A quarter of the saloons and crossovers, and very rarely a black one.
 static func instead_of(kind: String, number: int) -> String:
 	var one := posmod(number * 29 + 3, 160) # in the traffic: one black box, and a limousine that is only out on big roads
-	if kind == CityBus.KIND or Trucks.KINDS.has(kind):
+	if kind == CityBus.KIND or Trucks.KINDS.has(kind) or LightLorries.KINDS.has(kind):
 		return kind
 	if one == 0:
 		return "long_car"

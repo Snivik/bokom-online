@@ -176,7 +176,7 @@ var _others: Array = []
 
 
 ## The Bukhanka shares the streets with four generations of Zhiguli. A map can name others.
-const KINDS := ["saloon", "crossover", "van", "minivan", "saloon", "taxi", "crossover", "saloon", "crossover"]
+const KINDS := ["saloon", "crossover", "kabluk", "minivan", "saloon", "taxi", "crossover", "saiga", "crossover", "saloon"]
 
 
 ## `count` cars and the motorcades of the map, and `more` for its big roads. A server wants a few `groups` of them.
@@ -207,7 +207,7 @@ func setup(on: TownPlan, count := 9, eye := Vector2.ZERO, dice := 5, groups := 1
 			car.highway = i >= count
 			car.cruise = 11.0 + (i * 5 % 9) * 0.75
 			var kinds: Array = plan.map.data.get("traffic", KINDS)
-			dress_car(car, KitEscort.instead_of(kinds[i % kinds.size()], i))
+			dress_car(car, KitEscort.instead_of(LightLorries.drawn(kinds[i % kinds.size()], i), i))
 			cars.append(car)
 		var here: Array[Convoy] = []
 		for i in told.get("groups", []).size():
@@ -237,7 +237,11 @@ func dress_car(car: Car, kind: String) -> void:
 	var size := Town.about_car(kind)
 	if size:
 		car.half = Vector2(size.length, size.width) * 0.5
-		if size.length > 7.0:
+		if size.has("mass"):
+			car.MASS = size.mass
+			if size.mass > 1800: # a taxi is as quick as any other car
+				car.cruise = minf(car.cruise, 12.5)
+		elif size.length > 7.0:
 			car.MASS = 11000.0
 			car.cruise = 9.5
 		elif Convoy.MASSES.has(kind):
