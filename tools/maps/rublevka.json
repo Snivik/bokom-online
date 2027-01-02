@@ -1,4 +1,5 @@
 {
+	"gaps": [{"about": "11 on Linux and 12 on a Mac, where this map was made", "road": 72, "end": 1, "metres": 12.0}],
 	"about": "What tools/import_osm.py takes for the map 'rublevka'. Ways are named by the last digits of their number in OpenStreetMap.",
 	"middle": [
 		55.71411,
