@@ -153,6 +153,9 @@ func think(dt: float, others: Array[FreeCar]) -> void:
 	if behind < 0.5:
 		car.gas = 0.0
 		car.brakes = 0.3
+	if speed > 1.0 and car.model.velocity().dot(car.forward()) < -0.7 * speed: # still rolls backwards, where the brake is the gas
+		car.gas = 1.0
+		car.brakes = 0.0
 	if done:
 		return
 	_throw(since, sliding or absf(aside) > 0.5)
