@@ -104,4 +104,6 @@ One street, one detailed cabin, a slow and a fast pass, no gameplay. The only mi
 **The city bus with children who wave** (asked for on 2027-01-01, `docs/cars/bus/design.md`):
 - [x] The bus itself after Moscow's electric ones, in two parody liveries that the owner chose, mixed in the traffic of the cats map
 - [x] Passengers who notice racers, turn, press to the glass and wave, also at the rear window. The owner has not judged them yet
-- [ ] Stops, bus lanes, doors and indicators; buses on the other maps; frame rate against main; the full test run
+- [x] Stops, bus lanes, doors and indicators, the same for everybody in a game with others; buses on all three maps; a parked version
+- [ ] What they cost in frame rate, against the version before, on a quiet computer
+- [ ] On the 1905 map some lanes lead up to 2.7 m off the road, the worst at площадь Тверская Застава, around (1018, 42). That is older than the buses. `traffic_test.gd -- cats` fails ("looks at a car off the road") whenever its dice send a car there
