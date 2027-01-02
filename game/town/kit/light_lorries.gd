@@ -15,8 +15,8 @@ const KINDS := {
 }
 ## What "saiga" in a list of traffic may turn out to be. With a list this short a tow truck is as likely as any other.
 const ANY := ["saiga_tent", "saiga_van", "saiga_box", "saiga_bed", "saiga_tow"]
-const WHITE := Color(0.58, 0.58, 0.565)
-const CABS := [WHITE, WHITE, WHITE, Color(0.30, 0.31, 0.32), Color(0.040, 0.095, 0.210), Color(0.045, 0.085, 0.055), Color(0.33, 0.27, 0.17), Color(0.20, 0.022, 0.016)] # as they leave the works, grey, blue, green, sand, dark red
+const FACTORY := Color(0.58, 0.58, 0.565)
+const CABS := [FACTORY, FACTORY, FACTORY, Color(0.30, 0.31, 0.32), Color(0.040, 0.095, 0.210), Color(0.045, 0.085, 0.055), Color(0.33, 0.27, 0.17), Color(0.20, 0.022, 0.016)] # as they leave the works, grey, blue, green, sand, dark red
 const MUD := 1.15 # metres that the dirt of the road reaches
 const EMPTY := 4 # one tow truck in so many has nothing on its bed
 
@@ -70,12 +70,12 @@ func _state(kind: String, options: Dictionary, fallback: int) -> Array:
 	var cab: Color = CABS[dice.randi() % CABS.size()]
 	var told := {"dirt": dice.randf_range(0.6, 1.0)}
 	if _is_by_hand(row):
-		cab = [WHITE, WHITE, Color(0.42, 0.42, 0.40)][dice.randi() % 3]
+		cab = [FACTORY, FACTORY, Color(0.42, 0.42, 0.40)][dice.randi() % 3]
 		told.dirt = 1.0
 	elif kind == "saiga_van" or kind != "saiga_bed" and firm != "plain" and dice.randf() < 0.3: # a van is painted as a whole, of the others some have a cab to match
 		cab = Color(ground[0], ground[1], ground[2])
 	elif kind == "saiga_tow":
-		cab = WHITE
+		cab = FACTORY
 	told.paint = cab
 	told.merge(options, true)
 	var state := super(kind, told, fallback)
@@ -109,7 +109,7 @@ func _skin(which: String) -> ShaderMaterial:
 	for i: int in print.ground.size():
 		grounds.append(Vector4(print.ground[i][0], print.ground[i][1], print.ground[i][2], float(_is_by_hand(i))))
 	grounds.resize(16)
-	for value: Array in [["tone", tone], ["how", how], ["mud", MUD], ["grounds", grounds], ["row_high", print.row], ["strips", print.strips], ["prints", load(FOLDER + "saiga.png")]]:
+	for value: Array in [["tone", tone], ["how", how], ["mud", MUD], ["grounds", grounds], ["row_high", print.row], ["side_wide", print.side], ["strips", print.strips], ["prints", load(FOLDER + "saiga.png")]]:
 		skin.set_shader_parameter(value[0], value[1])
 	return skin
 

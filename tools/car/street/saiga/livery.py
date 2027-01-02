@@ -270,7 +270,7 @@ def linear(colour):
 
 def list_for_game():
     """What the game must know about the picture: in which row each firm is, and the colour under its print."""
-    return {"rows": {name: i for i, name in enumerate(FIRMS)}, "ground": [linear(firm()[0]) for firm in FIRMS.values()], "by_hand": [list(FIRMS).index(one) for one in BY_HAND], "row": round(TALL / HIGH, 6), "strips": round(TALL * len(FIRMS) / HIGH, 6)}
+    return {"rows": {name: i for i, name in enumerate(FIRMS)}, "ground": [linear(firm()[0]) for firm in FIRMS.values()], "by_hand": [list(FIRMS).index(one) for one in BY_HAND], "row": round(TALL / HIGH, 6), "side": round(SIDE / WIDE, 6), "strips": round(TALL * len(FIRMS) / HIGH, 6)}
 
 
 def atlas(file, fine=FINE, ground=True):

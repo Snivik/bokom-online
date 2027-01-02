@@ -5,6 +5,7 @@
 uniform sampler2D prints : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec4 grounds[16]; // colour of the body under each print. Last: 1 if the picture is a finger's, and the body has the cab's paint
 uniform float row_high = 0.1;
+uniform float side_wide = 0.6; // of a row: the side of the body, and then its back
 uniform float strips = 0.9; // where they begin
 // Numbers in the table, as in tools/car/street/saiga.py.
 const int CANVAS = 36;
@@ -12,11 +13,14 @@ const int PANEL = 37;
 const int DOME = 41;
 
 // The whole part of `which` is the row. Gives back how much of the dirt a finger has wiped off here.
-float print_on(int stuff, vec2 at, float which, vec3 paint, inout vec3 base) {
+float print_on(int stuff, vec2 at, vec3 normal, float which, vec3 paint, inout vec3 base) {
 	if (stuff != CANVAS && stuff != PANEL) return 0.0;
 	int row = int(which);
 	bool strip = at.y > strips - 0.0005;
 	vec4 ink = texture(prints, strip ? at : at + vec2(0.0, float(row) * row_high));
+	// The metal of a van goes on where the picture ends.
+	bool out_of_it = at.y < 0.0 || at.y > row_high || (abs(normal.x) > abs(normal.z) ? at.x < 0.0 || at.x > side_wide : at.x < side_wide || at.x > 1.0);
+	if (!strip && out_of_it) ink.a = 0.0;
 	bool finger = !strip && grounds[row].w > 0.5;
 	base = strip || finger ? paint : grounds[row].rgb;
 	if (finger) return ink.a;

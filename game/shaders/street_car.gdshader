@@ -75,7 +75,7 @@ void fragment() {
 		base = COATS[int(fract(state.z * (31.7 + float(stuff) * 5.3)) * 5.999)];
 
 #ifdef PRINTED
-	float written = print_on(stuff, UV2, state.y, paint.rgb, base);
+	float written = print_on(stuff, UV2, local_normal, state.y, paint.rgb, base);
 #endif
 	float big = texture(noise, local.zy * 0.42 + state.z * 7.0 + local.x * 0.2).r;
 	float fine = texture(noise, local.zy * 2.6 + local.x * 1.3 + state.z * 3.0).r;

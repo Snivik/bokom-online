@@ -7,6 +7,7 @@ With `into=game/car/street` it writes the model for the game instead of pictures
 and the surfaces of car.py. All are drawn with the same numbers, the nose at y = NOSE; `finish` moves the middle of each to the origin, as the game wants it.
 
 What is ours: two planks of light in every lamp, boards in the grille, and the horns of a saiga where others have their maker's sign."""
+import functools
 import json
 import math
 import os
@@ -24,6 +25,7 @@ import street as st  # noqa: E402
 from street import Bag, X, Y, Z, about, arc, block, curve, deeper, lift, sheet, tube, unit  # noqa: E402
 
 TOP = car.TOP = st.Flat(Z, 3.4)  # higher than the roof of the van: a sheet is pressed from there
+st.loaf = functools.partial(st.loaf, chart=TOP)  # snow too
 # What only these are made of: numbers 36 to 47 of the table. The kit has those below, the heavy trucks those from 48.
 FIRST = 36
 OWN = {
@@ -80,7 +82,7 @@ DOOR = [(1.285, 0.430), (1.325, 0.80), (1.335, 1.25), (1.335, 1.690), (1.090, 1.
 PANE = [(1.275, 1.335), (1.275, 1.670), (1.065, 1.890), (0.410, 1.905), (0.405, 1.400), (0.640, 1.400), (0.760, 1.335)]
 QUARTER = [(1.395, 1.345), (1.395, 1.640), (1.650, 1.345)]
 SLIDING = [(0.235, 0.430), (0.235, 2.120), (-0.900, 2.160), (-0.900, 1.00), (-1.080, 0.820), (-1.080, 0.780), (-0.985, 0.430)]
-BACK_DOOR = [(0.855, 0.560), (0.860, 1.20), (0.840, 1.90), (0.800, 2.300)]
+BACK_DOOR = [(0.800, 0.560), (0.805, 1.20), (0.795, 1.90), (0.770, 2.300)]
 
 
 class Cab(car.Car):
@@ -165,12 +167,12 @@ class Cab(car.Car):
     def tail_lamp(self):
         """A tall post of light on each corner, above the bumper."""
         w = self.wrap
-        return [w.b(0.885, 0.940), w.s(-2.765, 0.940), w.s(-2.745, 1.000), w.s(-2.745, 1.440), w.s(-2.765, 1.490), w.b(0.885, 1.490)]
+        return [w.b(0.835, 0.900), w.s(-2.740, 0.900), w.s(-2.715, 0.960), w.s(-2.715, 1.500), w.s(-2.740, 1.560), w.b(0.835, 1.560)]
 
     def tail_planks(self):
         w = self.wrap
-        board = lambda a, b: [w.b(0.900, a), w.s(-2.775, a), w.s(-2.775, b), w.b(0.900, b)]
-        return [(board(1.385, 1.430), "led_tail", 0.012), (board(1.285, 1.330), "led_brake", 0.014), (board(1.150, 1.215), "led_turn", 0.018), (board(1.020, 1.080), "led_reverse", 0.018)]
+        board = lambda a, b: [w.b(0.855, a), w.s(-2.750, a), w.s(-2.750, b), w.b(0.855, b)]
+        return [(board(1.440, 1.500), "led_tail", 0.012), (board(1.310, 1.370), "led_brake", 0.014), (board(1.150, 1.230), "led_turn", 0.018), (board(0.990, 1.060), "led_reverse", 0.018)]
 
     def rest(self, bag, fine=True):
         """Wells, what is dark behind the gaps, mirrors, pulls. On the right half."""
@@ -194,7 +196,7 @@ class Cab(car.Car):
         if not self.van:
             sheet(bag, deeper(self.skin, 0.024), w, inner, "dark", gap=0, hem=0, cell=0.3, turn=25, sag=0.006)
         else:
-            sheet(bag, deeper(self.skin, 0.024), w, [*[w.s(*q) for q in arc((AXLE, R), ARCH + 0.01, 100, 180, 8)], *[w.s(*q) for q in arc((p["axles"][1], R), ARCH + 0.01, 0, 90, 8)], w.s(p["axles"][1], 1.20), w.s(AXLE - 0.30, 1.20)], "dark", gap=0, hem=0, cell=0.3, turn=25, sag=0.006)
+            sheet(bag, deeper(self.skin, 0.024 if st.EASE[0] == 1 else 0.070), w, [*[w.s(*q) for q in arc((AXLE, R), ARCH + 0.01, 100, 180, 8)], *[w.s(*q) for q in arc((p["axles"][1], R), ARCH + 0.01, 0, 90, 8)], w.s(p["axles"][1], 1.20), w.s(AXLE - 0.30, 1.20)], "dark", gap=0, hem=0, cell=0.3, turn=25, sag=0.006)
             pull(0.120, 1.140)
             strip = lambda a, b, z, tall=0.085: sheet(bag, deeper(self.skin, -0.008), w, self.soft([w.s(a, z), w.s(b, z), w.s(b, z + tall), w.s(a, z + tall)], 0.012), "grey", gap=0, hem=0.014, cell=0.25, turn=14)
             strip(1.255, 0.350, 0.640)  # boards along the side, which take the knocks
@@ -636,24 +638,31 @@ def build(name, fine=True, loaded=True):
 
 
 def decals(bag, one):
-    """The firm on the metal of a van: cloth-thin sheets that follow it."""
+    """The firm on the metal of a van. No sheet over it: the paint itself learns where in the picture it is, so print and metal can't come apart."""
     low, front, back, t = 0.76, 0.18, -2.66, livery.TALL
-    for side in (1, -1):
-        made = Bag()
-        made_lines = [one.wrap.s(*q) for q in ((front, 0.76), (back, 0.76), (back, 2.28), (front, 2.28))]
-        sheet(made, deeper(one.skin, -0.003), one.wrap, made_lines, "panel", gap=0, hem=0, cell=0.2, turn=12)
-        places, light, faces, kinds, _ = made.whole()
-        u = (places[:, 1] - back) / (front - back)
-        spots = np.stack([(u if side > 0 else 1 - u) * livery.SIDE, t - (places[:, 2] - low) * (livery.SIDE / (front - back))], 1)
-        bag.add(places * [side, 1, 1], light * [side, 1, 1], faces, "panel", extra=np.clip(spots, 0.01, 99) / [livery.WIDE, livery.HIGH])
-    made = Bag()
-    w = one.wrap
-    sheet(made, deeper(one.skin, -0.003), w, [w.b(0.83, 0.80), (w.ends[4], 0.80), (w.ends[4], 2.28), w.b(0.79, 2.28)], "panel", gap=0, hem=0, cell=0.2, turn=12)
-    places, light, faces, _, _ = made.whole()
-    for side in (1, -1):
-        p = places * [side, 1, 1]
-        spots = np.stack([livery.SIDE + livery.BACK / 2 + p[:, 0] * 1.14, t - (p[:, 2] - 0.76) * 1.03], 1)
-        bag.add(p, light * [side, 1, 1], faces, "panel", extra=spots / [livery.WIDE, livery.HIGH])
+    big = livery.SIDE / (front - back)
+    those = bag.lists["body"]
+    for n, (places, light, faces, kinds, extra) in enumerate(list(those)):
+        if not (kinds == st.NUMBER["paint"]).any():
+            continue
+        way = unit(light[faces].mean(1))
+        mid = places[faces].mean(1)
+        painted = (kinds[faces] == st.NUMBER["paint"]).all(1)
+        side = painted & (np.abs(way[:, 0]) > 0.75) & (mid[:, 1] < front + 0.1)
+        rear = painted & ~side & (way[:, 1] < -0.75) & (mid[:, 1] < -2)
+        keep, back_to = np.unique(faces[~(side | rear)], return_inverse=True)
+        those[n] = (places[keep], light[keep], back_to.reshape(-1, 3), kinds[keep], extra[keep])
+        for which in (1, -1):
+            those_ = faces[side & (np.sign(mid[:, 0]) == which)]
+            if len(those_):
+                u = (places[:, 1] - back) / (front - back)
+                spots = np.stack([(u if which > 0 else 1 - u) * livery.SIDE, t - (places[:, 2] - low) * big], 1)
+                used, those_ = np.unique(those_, return_inverse=True)
+                bag.add(places[used], light[used], those_, "panel", extra=spots[used] / [livery.WIDE, livery.HIGH])
+        if rear.any():
+            spots = np.stack([livery.SIDE + livery.BACK / 2 + places[:, 0] * 1.22, t - (places[:, 2] - low) * 1.06], 1)
+            used, those_ = np.unique(faces[rear], return_inverse=True)
+            bag.add(places[used], light[used], those_, "panel", extra=spots[used] / [livery.WIDE, livery.HIGH])
 
 
 # --- For the game ---------------------------------------------------------------------------------------------
