@@ -119,8 +119,8 @@ func may_go(car: Traffic.Car, junction: int) -> bool:
 		if _crosses(car, other, junction) and not (car.waited > STUCK and other.speed < 0.3):
 			return false
 	for other: Traffic.Car in asks.keys():
-		if not other.out or _is_gone(other, junction):
-			asks.erase(other)
+		if not other.out or _is_gone(other, junction) or asks[other] > -INF and (other.joining or next_of(other) != junction or not _is_first(other, here)):
+			asks.erase(other) # also one that has somebody in front of it by now: those wait for the others, and the others would wait for it
 		elif other != car and asks[other] < since - 1.0 and asks[other] < now - LATELY and _crosses(car, other, junction):
 			return false
 	take(car, junction)
