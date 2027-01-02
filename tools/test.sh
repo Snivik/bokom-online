@@ -61,6 +61,7 @@ for map in game/maps/*/; do
 	done
 	run "meets-$map" "$GODOT" --headless --path game -s res://tests/meets_test.gd -- places "$map" & pids="$pids $!"
 	run "traffic-$map" "$GODOT" --headless --path game -s res://tests/traffic_test.gd -- "$map" & pids="$pids $!"
+	run "civil-$map" "$GODOT" --headless --path game -s res://tests/civil_test.gd -- "$map" & pids="$pids $!"
 	run "highways-$map" "$GODOT" --headless --path game -s res://tests/traffic_test.gd -- "$map" highways & pids="$pids $!"
 	run "racers-$map" "$GODOT" --headless --path game -s res://tests/racers_test.gd -- roam "$map" & pids="$pids $!"
 	run "ride-$map" "$GODOT" --headless --path game -s res://tests/ride_test.gd -- "$map" & pids="$pids $!"
