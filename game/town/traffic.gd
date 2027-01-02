@@ -228,7 +228,8 @@ func dress_car(car: Car, kind: String) -> void:
 		car.half = Vector2(size.length, size.width) * 0.5
 		if size.has("mass"):
 			car.MASS = size.mass
-			car.cruise = minf(car.cruise, 12.5)
+			if size.mass > 1800: # a taxi is as quick as any other car
+				car.cruise = minf(car.cruise, 12.5)
 		elif size.length > 7.0:
 			car.MASS = 11000.0
 			car.cruise = 9.5
